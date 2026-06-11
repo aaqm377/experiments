@@ -42,6 +42,7 @@ The older notes in `data_import Changes.docx` describe the direction of the impo
 - Let `master_main.py` accept an explicit `--folder` override for non-interactive runs.
 - When no folder override is supplied in a terminal session, show the 10 newest dated experiment folders and prompt for a `0-9` choice.
 - Keep control-only legend handles scoped to the subset actually plotted so unrelated conditions do not leak into the figure legend.
+- Keep the GitHub repository framework-only by excluding generated experiment contents while allowing small note files to mark where local data lives.
 
 ## Mix Workflow
 

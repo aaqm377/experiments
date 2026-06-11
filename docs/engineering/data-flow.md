@@ -27,3 +27,4 @@ The goal is to make each stage legible and easy to validate in isolation.
 - If a date prefix matches multiple runs or source files, the data-run helper should ask for an explicit selection before copying data.
 - `master_main.py` accepts `--folder` to skip the picker entirely when the run folder is already known.
 - When `master_main.py` is launched from an interactive terminal without `--folder`, it shows the 10 newest dated experiment folders and accepts a `0-9` choice.
+- Keep the GitHub repo focused on the framework and documentation; leave generated experiment contents in `experiment_data/` out of version control unless a small note file is intentionally added.

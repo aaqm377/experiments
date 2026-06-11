@@ -20,6 +20,9 @@ Each session entry should include:
 - `functions/plotting/lum_graph.py`
 - `functions/plotting/lum_graph.yaml`
 - `experiment_data/260610_nbit_test_r2/master_config.yaml`
+- `.gitignore`
+- `docs/references/archived_runs/README.txt`
+- `experiment_data/LOCAL_DATA_NOTE.txt`
 - `docs/engineering/change-log.md`
 - `docs/engineering/data-flow.md`
 - `docs/engineering/plotting.md`
@@ -33,6 +36,7 @@ Each session entry should include:
 - Updated the engineering docs to describe the new folder-selection contract and the command-line override.
 - Added an optional `line_plot.normalized_ylim` setting for `lum_graph.py` so time-zero-normalized luminescence plots can clamp the y-axis when a run needs a tighter view.
 - Scoped control-only legend entries to the plotted subset so figure legends no longer pick up conditions from outside the current figure.
+- Published the framework-only GitHub repository snapshot while keeping generated experiment contents out of version control and recording the local-data marker convention with small note files.
 
 ### Follow-Ups
 
