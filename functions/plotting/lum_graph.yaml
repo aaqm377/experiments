@@ -1,0 +1,201 @@
+# Parameter file for lum_graph.py,
+# copy and paste one set of parameters from the following sections:
+#
+# - .py function
+# - Color mapping
+# - Color palette - Control
+# - COlor palette - Experimental (color)
+# - Line plot specifications
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# File Name
+    
+        # .py file name
+        file:        lum_graph
+
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# .PY FUNCTION
+    # Define which function in the script to use
+    
+        # ---------------------------------
+        
+        # .py function
+        module_type:        'plot_lum_graph'
+
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# COLOR MAPPING
+    # Choose the if there will be a gradient, and if so, what inducer to assign gradient to as well as
+    # the color of the gradient that will be used
+    
+        # ---------------------------------
+        
+        color_mapping:
+            use_gradient:     false            # Set to false to use a flat color for all
+            flat_color:       "#999999"       # used if use_gradient is false
+
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# COLOR PALETTE - CONTROL
+    # Choose the color palette for the control conditions
+    
+        # ---------------------------------
+        
+        palettes:
+        
+          # Color Palette - Control
+            control:
+                negative:       "#eaeaea"       # light gray
+                positive:       "#6f6f6f"       # dark gray
+            
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# COLOR PALETTE - EXPERIMENTAL
+    # Choose the color palette for the experimental conditions
+    # Make sure it matches the gradient_palette value
+               
+               
+        # ---------------------------------
+        
+          # Color Palette - Experimental: BLUE
+            experimental:        
+                blue: 
+                  -             "#d6eaff"       # light blue
+                  -             "#1e5b99"       # dark blue
+
+        # ---------------------------------
+        
+
+# ====================================================================================================
+# ====================================================================================================
+
+# LEGEND HANDLE GENERATION
+    # Choose use case for build_legend_handles generation
+               
+               
+        # ---------------------------------
+        
+        # build_legend_handles case
+        legend_handles_case: 'line'
+
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# LINE PLOT SPECIFICATIONS
+    # Assign different specifications regarding the formatting of the line plots
+
+        # ---------------------------------
+
+        # Line Graph
+        line_graph_range:       -1      # Hour timepoint to cut line plot graph, use -1 for full graph
+
+        # Parameters (Line Plot)
+        line_plot:
+            xlim:
+            ylim:               [0, 10000]
+            normalized_ylim:
+            yaxis:              'linear'    # linear or log
+            marker:             'o'
+            style:              '-'
+            axes_titlesize:     18
+            axes_labelsize:     12
+            legend_fontsize:    12
+            xtick_labelsize:    10
+            ytick_labelsize:    12
+            xlabel:             'Time (h)'
+            ylabel_wl:          ['Luminescence']
+
+            # Parameters (Fill)
+            fill:
+                alpha:          0.2
+
+            # Parameters (Legend)
+            legend:
+                value:              True        # Add legend or not
+                title:              'Experimental Conditions'
+                loc:                'upper right'
+
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# BAR PLOT SPECIFICATIONS
+    # Assign different specifications regarding the formatting of the bar plots
+
+        # ---------------------------------
+
+        snapshot_time:          [0, -1]      # First and last timepoint
+
+        bar_plot:
+            bar_width:          0.7
+            xlim:
+            ylim:               [0, 10000]
+
+            yaxis:              'linear'
+
+            axes_titlesize:     18
+            axes_labelsize:     12
+            legend_fontsize:    12
+
+            xtick_labelsize:    10
+            xtick_rotation:     45
+            ytick_labelsize:    12
+
+            show_xtick_labels:  True
+            show_xlabel:        False
+
+            data_labels:        True
+            data_labelsize:     12
+
+            xlabel:             'Conditions'
+            xlabel_labelsize:   18
+
+            error_bars:
+                label_padding:      12
+
+            ind_data_points:
+                size:               6
+
+            legend:
+                value:              True
+                title:              'Experimental Conditions'
+                loc:                'upper right'
+
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# Output naming for this rerun
+output_stem:        'lum_graphs'
+
+
+
+
+
+

@@ -1,0 +1,28 @@
+# Template Generation
+
+This document describes the GUI-based folder generation flow in `gen_template.py`.
+
+## Scope
+
+- Create the starter folder for a new experiment run.
+- Generate `template.xlsx`, `plate_setup.xlsx`, `master_config.yaml`, and `gen_template_info.yaml`.
+- Preserve the canonical folder structure for later processing.
+
+## Main Files
+
+- `gen_template.py`
+- `functions/gen_template/master_config_REF.yaml`
+- `functions/gen_template/template_REF.xlsx`
+- `functions/gen_template/plate_setup_REF.xlsx`
+
+## Current Shape
+
+The generator uses a GUI-backed workflow to define experiment layouts and write the starter files for a run. The run folder is the anchor for later data processing and should be self-contained once generation is complete.
+
+## Notes
+
+- Keep the generated folder format aligned with `experiment_data/`.
+- Keep the template generation output predictable so `data-run` and `master_main.py` can operate without extra manual repair.
+- Treat the step `.yaml` files in `functions/` as the source templates used to build `master_config.yaml`; for example, if a run will use `platereader_snap.py` for data import, the matching `platereader_snap.yaml` should populate `STEP 1: DATA IMPORT` in the run config.
+- The generated `gen_template_info.yaml` is the layout record for the run. If a plate map needs to be shifted or reflowed after generation, update that file so the saved layout stays aligned with the intended well order.
+- Any future changes to the generated file set should be documented here and in the change log.

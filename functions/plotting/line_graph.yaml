@@ -1,0 +1,249 @@
+# Parameter file for line_graph.py, 
+# copy and paste one set of parameters from the following sections:
+
+# - .py function
+# - Color mapping
+# - Color palette - Control
+# - COlor palette - Experimental (color)
+# - Bar plot specifications
+# - Line plot specifications
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# File Name
+    
+        # .py file name
+        file:        line_graph
+
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# .PY FUNCTION
+    # Define which function in the script to use
+    
+        # ---------------------------------
+        
+        # .py function
+        module_type:        'plot_line_graph'
+
+        # ---------------------------------
+        
+
+# ====================================================================================================
+# ====================================================================================================
+
+# COLOR MAPPING
+    # Choose the if there will be a gradient, and if so, what inducer to assign gradient to as well as
+    # the color of the gradient that will be used
+    
+        # ---------------------------------
+        
+        # Color Mapping                                                         
+        color_mapping:
+            use_gradient:     false            # Set to false to use a flat color for all
+            # gradient_by:      'inducer_1'     # 'inducer_1' or 'inducer_2'
+            # gradient_palette: 'red'           # must match one of the palettes under 'experimental'
+            # gradient_num:     2               # How many conditions were there in the gradient
+            flat_color:       "#999999"       # used if use_gradient is false
+
+        # ---------------------------------
+        
+        # Color Mapping                                                          
+        color_mapping:
+            use_gradient:     true            # Set to false to use a flat color for all
+            gradient_by:      'inducer_1'     # 'inducer_1' or 'inducer_2'
+            gradient_palette: 'red'             # must match one of the palettes under 'experimental'
+            # gradient_num:     2               # How many conditions were there in the gradient
+            # flat_color:       "#999999"       # used if use_gradient is false
+
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# COLOR PALETTE - CONTROL
+    # Choose the color palette for the control conditions
+    
+        # ---------------------------------
+        
+        # Color Palettes
+        palettes:
+        
+          # Color Palette - Control
+            control:
+                negative:       "#eaeaea"       # light gray
+                positive:       "#6f6f6f"       # dark gray
+            
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# COLOR PALETTE - EXPERIMENTAL
+    # Choose the color palette for the experimental conditions
+    # Make sure it matches the gradient_palette value
+               
+               
+        # ---------------------------------
+        
+          # Color Palette - Experimental: RED
+            experimental:
+                red:
+                  -             "#FFB3B3"       # light red
+                  -             "#CC0000"       # dark red
+                  
+        # ---------------------------------
+                          
+          # Color Palette - Experimental: BLUE
+            experimental:        
+                blue: 
+                  -             "#d6eaff"       # light blue
+                  -             "#1e5b99"       # dark blue
+
+        # ---------------------------------
+                          
+          # Color Palette - Experimental: GREEN
+            experimental:        
+                green: 
+                  -             "#B3FFB3"       # light green
+                  -             "#008000"       # dark green
+
+        # ---------------------------------
+        
+
+# ====================================================================================================
+# ====================================================================================================
+
+# LEGEND HANDLE GENERATION
+    # Choose use case for build_legend_handles generation
+               
+               
+        # ---------------------------------
+        
+        # build_legend_handles case
+        legend_handles_case: 'line'
+
+        # ---------------------------------
+        
+
+# ====================================================================================================
+# ====================================================================================================
+
+# BAR PLOT SPECIFICATIONS - BAR GRAPH
+    # Assign different specifications regarding the formatting of the bar plots
+
+        # ---------------------------------
+        
+        # Bar Graph
+        snapshot_time:          [-1]          # Hour timepoint for bar graph from line graph, use -1 for last time point
+
+        # Parameters (Bar Plot)
+        bar_plot:
+            bar_width:          0.5
+            xlim: 
+            ylim:               [0, 10000]
+            yaxis:              'linear'    # linear or log
+            axes_titlesize:     18
+            axes_labelsize:     12
+            legend_fontsize:    12
+            xtick_labelsize:    10
+            xtick_rotation:     45
+            ytick_labelsize:    12
+            data_labels:        True       # True/False
+            xlabel:             'Conditions'
+            ylabel_wl:          ['OD700', 'RFP']
+
+
+            # Parameters (Error Bars)
+            error_bars:
+                label_padding:      15
+            
+            
+            # Parameters (Individual Data Points)
+            ind_data_points:
+                size:               8
+            
+            
+            # Parameters (Legend)
+            legend:
+                value:              True        # Add legend or not
+                title:              'Experimental Conditions'
+                loc:                'upper right'
+        
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# BAR PLOT SPECIFICATIONS - line GRAPH
+    # Assign different specifications regarding the formatting of the line plots
+
+        # ---------------------------------
+        
+        # Line Graph
+        line_graph_range:       -1      # Hour timepoint to cut line plot graph, use -1 for full graph
+
+        # Parameters (Line Plot)
+        line_plot:
+            xlim:               
+            ylim:               [0, 10000]
+            marker:             'o'
+            style:              '-'
+            axes_titlesize:     18
+            axes_labelsize:     12
+            legend_fontsize:    12
+            xtick_labelsize:    10
+            xtick_rotation:     0
+            ytick_labelsize:    12
+            data_labels:        True       # True/False
+            xlabel:             'Time (h)'
+            ylabel_wl:          ['OD700', 'RFP']
+            ylabel_fold:        'RFP Fold Change (Relative to Negative Control)'
+
+
+            # Parameters (Error Bars)
+            error_bars:
+                label_padding:      15
+            
+            
+            # Parameters (fill-between)
+            fill:
+                color:              
+                alpha:              0.2
+            
+            
+            # Parameters (Individual Data Points)
+            ind_data_points:
+                size:               8
+            
+            
+            # Parameters (Legend)
+            legend:
+                value:              True        # Add legend or not
+                title:              'Experimental Conditions'
+                loc:                'upper right'
+        
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+
+
+
+
+
+
+
+
+
+
+

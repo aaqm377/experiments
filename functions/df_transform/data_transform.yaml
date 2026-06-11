@@ -1,0 +1,93 @@
+# Parameter file for data_transform.py, 
+# copy and paste one set of parameters from the following sections:
+
+# - .py function
+# - Inducers
+# - Plotting labels
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# File Name
+    
+        # .py file name
+        file:        data_transform
+
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# .PY FUNCTION
+    # Define which function in the script to use
+    
+        # ---------------------------------
+        
+        # 1-source transform
+        module_type:        'df_transform_data'
+
+	# ---------------------------------
+
+        # 2-source mixed transform
+        # Use this when data_import returns separate snap/time bundles and each
+        # source should be transformed independently before any late-stage
+        # plotting-time mixing.
+        # module_type:      'df_transform_mix_data'
+
+        # ---------------------------------
+        
+
+# ====================================================================================================
+# ====================================================================================================
+
+# INDUCERS
+    # Describe the inducers/conditions used during this experiment (name, units)
+    # for drug inducer, units should be concentration or percentage
+    # For light inducer, units should be intensity or time of exposure
+    
+        # # ---------------------------------
+        
+        # # Inducers
+        # inducer_1:          'IPTG'     # Changed naming format to match template
+        # inducer_1_units:    'µM'        # For induction, concentration
+        # inducer_2:          'Red Light'
+        # inducer_2_units:    'h'          # For light exposure, how long or intensity
+
+        # # ---------------------------------
+        
+
+# ====================================================================================================
+# ====================================================================================================
+
+# PLOTTING LABELS
+    # What to include in plotting labels
+    # Use 'True' or 'False' as values, don't delete any entry
+
+        # ---------------------------------
+
+        # Plotting labels
+        plotting_label: # Base naming convention according to template.xlsx
+            condition:          True
+            reporter:           False
+            condition_reporter: False
+            inducer_1:          False
+            inducer_2:          True
+
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+
+
+
+
+
+
+
+
+
+
+

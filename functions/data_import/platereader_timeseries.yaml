@@ -1,0 +1,59 @@
+# Parameter file for platereader_timeseries.py,
+# copy and paste one set of parameters from the following sections:
+#
+# - .py function
+# - Plate Format (if needed by the selected importer)
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# File Name
+    
+        # .py file name
+        file:        platereader_timeseries
+
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# .PY FUNCTION
+    # Define which function in the script to use.
+
+        # ---------------------------------
+
+        # 1-source or multi-wavelength time-series import
+        module_type:        'extract_2_wavelengths_timeseries_data'
+
+        # ---------------------------------
+
+        # 2-source time-series import
+        # Use this when the run should prompt for two source files from raw_data/
+        # and merge them on position + time, with exactly one wavelength per file.
+        module_type:        'extract_wavelength_2_source_timeseries_data'
+
+        # ---------------------------------
+        
+
+# ====================================================================================================
+# ====================================================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

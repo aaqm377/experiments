@@ -1,0 +1,544 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Created on Thu Jul 10 15:20:04 2025
+
+@author: andres
+
+Main script for data import, analysis, and plotting.
+"""
+
+# ====================================================================================================
+
+## Loading an experimental folder
+import importlib
+import yaml
+import os
+import pandas as pd
+import re
+import argparse
+
+import sys
+# print("Python executable:", sys.executable)
+# print("Env prefix:", sys.prefix)
+
+# import qtpy
+# print("qtpy version:", qtpy.__version__)
+
+# from qtpy import API_NAME
+# print("Qt backend in use:", API_NAME)
+
+# import tkinter as tk
+# from tkinter import filedialog
+
+# IMPORTANT: avoid bringing Tk into memory unless we actually need it.
+# (We'll import tkinter inside the function if/when we fall back to Tk.)
+
+
+# --- DO NOT chdir here; let Spyder manage the working directory ---
+script_dir = os.path.dirname(os.path.abspath(__file__))
+
+# If you really need your project on the path, APPEND instead of INSERT(0)
+if script_dir not in sys.path:
+    sys.path.append(script_dir)  # <-- changed from insert(0, ...)
+
+# Optional: force a Qt backend if you use matplotlib anywhere
+try:
+    import matplotlib
+    matplotlib.use("Qt5Agg")  # avoids TkAgg
+except Exception:
+    pass
+
+# Preflight: warn if something would shadow site-packages
+def _warn_for_shadowing(root_dir, names=("numpy", "pandas", "yaml", "tkinter", "matplotlib")):
+    try:
+        entries = {name.lower() for name in os.listdir(root_dir)}
+    except Exception:
+        return
+    for n in names:
+        if f"{n}.py" in entries or n in entries:
+            print(f"⚠️  Possible shadowing: found '{n}' or '{n}.py' in {root_dir}. "
+                  "Rename or move it to avoid import errors.")
+
+_warn_for_shadowing(script_dir)
+
+
+
+
+# Import configuration parameters from .yaml file
+def load_config(experiment_path):
+    config_file = os.path.join(experiment_path, "master_config.yaml")
+    with open(config_file, "r") as f:
+        return yaml.safe_load(f)
+
+
+
+
+
+# Import desired function from module according to master_config.yaml
+def dynamic_import(module_path, function_name):
+    
+    # For module: script name should follow {import_type} or {plot_type}
+    try:
+        module = importlib.import_module(module_path)
+    except ModuleNotFoundError as e:
+        print("\n❌ ModuleNotFoundError:")
+        print(f"  → Tried to import module: '{module_path}'")
+        print(f"  → Error message: {e}")
+        raise
+
+
+
+    # For function: function name IN module should follow "extract_{import_type}_data" or "plot_{plot_type}
+    try:
+        func = getattr(module, function_name)
+    except AttributeError as e:
+        print("\n❌ AttributeError:")
+        print(f"  → Module '{module_path}' found, but function '{function_name}' does not exist.")
+        print(f"  → Error message: {e}")
+        raise
+                                                                                                                                                                         
+    return func
+
+
+def _safe_sheet_name(name, used_names):
+    """Return a unique Excel sheet name that fits Excel's 31-character limit."""
+    base = str(name)[:31]
+    candidate = base
+    suffix = 1
+    while candidate in used_names:
+        suffix_text = f"_{suffix}"
+        candidate = f"{base[:31 - len(suffix_text)]}{suffix_text}"
+        suffix += 1
+    used_names.add(candidate)
+    return candidate
+
+
+def _analysis_result_to_dataframe(result):
+    """Normalize an analysis return value to a DataFrame for Excel export."""
+    if isinstance(result, pd.DataFrame):
+        return result
+    if isinstance(result, pd.Series):
+        return result.to_frame().T
+    if isinstance(result, dict):
+        return pd.DataFrame([result])
+    if isinstance(result, (list, tuple)):
+        return pd.DataFrame(result)
+    return pd.DataFrame([{"value": result}])
+
+
+def _running_in_terminal():
+    """Return True when the script has an interactive terminal attached."""
+    try:
+        return sys.stdin.isatty() and sys.stdout.isatty()
+    except Exception:
+        return False
+
+
+def _extract_run_date(folder_name):
+    """Parse the YYMMDD prefix used by experiment run folders."""
+    match = re.match(r"^(?P<date>\d{6})_", folder_name)
+    if not match:
+        return None
+    return match.group("date")
+
+
+def _recent_experiment_folders(experiment_root, limit=10):
+    """Return the newest dated experiment folders under experiment_root."""
+    dated_folders = []
+    try:
+        folder_names = os.listdir(experiment_root)
+    except Exception:
+        return dated_folders
+
+    for folder_name in folder_names:
+        folder_path = os.path.join(experiment_root, folder_name)
+        if not os.path.isdir(folder_path):
+            continue
+
+        run_date = _extract_run_date(folder_name)
+        if run_date is None:
+            continue
+
+        dated_folders.append((run_date, folder_name, folder_path))
+
+    dated_folders.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return dated_folders[:limit]
+
+
+def _prompt_for_recent_experiment_folder(experiment_root):
+    """Prompt for a folder by index using the 10 newest dated experiment runs."""
+    recent_folders = _recent_experiment_folders(experiment_root, limit=10)
+    if not recent_folders:
+        print(f"❌ No dated experiment folders found in '{experiment_root}'.")
+        return ""
+
+    print("\nSelect Experiment Folder")
+    for index, (run_date, folder_name, _) in enumerate(recent_folders):
+        print(f"[{index}] {folder_name}")
+
+    while True:
+        choice = input("Choose 0-9 (Enter to cancel): ").strip()
+        if choice == "":
+            return ""
+        if choice.isdigit():
+            selected_index = int(choice)
+            if 0 <= selected_index < len(recent_folders):
+                return recent_folders[selected_index][2]
+        print("Invalid choice. Enter a number from 0 to 9.")
+
+
+def run_data_analysis(
+    analysis_config,
+    grouped,
+    df,
+    results_folder,
+    wavelength_payload,
+    norm_string_payload,
+    transform_config,
+):
+    """Run configured analysis scripts in order and export their outputs."""
+    if not analysis_config or not analysis_config.get("enabled", False):
+        return {}
+
+    scripts = analysis_config.get("scripts", [])
+    analysis_outputs = {}
+    if not scripts:
+        print("Data analysis is enabled, but no scripts were configured. Writing placeholder workbook.")
+        analysis_outputs["analysis"] = pd.DataFrame([{"status": "no analysis scripts configured"}])
+    else:
+        for script_config in scripts:
+            analysis_type = script_config["file"]
+            analysis_module = script_config["params"]["module_type"]
+            analysis_func = dynamic_import(
+                f"functions.data_analysis.{analysis_type}",
+                analysis_module,
+            )
+
+            analysis_params = script_config.get("params", {})
+            merged_params = transform_config | analysis_params
+
+            print(f"Running data analysis: {analysis_type}.{analysis_module}")
+            analysis_result = analysis_func(
+                grouped,
+                df,
+                results_folder,
+                wavelength_payload,
+                norm_string_payload,
+                merged_params,
+            )
+            analysis_outputs[analysis_type] = analysis_result
+
+    analysis_output_path = os.path.join(results_folder, "analysis.xlsx")
+    used_sheet_names = set()
+    with pd.ExcelWriter(analysis_output_path, engine="openpyxl") as writer:
+        for analysis_name, analysis_result in analysis_outputs.items():
+            sheet_name = _safe_sheet_name(analysis_name, used_sheet_names)
+            output_df = _analysis_result_to_dataframe(analysis_result)
+            output_df.to_excel(writer, sheet_name=sheet_name, index=False)
+
+    print(f"Saved analysis workbook to '{analysis_output_path}'.")
+    return analysis_outputs
+
+
+
+
+
+
+# # Select main experimental folder that contains raw_data folder with raw_data.xlsx, template.xlsx, and plate_setup.xlsx
+# def select_experiment_folder():
+#     root = tk.Tk()
+#     root.withdraw()  # Hide the root window
+    
+#     initial_dir = os.path.dirname(os.path.abspath(__file__))
+#     folder = filedialog.askdirectory(title="Select Experiment Folder", initialdir=f'{initial_dir}/Experiments/experiment_data')
+#     return folder
+
+
+# ---- SAFE FOLDER PICKER ----
+# def select_experiment_folder():
+#     """Use Qt's native file dialog, fallback to Tk only if Qt fails."""
+#     import os
+#     script_dir = os.path.dirname(os.path.abspath(__file__))
+#     initial_dir = os.path.join(script_dir, "experiment_data")
+
+#     # 1) Qt path
+#     try:
+#         from qtpy import QtWidgets
+#         print("✅ Using Qt file dialog (starting in:", initial_dir, ")")
+#         app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+#         path = QtWidgets.QFileDialog.getExistingDirectory(
+#             None,
+#             "Select Experiment Folder",
+#             directory=initial_dir   # <-- important fix
+#         )
+#         return path or ""
+#     except Exception as e:
+#         print("⚠️ Qt failed, falling back to Tk:", e)
+
+#     # 2) Tk fallback
+#     try:
+#         import tkinter as tk
+#         from tkinter import filedialog
+#         print("⚠️ Using Tk file dialog (starting in:", initial_dir, ")")
+#         root = tk.Tk()
+#         root.withdraw()
+#         root.attributes("-topmost", True)
+#         try:
+#             folder = filedialog.askdirectory(title="Select Experiment Folder", initialdir=initial_dir)
+#             return folder or ""
+#         finally:
+#             root.update_idletasks()
+#             root.destroy()
+#     except Exception as e:
+#         print("❌ Failed to open folder dialog:", e)
+#         return ""
+
+def select_experiment_folder():
+    """Robust folder picker:
+       - In an interactive terminal: show the 10 newest dated experiment folders
+         and prompt for a 0-9 selection.
+       - Else: use Qt dialog, with Spyder on macOS using AppleScript first.
+       - Final fallback: Tk dialog if Qt cannot open.
+    """
+    import os, sys, subprocess#, shlex
+
+    script_dir  = os.path.dirname(os.path.abspath(__file__))
+    initial_dir = os.path.join(script_dir, "experiment_data")
+    if not os.path.isdir(initial_dir):
+        initial_dir = script_dir  # graceful fallback
+
+    if _running_in_terminal():
+        print("✅ Using terminal folder picker (recent experiment folders)")
+        return _prompt_for_recent_experiment_folder(initial_dir)
+
+    # Helper: detect Spyder
+    def _running_in_spyder():
+        try:
+            from IPython import get_ipython
+            ip = get_ipython()
+            return bool(ip) and "spyder" in str(type(ip)).lower()
+        except Exception:
+            return False
+
+    # 1) macOS + Spyder → AppleScript native dialog (no dead zone)
+    if sys.platform == "darwin" and _running_in_spyder():
+        try:
+            # Build an AppleScript that opens a folder chooser starting in initial_dir
+            # and returns the POSIX path.
+            # Note: we must escape quotes for osascript.
+            prompt = "Select Experiment Folder"
+            osa = (
+                'POSIX path of (choose folder '
+                f'with prompt "{prompt}" '
+                f'default location POSIX file "{initial_dir}"'
+                ')'
+            )
+            # Run osascript
+            result = subprocess.run(
+                ["osascript", "-e", osa],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            path = result.stdout.strip()
+            if path:
+                return path.rstrip("/")  # normalize
+            else:
+                return ""
+        except Exception as e:
+            print("⚠️ AppleScript picker failed, trying Qt:", e)
+
+    # 2) Qt path (works well outside Spyder; okay inside on many setups)
+    try:
+        from qtpy import QtWidgets
+        print("✅ Using Qt file dialog (starting in:", initial_dir, ")")
+        # app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+        path = QtWidgets.QFileDialog.getExistingDirectory(
+            None,
+            "Select Experiment Folder",
+            directory=initial_dir  # correct keyword for starting directory
+        )
+        return path or ""
+    except Exception as e:
+        print("⚠️ Qt failed, falling back to Tk:", e)
+
+    # 3) Tk fallback (destroy the root to avoid ghosts)
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+        print("⚠️ Using Tk file dialog (starting in:", initial_dir, ")")
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        try:
+            folder = filedialog.askdirectory(
+                title="Select Experiment Folder",
+                initialdir=initial_dir
+            )
+            return folder or ""
+        finally:
+            root.update_idletasks()
+            root.destroy()
+    except Exception as e:
+        print("❌ Failed to open folder dialog:", e)
+        return ""
+
+
+def _resolve_experiment_path(explicit_folder):
+    """Resolve an explicit folder argument to an existing experiment path."""
+    if not explicit_folder:
+        return ""
+
+    candidate = os.path.expanduser(explicit_folder)
+    if not os.path.isabs(candidate):
+        candidate = os.path.abspath(os.path.join(script_dir, candidate))
+
+    if os.path.isdir(candidate):
+        return candidate
+
+    experiment_data_candidate = os.path.abspath(os.path.join(script_dir, "experiment_data", explicit_folder))
+    if os.path.isdir(experiment_data_candidate):
+        return experiment_data_candidate
+
+    print(f"❌ Folder not found: '{explicit_folder}'")
+    return ""
+
+
+# Run extraction, analysis, and plotting
+def main():
+    parser = argparse.ArgumentParser(description="Run experiment data import, analysis, and plotting.")
+    parser.add_argument(
+        "--folder",
+        help="Explicit experiment folder to process. Accepts an absolute path, a relative path, or a folder name under experiment_data/.",
+    )
+    args = parser.parse_args()
+
+    experiment_path = _resolve_experiment_path(args.folder) if args.folder else ""
+    if not experiment_path:
+        experiment_path = select_experiment_folder()
+    if not experiment_path:
+        print("No folder selected. Exiting.")
+        return
+
+    # Export configuration parameters from config.yaml
+    config = load_config(experiment_path)
+    
+    import_type =       f"{config['data_import']['file']}"
+    import_module =     f"{config['data_import']['params']['module_type']}"
+    
+    transform_type =    f"{config['df_transform']['file']}"
+    transform_module =  f"{config['df_transform']['params']['module_type']}"
+
+    analysis_config =   config.get('data_analysis', {})
+    
+    plotting_type =       f"{config['plotting']['file']}"
+    plotting_module =  f"{config['plotting']['params']['module_type']}"
+    
+    data_file = os.path.abspath(os.path.join(experiment_path, 'raw_data', config["data_file"]))
+
+
+    # Create a results folder for downstream outputs, including PDF and SVG plots
+    results_folder = os.path.join(experiment_path, 'results')
+    os.makedirs(results_folder, exist_ok=True)
+
+
+    # Import data and create dataframe
+    import_func = dynamic_import(
+        f"functions.data_import.{import_type}",       # Which .py file
+        f"{import_module}"                 # Which function
+        )
+    import_result = import_func(data_file, config['data_import']['params'])
+
+
+    
+    # Transform dataframe for analysis and plotting
+    transform_func = dynamic_import(
+        f"functions.df_transform.{transform_type}",      # Which .py file
+        f"{transform_module}"                           # Which function
+        )
+    if transform_module == 'df_transform_mix_data':
+        grouped, df, norm_string, wavelength_bundle = transform_func(
+            results_folder,
+            import_result,
+            config['df_transform']['params'],
+        )
+
+    else:
+        df, wavelength_list = import_result
+        grouped, df, norm_string = transform_func(
+            results_folder,
+            df,
+            wavelength_list,
+            config['df_transform']['params'],
+        )
+
+
+    # Optional analysis stage. Runs configured scripts in order and leaves
+    # plotting inputs unchanged unless a future script explicitly updates them.
+    if transform_module == 'df_transform_mix_data':
+        wavelength_payload = wavelength_bundle
+    else:
+        wavelength_payload = wavelength_list
+
+    run_data_analysis(
+        analysis_config,
+        grouped,
+        df,
+        results_folder,
+        wavelength_payload,
+        norm_string,
+        config['df_transform']['params'],
+    )
+
+
+
+    # Plot dataframe (per type of graph). Plotting functions now emit both PDF and SVG.
+    plot_func = dynamic_import(
+        f"functions.plotting.{plotting_type}",            # Which .py file
+        f"{plotting_module}")                             # Which function
+    if transform_module == 'df_transform_mix_data':
+        plot_func(
+            grouped,
+            df,
+            experiment_path,
+            wavelength_bundle,
+            norm_string,
+            config['plotting']['params'] | config['df_transform']['params'],
+        )
+    else:
+        plot_func(
+            grouped,
+            df,
+            experiment_path,
+            wavelength_list,
+            norm_string,
+            config['plotting']['params'] | config['df_transform']['params'],
+        )
+    
+    # if config['bar_graph']:
+    #     plot_func = dynamic_import(
+    #         "functions.plotting.bar_graph",            # Which .py file
+    #         "plot_bar_graph")                          # Which function
+    #     plot_func(grouped, df, experiment_path, wavelength_list, norm_string, config)
+
+    # if config['line_graph']:
+    #     plot_func = dynamic_import(
+    #         "functions.plotting.line_graph",            # Which .py file
+    #         "plot_line_graph")                          # Which function
+    #     plot_func(grouped, df, experiment_path, wavelength_list, norm_string, config)
+        
+    # if config['MIC_graph']:
+    #     plot_func = dynamic_import(
+    #         "functions.plotting.MIC_graph",            # Which .py file
+    #         "plot_MIC_graph")                          # Which function
+    #     plot_func(grouped, df, experiment_path, wavelength_list, norm_string, config)
+
+
+
+
+
+
+# Run as main program, not function
+if __name__ == "__main__":
+    main()

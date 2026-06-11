@@ -1,0 +1,11 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# Generated experiment data and outputs
+experiment_data/*
+!experiment_data/LOCAL_DATA_NOTE.txt
+
+# Archived run bundle reference area
+docs/references/archived_runs/*
+!docs/references/archived_runs/README.txt

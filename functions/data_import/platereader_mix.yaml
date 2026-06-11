@@ -1,0 +1,45 @@
+# Parameter file for platereader_mix.py,
+# copy and paste one set of parameters from the following sections:
+#
+# - .py function
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# File Name
+    
+        # .py file name
+        file:        platereader_mix
+
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+# .PY FUNCTION
+    # Define which function in the script to use.
+
+        # ---------------------------------
+
+        # Mixed importer: one snap workbook for OD600 and one timeseries workbook
+        # for luminescence. Each source is selected from raw_data/ and parsed
+        # independently before being passed to df_transform_mix_data.
+        module_type:        'extract_mix_data'
+
+        # ---------------------------------
+
+
+# ====================================================================================================
+# ====================================================================================================
+
+
+
+
+
+
+
+
+
+
+

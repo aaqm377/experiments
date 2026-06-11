@@ -1,0 +1,25 @@
+# Architecture
+
+The repository is organized around a small set of stable responsibilities.
+
+## Code Entry Points
+
+- `master_main.py` executes the processing pipeline for a prepared experiment folder.
+- `gen_template.py` generates or refreshes the folder scaffold used to start a new run.
+- `functions/data_import/` handles raw input parsing and import logic.
+- `functions/df_transform/` handles normalization and transformation steps.
+- `functions/data_analysis/` handles reusable post-transform analysis steps.
+- `functions/plotting/` handles figure generation and plot-specific conventions.
+
+## Data Layout
+
+- `experiment_data/` stores one directory per experiment run.
+- Each run folder should contain raw data, configuration, templates, and results.
+- Analysis outputs, when enabled, are written to `results/analysis.xlsx` alongside the plotting artifacts.
+- General SOPs and repo knowledge should not live inside run folders.
+
+## Documentation Layout
+
+- `docs/` is the system of record for reusable knowledge.
+- `AGENTS.md` is a short map into the documentation.
+- Markdown is the preferred format for durable instructions.
