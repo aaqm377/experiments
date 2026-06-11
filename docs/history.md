@@ -37,99 +37,94 @@ Each session entry should include:
 - Added an optional `line_plot.normalized_ylim` setting for `lum_graph.py` so time-zero-normalized luminescence plots can clamp the y-axis when a run needs a tighter view.
 - Scoped control-only legend entries to the plotted subset so figure legends no longer pick up conditions from outside the current figure.
 - Published the framework-only GitHub repository snapshot while keeping generated experiment contents out of version control and recording the local-data marker convention with small note files.
+- Reordered `docs/history.md` into strict newest-date-first order and updated the `document` skill so future history entries follow the same top-first convention.
 
 ### Follow-Ups
 
 - Keep the `data-run` helper and any related docs aligned if the folder-selection flow changes again.
 
-## 2026-05-18
+## 2026-06-03
 
 ### Files Changed
 
-- `AGENTS.md`
-- `docs/index.md`
-- `docs/architecture.md`
 - `docs/history.md`
-- `docs/sops/experiment-readout.md`
-- `docs/sops/data-processing.md`
+- `experiment_data/260602_nluc_test_r3/master_config.yaml`
+- `experiment_data/260602_nluc_test_r3/raw_data/260602_nluc_test_r3.xlsx`
+- `experiment_data/260602_nluc_test_r3/raw_data/260602_nluc_test_r3_lum.xlsx`
+- `experiment_data/260602_nluc_test_r3/results/analysis.xlsx`
+- `experiment_data/260602_nluc_test_r3/results/curve_fit_results.xlsx`
+- `experiment_data/260602_nluc_test_r3/results/lum_graphs.pdf`
+
+### Summary
+
+- Processed the `260602_nluc_test_r3` experiment folder with the mixed import workflow and curve-fit analysis enabled.
+- Added the `data_analysis` block to the run config so `single_exponential_decay` fits run before plotting.
+- Generated the analysis workbook, curve-fit workbook, and luminescence plot outputs for the run.
+
+### Follow-Ups
+
+- Continue the `t_half` analysis next session by confirming whether the reported half-life should stay relative to the fitted baseline or be reframed for a raw-signal comparison.
+
+## 2026-06-02
+
+### Files Changed
+
+- `docs/engineering/data-analysis.md`
+- `docs/history.md`
+- `docs/references/yaml-schema.md`
+- `experiment_data/260528_nluc_test_r2/master_config.yaml`
+- `functions/data_analysis/curve_fit.py`
+
+### Summary
+
+- Replaced the `curve_fit` analysis placeholder with a real dispatcher for fit families, starting with `single_exponential_decay`.
+- Documented the curve-fit config contract, including `fit_family`, `analysis_target` / `fit_target`, `x_column`, and `group_by`.
+- Recorded the new fit workbook export and initial-guess convention in the engineering docs and YAML schema reference.
+- Updated the decay fit to use a positive `k` convention with bounds so `A * exp(-k * t) + C` decays toward `C` as intended.
+- Added `t_half` plus supporting half-value fields to the curve-fit analysis output so the half-life is included in `analysis.xlsx`.
+
+### Follow-Ups
+
+- Add the next fit family behind the same dispatcher pattern when needed.
+- Continue the `t_half` analysis next session by checking whether it should be reported as fitted half-life relative to baseline or relative to the raw initial signal for each series.
+
+## 2026-06-01
+
+### Files Changed
+
+- `docs/architecture.md`
+- `docs/engineering/data-analysis.md`
 - `docs/engineering/data-flow.md`
-- `docs/engineering/data-import.md`
 - `docs/engineering/df-transform.md`
 - `docs/engineering/plotting.md`
-- `docs/engineering/gen-template.md`
-- `docs/engineering/plotting-conventions.md`
-- `docs/engineering/change-log.md`
-- `docs/experiments/index.md`
-- `docs/experiments/*.md`
-- `docs/references/template-folder-structure.md`
+- `docs/history.md`
 - `docs/references/yaml-schema.md`
-- `data-run` skill docs and runner script
-
-### Summary
-
-- Added a docs-first repository structure with `docs/` as the durable knowledge base.
-- Added `AGENTS.md` as a short repo map.
-- Clarified that `docs/engineering/` is the home for scripts, pipeline rules, and implementation conventions.
-- Clarified that `docs/history.md` is the log for general and documentation-related changes.
-- Added first-pass engineering docs for data import, dataframe transform, plotting, and template generation.
-- Clarified that the step YAML files in `functions/` are the source templates for the corresponding sections in `master_config.yaml`.
-- Clarified in the `master-config` skill that each selected YAML block must correspond to the `.py` module used for that step.
-- Migrated the experiment readout workflow, data-processing notes, and experiment summaries into Markdown docs.
-- Added engineering references for data flow, plotting conventions, YAML schema notes, and change tracking.
-- Updated the `data-run` helper so ambiguous date matches prompt for a source file and experiment folder instead of guessing.
-- Updated documentation to describe the new prompt-and-confirm data-run flow.
-
-### Follow-Ups
-
-- Keep appending future documentation changes here at the end of each Codex session.
-
-## 2026-05-19
-
-### Files Changed
-
-- `docs/history.md`
-- `docs/sops/data-processing.md`
-- `docs/engineering/data-import.md`
-- `data-run` skill docs and runner script
-- `functions/data_import/platereader_snap.py`
-
-### Summary
-
-- Clarified that same-date ambiguity should always prompt for source-file selection instead of auto-selecting.
-- Clarified that the snapshot importer should always prompt for OD/reference and second wavelength selection from `raw_data/`.
-- Updated the documentation to describe the terminal-based selection flow instead of the temporary GUI workflow.
-
-### Follow-Ups
-
-- Keep future Codex-session changes dated and formatted using the entry template at the top of this file.
-
-## 2026-05-27
-
-### Files Changed
-
-- `docs/history.md`
-- `docs/engineering/data-import.md`
-- `docs/engineering/df-transform.md`
-- `docs/engineering/change-log.md`
-- `functions/data_import/platereader_mix.py`
-- `functions/data_import/platereader_mix.yaml`
-- `functions/data_import/platereader_timeseries.yaml`
+- `functions/data_analysis/__init__.py`
+- `functions/data_analysis/curve_fit.py`
+- `functions/data_analysis/curve_fit.yaml`
+- `functions/data_analysis/stats.py`
+- `functions/data_analysis/stats.yaml`
 - `functions/df_transform/data_transform.py`
-- `functions/df_transform/data_transform.yaml`
+- `functions/gen_template/master_config_REF.yaml`
 - `master_main.py`
+- `functions/plotting/lum_graph.py`
 
 ### Summary
 
-- Added a mixed import path that prompts for separate snap and timeseries workbooks and parses them in parallel.
-- Added a mixed transform entry point inside `functions/df_transform/data_transform.py` that runs the existing single-source transform independently on each input bundle.
-- Updated `master_main.py` to dispatch the mixed transform path without forcing the two datasets through the existing single-source plotting contract.
-- Updated the engineering notes and change log to describe the new mixed workflow and the corresponding importer templates.
-- Updated the timeseries step template to include the new two-source helper alongside the existing single-source entry point.
+- Moved time-zero normalization into the dataframe transform layer so the final grouped and combined outputs export `*_norm0` columns directly.
+- Updated the mixed transform path to carry the same exported normalization contract for both snap and timeseries bundles.
+- Updated `lum_graph.py` to read the exported normalized columns instead of recomputing normalization during plotting.
+- Added a new `functions/data_analysis/` package scaffold for future post-transform analysis scripts.
+- Added a `curve_fit` analysis module placeholder and matching YAML template so the new step follows the same repo organization pattern as import, transform, and plotting.
+- Added a `stats` analysis module placeholder and matching YAML template so multi-analysis runs have a second concrete example.
+- Mocked a `data_analysis` block in the generated master-config template with an enable flag and ordered script list.
+- Wired `master_main.py` to read the `data_analysis` block, execute every configured script in order before plotting, and export their outputs to `results/analysis.xlsx`.
+- Updated the engineering docs and YAML schema notes so both the normalization contract and the new analysis step are visible in the repo guidance.
 
 ### Follow-Ups
 
-- Keep future data-import workflow changes reflected in `docs/engineering/data-import.md` and logged here before ending the session.
-- Add a mix-aware plotting layer that decides when and how to combine OD600 snapshots and luminescence time series at plot time.
+- Keep future normalization changes documented in `docs/engineering/df-transform.md` and `docs/engineering/plotting.md` so the data contract stays visible.
+- Keep future analysis modules aligned with the shared call signature used by `master_main.py`.
 
 ## 2026-05-29
 
@@ -177,85 +172,91 @@ Each session entry should include:
 - Use the `document` skill for future documentation passes so same-date history entries stay consolidated.
 - Next session: connect the GitHub account to Codex so repo changes can also be uploaded and documented there.
 
-## 2026-06-01
+## 2026-05-27
 
 ### Files Changed
 
+- `docs/history.md`
+- `docs/engineering/data-import.md`
+- `docs/engineering/df-transform.md`
+- `docs/engineering/change-log.md`
+- `functions/data_import/platereader_mix.py`
+- `functions/data_import/platereader_mix.yaml`
+- `functions/data_import/platereader_timeseries.yaml`
+- `functions/df_transform/data_transform.py`
+- `functions/df_transform/data_transform.yaml`
+- `master_main.py`
+
+### Summary
+
+- Added a mixed import path that prompts for separate snap and timeseries workbooks and parses them in parallel.
+- Added a mixed transform entry point inside `functions/df_transform/data_transform.py` that runs the existing single-source transform independently on each input bundle.
+- Updated `master_main.py` to dispatch the mixed transform path without forcing the two datasets through the existing single-source plotting contract.
+- Updated the engineering notes and change log to describe the new mixed workflow and the corresponding importer templates.
+- Updated the timeseries step template to include the new two-source helper alongside the existing single-source entry point.
+
+### Follow-Ups
+
+- Keep future data-import workflow changes reflected in `docs/engineering/data-import.md` and logged here before ending the session.
+- Add a mix-aware plotting layer that decides when and how to combine OD600 snapshots and luminescence time series at plot time.
+
+## 2026-05-19
+
+### Files Changed
+
+- `docs/history.md`
+- `docs/sops/data-processing.md`
+- `docs/engineering/data-import.md`
+- `data-run` skill docs and runner script
+- `functions/data_import/platereader_snap.py`
+
+### Summary
+
+- Clarified that same-date ambiguity should always prompt for source-file selection instead of auto-selecting.
+- Clarified that the snapshot importer should always prompt for OD/reference and second wavelength selection from `raw_data/`.
+- Updated the documentation to describe the terminal-based selection flow instead of the temporary GUI workflow.
+
+### Follow-Ups
+
+- Keep future Codex-session changes dated and formatted using the entry template at the top of this file.
+
+## 2026-05-18
+
+### Files Changed
+
+- `AGENTS.md`
+- `docs/index.md`
 - `docs/architecture.md`
-- `docs/engineering/data-analysis.md`
+- `docs/history.md`
+- `docs/sops/experiment-readout.md`
+- `docs/sops/data-processing.md`
 - `docs/engineering/data-flow.md`
+- `docs/engineering/data-import.md`
 - `docs/engineering/df-transform.md`
 - `docs/engineering/plotting.md`
-- `docs/history.md`
+- `docs/engineering/gen-template.md`
+- `docs/engineering/plotting-conventions.md`
+- `docs/engineering/change-log.md`
+- `docs/experiments/index.md`
+- `docs/experiments/*.md`
+- `docs/references/template-folder-structure.md`
 - `docs/references/yaml-schema.md`
-- `functions/data_analysis/__init__.py`
-- `functions/data_analysis/curve_fit.py`
-- `functions/data_analysis/curve_fit.yaml`
-- `functions/data_analysis/stats.py`
-- `functions/data_analysis/stats.yaml`
-- `functions/df_transform/data_transform.py`
-- `functions/gen_template/master_config_REF.yaml`
-- `master_main.py`
-- `functions/plotting/lum_graph.py`
+- `data-run` skill docs and runner script
 
 ### Summary
 
-- Moved time-zero normalization into the dataframe transform layer so the final grouped and combined outputs export `*_norm0` columns directly.
-- Updated the mixed transform path to carry the same exported normalization contract for both snap and timeseries bundles.
-- Updated `lum_graph.py` to read the exported normalized columns instead of recomputing normalization during plotting.
-- Added a new `functions/data_analysis/` package scaffold for future post-transform analysis scripts.
-- Added a `curve_fit` analysis module placeholder and matching YAML template so the new step follows the same repo organization pattern as import, transform, and plotting.
-- Added a `stats` analysis module placeholder and matching YAML template so multi-analysis runs have a second concrete example.
-- Mocked a `data_analysis` block in the generated master-config template with an enable flag and ordered script list.
-- Wired `master_main.py` to read the `data_analysis` block, execute every configured script in order before plotting, and export their outputs to `results/analysis.xlsx`.
-- Updated the engineering docs and YAML schema notes so both the normalization contract and the new analysis step are visible in the repo guidance.
+- Added a docs-first repository structure with `docs/` as the durable knowledge base.
+- Added `AGENTS.md` as a short repo map.
+- Clarified that `docs/engineering/` is the home for scripts, pipeline rules, and implementation conventions.
+- Clarified that `docs/history.md` is the log for general and documentation-related changes.
+- Added first-pass engineering docs for data import, dataframe transform, plotting, and template generation.
+- Clarified that the step YAML files in `functions/` are the source templates for the corresponding sections in `master_config.yaml`.
+- Clarified in the `master-config` skill that each selected YAML block must correspond to the `.py` module used for that step.
+- Migrated the experiment readout workflow, data-processing notes, and experiment summaries into Markdown docs.
+- Added engineering references for data flow, plotting conventions, YAML schema notes, and change tracking.
+- Updated the `data-run` helper so ambiguous date matches prompt for a source file and experiment folder instead of guessing.
+- Updated documentation to describe the new prompt-and-confirm data-run flow.
 
 ### Follow-Ups
 
-- Keep future normalization changes documented in `docs/engineering/df-transform.md` and `docs/engineering/plotting.md` so the data contract stays visible.
-- Keep future analysis modules aligned with the shared call signature used by `master_main.py`.
-
-## 2026-06-02
-
-### Files Changed
-
-- `docs/engineering/data-analysis.md`
-- `docs/history.md`
-- `docs/references/yaml-schema.md`
-- `experiment_data/260528_nluc_test_r2/master_config.yaml`
-- `functions/data_analysis/curve_fit.py`
-
-### Summary
-
-- Replaced the `curve_fit` analysis placeholder with a real dispatcher for fit families, starting with `single_exponential_decay`.
-- Documented the curve-fit config contract, including `fit_family`, `analysis_target` / `fit_target`, `x_column`, and `group_by`.
-- Recorded the new fit workbook export and initial-guess convention in the engineering docs and YAML schema reference.
-- Updated the decay fit to use a positive `k` convention with bounds so `A * exp(-k * t) + C` decays toward `C` as intended.
-- Added `t_half` plus supporting half-value fields to the curve-fit analysis output so the half-life is included in `analysis.xlsx`.
-
-### Follow-Ups
-
-- Add the next fit family behind the same dispatcher pattern when needed.
-- Continue the `t_half` analysis next session by checking whether it should be reported as fitted half-life relative to baseline or relative to the raw initial signal for each series.
-
-## 2026-06-03
-
-### Files Changed
-
-- `docs/history.md`
-- `experiment_data/260602_nluc_test_r3/master_config.yaml`
-- `experiment_data/260602_nluc_test_r3/raw_data/260602_nluc_test_r3.xlsx`
-- `experiment_data/260602_nluc_test_r3/raw_data/260602_nluc_test_r3_lum.xlsx`
-- `experiment_data/260602_nluc_test_r3/results/analysis.xlsx`
-- `experiment_data/260602_nluc_test_r3/results/curve_fit_results.xlsx`
-- `experiment_data/260602_nluc_test_r3/results/lum_graphs.pdf`
-
-### Summary
-
-- Processed the `260602_nluc_test_r3` experiment folder with the mixed import workflow and curve-fit analysis enabled.
-- Added the `data_analysis` block to the run config so `single_exponential_decay` fits run before plotting.
-- Generated the analysis workbook, curve-fit workbook, and luminescence plot outputs for the run.
-
-### Follow-Ups
-
-- Continue the `t_half` analysis next session by confirming whether the reported half-life should stay relative to the fitted baseline or be reframed for a raw-signal comparison.
+- Keep appending future documentation changes here at the end of each Codex session.
