@@ -45,7 +45,7 @@
         # Color Mapping                                                         
         color_mapping:
             use_gradient:     false            # Set to false to use a flat color for all
-            # gradient_by:      'inducer_1'     # 'inducer_1' or 'inducer_2'
+            # gradient_by:      'parameter_1'     # 'parameter_1' or 'parameter_2'
             # gradient_palette: 'red'           # must match one of the palettes under 'experimental'
 
         # ---------------------------------
@@ -53,7 +53,7 @@
         # Color Mapping                                                          
         color_mapping:
             use_gradient:     true            # Set to false to use a flat color for all
-            gradient_by:      'inducer_1'     # 'inducer_1' or 'inducer_2'
+            gradient_by:      'parameter_1'     # 'parameter_1' or 'parameter_2'
             gradient_palette: 'red'             # must match one of the palettes under 'experimental'
 
         # ---------------------------------

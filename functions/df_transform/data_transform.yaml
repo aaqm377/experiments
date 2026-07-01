@@ -2,7 +2,7 @@
 # copy and paste one set of parameters from the following sections:
 
 # - .py function
-# - Inducers
+# - Parameters
 # - Plotting labels
 
 
@@ -41,18 +41,18 @@
 # ====================================================================================================
 # ====================================================================================================
 
-# INDUCERS
-    # Describe the inducers/conditions used during this experiment (name, units)
-    # for drug inducer, units should be concentration or percentage
-    # For light inducer, units should be intensity or time of exposure
+# PARAMETERS
+    # Describe the experimental parameters/conditions used during this experiment (name, units)
+    # For a drug parameter, units should be concentration or percentage.
+    # For a light parameter, units should be intensity or time of exposure.
     
         # # ---------------------------------
         
-        # # Inducers
-        # inducer_1:          'IPTG'     # Changed naming format to match template
-        # inducer_1_units:    'µM'        # For induction, concentration
-        # inducer_2:          'Red Light'
-        # inducer_2_units:    'h'          # For light exposure, how long or intensity
+        # # Parameters
+        # parameter_1:          'IPTG'     # Changed naming format to match template
+        # parameter_1_units:    'µM'        # For induction, concentration
+        # parameter_2:          'Red Light'
+        # parameter_2_units:    'h'          # For light exposure, how long or intensity
 
         # # ---------------------------------
         
@@ -71,15 +71,14 @@
             condition:          True
             reporter:           False
             condition_reporter: False
-            inducer_1:          False
-            inducer_2:          True
+            parameter_1:          False
+            parameter_2:          True
 
         # ---------------------------------
 
 
 # ====================================================================================================
 # ====================================================================================================
-
 
 
 

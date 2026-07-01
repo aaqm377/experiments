@@ -16,7 +16,49 @@ from concurrent.futures import ThreadPoolExecutor
 import pandas as pd                     # Data Analysis
 import os
 import sys
+import tempfile
 import numpy as np
+
+
+_PARAMETER_METADATA_COLUMNS = (
+    "parameter_1",
+    "parameter_1_value",
+    "parameter_1_units",
+    "parameter_2",
+    "parameter_2_value",
+    "parameter_2_units",
+)
+
+_LEGACY_TEMPLATE_ALIASES = {
+    "inducer_1": "parameter_1",
+    "inducer_1_units": "parameter_1_units",
+    "inducer_1_value": "parameter_1_value",
+    "inducer_1_concentration": "parameter_1_value",
+    "inducer_2": "parameter_2",
+    "inducer_2_units": "parameter_2_units",
+    "inducer_2_value": "parameter_2_value",
+    "inducer_2_concentration": "parameter_2_value",
+    "parameter_1_concentration": "parameter_1_value",
+    "parameter_2_concentration": "parameter_2_value",
+}
+
+
+def _canonicalize_parameter_metadata(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Normalize imported template metadata to the canonical parameter_* schema.
+
+    Older runs can still carry inducer_* and *_concentration columns from
+    legacy template workbooks. This transform is the last compatibility bridge
+    before downstream analysis and plotting, which now expect parameter_* only.
+    """
+    canonicalized = df.copy()
+
+    for source_col, target_col in _LEGACY_TEMPLATE_ALIASES.items():
+        if target_col not in canonicalized.columns and source_col in canonicalized.columns:
+            canonicalized[target_col] = canonicalized[source_col]
+
+    drop_columns = [col for col in _LEGACY_TEMPLATE_ALIASES if col in canonicalized.columns]
+    return canonicalized.drop(columns=drop_columns, errors="ignore")
 
 
 def _time_zero_normalize_columns(df: pd.DataFrame, value_columns: list[str]) -> tuple[pd.DataFrame, list[str]]:
@@ -78,6 +120,31 @@ def _build_grouped_stats(
     return df.groupby(group_cols, dropna=False).agg(**agg_spec).reset_index()
 
 
+def _write_excel_atomic(output_path: str, grouped: pd.DataFrame, final_combined_df: pd.DataFrame) -> None:
+    """
+    Write Excel output via a local temp file, then atomically replace the target.
+
+    Some experiment folders live on slower or sync-managed filesystems where
+    openpyxl times out while writing large ZIP members in place. Writing under
+    the local temp directory avoids that slow path.
+    """
+    output_dir = os.path.dirname(output_path) or "."
+    os.makedirs(output_dir, exist_ok=True)
+
+    temp_handle = tempfile.NamedTemporaryFile(suffix=".xlsx", dir=tempfile.gettempdir(), delete=False)
+    temp_path = temp_handle.name
+    temp_handle.close()
+
+    try:
+        with pd.ExcelWriter(temp_path, engine='openpyxl') as writer:
+            grouped.to_excel(writer, sheet_name='grouped_df', index=True)
+            final_combined_df.to_excel(writer, sheet_name='final_combined_df', index=True)
+        os.replace(temp_path, output_path)
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
 def df_transform_data(
     results_folder: str,
     final_combined_df: pd.DataFrame,
@@ -87,6 +154,7 @@ def df_transform_data(
 
     # Ensure we're working on our own copy, not a view
     final_combined_df = final_combined_df.copy()
+    final_combined_df = _canonicalize_parameter_metadata(final_combined_df)
 
     # Remove rows with empty cells in condition+reporter, then copy to break view
     final_combined_df = final_combined_df.dropna(
@@ -114,13 +182,10 @@ def df_transform_data(
     )
 
     # ---------- Composite label for ANALYSIS ----------
-    def fmt_conc(x):
+    def fmt_value(x):
         if pd.isna(x):
             return ""
         return f"{x:g}"  # strips unnecessary zeros
-
-    conc1_str = final_combined_df['inducer_1_concentration'].map(fmt_conc)
-    conc2_str = final_combined_df['inducer_2_concentration'].map(fmt_conc)
 
     def s(col):
         # NaN -> '' and everything -> string
@@ -129,8 +194,8 @@ def df_transform_data(
     
     final_combined_df['unique_label'] = (
           s('condition_reporter') + "\n"
-        + s('inducer_1') + " (" + s('inducer_1_concentration') + s('inducer_1_units') + ")\n"
-        + s('inducer_2') + " (" + s('inducer_2_concentration') + s('inducer_2_units') + ")"
+        + s('parameter_1') + " (" + s('parameter_1_value') + s('parameter_1_units') + ")\n"
+        + s('parameter_2') + " (" + s('parameter_2_value') + s('parameter_2_units') + ")"
     )
 
     # ---------- Composite label for PLOTTING ----------
@@ -140,8 +205,8 @@ def df_transform_data(
         'condition':            lambda row: row['condition'],
         'reporter':             lambda row: row['reporter'],
         'condition_reporter':   lambda row: f"{row['condition']} ({row['reporter']})",
-        'inducer_1':            lambda row: f"{row['inducer_1']} ({fmt_conc(row['inducer_1_concentration'])}{row['inducer_1_units']})",
-        'inducer_2':            lambda row: f"{row['inducer_2']} ({fmt_conc(row['inducer_2_concentration'])}{row['inducer_2_units']})",
+        'parameter_1':          lambda row: f"{row['parameter_1']} ({fmt_value(row['parameter_1_value'])}{row['parameter_1_units']})",
+        'parameter_2':          lambda row: f"{row['parameter_2']} ({fmt_value(row['parameter_2_value'])}{row['parameter_2_units']})",
     }
 
     def make_label(row):
@@ -165,7 +230,7 @@ def df_transform_data(
                                                               
                                                               
 # ====================================================================================================
-# Modify this as template.xlsx changes
+# Modify this if the canonical parameter metadata columns change.
 # ====================================================================================================    
     
     # Define which columns are the keys (used to match rows)
@@ -174,12 +239,7 @@ def df_transform_data(
                    'condition', 
                    'reporter',
                    'selection', 
-                   'inducer_1', 
-                   'inducer_1_concentration',
-                   'inducer_1_units',
-                   'inducer_2', 
-                   'inducer_2_concentration',
-                   'inducer_2_units',
+                   *_PARAMETER_METADATA_COLUMNS,
                    'replicate', 
                    'control', 
                    'reference',
@@ -188,7 +248,7 @@ def df_transform_data(
                    'plotting_label']
     
 # ====================================================================================================
-# Modify this as template.xlsx changes
+# Modify this if the canonical parameter metadata columns change.
 # ====================================================================================================    
     
     
@@ -198,8 +258,8 @@ def df_transform_data(
     
     # Handle missing metadata
     final_combined_df['selection'] = final_combined_df['selection'].fillna('none')
-    final_combined_df['inducer_1'] = final_combined_df['inducer_1'].fillna('none')
-    final_combined_df['inducer_2'] = final_combined_df['inducer_2'].fillna('none')
+    final_combined_df['parameter_1'] = final_combined_df['parameter_1'].fillna('none')
+    final_combined_df['parameter_2'] = final_combined_df['parameter_2'].fillna('none')
     
     
     # Convert values to numeric
@@ -240,12 +300,12 @@ def df_transform_data(
                  'condition',
                  'reporter',
                  'selection',
-                 'inducer_1',
-                 'inducer_1_concentration',
-                 'inducer_1_units',
-                 'inducer_2',
-                 'inducer_2_concentration',
-                 'inducer_2_units',
+                 'parameter_1',
+                 'parameter_1_value',
+                 'parameter_1_units',
+                 'parameter_2',
+                 'parameter_2_value',
+                 'parameter_2_units',
                  'control',
                  'reference',
                  'condition_reporter',
@@ -259,12 +319,12 @@ def df_transform_data(
             for col in [wavelength_list[0], f'{wavelength_list[0]}_norm0']:
                 std_col = f'std_{col}'
                 if std_col in grouped.columns:
-                    grouped[std_col] = grouped.groupby(['condition_reporter', 'selection', 'inducer_1', 'inducer_2', 'time'])[std_col].transform(lambda x: x.fillna(x.mean()))
+                    grouped[std_col] = grouped.groupby(['condition_reporter', 'selection', 'parameter_1', 'parameter_2', 'time'])[std_col].transform(lambda x: x.fillna(x.mean()))
 
             # Calculating normalized wavelength/reference
             fold_string = f"{wavelength} - fold/ref"
             
-            # TODO: Add a for loop that subset per Condition + Inducer 1 + Inducer 2?
+            # TODO: Support per-condition/per-parameter reference normalization when needed.
             if not (grouped['reference'] == 'ref').any():
                 raise ValueError("'ref' not found in Reference column.")
     
@@ -282,12 +342,12 @@ def df_transform_data(
                  'condition',
                  'reporter',
                  'selection',
-                 'inducer_1',
-                 'inducer_1_concentration',
-                 'inducer_1_units',
-                 'inducer_2',
-                 'inducer_2_concentration',
-                 'inducer_2_units',
+                 'parameter_1',
+                 'parameter_1_value',
+                 'parameter_1_units',
+                 'parameter_2',
+                 'parameter_2_value',
+                 'parameter_2_units',
                  'control',
                  'reference',
                  'condition_reporter',
@@ -315,14 +375,14 @@ def df_transform_data(
             ]:
                 std_col = f'std_{col}'
                 if std_col in grouped.columns:
-                    grouped[std_col] = grouped.groupby(['condition_reporter', 'selection', 'inducer_1', 'inducer_2', 'time'])[std_col].transform(lambda x: x.fillna(x.mean()))
+                    grouped[std_col] = grouped.groupby(['condition_reporter', 'selection', 'parameter_1', 'parameter_2', 'time'])[std_col].transform(lambda x: x.fillna(x.mean()))
             
         
             # Calculating normalized wavelength/reference
             fold_string = f"{norm_string[i-1]} - fold/ref"
             
             
-            # TODO: Add a for loop that subset per Condition + Inducer 1 + Inducer 2?
+            # TODO: Support per-condition/per-parameter reference normalization when needed.
             if not (grouped['reference'] == 'ref').any():
                 raise ValueError("'ref' not found in Reference column.")
     
@@ -355,9 +415,7 @@ def df_transform_data(
         final_combined_df.head(100).to_csv(os.path.join(results_folder, 'final_combined_sample.csv'))
     else:
         # Normal mode: write full Excel
-        with pd.ExcelWriter(output_path, engine='openpyxl') as writer:
-            grouped.to_excel(writer, sheet_name='grouped_df', index=True)
-            final_combined_df.to_excel(writer, sheet_name='final_combined_df', index=True)
+        _write_excel_atomic(output_path, grouped, final_combined_df)
 
     
 
@@ -416,14 +474,15 @@ def df_transform_mix_data(
         )
         return source_kind, grouped, df, norm_string
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
-        futures = [executor.submit(_run_source, source_kind) for source_kind in ("snap", "time")]
-        for future in futures:
-            source_kind, grouped, df, norm_string = future.result()
-            grouped_bundle[source_kind] = grouped
-            df_bundle[source_kind] = df
-            norm_string_bundle[source_kind] = norm_string
-            wavelength_bundle[source_kind] = import_bundle[source_kind].get("wavelength_list", [])
+    # Keep the mixed import parallel, but write transform outputs one source at
+    # a time. Concurrent openpyxl saves have caused intermittent timeouts on
+    # larger runs even when the source workbooks target different files.
+    for source_kind in ("snap", "time"):
+        source_kind, grouped, df, norm_string = _run_source(source_kind)
+        grouped_bundle[source_kind] = grouped
+        df_bundle[source_kind] = df
+        norm_string_bundle[source_kind] = norm_string
+        wavelength_bundle[source_kind] = import_bundle[source_kind].get("wavelength_list", [])
 
     print(
         "Prepared mixed transform outputs for snap and timeseries sources "

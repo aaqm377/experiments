@@ -50,6 +50,11 @@ def plot_mic_graph(
     final_combined_df = final_combined_df[final_combined_df['condition_reporter'] != 'Blank'].copy()
     grouped = sort_controls_first(grouped, config)
     final_combined_df = sort_controls_first(final_combined_df, config)
+
+    parameter_1 = 'parameter_1'
+    parameter_2 = 'parameter_2'
+    parameter_1_value = 'parameter_1_value'
+    parameter_2_value = 'parameter_2_value'
     
     
     # Close all open plots
@@ -102,7 +107,7 @@ def plot_mic_graph(
     # 
 
     
-    # TODO: Add an additional step in which it sees whether there is 1 or 2 inducers. If 2, assign a palette per inducer
+    # TODO: Add an additional step in which it sees whether there is 1 or 2 parameters. If 2, assign a palette per parameter
     
     #%%
     # ------------------ Color + styles + legend (shared utils) ------------------
@@ -168,19 +173,19 @@ def plot_mic_graph(
                 plt.figure(figsize=(16, 8))
                 ax = plt.gca()
                 
-                for key, subset in grouped.groupby(['condition_reporter', 'inducer_2', 'inducer_2_concentration', 'control'], sort=False):
+                for key, subset in grouped.groupby(['condition_reporter', parameter_2, parameter_2_value, 'control'], sort=False):
                     
                     index_map = {0:0, 1:3, 2:4, 3:5}  # short -> canonical
                     # For our generated key, a subset of the canonical key, we match positions to canonical positions
                     # In this case, 'condition_reporter' is the same for both, but positions 1:3 match 3:5 in the canon
-                    subset = subset.sort_values(by='inducer_1_concentration')
+                    subset = subset.sort_values(by=parameter_1_value)
 
                     label = f'{key[0]} | {key[1]} {key[2]}'
                     color = resolve_color(color_mapping, config, key, index_map=index_map)
 
                     # Line graph
                     ax.plot(
-                                        subset['inducer_1_concentration'],
+                                        subset[parameter_1_value],
                                         subset[f'mean_{wavelength}'],
                             marker =    config['line_plot']['marker'],
                             linestyle = config['line_plot']['style'],
@@ -190,7 +195,7 @@ def plot_mic_graph(
                     
                     # Error bars instead of fill
                     ax.errorbar(
-                            x =          subset['inducer_1_concentration'],
+                            x =          subset[parameter_1_value],
                             y =          subset[f'mean_{wavelength}'],
                             yerr =       subset[f'std_{wavelength}'],
                             fmt =        'none',                        # no connecting line (since ax.plot already did that)
@@ -246,7 +251,7 @@ def plot_mic_graph(
          
              #%% Individual line graphs per condition
                 
-                for key, subset in grouped.groupby(['condition_reporter', 'inducer_2', 'inducer_2_concentration', 'control'], sort=False):
+                for key, subset in grouped.groupby(['condition_reporter', parameter_2, parameter_2_value, 'control'], sort=False):
        
                     plt.figure(figsize=(16, 8))
                     ax = plt.gca()       
@@ -254,7 +259,7 @@ def plot_mic_graph(
                     index_map = {0:0, 1:3, 2:4, 3:5}  # short -> canonical
                     # For our generated key, a subset of the canonical key, we match positions to canonical positions
                     # In this case, 'condition_reporter' is the same for both, but positions 1:3 match 3:5 in the canon
-                    subset = subset.sort_values(by='inducer_1_concentration')
+                    subset = subset.sort_values(by=parameter_1_value)
 
                     label = f'{key[0]} | {key[1]} {key[2]}'
                     color = resolve_color(color_mapping, config, key, index_map=index_map)
@@ -262,7 +267,7 @@ def plot_mic_graph(
                     
                     # Line graph
                     ax.plot(
-                                    subset['inducer_1_concentration'],
+                                    subset[parameter_1_value],
                                     subset[f'mean_{wavelength}'],
                         marker =    config['line_plot']['marker'],
                         linestyle = config['line_plot']['style'],
@@ -272,7 +277,7 @@ def plot_mic_graph(
                     
                     # Error bars instead of fill
                     ax.errorbar(
-                        x =          subset['inducer_1_concentration'],
+                        x =          subset[parameter_1_value],
                         y =          subset[f'mean_{wavelength}'],
                         yerr =       subset[f'std_{wavelength}'],
                         fmt =        'none',                        # no connecting line (since ax.plot already did that)
@@ -286,21 +291,21 @@ def plot_mic_graph(
                     # Individual data points
                     ind_subset = final_combined_df[
                         (final_combined_df['condition_reporter'] == key[0]) &
-                        (final_combined_df['inducer_2'] == key[1]) &
-                        (final_combined_df['inducer_2_concentration'] == key[2]) &
+                        (final_combined_df[parameter_2] == key[1]) &
+                        (final_combined_df[parameter_2_value] == key[2]) &
                         (final_combined_df['control'] == key[3])
                     ].copy()
                 
                     if not ind_subset.empty:
-                        # Sort replicates by inducer_1_concentration for consistent line plotting
-                        ind_subset = ind_subset.sort_values(by='inducer_1_concentration')
+                        # Sort replicates by parameter_1_value for consistent line plotting
+                        ind_subset = ind_subset.sort_values(by=parameter_1_value)
                 
                         for rep in ind_subset['replicate'].unique():
                             rep_df = ind_subset[ind_subset['replicate'] == rep]
                 
                             # Plot each replicate as scattered or connected line
                             ax.plot(
-                                                    rep_df['inducer_1_concentration'],
+                                                    rep_df[parameter_1_value],
                                                     rep_df[f'{wavelength}'],
                                     marker =        config['line_plot']['ind_data_points']['marker'],
                                     markersize =    config['line_plot']['ind_data_points']['size'],

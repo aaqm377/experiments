@@ -4,7 +4,7 @@
 Created on Fri Aug 22 15:35:14 2025
 
 @author: andres
-Plotting dataframe into MIC graphs, including:
+Plotting dataframe into CFU-oriented graphs, including:
     OD600 per different concentrations
     OD600 per time for different concentrations
     Concentration snapshot - OD600 vs conditions bar graph
@@ -26,6 +26,19 @@ import matplotlib.patches as mpatches
 from .plotting_functions import save_figure_pdf_and_svg
 from .plotting_functions import sort_controls_first
 
+
+def _resolve_display_column(df: pd.DataFrame, base_name: str) -> str:
+    """Resolve legacy display columns and newer parameter-based labels."""
+    candidates = []
+    if base_name == "parameter_1":
+        candidates = ["Parameter 1 Value", "Inducer 1 Concentration"]
+    elif base_name == "parameter_2":
+        candidates = ["Parameter 2 Value", "Inducer 2 Concentration"]
+
+    for candidate in candidates:
+        if candidate in df.columns:
+            return candidate
+    return f"{base_name} Concentration"
 
 
 def plot_CFU_graph(
@@ -82,22 +95,22 @@ def plot_CFU_graph(
 # ====================================================================================================
 # ====================================================================================================
 
-    # # Assign color to each unique_label (Inducer 1, hashings)
-    # ind1_unique_values = sorted(grouped.loc[grouped['Control'] == 'experimental', 'Inducer 1 Concentration'].unique())
+    # # Assign color to each unique_label (Parameter 1, hashings)
+    # ind1_unique_values = sorted(grouped.loc[grouped['Control'] == 'experimental', 'Parameter 1 Value'].unique())
     # experimental_palette_1 = config['palettes']['experimental']['hashing']
     # if len(ind1_unique_values) > len(experimental_palette_1):
-    #     raise ValueError(f"Not enough hatch patterns defined for Inducer 1 levels "
+    #     raise ValueError(f"Not enough hatch patterns defined for Parameter 1 levels "
     #                  f"({len(ind1_unique_values)} levels but only {len(experimental_palette_1)} patterns).")
     
     # ind1_pattern_mapping = dict(zip(ind1_unique_values, experimental_palette_1))
     # # print(f'map: {ind1_pattern_mapping}')
 
 
-    # # Assign color to each unique_label (Inducer 1, gradients)
-    # ind2_unique_values = sorted(grouped.loc[grouped['Control'] == 'experimental', 'Inducer 2 Concentration'].unique())
+    # # Assign color to each unique_label (Parameter 2, gradients)
+    # ind2_unique_values = sorted(grouped.loc[grouped['Control'] == 'experimental', 'Parameter 2 Value'].unique())
     # experimental_palette_2 = config['palettes']['experimental'][config['light_color_1']]
     # if len(ind2_unique_values) != len(experimental_palette_2):
-    #     raise ValueError(f"Mismatch in 'Inducer 2 Concentration' values ({len(ind2_unique_values)}) and "
+    #     raise ValueError(f"Mismatch in 'Parameter 2 Value' values ({len(ind2_unique_values)}) and "
     #                  f"number of shades in assigned palette ({len(experimental_palette_2)}).")
 
     # ind2_color_mapping = dict(zip(ind2_unique_values, experimental_palette_2))
@@ -112,17 +125,21 @@ def plot_CFU_graph(
     # 
 
     
-    # TODO: Add an additional step in which it sees whether there is 1 or 2 inducers. If 2, assign a palette per inducer
+    # TODO: Add an additional step in which it sees whether there is 1 or 2 parameters. If 2, assign a palette per parameter
     
     
     
+    gradient_by = config['color_mapping']['gradient_by']
+    gradient_value_column = _resolve_display_column(grouped, gradient_by)
+    gradient_units = config.get(f"{gradient_by}_units", config.get(f"inducer_{gradient_by[-1]}_units", ""))
+
     if config['color_mapping']['use_gradient']:
         
-        unique_values = sorted(grouped.loc[grouped['Control'] == 'experimental', f"{config['color_mapping']['gradient_by']} Concentration"].unique())
+        unique_values = sorted(grouped.loc[grouped['Control'] == 'experimental', gradient_value_column].unique())
         color_palette = config['palettes']['experimental'].get(config['color_mapping']['gradient_palette'], [])
         
         if len(unique_values) != len(color_palette):
-            raise ValueError(f"Mismatch in '{config['color_mapping']['use_gradient']} Concentration' values ({len(unique_values)}) and "
+            raise ValueError(f"Mismatch in '{gradient_value_column}' values ({len(unique_values)}) and "
                              f"number of shades in assigned palette '{config['color_mapping']['gradient_palette']}' ({len(color_palette)}).")
         
         color_mapping = dict(zip(unique_values, color_palette))
@@ -130,7 +147,7 @@ def plot_CFU_graph(
     else:
         
         # Apply a flat color to all unique experimental conditions
-        unique_values = sorted(grouped.loc[grouped['Control'] == 'experimental', f"{config['color_mapping']['gradient_by']} Concentration"].unique())
+        unique_values = sorted(grouped.loc[grouped['Control'] == 'experimental', gradient_value_column].unique())
         color_mapping = {val: config['color_mapping']['flat_color'] for val in unique_values}
 
 
@@ -144,12 +161,12 @@ def plot_CFU_graph(
     #     elif row['Control'] == 'positive':
     #         bar_color_dict[row['unique_label']] = config['palettes']['control']['positive']
     #     elif row['Control'] == 'experimental':
-    #         conc = row['Inducer 2 Concentration']
+    #         conc = row['Parameter 2 Value']
     #         bar_color_dict[row['unique_label']] = ind2_color_mapping.get(conc, '#ff00ff')  # fallback color if not found
 
     
 
-# If adding hatching, include nested if that choose hatching = hatch depending on 'Inducer 1 Concentration' value under each if/elif
+# If adding hatching, choose the hatch pattern from the Parameter 1 value under each if/elif branch.
     bar_style_dict = {}
     # for _, row in grouped.iterrows():
     #     unique_label = row['unique_label']
@@ -167,15 +184,13 @@ def plot_CFU_graph(
     #             # 'hatch': hatch,
     #         }
     #     elif control_type == 'experimental':
-    #         ind2_conc = row['Inducer 2 Concentration']
-    #         ind1_conc = row['Inducer 1 Concentration']
+    #         ind2_conc = row['Parameter 2 Value']
+    #         ind1_conc = row['Parameter 1 Value']
     #         bar_style_dict[unique_label] = {
     #             'color': ind2_color_mapping.get(ind2_conc, '#ff00ff'),  # fallback color
     #             #'hatch': ind1_pattern_mapping.get(ind1_conc, '')        # fallback no pattern
     #         }
     
-    gradient_by = config['color_mapping']['gradient_by']             # 'Inducer 1' or 'Inducer 2'
-    gradient_units = config[f"inducer_{gradient_by[-1]}_units"]      
     for _, row in grouped.iterrows():
         unique_label = row['unique_label']
         control_type = row['Control']
@@ -189,7 +204,7 @@ def plot_CFU_graph(
                 'color': config['palettes']['control']['positive'],
             }
         elif control_type == 'experimental':
-            gradient_val = row[f"{gradient_by} Concentration"]
+            gradient_val = row[gradient_value_column]
             bar_style_dict[unique_label] = {
                 'color': color_mapping.get(gradient_val, '#ff00ff'),  # fallback to magenta
             }
@@ -214,8 +229,8 @@ def plot_CFU_graph(
     #         label = f"{control_type.capitalize()} Control"
     #         color = config['palettes']['control'][control_type]
     #     elif control_type == 'experimental':
-    #         conc = row['Inducer 2 Concentration']
-    #         label = f"{conc}{config['inducer_2_units']} {config['light_color_1'].capitalize()}"
+    #         conc = row['Parameter 2 Value']
+    #         label = f"{conc}{config['parameter_2_units']} {config['light_color_1'].capitalize()}"
     #         color = ind2_color_mapping.get(conc, '#ff00ff')  # fallback magenta if not found
     #     else:
     #         continue  # skip unrecognized control types
@@ -233,7 +248,7 @@ def plot_CFU_graph(
             color = config['palettes']['control'][control_type]
     
         elif control_type == 'experimental':
-            gradient_val = row[f"{gradient_by} Concentration"]
+            gradient_val = row[gradient_value_column]
             label = f"{gradient_val}{gradient_units} {config[gradient_by]}"
             color = color_mapping.get(gradient_val, '#ff00ff')
     

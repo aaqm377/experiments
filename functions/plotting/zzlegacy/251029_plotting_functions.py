@@ -248,7 +248,7 @@ def _format_label_mic(key, config):
 #     """
 #     cm = config['color_mapping']
 #     gradient_by = cm['gradient_by']               # 'inducer_1' or 'inducer_2' # TODO: BROKEN, add conditional for case if ['use_gradient'] = False
-#     conc_col = f"{gradient_by}_concentration"
+#     conc_col = f"{gradient_by}_value"
 
 #     unique_values = (
 #         grouped.loc[grouped['control'] == 'experimental', conc_col]
@@ -294,7 +294,7 @@ def _format_label_mic(key, config):
 #     For 'bar' or 'line' legend cases:
 #         color_mapping: {concentration -> hex color}
 #     For 'MIC' legend case:
-#         color_mapping: {(inducer_2, inducer_2_concentration) -> hex color}
+#         color_mapping: {(inducer_2, inducer_2_value) -> hex color}
 #     """
 #     cm = config['color_mapping']
 #     legend_case = config['legend_handles_case'].lower()
@@ -304,7 +304,7 @@ def _format_label_mic(key, config):
 #     # ------------------------------------------------------------------------------------------
 #     if legend_case in ('bar', 'line'):
 #         gradient_by = cm['gradient_by']  # 'inducer_1' or 'inducer_2'
-#         conc_col = f"{gradient_by}_concentration"
+#         conc_col = f"{gradient_by}_value"
 
 #         unique_values = (
 #             grouped.loc[grouped['control'] == 'experimental', conc_col]
@@ -335,7 +335,7 @@ def _format_label_mic(key, config):
 #         return color_mapping, unique_values
 
 #     # ------------------------------------------------------------------------------------------
-#     # CASE 2: MIC plots — color by (inducer_2, inducer_2_concentration)
+#     # CASE 2: MIC plots — color by (inducer_2, inducer_2_value)
 #     # ------------------------------------------------------------------------------------------
 #     elif legend_case in ('mic'):
 #         color_mapping = {}
@@ -351,14 +351,14 @@ def _format_label_mic(key, config):
 
 #         # --- ② Experimental combinations ---
 #         unique_rows = (
-#             grouped[['inducer_2', 'inducer_2_concentration', 'control']]
+#             grouped[['inducer_2', 'inducer_2_value', 'control']]
 #             .dropna()
 #             .drop_duplicates()
 #         )
         
 
 #         for _, row in unique_rows.iterrows():
-#             inducer_2, conc, control = row['inducer_2'], row['inducer_2_concentration'], row['control']
+#             inducer_2, conc, control = row['inducer_2'], row['inducer_2_value'], row['control']
 
 #             # Skip controls (already handled)
 #             if control != 'experimental':
@@ -372,7 +372,7 @@ def _format_label_mic(key, config):
 #             # Determine concentration order for this inducer
 #             try:
 #                 all_concs = (
-#                     grouped.loc[grouped['inducer_2'] == inducer_2, 'inducer_2_concentration']
+#                     grouped.loc[grouped['inducer_2'] == inducer_2, 'inducer_2_value']
 #                     .dropna()
 #                     .unique()
 #                 )
@@ -429,7 +429,7 @@ def build_color_mapping(grouped: pd.DataFrame, config: dict) -> tuple[dict, list
     # -------------------------------------------------------------------------
     if legend_case in ('bar', 'line'):
         gradient_by = cm['gradient_by']  # 'inducer_1' or 'inducer_2'
-        conc_col = f"{gradient_by}_concentration"
+        conc_col = f"{gradient_by}_value"
 
         # Identify all relevant conditions
         unique_conditions = grouped[[conc_col, 'control']].dropna().drop_duplicates()
@@ -483,11 +483,11 @@ def build_color_mapping(grouped: pd.DataFrame, config: dict) -> tuple[dict, list
         return color_mapping, unique_values
 
     # -------------------------------------------------------------------------
-    # CASE 2: 'mic' legend — color by (inducer_2, inducer_2_concentration)
+    # CASE 2: 'mic' legend — color by (inducer_2, inducer_2_value)
     # -------------------------------------------------------------------------
     elif legend_case == 'mic':
         exp_rows = (
-            grouped[['condition_reporter', 'inducer_2', 'inducer_2_concentration', 'control']]
+            grouped[['condition_reporter', 'inducer_2', 'inducer_2_value', 'control']]
             .dropna()
             .drop_duplicates()
         )
@@ -516,7 +516,7 @@ def build_color_mapping(grouped: pd.DataFrame, config: dict) -> tuple[dict, list
                 # Determine gradient step
                 try:
                     all_concs = (
-                        grouped.loc[grouped['inducer_2'] == inducer_2, 'inducer_2_concentration']
+                        grouped.loc[grouped['inducer_2'] == inducer_2, 'inducer_2_value']
                         .dropna().unique()
                     )
                     all_concs = sorted(all_concs, key=float)
@@ -541,7 +541,7 @@ def build_color_mapping(grouped: pd.DataFrame, config: dict) -> tuple[dict, list
 
             # Build a list of all unique condition rows (includes all controls)
             unique_rows = (
-                grouped[['condition_reporter', 'inducer_2', 'inducer_2_concentration', 'control']]
+                grouped[['condition_reporter', 'inducer_2', 'inducer_2_value', 'control']]
                 .dropna()
                 .drop_duplicates()
             )
@@ -550,7 +550,7 @@ def build_color_mapping(grouped: pd.DataFrame, config: dict) -> tuple[dict, list
             for i, (_, row) in enumerate(unique_rows.iterrows()):
                 condition_reporter = row['condition_reporter']
                 inducer_2 = row['inducer_2']
-                conc = row['inducer_2_concentration']
+                conc = row['inducer_2_value']
                 control = row['control']
 
                 key = (condition_reporter, inducer_2, conc, control)
@@ -579,7 +579,7 @@ def build_color_mapping(grouped: pd.DataFrame, config: dict) -> tuple[dict, list
 #         elif control_type == 'positive':
 #             out[unique_label] = {'color': config['palettes']['control']['positive']}
 #         elif control_type == 'experimental':
-#             gradient_val = row[f"{gradient_by}_concentration"]
+#             gradient_val = row[f"{gradient_by}_value"]
 #             out[unique_label] = {'color': color_mapping.get(gradient_val, '#ff00ff')}
 #     return out
 
@@ -633,10 +633,10 @@ def bar_palette_from_styles(bar_style_dict: dict, grouped: pd.DataFrame, config:
         # Decide which inducer column to use for color differentiation
         if gradient_by == 'inducer_1':
             inducer = row.get('inducer_1')
-            conc = row.get('inducer_1_concentration')
+            conc = row.get('inducer_1_value')
         else:
             inducer = row.get('inducer_2')
-            conc = row.get('inducer_2_concentration')
+            conc = row.get('inducer_2_value')
 
         # Construct the tuple key in the same structure used by color_mapping / bar_style_dict
         # MIC-like or line/bar-like keys all end with the control type
@@ -680,7 +680,7 @@ def bar_palette_from_styles(bar_style_dict: dict, grouped: pd.DataFrame, config:
 #         gradient_by = config['color_mapping']['gradient_by']
 #         units = gradient_units_from_config(config, gradient_by)
 #         series_name = experimental_series_name(config, gradient_by)
-#         conc_col = f"{gradient_by}_concentration"
+#         conc_col = f"{gradient_by}_value"
     
 #         exp_concs = (
 #             grouped.loc[grouped['control'] == 'experimental', conc_col]
@@ -717,7 +717,7 @@ def bar_palette_from_styles(bar_style_dict: dict, grouped: pd.DataFrame, config:
 #     #         items['Positive Control'] = ctrl_pal['positive']
 
 #     #     # Experimental series
-#     #     grouping_cols = ['condition_reporter', 'inducer_2', 'inducer_2_concentration', 'control']
+#     #     grouping_cols = ['condition_reporter', 'inducer_2', 'inducer_2_value', 'control']
 #     #     exp_groups = (
 #     #         grouped.loc[grouped['control'] == 'experimental', grouping_cols]
 #     #         .drop_duplicates()
@@ -727,7 +727,7 @@ def bar_palette_from_styles(bar_style_dict: dict, grouped: pd.DataFrame, config:
 #     #         rep = row['condition_reporter']
 #     #         light = row['inducer_2']
 #     #         light_str = str(light).replace('_', ' ').title() if isinstance(light, str) else light
-#     #         conc = row['inducer_2_concentration']
+#     #         conc = row['inducer_2_value']
 #     #         conc_str = f"{conc}{config.get('inducer_2_units', '')}".strip()
 
 #     #         label = f"{rep} - {light_str} {conc_str}".strip()
@@ -742,14 +742,14 @@ def bar_palette_from_styles(bar_style_dict: dict, grouped: pd.DataFrame, config:
 #         units = (config.get('inducer_2_units') or '').strip()
     
 #         # Include control column in grouping
-#         grouping_cols = ['condition_reporter', 'inducer_2', 'inducer_2_concentration', 'control']
+#         grouping_cols = ['condition_reporter', 'inducer_2', 'inducer_2_value', 'control']
 #         all_groups = grouped[grouping_cols].drop_duplicates()
     
 #         for _, row in all_groups.iterrows():
 #             rep = row['condition_reporter']
 #             light = row['inducer_2']
 #             light_str = str(light).replace('_', ' ').title() if isinstance(light, str) else light
-#             conc = row['inducer_2_concentration']
+#             conc = row['inducer_2_value']
 #             conc_str = f"{conc}{units}".strip()
 #             control = row['control']
     
@@ -792,7 +792,7 @@ def build_legend_handles(ax, grouped: pd.DataFrame, config: dict, color_mapping:
     # ---------------- BAR / LINE ----------------
     if legend_case in ('bar', 'line'):
         gradient_by = cm['gradient_by']
-        conc_col = f"{gradient_by}_concentration"
+        conc_col = f"{gradient_by}_value"
 
         present = set(grouped['control'].dropna().unique())
 
@@ -825,7 +825,7 @@ def build_legend_handles(ax, grouped: pd.DataFrame, config: dict, color_mapping:
         if use_gradient:
             # include condition_reporter so labels match non-gradient richness
             uniq = (
-                grouped[['condition_reporter', 'inducer_2', 'inducer_2_concentration', 'control']]
+                grouped[['condition_reporter', 'inducer_2', 'inducer_2_value', 'control']]
                 .dropna()
                 .drop_duplicates()
             )
@@ -834,7 +834,7 @@ def build_legend_handles(ax, grouped: pd.DataFrame, config: dict, color_mapping:
             for ctl in ('negative', 'positive'):
                 rows = uniq.loc[uniq['control'] == ctl]
                 for _, r in rows.iterrows():
-                    key = (r['condition_reporter'], r['inducer_2'], r['inducer_2_concentration'], ctl)
+                    key = (r['condition_reporter'], r['inducer_2'], r['inducer_2_value'], ctl)
                     label = _format_label_mic(key, config)  # full descriptive label
                     color = resolve_color(color_mapping, config, key)
                     if label not in items:
@@ -848,11 +848,11 @@ def build_legend_handles(ax, grouped: pd.DataFrame, config: dict, color_mapping:
                 except Exception:
                     return str(v)
             exps = exps.sort_values(
-                by=['condition_reporter', 'inducer_2', 'inducer_2_concentration'],
-                key=lambda s: s.map(conc_key) if s.name == 'inducer_2_concentration' else s
+                by=['condition_reporter', 'inducer_2', 'inducer_2_value'],
+                key=lambda s: s.map(conc_key) if s.name == 'inducer_2_value' else s
             )
             for _, r in exps.iterrows():
-                key = (r['condition_reporter'], r['inducer_2'], r['inducer_2_concentration'], 'experimental')
+                key = (r['condition_reporter'], r['inducer_2'], r['inducer_2_value'], 'experimental')
                 label = _format_label_mic(key, config)  # full descriptive label
                 color = resolve_color(color_mapping, config, key)
                 if label not in items:
@@ -861,7 +861,7 @@ def build_legend_handles(ax, grouped: pd.DataFrame, config: dict, color_mapping:
         else:
             # mapping keys: (condition_reporter, inducer_2, conc, control)
             uniq = (
-                grouped[['condition_reporter', 'inducer_2', 'inducer_2_concentration', 'control']]
+                grouped[['condition_reporter', 'inducer_2', 'inducer_2_value', 'control']]
                 .dropna()
                 .drop_duplicates()
             )
@@ -870,7 +870,7 @@ def build_legend_handles(ax, grouped: pd.DataFrame, config: dict, color_mapping:
             for ctl in ('negative', 'positive'):
                 rows = uniq.loc[uniq['control'] == ctl]
                 for _, r in rows.iterrows():
-                    key = (r['condition_reporter'], r['inducer_2'], r['inducer_2_concentration'], ctl)
+                    key = (r['condition_reporter'], r['inducer_2'], r['inducer_2_value'], ctl)
                     label = _format_label_mic(key, config)
                     color = resolve_color(color_mapping, config, key)
                     if label not in items:
@@ -880,11 +880,11 @@ def build_legend_handles(ax, grouped: pd.DataFrame, config: dict, color_mapping:
             def conc_key(v):
                 return float(v) if _isnum(v) else str(v)
             exps = exps.sort_values(
-                by=['condition_reporter', 'inducer_2', 'inducer_2_concentration'],
-                key=lambda s: s.map(conc_key) if s.name == 'inducer_2_concentration' else s
+                by=['condition_reporter', 'inducer_2', 'inducer_2_value'],
+                key=lambda s: s.map(conc_key) if s.name == 'inducer_2_value' else s
             )
             for _, r in exps.iterrows():
-                key = (r['condition_reporter'], r['inducer_2'], r['inducer_2_concentration'], 'experimental')
+                key = (r['condition_reporter'], r['inducer_2'], r['inducer_2_value'], 'experimental')
                 label = _format_label_mic(key, config)
                 color = resolve_color(color_mapping, config, key)
                 if label not in items:

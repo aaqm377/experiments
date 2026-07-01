@@ -51,8 +51,8 @@ def df_transform_data(
     # Composite label for ANALYSIS
     final_combined_df['unique_label'] = (
           final_combined_df['condition_reporter'] + "\n"
-        + final_combined_df['inducer_1'] + " (" + final_combined_df['inducer_1_concentration'].astype(int).astype(str) + config['inducer_1_units'] + ") \n"
-        + final_combined_df['inducer_2'] + " (" + final_combined_df['inducer_2_concentration'].astype(int).astype(str) + config['inducer_2_units'] + ")" 
+        + final_combined_df['inducer_1'] + " (" + final_combined_df['inducer_1_value'].astype(int).astype(str) + config['inducer_1_units'] + ") \n"
+        + final_combined_df['inducer_2'] + " (" + final_combined_df['inducer_2_value'].astype(int).astype(str) + config['inducer_2_units'] + ")" 
     )
     
     
@@ -76,8 +76,8 @@ def df_transform_data(
         'condition':            lambda row: row['condition'],
         'reporter':             lambda row: row['reporter'],
         'condition_reporter':   lambda row: f"{row['condition']} ({row['reporter']})",
-        'inducer_1':            lambda row: f"{row['inducer_1']} ({int(row['inducer_1_concentration'])}{config['inducer_1_units']})",
-        'inducer_2':            lambda row: f"{row['inducer_2']} ({int(row['inducer_2_concentration'])}{config['inducer_2_units']})"
+        'inducer_1':            lambda row: f"{row['inducer_1']} ({int(row['inducer_1_value'])}{config['inducer_1_units']})",
+        'inducer_2':            lambda row: f"{row['inducer_2']} ({int(row['inducer_2_value'])}{config['inducer_2_units']})"
     }
     
     # Build the label row by row
@@ -105,9 +105,9 @@ def df_transform_data(
                    'reporter',
                    'selection', 
                    'inducer_1', 
-                   'inducer_1_concentration',
+                   'inducer_1_value',
                    'inducer_2', 
-                   'inducer_2_concentration',
+                   'inducer_2_value',
                    'replicate', 
                    'control', 
                    'reference',
@@ -171,9 +171,9 @@ def df_transform_data(
                  'reporter',
                  'selection', 
                  'inducer_1', 
-                 'inducer_1_concentration', 
+                 'inducer_1_value', 
                  'inducer_2', 
-                 'inducer_2_concentration',
+                 'inducer_2_value',
                  'control',
                  'reference',
                  'condition_reporter',

@@ -34,6 +34,11 @@ The normalized luminescence plots can also accept `line_plot.normalized_ylim`
 from `master_config.yaml` to clamp the y-axis only on the time-zero-normalized
 pages.
 
+The mixed luminescence plotter now applies `line_plot.xlim` on both raw and
+time-zero-normalized line pages. Raw line pages also honor `line_plot.ylim`,
+while normalized pages continue to use `line_plot.normalized_ylim` when it is
+set.
+
 Legend generation now stays scoped to the rows actually present in the plotted
 subset, so control-only figures do not inherit legend entries from unrelated
 conditions elsewhere in the run.

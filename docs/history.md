@@ -11,6 +11,88 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-01
+
+### Files Changed
+
+- `functions/df_transform/data_transform.py`
+- `functions/data_analysis/curve_fit.py`
+- `functions/plotting/lum_graph.py`
+- `docs/engineering/df-transform.md`
+- `docs/engineering/plotting.md`
+- `docs/history.md`
+- `experiment_data/260602_nluc_test_r3/results/analysis.xlsx`
+- `experiment_data/260602_nluc_test_r3/results/curve_fit_results.xlsx`
+- `experiment_data/260602_nluc_test_r3/results/lum_graphs.pdf`
+- `experiment_data/260602_nluc_test_r3/results/snap/final_data.xlsx`
+- `experiment_data/260602_nluc_test_r3/results/time/final_data.xlsx`
+- `experiment_data/260630_nbit_test_r4/results/analysis.xlsx`
+- `experiment_data/260630_nbit_test_r4/results/curve_fit_results.xlsx`
+- `experiment_data/260630_nbit_test_r4/results/lum_graphs.pdf`
+- `experiment_data/260630_nbit_test_r4/results/snap/final_data.xlsx`
+- `experiment_data/260630_nbit_test_r4/results/time/final_data.xlsx`
+
+### Summary
+
+- Consolidated the remaining metadata compatibility handling in `data_transform.py` into a single canonicalization helper so downstream transform logic now operates on `parameter_*` only.
+- Kept the legacy `inducer_*` and `*_concentration` bridge only at the transform input boundary, which preserves older template workbook continuity while still exporting parameter-only DataFrames.
+- Removed stale `inducer_*` exclusions from `curve_fit.py` because transformed analysis inputs are now canonical parameter-only outputs.
+- Re-ran `260630_nbit_test_r4` to confirm that a run with legacy template workbook headers still completes successfully and still exports parameter-only transform outputs after the cleanup.
+- Fixed `lum_graph.py` so mixed luminescence plots now apply `line_plot.xlim` on raw and normalized line pages and `line_plot.ylim` on the raw line pages.
+- Stabilized mixed-transform Excel exports by serializing the `snap` and `time` writes and saving each workbook through a temp file before replacing the target output.
+- Re-ran `260602_nluc_test_r3` successfully end to end after the export fix and regenerated the luminescence plot outputs with the corrected x-axis handling.
+
+### Follow-Ups
+
+- Move legacy template-column canonicalization upstream into the data-import path when you are ready to stop carrying that bridge inside `data_transform.py`.
+- After import-time canonicalization exists, remove the remaining legacy alias map from `data_transform.py`.
+- Continue reducing `inducer_*` compatibility in `master_main.py` and `gen_template.py` once older active runs no longer need it.
+
+## 2026-06-30
+
+### Files Changed
+
+- `master_main.py`
+- `gen_template.py`
+- `functions/df_transform/data_transform.py`
+- `functions/data_analysis/curve_fit.py`
+- `functions/plotting/bar_graph.yaml`
+- `functions/plotting/line_graph.yaml`
+- `functions/plotting/MIC_graph.yaml`
+- `functions/df_transform/data_transform.yaml`
+- `functions/plotting/plotting_functions.py`
+- `functions/plotting/MIC_graph.py`
+- `functions/plotting/zzlegacy/251029_plotting_functions.py`
+- `functions/df_transform/legacy/251017_data_transform.py`
+- `tests/test_plotting_order.py`
+- `tests/test_config_aliases.py`
+- `docs/history.md`
+- `docs/engineering/df-transform.md`
+- `docs/engineering/plotting.md`
+- `docs/references/yaml-schema.md`
+- `experiment_data/`
+- `functions/gen_template/template_REF.xlsx`
+
+### Summary
+
+- Renamed the concentration suffix from `_concentration` to `_value` across the active code paths, generator/template sources, tests, and the main engineering docs.
+- Continued the `inducer_*` to `parameter_*` migration so `parameter_*` is now the canonical runtime vocabulary in `master_main.py`, plotting helpers, MIC graphs, data transform output, and the template generator.
+- Updated the generator source and the copied template workbook so new experiment folders now start with `parameter_*` column names instead of `inducer_*`.
+- Preserved legacy `inducer_*` names only as compatibility aliases for loading older configs, layouts, and transformed data.
+- Added regression tests to verify config alias normalization and plotting order under the new `parameter_*` schema.
+- Updated the existing text-based run artifacts under `experiment_data/` to use the `_value` suffix where applicable.
+- Migrated all current `experiment_data/**/master_config.yaml` files from `inducer_*` keys to `parameter_*` keys so maintained run folders now match the canonical config schema.
+- Updated the data-processing SOP and the shared `data_transform.yaml` reference to use "parameters" terminology instead of "inducers".
+- Made `CFU_graph.py` accept `parameter_*` gradient config names while still tolerating older unit-key aliases.
+- Changed `gen_template.py` and `data_transform.py` so new-run layout metadata and transformed outputs are now canonicalized to `parameter_*` only; legacy `inducer_*` inputs are still accepted on load, but they are no longer re-emitted in new transform exports.
+- Added a regression test to verify that legacy template metadata is transformed into parameter-only DataFrame outputs.
+
+### Follow-Ups
+
+- Decide whether archived reference folders should remain frozen with `inducer_*` names or be rewritten for terminology consistency.
+- Rewrite the remaining user-facing docs and historical outputs that still describe the old inducer naming.
+- Remove or simplify compatibility aliases only after the active experiment set has fully transitioned and no older runs need to be opened with the current tools.
+
 ## 2026-06-11
 
 ### Files Changed

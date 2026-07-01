@@ -89,13 +89,30 @@ def save_figure_pdf_and_svg(pdf, results_folder: str, svg_stem: str, page_index:
     fig.savefig(svg_file_path, format="svg", bbox_inches="tight")
 
 
+def _value_column_name(df: pd.DataFrame, base_name: str) -> str | None:
+    """Return the canonical parameter value column name when present."""
+    column_name = f"{base_name}_value"
+    if column_name in df.columns:
+        return column_name
+    return None
+
+
+def _row_value(row: dict | pd.Series, base_name: str):
+    """Return the canonical row value for a parameter."""
+    column_name = f"{base_name}_value"
+    try:
+        return row.get(column_name, None)
+    except AttributeError:
+        return row[column_name] if column_name in row else None
+
+
 def sort_controls_first(df: pd.DataFrame, config: dict | None = None) -> pd.DataFrame:
     """
     Return a copy sorted so negative/positive controls appear before experimental rows.
 
     Experimental rows are grouped by condition_reporter first, then sorted by the
-    configured gradient inducer concentration when available so the rendered plot
-    order matches increasing inducer dose within each condition/reporter block.
+    configured gradient parameter value when available so the rendered plot
+    order matches increasing dose/value within each condition/reporter block.
     The helper tolerates either `control` or `Control` column naming.
     """
     control_col = next((col for col in ("control", "Control") if col in df.columns), None)
@@ -123,14 +140,17 @@ def sort_controls_first(df: pd.DataFrame, config: dict | None = None) -> pd.Data
     gradient_by = None
     if isinstance(config, dict):
         gradient_by = (config.get("color_mapping", {}) or {}).get("gradient_by")
-    if gradient_by not in ("inducer_1", "inducer_2"):
-        if "inducer_1_concentration" in out.columns and out["inducer_1_concentration"].notna().any():
-            gradient_by = "inducer_1"
-        elif "inducer_2_concentration" in out.columns and out["inducer_2_concentration"].notna().any():
-            gradient_by = "inducer_2"
+    if gradient_by not in ("parameter_1", "parameter_2"):
+        ind1_col = _value_column_name(out, "parameter_1")
+        ind2_col = _value_column_name(out, "parameter_2")
+        if ind1_col is not None and out[ind1_col].notna().any():
+            gradient_by = "parameter_1"
+        elif ind2_col is not None and out[ind2_col].notna().any():
+            gradient_by = "parameter_2"
 
-    primary_conc_col = f"{gradient_by}_concentration" if gradient_by in ("inducer_1", "inducer_2") else None
-    secondary_conc_col = "inducer_2_concentration" if primary_conc_col == "inducer_1_concentration" else "inducer_1_concentration"
+    primary_conc_col = _value_column_name(out, gradient_by) if gradient_by in ("parameter_1", "parameter_2") else None
+    other_base = "parameter_2" if gradient_by == "parameter_1" else "parameter_1"
+    secondary_conc_col = _value_column_name(out, other_base)
 
     sort_cols = ["_control_rank"]
     for candidate in ("condition_reporter", "Condition_Reporter"):
@@ -242,23 +262,15 @@ def sort_control_comparison_rows(df: pd.DataFrame) -> pd.DataFrame:
 # Config helpers
 # ==============================
 
-# def gradient_units_from_config(config: dict, gradient_by: str) -> str:
-#     """
-#     gradient_by is 'inducer_1' or 'inducer_2'. We read units like 'inducer_1_units'.
-#     """
-#     suffix = gradient_by[-1]  # '1' or '2'
-#     return (config.get(f"inducer_{suffix}_units") or "").strip()
-
-
 def experimental_series_name(config: dict, gradient_by: str) -> str:
     """
     Human-readable label in the legend for the experimental gradient series.
     """
-    if gradient_by == "inducer_1":
-        return config.get("inducer_1", "Inducer 1")
-    if gradient_by == "inducer_2":
+    if gradient_by == "parameter_1":
+        return config.get("parameter_1", "Parameter 1")
+    if gradient_by == "parameter_2":
         # YAML uses e.g. 'blue_light'
-        return (config.get("inducer_2", "Inducer 2").replace("_", " ").title())
+        return config.get("parameter_2", "Parameter 2").replace("_", " ").title()
     return gradient_by
 
 
@@ -270,129 +282,41 @@ def _isnum(x):
         return False
 
 
-# def _format_label_barline(key, config):
-#     """
-#     Rich label formatter for bar/line graphs.
-#     Uses the full 6-tuple canonical key:
-#       (condition_reporter, inducer_1, inducer_1_conc,
-#        inducer_2, inducer_2_conc, control)
-
-#     Only displays the inducer that the gradient is defined over
-#     (config['color_mapping']['gradient_by']).
-#     """
-#     (
-#         condition_reporter,
-#         inducer_1,
-#         inducer_1_conc,
-#         inducer_2,
-#         inducer_2_conc,
-#         control,
-#     ) = key
-
-#     # Units
-#     ind1_units = config.get("inducer_1_units", "")
-#     ind2_units = config.get("inducer_2_units", "")
-
-#     # Which inducer controls the gradient?
-#     cm = config.get("color_mapping", {})
-#     gradient_by = cm.get("gradient_by", "inducer_1")  # default
-
-#     # --- Controls: simple labels ---
-#     if control == "negative":
-#         return config.get("legend_negative_label", "Negative Control")
-#     if control == "positive":
-#         return config.get("legend_positive_label", "Positive Control")
-
-#     # Optionally mark experimentals, or leave blank
-#     # if control == "experimental":
-#     #     exp_tag = "(Experimental)"
-#     # else:
-#     #     exp_tag = ""
-
-#     # --- Experimental: show only the gradient inducer ---
-#     label = ""
-
-#     if gradient_by == "inducer_2":
-#         # Legend varies over inducer_2 concentration
-#         if inducer_2 and inducer_2 not in ("None", ""):
-#             conc2_str = (
-#                 f"{inducer_2_conc}{ind2_units}"
-#                 if inducer_2_conc not in (None, "None", "")
-#                 else ""
-#             )
-#             label = f"{inducer_2} {conc2_str}".strip()
-#         # Fallbacks if inducer_2 info is missing
-#         elif inducer_1 and inducer_1 not in ("None", ""):
-#             conc1_str = (
-#                 f"{inducer_1_conc}{ind1_units}"
-#                 if inducer_1_conc not in (None, "None", "")
-#                 else ""
-#             )
-#             label = f"{inducer_1} {conc1_str}".strip()
-#         else:
-#             label = str(condition_reporter) if condition_reporter not in (None, "None", "") else ""
-
-#     else:
-#         # Default: gradient_by == "inducer_1"
-#         if inducer_1 and inducer_1 not in ("None", ""):
-#             conc1_str = (
-#                 f"{inducer_1_conc}{ind1_units}"
-#                 if inducer_1_conc not in (None, "None", "")
-#                 else ""
-#             )
-#             label = f"{inducer_1} {conc1_str}".strip()
-#         # Fallbacks if inducer_1 info is missing
-#         elif inducer_2 and inducer_2 not in ("None", ""):
-#             conc2_str = (
-#                 f"{inducer_2_conc}{ind2_units}"
-#                 if inducer_2_conc not in (None, "None", "")
-#                 else ""
-#             )
-#             label = f"{inducer_2} {conc2_str}".strip()
-#         else:
-#             label = str(condition_reporter) if condition_reporter not in (None, "None", "") else ""
-
-#     # If you want to tag experimentals, uncomment this:
-#     # if exp_tag:
-#     #     label = f"{label} {exp_tag}".strip()
-
-#     return label
-
 def _format_label_barline(key, row, config):
     """
     Rich label formatter for bar/line graphs.
     Uses the full 6-tuple canonical key:
-      (condition_reporter, inducer_1, inducer_1_conc,
-       inducer_2, inducer_2_conc, control)
+      (condition_reporter, parameter_1, parameter_1_value,
+       parameter_2, parameter_2_value, control)
 
-    Only displays the inducer that the gradient is defined over
+    Only displays the parameter that the gradient is defined over
     (config['color_mapping']['gradient_by']).
 
     Units are taken from the per-condition row (DataFrame), not config.
     """
     (
         condition_reporter,
-        inducer_1,
-        inducer_1_conc,
-        inducer_2,
-        inducer_2_conc,
+        parameter_1,
+        parameter_1_value,
+        parameter_2,
+        parameter_2_value,
         control,
     ) = key
 
     # Units from DataFrame row if available
     if row is not None:
-        ind1_units = (row.get("inducer_1_units") or "").strip()
-        ind2_units = (row.get("inducer_2_units") or "").strip()
+        ind1_units = (row.get("parameter_1_units") or "").strip()
+        ind2_units = (row.get("parameter_2_units") or "").strip()
     else:
         # Fallback to empty strings if no row info
         ind1_units = ""
         ind2_units = ""
 
-    # Which inducer controls the gradient?
+    # Which parameter controls the gradient?
     cm = config.get("color_mapping", {})
-    gradient_by = cm.get("gradient_by", "inducer_1")  # default
+    gradient_by = cm.get("gradient_by", "parameter_1")  # default
 
-    def _format_inducer_label(name, conc, units):
+    def _format_parameter_label(name, conc, units):
         if not name or str(name) in ("None", ""):
             return ""
 
@@ -403,50 +327,50 @@ def _format_label_barline(key, row, config):
         conc_str = f"{conc} {units}".strip()
         return f"{name} ({conc_str})".strip()
 
-    # --- Controls: include the active inducer and units ---
+    # --- Controls: include the active parameter and units ---
     if control == "negative":
         label = config.get("legend_negative_label", "Negative Control")
-        if gradient_by == "inducer_2":
-            control_inducer = _format_inducer_label(inducer_2, inducer_2_conc, ind2_units)
-            if not control_inducer:
-                control_inducer = _format_inducer_label(inducer_1, inducer_1_conc, ind1_units)
+        if gradient_by == "parameter_2":
+            control_parameter = _format_parameter_label(parameter_2, parameter_2_value, ind2_units)
+            if not control_parameter:
+                control_parameter = _format_parameter_label(parameter_1, parameter_1_value, ind1_units)
         else:
-            control_inducer = _format_inducer_label(inducer_1, inducer_1_conc, ind1_units)
-            if not control_inducer:
-                control_inducer = _format_inducer_label(inducer_2, inducer_2_conc, ind2_units)
-        return f"{label} | {control_inducer}".strip(" |") if control_inducer else label
+            control_parameter = _format_parameter_label(parameter_1, parameter_1_value, ind1_units)
+            if not control_parameter:
+                control_parameter = _format_parameter_label(parameter_2, parameter_2_value, ind2_units)
+        return f"{label} | {control_parameter}".strip(" |") if control_parameter else label
     if control == "positive":
         label = config.get("legend_positive_label", "Positive Control")
-        if gradient_by == "inducer_2":
-            control_inducer = _format_inducer_label(inducer_2, inducer_2_conc, ind2_units)
-            if not control_inducer:
-                control_inducer = _format_inducer_label(inducer_1, inducer_1_conc, ind1_units)
+        if gradient_by == "parameter_2":
+            control_parameter = _format_parameter_label(parameter_2, parameter_2_value, ind2_units)
+            if not control_parameter:
+                control_parameter = _format_parameter_label(parameter_1, parameter_1_value, ind1_units)
         else:
-            control_inducer = _format_inducer_label(inducer_1, inducer_1_conc, ind1_units)
-            if not control_inducer:
-                control_inducer = _format_inducer_label(inducer_2, inducer_2_conc, ind2_units)
-        return f"{label} | {control_inducer}".strip(" |") if control_inducer else label
+            control_parameter = _format_parameter_label(parameter_1, parameter_1_value, ind1_units)
+            if not control_parameter:
+                control_parameter = _format_parameter_label(parameter_2, parameter_2_value, ind2_units)
+        return f"{label} | {control_parameter}".strip(" |") if control_parameter else label
 
-    # --- Experimental: show only the gradient inducer ---
+    # --- Experimental: show only the gradient parameter ---
     label = ""
 
-    if gradient_by == "inducer_2":
-        # Legend varies over inducer_2 concentration
-        if inducer_2 and inducer_2 not in ("None", ""):
+    if gradient_by == "parameter_2":
+        # Legend varies over parameter_2 concentration
+        if parameter_2 and parameter_2 not in ("None", ""):
             conc2_str = (
-                f"{inducer_2_conc}{ind2_units}"
-                if inducer_2_conc not in (None, "None", "")
+                f"{parameter_2_value}{ind2_units}"
+                if parameter_2_value not in (None, "None", "")
                 else ""
             )
-            label = f"{inducer_2} {conc2_str}".strip()
-        # Fallbacks if inducer_2 info is missing
-        elif inducer_1 and inducer_1 not in ("None", ""):
+            label = f"{parameter_2} {conc2_str}".strip()
+        # Fallbacks if parameter_2 info is missing
+        elif parameter_1 and parameter_1 not in ("None", ""):
             conc1_str = (
-                f"{inducer_1_conc}{ind1_units}"
-                if inducer_1_conc not in (None, "None", "")
+                f"{parameter_1_value}{ind1_units}"
+                if parameter_1_value not in (None, "None", "")
                 else ""
             )
-            label = f"{inducer_1} {conc1_str}".strip()
+            label = f"{parameter_1} {conc1_str}".strip()
         else:
             label = (
                 str(condition_reporter)
@@ -455,22 +379,22 @@ def _format_label_barline(key, row, config):
             )
 
     else:
-        # Default: gradient_by == "inducer_1"
-        if inducer_1 and inducer_1 not in ("None", ""):
+        # Default: gradient_by == "parameter_1"
+        if parameter_1 and parameter_1 not in ("None", ""):
             conc1_str = (
-                f"{inducer_1_conc}{ind1_units}"
-                if inducer_1_conc not in (None, "None", "")
+                f"{parameter_1_value}{ind1_units}"
+                if parameter_1_value not in (None, "None", "")
                 else ""
             )
-            label = f"{inducer_1} {conc1_str}".strip()
-        # Fallbacks if inducer_1 info is missing
-        elif inducer_2 and inducer_2 not in ("None", ""):
+            label = f"{parameter_1} {conc1_str}".strip()
+        # Fallbacks if parameter_1 info is missing
+        elif parameter_2 and parameter_2 not in ("None", ""):
             conc2_str = (
-                f"{inducer_2_conc}{ind2_units}"
-                if inducer_2_conc not in (None, "None", "")
+                f"{parameter_2_value}{ind2_units}"
+                if parameter_2_value not in (None, "None", "")
                 else ""
             )
-            label = f"{inducer_2} {conc2_str}".strip()
+            label = f"{parameter_2} {conc2_str}".strip()
         else:
             label = (
                 str(condition_reporter)
@@ -480,36 +404,21 @@ def _format_label_barline(key, row, config):
 
     return label
 
-
-
-# def _format_label_mic(key, config):
-#     """Human-readable labels for MIC plots (full condition)."""
-#     condition_reporter, ind1, ind1c, ind2, ind2c, control = key
-#     units = config.get("inducer_2_units", "")
-#     light_str = str(ind2).replace("_", " ").title() if ind2 else "Light"
-#     conc_str = f"{ind2c}{units}" if ind2c not in (None, "", "None") else ""
-#     rep = condition_reporter or ""
-#     ctl = control.title() if isinstance(control, str) else ""
-#     if control == "experimental":
-#         return f"{rep} | {light_str} {conc_str}".strip()
-#     else:
-#         return f"{rep} | {light_str} {conc_str} ({ctl} Control)".strip()
-
 def _format_label_mic(key, row, config):
     """
     Human-readable labels for MIC plots (full condition).
     Units are taken from the per-condition row (DataFrame), not config.
     """
-    condition_reporter, ind1, ind1c, ind2, ind2c, control = key
+    condition_reporter, parameter_1, parameter_1_value, parameter_2, parameter_2_value, control = key
 
     # Units from DataFrame row if available
     if row is not None:
-        units = (row.get("inducer_2_units") or "").strip()
+        units = (row.get("parameter_2_units") or "").strip()
     else:
         units = ""
 
-    light_str = str(ind2).replace("_", " ").title() if ind2 else "Light"
-    conc_str = f"{ind2c}{units}" if ind2c not in (None, "", "None") else ""
+    light_str = str(parameter_2).replace("_", " ").title() if parameter_2 else "Light"
+    conc_str = f"{parameter_2_value}{units}" if parameter_2_value not in (None, "", "None") else ""
     rep = condition_reporter or ""
     ctl = control.title() if isinstance(control, str) else ""
 
@@ -555,10 +464,10 @@ def make_color_key(row: dict | pd.Series) -> tuple:
     """Return the canonical 6-tuple key for consistent color mapping."""
     return (
         row.get("condition_reporter", None),
-        row.get("inducer_1", None),
-        row.get("inducer_1_concentration", None),
-        row.get("inducer_2", None),
-        row.get("inducer_2_concentration", None),
+        row.get("parameter_1", None),
+        _row_value(row, "parameter_1"),
+        row.get("parameter_2", None),
+        _row_value(row, "parameter_2"),
         row.get("control", None),
     )
 
@@ -574,15 +483,15 @@ def build_color_mapping(grouped: pd.DataFrame, config: dict) -> tuple[dict, list
 
     Generalized version for all legend cases (bar, line, MIC).
     Keyed by 6-tuple:
-      (condition_reporter, inducer_1, inducer_1_concentration,
-       inducer_2, inducer_2_concentration, control)
+      (condition_reporter, parameter_1, parameter_1_value,
+       parameter_2, parameter_2_value, control)
     """
     cm = config["color_mapping"]
     ctrl_pal = config["palettes"]["control"]
     exp_palettes = config["palettes"]["experimental"]
     use_gradient = cm.get("use_gradient", True)
     gradient_palette_name = cm.get("gradient_palette", None)
-    gradient_by = cm.get("gradient_by", "inducer_1")
+    gradient_by = cm.get("gradient_by", "parameter_1")
 
     color_mapping = OrderedDict()
     unique_values = []
@@ -592,12 +501,15 @@ def build_color_mapping(grouped: pd.DataFrame, config: dict) -> tuple[dict, list
     # -----------------------------------------------------------------
     required_cols = [
         "condition_reporter",
-        "inducer_1",
-        "inducer_1_concentration",
-        "inducer_2",
-        "inducer_2_concentration",
+        "parameter_1",
+        "parameter_2",
         "control",
     ]
+    ind1_value_col = _value_column_name(grouped, "parameter_1")
+    ind2_value_col = _value_column_name(grouped, "parameter_2")
+    if ind1_value_col is None or ind2_value_col is None:
+        raise ValueError("Grouped dataframe is missing one or more parameter value columns.")
+    required_cols.extend([ind1_value_col, ind2_value_col])
     unique_rows = grouped[required_cols].drop_duplicates().copy()
 
     # -----------------------------------------------------------------
@@ -627,11 +539,13 @@ def build_color_mapping(grouped: pd.DataFrame, config: dict) -> tuple[dict, list
     if exp_subset.empty:
         return color_mapping, unique_values, required_cols
 
-    # Determine which inducer controls color variation
+    # Determine which parameter controls color variation
     GB = gradient_by
-    GB_conc = f"{GB}_concentration"
-    other = "inducer_2" if GB == "inducer_1" else "inducer_1"
-    other_conc = f"{other}_concentration"
+    GB_conc = _value_column_name(grouped, GB)
+    other = "parameter_2" if GB == "parameter_1" else "parameter_1"
+    other_conc = _value_column_name(grouped, other)
+    if GB_conc is None or other_conc is None:
+        raise ValueError("Grouped dataframe is missing one or more parameter value columns.")
 
     # Get gradient palette
     palette_list = exp_palettes.get(gradient_palette_name, [])
@@ -694,7 +608,7 @@ def resolve_color(color_mapping: dict, config: dict, key_like, index_map: dict |
     according to that mapping.
 
     index_map: {short_index -> canonical_index}
-       Example (MIC grouping by [rep, inducer_2, inducer_2_conc, control]):
+       Example (MIC grouping by [rep, parameter_2, parameter_2_value, control]):
            {0:0, 1:3, 2:4, 3:5}
     """
     cm = config["color_mapping"]
@@ -831,7 +745,7 @@ def build_legend_handles(
     Build per-plot legend handles directly from color_mapping.
     Works for 'bar', 'line', and 'mic' plots.
 
-    Units (inducer_1_units / inducer_2_units) are taken from the
+    Units (parameter_1_units / parameter_2_units) are taken from the
     per-condition rows in `grouped`, not from `config`.
     """
 
@@ -855,14 +769,17 @@ def build_legend_handles(
     # ----------------------------------------------------------
     key_cols = [
         "condition_reporter",
-        "inducer_1",
-        "inducer_1_concentration",
-        "inducer_1_units",
-        "inducer_2",
-        "inducer_2_concentration",
-        "inducer_2_units",
+        "parameter_1",
+        "parameter_1_units",
+        "parameter_2",
+        "parameter_2_units",
         "control",        
     ]
+    ind1_value_col = _value_column_name(grouped, "parameter_1")
+    ind2_value_col = _value_column_name(grouped, "parameter_2")
+    if ind1_value_col is None or ind2_value_col is None:
+        raise ValueError("Grouped dataframe is missing one or more parameter value columns.")
+    key_cols.extend([ind1_value_col, ind2_value_col])
     available_cols = [c for c in key_cols if c in grouped.columns]
     unique_rows = grouped[available_cols].drop_duplicates().copy()
 
@@ -886,10 +803,10 @@ def build_legend_handles(
         # Fallback: try to match by core fields in grouped
         (
             condition_reporter,
-            inducer_1,
-            inducer_1_conc,
-            inducer_2,
-            inducer_2_conc,
+            parameter_1,
+            parameter_1_value,
+            parameter_2,
+            parameter_2_value,
             control,
         ) = key
 
@@ -906,12 +823,12 @@ def build_legend_handles(
 
         for _, r in candidates.iterrows():
             ok1 = (
-                "inducer_1_concentration" not in r
-                or equal(r.get("inducer_1_concentration"), inducer_1_conc)
+                _row_value(r, "parameter_1") is None
+                or equal(_row_value(r, "parameter_1"), parameter_1_value)
             )
             ok2 = (
-                "inducer_2_concentration" not in r
-                or equal(r.get("inducer_2_concentration"), inducer_2_conc)
+                _row_value(r, "parameter_2") is None
+                or equal(_row_value(r, "parameter_2"), parameter_2_value)
             )
             if ok1 and ok2:
                 return r

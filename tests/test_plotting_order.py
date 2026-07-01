@@ -21,64 +21,64 @@ plotting_functions = _load_plotting_functions()
 
 
 class SortControlsFirstTests(unittest.TestCase):
-    def test_sorts_controls_then_inducer_1(self):
+    def test_sorts_controls_then_parameter_1(self):
         df = pd.DataFrame(
             {
                 "control": ["experimental", "negative", "experimental", "positive", "experimental", "experimental"],
                 "condition_reporter": ["b", "neg", "a", "pos", "b", "a"],
-                "inducer_1_concentration": [10, None, 0.1, None, 1.0, 0.5],
-                "inducer_2_concentration": [None, None, None, None, None, None],
+                "parameter_1_value": [10, None, 0.1, None, 1.0, 0.5],
+                "parameter_2_value": [None, None, None, None, None, None],
                 "unique_label": ["exp10", "neg", "exp01", "pos", "exp1", "exp05"],
             }
         )
 
         sorted_df = plotting_functions.sort_controls_first(
             df,
-            {"color_mapping": {"gradient_by": "inducer_1"}},
+            {"color_mapping": {"gradient_by": "parameter_1"}},
         )
 
         self.assertEqual(sorted_df["control"].tolist()[:2], ["negative", "positive"])
         self.assertEqual(sorted_df["condition_reporter"].tolist()[2:], ["a", "a", "b", "b"])
-        self.assertEqual(sorted_df["inducer_1_concentration"].tolist()[2:], [0.1, 0.5, 1.0, 10.0])
+        self.assertEqual(sorted_df["parameter_1_value"].tolist()[2:], [0.1, 0.5, 1.0, 10.0])
 
-    def test_sorts_controls_then_inducer_2(self):
+    def test_sorts_controls_then_parameter_2(self):
         df = pd.DataFrame(
             {
                 "Control": ["experimental", "positive", "experimental", "negative", "experimental"],
                 "Condition_Reporter": ["x", "pos", "y", "neg", "z"],
-                "inducer_1_concentration": [None, None, None, None, None],
-                "inducer_2_concentration": [20, None, 5, None, 10],
+                "parameter_1_value": [None, None, None, None, None],
+                "parameter_2_value": [20, None, 5, None, 10],
                 "unique_label": ["exp20", "pos", "exp5", "neg", "exp10"],
             }
         )
 
         sorted_df = plotting_functions.sort_controls_first(
             df,
-            {"color_mapping": {"gradient_by": "inducer_2"}},
+            {"color_mapping": {"gradient_by": "parameter_2"}},
         )
 
         self.assertEqual(sorted_df["Control"].tolist()[:2], ["negative", "positive"])
         self.assertEqual(sorted_df["Condition_Reporter"].tolist()[2:], ["x", "y", "z"])
-        self.assertEqual(sorted_df["inducer_2_concentration"].tolist()[2:], [20.0, 5.0, 10.0])
+        self.assertEqual(sorted_df["parameter_2_value"].tolist()[2:], [20.0, 5.0, 10.0])
 
-    def test_groups_experimental_rows_by_condition_reporter_before_concentration(self):
+    def test_groups_experimental_rows_by_condition_reporter_before_value(self):
         df = pd.DataFrame(
             {
                 "control": ["experimental", "experimental", "experimental", "experimental"],
                 "condition_reporter": ["beta", "alpha", "beta", "alpha"],
-                "inducer_1_concentration": [10, 1, 2, 5],
-                "inducer_2_concentration": [None, None, None, None],
+                "parameter_1_value": [10, 1, 2, 5],
+                "parameter_2_value": [None, None, None, None],
                 "unique_label": ["b10", "a1", "b2", "a5"],
             }
         )
 
         sorted_df = plotting_functions.sort_controls_first(
             df,
-            {"color_mapping": {"gradient_by": "inducer_1"}},
+            {"color_mapping": {"gradient_by": "parameter_1"}},
         )
 
         self.assertEqual(sorted_df["condition_reporter"].tolist(), ["alpha", "alpha", "beta", "beta"])
-        self.assertEqual(sorted_df["inducer_1_concentration"].tolist(), [1.0, 5.0, 2.0, 10.0])
+        self.assertEqual(sorted_df["parameter_1_value"].tolist(), [1.0, 5.0, 2.0, 10.0])
 
     def test_returns_all_controls_for_condition_plots(self):
         grouped = pd.DataFrame(

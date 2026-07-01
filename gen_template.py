@@ -92,12 +92,12 @@ TEMPLATE_COLUMNS = [
     "condition",
     "reporter",
     "selection",
-    "inducer_1",
-    "inducer_1_concentration",
-    "inducer_1_units",
-    "inducer_2",
-    "inducer_2_concentration",
-    "inducer_2_units",
+    "parameter_1",
+    "parameter_1_value",
+    "parameter_1_units",
+    "parameter_2",
+    "parameter_2_value",
+    "parameter_2_units",
     "replicate",
     "control",
     "reference",
@@ -229,6 +229,47 @@ REFERENCE_OPTIONS = [
 ]
 
 
+_LAYOUT_ALIAS_PAIRS = (
+    ("parameter_1", "inducer_1"),
+    ("parameter_2", "inducer_2"),
+)
+
+
+def _normalize_layout_alias_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Canonicalize saved layout columns to parameter_* naming in memory."""
+    normalized = df.copy()
+    for primary_col, legacy_col in _LAYOUT_ALIAS_PAIRS:
+        for suffix in ("", "_units"):
+            primary_name = f"{primary_col}{suffix}"
+            legacy_name = f"{legacy_col}{suffix}"
+            if primary_name not in normalized.columns and legacy_name in normalized.columns:
+                normalized[primary_name] = normalized[legacy_name]
+
+        primary_value_name = f"{primary_col}_value"
+        for legacy_value_name in (
+            f"{legacy_col}_value",
+            f"{legacy_col}_concentration",
+            f"{primary_col}_concentration",
+        ):
+            if primary_value_name not in normalized.columns and legacy_value_name in normalized.columns:
+                normalized[primary_value_name] = normalized[legacy_value_name]
+                break
+
+    drop_columns = []
+    for _, legacy_col in _LAYOUT_ALIAS_PAIRS:
+        drop_columns.extend(
+            [
+                legacy_col,
+                f"{legacy_col}_value",
+                f"{legacy_col}_units",
+                f"{legacy_col}_concentration",
+            ]
+        )
+    drop_columns.extend(["parameter_1_concentration", "parameter_2_concentration"])
+    normalized = normalized.drop(columns=[col for col in drop_columns if col in normalized.columns], errors="ignore")
+    return normalized
+
+
 # ---------------------------------------------------------------------------
 # Experiment model (data + serialization)
 # ---------------------------------------------------------------------------
@@ -286,6 +327,23 @@ class ExperimentModel:
         """
         if self.layout_df is None:
             return
+        values_dict = dict(values_dict)
+        for primary_col, legacy_col in _LAYOUT_ALIAS_PAIRS:
+            for suffix in ("", "_units"):
+                primary_name = f"{primary_col}{suffix}"
+                legacy_name = f"{legacy_col}{suffix}"
+                if legacy_name in values_dict and primary_name not in values_dict:
+                    values_dict[primary_name] = values_dict[legacy_name]
+                    values_dict.pop(legacy_name, None)
+            primary_value_name = f"{primary_col}_value"
+            for legacy_value_name in (
+                f"{legacy_col}_value",
+                f"{legacy_col}_concentration",
+                f"{primary_col}_concentration",
+            ):
+                if legacy_value_name in values_dict and primary_value_name not in values_dict:
+                    values_dict[primary_value_name] = values_dict[legacy_value_name]
+                values_dict.pop(legacy_value_name, None)
         for plate, well in wells:
             mask = (self.layout_df["plate"] == plate) & (self.layout_df["well"] == well)
             for col_name, value in values_dict.items():
@@ -300,8 +358,9 @@ class ExperimentModel:
             records = []
             cols = []
         else:
-            records = self.layout_df.to_dict(orient="records")
-            cols = list(self.layout_df.columns)
+            normalized_layout = _normalize_layout_alias_columns(self.layout_df)
+            records = normalized_layout.to_dict(orient="records")
+            cols = list(normalized_layout.columns)
 
         return {
             "metadata": self.metadata,
@@ -318,7 +377,25 @@ class ExperimentModel:
         records = data.get("layout_records", [])
         if records and cols:
             df = pd.DataFrame(records)
-            df = df[cols]
+            df = _normalize_layout_alias_columns(df)
+            canonical_cols = []
+            for col in cols:
+                mapped = col
+                if col == "inducer_1":
+                    mapped = "parameter_1"
+                elif col == "inducer_2":
+                    mapped = "parameter_2"
+                elif col == "inducer_1_value" or col == "inducer_1_concentration":
+                    mapped = "parameter_1_value"
+                elif col == "inducer_2_value" or col == "inducer_2_concentration":
+                    mapped = "parameter_2_value"
+                elif col == "inducer_1_units":
+                    mapped = "parameter_1_units"
+                elif col == "inducer_2_units":
+                    mapped = "parameter_2_units"
+                if mapped not in canonical_cols:
+                    canonical_cols.append(mapped)
+            df = df[[col for col in canonical_cols if col in df.columns]]
             model.layout_df = df
         else:
             model.layout_df = None
@@ -498,21 +575,21 @@ def _is_blank(v) -> bool:
     return False
 
 
-def _template_inducer_defaults(col_name: str, value):
+def _template_parameter_defaults(col_name: str, value):
     """
     Only used for template.xlsx writing:
-      - inducer_n -> '[inducer]'
-      - inducer_n_concentration -> '0'
-      - inducer_n_units -> '[unit]'
+      - parameter_n -> '[parameter]'
+      - parameter_n_value -> '0'
+      - parameter_n_units -> '[unit]'
     """
     if not _is_blank(value):
         return value
 
-    if col_name in ("inducer_1", "inducer_2"):
-        return "[inducer]"
-    if col_name in ("inducer_1_concentration", "inducer_2_concentration"):
+    if col_name in ("parameter_1", "parameter_2"):
+        return "[parameter]"
+    if col_name in ("parameter_1_value", "parameter_2_value"):
         return "0"
-    if col_name in ("inducer_1_units", "inducer_2_units"):
+    if col_name in ("parameter_1_units", "parameter_2_units"):
         return "[unit]"
 
     return value
@@ -587,9 +664,9 @@ def write_template_from_layout(exp_path: Path, model: ExperimentModel):
             for i, col_name in enumerate(TEMPLATE_COLUMNS, start=2):
                 val = row_data.get(col_name, None)
             
-                # Only modify inducer fields when writing template.xlsx
-                if col_name.startswith("inducer_"):
-                    val = _template_inducer_defaults(col_name, val)
+                # Only modify parameter fields when writing template.xlsx
+                if col_name.startswith("parameter_"):
+                    val = _template_parameter_defaults(col_name, val)
             
                 ws.cell(row=r, column=i).value = val
 
@@ -621,10 +698,10 @@ def build_plate_setup_cell_text(row_data: pd.Series) -> str:
     if rs_parts:
         lines.append(", ".join(rs_parts))
 
-    # Inducers
-    ind1 = row_data.get("inducer_1")
-    conc1 = row_data.get("inducer_1_concentration")
-    unit1 = row_data.get("inducer_1_units")
+    # Parameters
+    ind1 = row_data.get("parameter_1")
+    conc1 = row_data.get("parameter_1_value")
+    unit1 = row_data.get("parameter_1_units")
     
     if pd.notna(ind1) and ind1:
         if (pd.notna(conc1) and conc1 not in ("", None)) or (pd.notna(unit1) and unit1 not in ("", None)):
@@ -639,9 +716,9 @@ def build_plate_setup_cell_text(row_data: pd.Series) -> str:
         else:
             lines.append(str(ind1))
     
-    ind2 = row_data.get("inducer_2")
-    conc2 = row_data.get("inducer_2_concentration")
-    unit2 = row_data.get("inducer_2_units")
+    ind2 = row_data.get("parameter_2")
+    conc2 = row_data.get("parameter_2_value")
+    unit2 = row_data.get("parameter_2_units")
     
     if pd.notna(ind2) and ind2:
         if (pd.notna(conc2) and conc2 not in ("", None)) or (pd.notna(unit2) and unit2 not in ("", None)):
@@ -1007,18 +1084,18 @@ class WellEditorWidget(QWidget):
         self.selection_combo = QComboBox()
         self.selection_combo.addItems(SELECTION_OPTIONS)
 
-        # Inducer 1 fields
+        # Parameter 1 fields
         self.ind1_edit = QLineEdit()
         self.ind1_conc_edit = QLineEdit()
         self.ind1_units_edit = QLineEdit()
-        self.ind1_conc_edit.setPlaceholderText("Concentration")
+        self.ind1_conc_edit.setPlaceholderText("Value")
         self.ind1_units_edit.setPlaceholderText("Units (e.g. µM)")
 
-        # Inducer 2 fields
+        # Parameter 2 fields
         self.ind2_edit = QLineEdit()
         self.ind2_conc_edit = QLineEdit()
         self.ind2_units_edit = QLineEdit()
-        self.ind2_conc_edit.setPlaceholderText("Concentration")
+        self.ind2_conc_edit.setPlaceholderText("Value")
         self.ind2_units_edit.setPlaceholderText("Units (e.g. µM)")
 
         # Replicate
@@ -1039,13 +1116,13 @@ class WellEditorWidget(QWidget):
         self.apply_checks["reporter"] = _row_with_checkbox("Reporter", self.reporter_edit)
         self.apply_checks["selection"] = _row_with_checkbox("Selection", self.selection_combo)
         
-        self.apply_checks["inducer_1"] = _row_with_checkbox("Inducer 1", self.ind1_edit)
-        self.apply_checks["inducer_1_concentration"] = _row_with_checkbox("Inducer 1 concentration", self.ind1_conc_edit)
-        self.apply_checks["inducer_1_units"] = _row_with_checkbox("Inducer 1 units", self.ind1_units_edit)
+        self.apply_checks["parameter_1"] = _row_with_checkbox("Parameter 1", self.ind1_edit)
+        self.apply_checks["parameter_1_value"] = _row_with_checkbox("Parameter 1 value", self.ind1_conc_edit)
+        self.apply_checks["parameter_1_units"] = _row_with_checkbox("Parameter 1 units", self.ind1_units_edit)
         
-        self.apply_checks["inducer_2"] = _row_with_checkbox("Inducer 2", self.ind2_edit)
-        self.apply_checks["inducer_2_concentration"] = _row_with_checkbox("Inducer 2 concentration", self.ind2_conc_edit)
-        self.apply_checks["inducer_2_units"] = _row_with_checkbox("Inducer 2 units", self.ind2_units_edit)
+        self.apply_checks["parameter_2"] = _row_with_checkbox("Parameter 2", self.ind2_edit)
+        self.apply_checks["parameter_2_value"] = _row_with_checkbox("Parameter 2 value", self.ind2_conc_edit)
+        self.apply_checks["parameter_2_units"] = _row_with_checkbox("Parameter 2 units", self.ind2_units_edit)
         
         self.apply_checks["replicate"] = _row_with_checkbox("Replicate", self.replicate_spin)
         self.apply_checks["control"] = _row_with_checkbox("Control", self.control_combo)
@@ -1128,12 +1205,12 @@ class WellEditorWidget(QWidget):
             "condition": _empty_to_none(self.condition_edit.text()),
             "reporter": _empty_to_none(self.reporter_edit.text()),
             "selection": _empty_to_none(self.selection_combo.currentText()),
-            "inducer_1": _empty_to_none(self.ind1_edit.text()),
-            "inducer_1_concentration": _empty_to_none(self.ind1_conc_edit.text()),
-            "inducer_1_units": _empty_to_none(self.ind1_units_edit.text()),
-            "inducer_2": _empty_to_none(self.ind2_edit.text()),
-            "inducer_2_concentration": _empty_to_none(self.ind2_conc_edit.text()),
-            "inducer_2_units": _empty_to_none(self.ind2_units_edit.text()),
+            "parameter_1": _empty_to_none(self.ind1_edit.text()),
+            "parameter_1_value": _empty_to_none(self.ind1_conc_edit.text()),
+            "parameter_1_units": _empty_to_none(self.ind1_units_edit.text()),
+            "parameter_2": _empty_to_none(self.ind2_edit.text()),
+            "parameter_2_value": _empty_to_none(self.ind2_conc_edit.text()),
+            "parameter_2_units": _empty_to_none(self.ind2_units_edit.text()),
             "replicate": self.replicate_spin.value(),
             "control": _empty_to_none(self.control_combo.currentText()),
             "reference": _empty_to_none(self.reference_combo.currentText()),
@@ -1174,14 +1251,14 @@ class WellEditorWidget(QWidget):
         idx = self.selection_combo.findText("none")
         self.selection_combo.setCurrentIndex(idx if idx >= 0 else 0)
     
-        # Inducers
-        self.ind1_edit.setText("[inducer]")
+        # Parameters
+        self.ind1_edit.setText("[parameter]")
         self.ind1_conc_edit.setText("0")
-        self.ind1_units_edit.setText("[units]")
-    
-        self.ind2_edit.setText("[inducer]")
+        self.ind1_units_edit.setText("[unit]")
+
+        self.ind2_edit.setText("[parameter]")
         self.ind2_conc_edit.setText("0")
-        self.ind2_units_edit.setText("[units]")
+        self.ind2_units_edit.setText("[unit]")
     
         # Control -> blank (your CONTROL_OPTIONS uses "" for empty)
         self.control_combo.setCurrentIndex(0)
@@ -1197,8 +1274,8 @@ class WellEditorWidget(QWidget):
         keys_to_check = [
             "condition",
             "selection",
-            "inducer_1", "inducer_1_concentration", "inducer_1_units",
-            "inducer_2", "inducer_2_concentration", "inducer_2_units",
+            "parameter_1", "parameter_1_value", "parameter_1_units",
+            "parameter_2", "parameter_2_value", "parameter_2_units",
             "control",
             "reference",
         ]
@@ -1478,15 +1555,15 @@ class MainWindow(QMainWindow):
             # If not found (e.g., outdated option), fall back to blank
             self.well_editor.selection_combo.setCurrentIndex(0)
     
-        # Inducer 1
-        self.well_editor.ind1_edit.setText(_val("inducer_1"))
-        self.well_editor.ind1_conc_edit.setText(_val("inducer_1_concentration"))
-        self.well_editor.ind1_units_edit.setText(_val("inducer_1_units"))
+        # Parameter 1
+        self.well_editor.ind1_edit.setText(_val("parameter_1"))
+        self.well_editor.ind1_conc_edit.setText(_val("parameter_1_value"))
+        self.well_editor.ind1_units_edit.setText(_val("parameter_1_units"))
     
-        # Inducer 2
-        self.well_editor.ind2_edit.setText(_val("inducer_2"))
-        self.well_editor.ind2_conc_edit.setText(_val("inducer_2_concentration"))
-        self.well_editor.ind2_units_edit.setText(_val("inducer_2_units"))
+        # Parameter 2
+        self.well_editor.ind2_edit.setText(_val("parameter_2"))
+        self.well_editor.ind2_conc_edit.setText(_val("parameter_2_value"))
+        self.well_editor.ind2_units_edit.setText(_val("parameter_2_units"))
     
         # Replicate (handle numeric safely)
         rep = row.get("replicate", 1)

@@ -33,18 +33,21 @@ _EXCLUDED_COLUMNS = {
     "condition",
     "reporter",
     "selection",
-    "inducer_1",
-    "inducer_1_concentration",
-    "inducer_1_units",
-    "inducer_2",
-    "inducer_2_concentration",
-    "inducer_2_units",
+    "parameter_1",
+    "parameter_1_value",
+    "parameter_1_units",
+    "parameter_2",
+    "parameter_2_value",
+    "parameter_2_units",
     "control",
     "reference",
     "condition_reporter",
     "unique_label",
     "plotting_label",
 }
+# Transformed analysis inputs are canonical parameter_* only, so fit-target
+# inference can ignore the stable metadata contract without carrying legacy
+# inducer_* exclusions here.
 
 
 def single_exponential_decay(t, A, k, C):

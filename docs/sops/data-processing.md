@@ -25,7 +25,7 @@ The current workflow is:
 These are the fields called out in the current operating notes and should be described in the YAML reference:
 
 - File name.
-- Inducers.
+- Parameters.
 - Plate format.
 - Type of readout.
 - Plot type.

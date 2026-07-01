@@ -69,7 +69,47 @@ _warn_for_shadowing(script_dir)
 def load_config(experiment_path):
     config_file = os.path.join(experiment_path, "master_config.yaml")
     with open(config_file, "r") as f:
-        return yaml.safe_load(f)
+        config = yaml.safe_load(f)
+
+    alias_to_canonical = {
+        "inducer_1": "parameter_1",
+        "inducer_2": "parameter_2",
+        "inducer_1_value": "parameter_1_value",
+        "inducer_2_value": "parameter_2_value",
+        "inducer_1_concentration": "parameter_1_value",
+        "inducer_2_concentration": "parameter_2_value",
+        "inducer_1_units": "parameter_1_units",
+        "inducer_2_units": "parameter_2_units",
+    }
+
+    canonical_to_legacy = {
+        "parameter_1": "inducer_1",
+        "parameter_2": "inducer_2",
+        "parameter_1_value": "inducer_1_value",
+        "parameter_2_value": "inducer_2_value",
+        "parameter_1_concentration": "inducer_1_value",
+        "parameter_2_concentration": "inducer_2_value",
+        "parameter_1_units": "inducer_1_units",
+        "parameter_2_units": "inducer_2_units",
+    }
+
+    def _normalize(value):
+        if isinstance(value, dict):
+            normalized = {k: _normalize(v) for k, v in value.items()}
+            for legacy_key, new_key in alias_to_canonical.items():
+                if legacy_key in normalized and new_key not in normalized:
+                    normalized[new_key] = normalized[legacy_key]
+            for new_key, legacy_key in canonical_to_legacy.items():
+                if new_key in normalized and legacy_key not in normalized:
+                    normalized[legacy_key] = normalized[new_key]
+            return normalized
+        if isinstance(value, list):
+            return [_normalize(item) for item in value]
+        if isinstance(value, str):
+            return alias_to_canonical.get(value, value)
+        return value
+
+    return _normalize(config)
 
 
 

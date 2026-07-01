@@ -113,6 +113,23 @@ def _apply_normalized_ylim(ax, config) -> None:
         ax.set_ylim(normalized_ylim)
 
 
+def _apply_line_axes(ax, config, *, normalized: bool = False) -> None:
+    """Apply shared line-plot axis limits from config."""
+    line_plot_config = config["line_plot"]
+
+    xlim = line_plot_config.get("xlim")
+    if xlim is not None:
+        ax.set_xlim(xlim)
+
+    if normalized:
+        _apply_normalized_ylim(ax, config)
+        return
+
+    ylim = line_plot_config.get("ylim")
+    if ylim is not None:
+        ax.set_ylim(ylim)
+
+
 def _display_wavelength_label(label: str) -> str:
     """Use intensity terminology for luminescence plots."""
     if isinstance(label, str) and label.lower() == "luminescence":
@@ -232,6 +249,7 @@ def plot_lum_graph(
                     leg.remove()
 
             ax.set_yscale(yscale)
+            _apply_line_axes(ax, config)
             plt.title(f"{display_wavelength} per Condition", size=config["line_plot"]["axes_titlesize"])
             plt.xlabel(config["line_plot"]["xlabel"])
             plt.ylabel(_display_wavelength_label(ylabel_list[i] if i < len(ylabel_list) else wavelength))
@@ -288,7 +306,7 @@ def plot_lum_graph(
             plt.xlabel(config["line_plot"]["xlabel"])
             plt.ylabel(f"Normalized {display_wavelength} / t0")
             _add_half_value_line(ax)
-            _apply_normalized_ylim(ax, config)
+            _apply_line_axes(ax, config, normalized=True)
             plt.tight_layout()
 
             save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -347,6 +365,7 @@ def plot_lum_graph(
                         leg.remove()
 
                 ax.set_yscale(yscale)
+                _apply_line_axes(ax, config)
                 plt.title(
                     f"{cond_rep} - Mean {display_wavelength} per Condition",
                     size=config["line_plot"]["axes_titlesize"],
@@ -410,7 +429,7 @@ def plot_lum_graph(
                 plt.xlabel(config["line_plot"]["xlabel"])
                 plt.ylabel(f"Normalized {display_wavelength} / t0")
                 _add_half_value_line(ax)
-                _apply_normalized_ylim(ax, config)
+                _apply_line_axes(ax, config, normalized=True)
                 plt.tight_layout()
 
                 save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -462,7 +481,7 @@ def plot_lum_graph(
                 plt.xlabel(config["line_plot"]["xlabel"])
                 plt.ylabel(f"Normalized {display_wavelength} / t0")
                 _add_half_value_line(ax)
-                _apply_normalized_ylim(ax, config)
+                _apply_line_axes(ax, config, normalized=True)
                 plt.tight_layout()
 
                 save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -501,6 +520,7 @@ def plot_lum_graph(
                         leg.remove()
 
                 ax.set_yscale(yscale)
+                _apply_line_axes(ax, config)
                 plt.title(
                     f"{cond_rep} - {display_wavelength} per Condition per Replicate",
                     size=config["line_plot"]["axes_titlesize"],

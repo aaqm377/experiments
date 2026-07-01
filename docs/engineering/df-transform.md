@@ -30,6 +30,19 @@ workflow keeps OD600 and luminescence separate at transform time, but the
 resulting final dataframes still include time-zero normalized columns for each
 available series so plotting no longer has to recompute them.
 
+The active transform path now canonicalizes legacy template metadata at the
+input boundary. Older runs can still arrive with `inducer_*` and
+`*_concentration` columns from legacy `template.xlsx` files, but
+`data_transform.py` converts those inputs to the canonical `parameter_*` and
+`*_value` fields before grouping, analysis, export, or plotting consume the
+data. The exported transform outputs are parameter-only.
+
+The mixed transform path now processes the `snap` and `time` sources
+sequentially when exporting `final_data.xlsx`. Large timeseries workbooks were
+timing out under concurrent `openpyxl` writes, so the transform now writes each
+source one at a time and saves through a local temp file before atomically
+replacing the target workbook in the experiment folder.
+
 The matching template file, `functions/df_transform/data_transform.yaml`, now
 documents both the standard single-source transform and the mixed transform
 entry point.
@@ -40,3 +53,4 @@ entry point.
 - Keep template-dependent column logic visible and easy to update when the run format changes.
 - Use the YAML config to control which metadata fields contribute to plotting labels.
 - When a plot family needs time-zero normalization, add the normalized columns in the transform layer and treat plotting as a read-only consumer of those exports.
+- Keep any remaining legacy metadata aliasing isolated at the transform input boundary until the import layer can canonicalize old template workbooks earlier in the pipeline.
