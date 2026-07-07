@@ -43,8 +43,14 @@
         # group_by:
         #   - condition_reporter
         #   - selection
-        # fit_family: 'curve_fit'
-        # output_stem: 'curve_fit'
+        # Supported fit_family values:
+        #   single_exponential_decay, linear, logarithmic, hill, sinusoidal
+        # Common aliases are also accepted, including curve_fit, exponential_decay,
+        # line, log, hill_equation, dose_response, sine, and sine_wave.
+        # fit_family: 'single_exponential_decay'
+        # plot_fits: True
+        # fit_plot_output_stem: 'curve_fit_plots'
+        # fit_plot_points: 200
 
         # ---------------------------------
 

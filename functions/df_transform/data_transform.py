@@ -54,8 +54,16 @@ def _canonicalize_parameter_metadata(df: pd.DataFrame) -> pd.DataFrame:
     canonicalized = df.copy()
 
     for source_col, target_col in _LEGACY_TEMPLATE_ALIASES.items():
-        if target_col not in canonicalized.columns and source_col in canonicalized.columns:
+        if source_col not in canonicalized.columns:
+            continue
+        if target_col not in canonicalized.columns:
             canonicalized[target_col] = canonicalized[source_col]
+        else:
+            target_series = canonicalized[target_col]
+            missing_target = target_series.isna() | target_series.map(
+                lambda value: isinstance(value, str) and value.strip() == ""
+            )
+            canonicalized.loc[missing_target, target_col] = canonicalized.loc[missing_target, source_col]
 
     drop_columns = [col for col in _LEGACY_TEMPLATE_ALIASES if col in canonicalized.columns]
     return canonicalized.drop(columns=drop_columns, errors="ignore")
@@ -182,20 +190,46 @@ def df_transform_data(
     )
 
     # ---------- Composite label for ANALYSIS ----------
-    def fmt_value(x):
+    def is_blank(x):
         if pd.isna(x):
+            return True
+        return str(x).strip() == ""
+
+    def fmt_value(x):
+        if is_blank(x):
             return ""
-        return f"{x:g}"  # strips unnecessary zeros
+        try:
+            return f"{float(x):g}"  # strips unnecessary zeros
+        except (TypeError, ValueError):
+            return str(x)
 
-    def s(col):
-        # NaN -> '' and everything -> string
-        return final_combined_df[col].astype(str)  # NaN becomes 'nan'
+    def fmt_text(x):
+        if is_blank(x):
+            return ""
+        return str(x)
 
-    
-    final_combined_df['unique_label'] = (
-          s('condition_reporter') + "\n"
-        + s('parameter_1') + " (" + s('parameter_1_value') + s('parameter_1_units') + ")\n"
-        + s('parameter_2') + " (" + s('parameter_2_value') + s('parameter_2_units') + ")"
+    def parameter_label(row, parameter_prefix):
+        name = fmt_text(row[f'{parameter_prefix}'])
+        value = fmt_value(row[f'{parameter_prefix}_value'])
+        units = fmt_text(row[f'{parameter_prefix}_units'])
+
+        if not name and not value and not units:
+            return ""
+        if value or units:
+            return f"{name} ({value}{units})"
+        return name
+
+    def make_unique_label(row):
+        parts = [fmt_text(row['condition_reporter'])]
+        for parameter_prefix in ['parameter_1', 'parameter_2']:
+            label = parameter_label(row, parameter_prefix)
+            if label:
+                parts.append(label)
+        return "\n".join(part for part in parts if part)
+
+    final_combined_df['unique_label'] = final_combined_df.apply(
+        make_unique_label,
+        axis=1,
     )
 
     # ---------- Composite label for PLOTTING ----------
@@ -205,8 +239,8 @@ def df_transform_data(
         'condition':            lambda row: row['condition'],
         'reporter':             lambda row: row['reporter'],
         'condition_reporter':   lambda row: f"{row['condition']} ({row['reporter']})",
-        'parameter_1':          lambda row: f"{row['parameter_1']} ({fmt_value(row['parameter_1_value'])}{row['parameter_1_units']})",
-        'parameter_2':          lambda row: f"{row['parameter_2']} ({fmt_value(row['parameter_2_value'])}{row['parameter_2_units']})",
+        'parameter_1':          lambda row: parameter_label(row, 'parameter_1'),
+        'parameter_2':          lambda row: parameter_label(row, 'parameter_2'),
     }
 
     def make_label(row):

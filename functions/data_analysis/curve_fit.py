@@ -13,11 +13,15 @@ added without changing the analysis hook that ``master_main.py`` imports.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 import os
 
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+import seaborn as sns
+from matplotlib.backends.backend_pdf import PdfPages
 from scipy.optimize import curve_fit
 
 
@@ -25,6 +29,7 @@ _DEFAULT_FIT_FAMILY = "single_exponential_decay"
 _DEFAULT_X_COLUMN = "time"
 _DEFAULT_FIT_SOURCE = "time"
 _DEFAULT_GROUP_COLUMNS = ("unique_label", "condition_reporter", "plotting_label")
+_DEFAULT_FIT_PLOT_POINTS = 200
 _EXCLUDED_COLUMNS = {
     "time",
     "position",
@@ -50,9 +55,43 @@ _EXCLUDED_COLUMNS = {
 # inducer_* exclusions here.
 
 
+@dataclass(frozen=True)
+class FitFamilySpec:
+    model: Callable
+    equation: str
+    param_names: tuple[str, ...]
+    min_points: int
+    initial_guess: Callable[[np.ndarray, np.ndarray], list[float]]
+    bounds: Callable[[np.ndarray, np.ndarray], tuple[list[float], list[float]]]
+    validate: Callable[[np.ndarray, np.ndarray], None] | None = None
+    derived_metrics: Callable[[np.ndarray], dict] | None = None
+
+
 def single_exponential_decay(t, A, k, C):
     """Single exponential decay model: y = A * exp(-k * t) + C."""
     return A * np.exp(-k * t) + C
+
+
+def linear(x, m, b):
+    """Linear model: y = m * x + b."""
+    return (m * x) + b
+
+
+def logarithmic(x, A, B):
+    """Logarithmic model: y = A * log(x) + B."""
+    return (A * np.log(x)) + B
+
+
+def hill(x, bottom, top, ec50, hill_coefficient):
+    """Hill model: y = bottom + (top - bottom) * x^n / (EC50^n + x^n)."""
+    numerator = np.power(x, hill_coefficient)
+    denominator = np.power(ec50, hill_coefficient) + numerator
+    return bottom + ((top - bottom) * numerator / denominator)
+
+
+def sinusoidal(x, amplitude, angular_frequency, phase, offset):
+    """Sinusoidal model: y = amplitude * sin(angular_frequency * x + phase) + offset."""
+    return amplitude * np.sin((angular_frequency * x) + phase) + offset
 
 
 def _normalise_scalar_or_list(value) -> list[str]:
@@ -65,20 +104,157 @@ def _normalise_scalar_or_list(value) -> list[str]:
     return [str(value)]
 
 
+def _config_bool(config: dict, key: str, default: bool) -> bool:
+    value = config.get(key, default)
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return default
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "y", "on"}
+    return bool(value)
+
+
+def _single_exp_initial_guess(x: np.ndarray, y: np.ndarray) -> list[float]:
+    return [float(np.nanmax(y)), 1.0, float(np.nanmin(y))]
+
+
+def _linear_initial_guess(x: np.ndarray, y: np.ndarray) -> list[float]:
+    if len(x) < 2 or np.allclose(x, x[0]):
+        return [0.0, float(np.nanmean(y))]
+    slope, intercept = np.polyfit(x, y, deg=1)
+    return [float(slope), float(intercept)]
+
+
+def _logarithmic_initial_guess(x: np.ndarray, y: np.ndarray) -> list[float]:
+    _validate_positive_x(x, "Logarithmic")
+    slope, intercept = np.polyfit(np.log(x), y, deg=1)
+    return [float(slope), float(intercept)]
+
+
+def _hill_initial_guess(x: np.ndarray, y: np.ndarray) -> list[float]:
+    _validate_nonnegative_x(x, "Hill")
+    positive_x = x[x > 0]
+    ec50 = float(np.nanmedian(positive_x)) if len(positive_x) else 1.0
+    return [float(np.nanmin(y)), float(np.nanmax(y)), ec50, 1.0]
+
+
+def _sinusoidal_initial_guess(x: np.ndarray, y: np.ndarray) -> list[float]:
+    x_span = float(np.nanmax(x) - np.nanmin(x))
+    y_span = float(np.nanmax(y) - np.nanmin(y))
+    amplitude = y_span / 2.0 if y_span > 0 else 1.0
+    angular_frequency = (2.0 * np.pi / x_span) if x_span > 0 else 1.0
+    return [amplitude, angular_frequency, 0.0, float(np.nanmean(y))]
+
+
+def _unbounded(param_count: int):
+    return ([-np.inf] * param_count, [np.inf] * param_count)
+
+
+def _validate_positive_x(x: np.ndarray, family_name: str) -> None:
+    if np.any(x <= 0):
+        raise ValueError(f"{family_name} fitting requires all x values to be greater than 0.")
+
+
+def _validate_nonnegative_x(x: np.ndarray, family_name: str) -> None:
+    if np.any(x < 0):
+        raise ValueError(f"{family_name} fitting requires all x values to be greater than or equal to 0.")
+
+
+def _single_exp_derived_metrics(params: np.ndarray) -> dict:
+    initial_value = float(params[0] + params[2])
+    half_value = float(params[2] + (params[0] / 2.0))
+    t_half = np.nan if params[1] <= 0 else float(np.log(2.0) / params[1])
+    return {
+        "initial_value": initial_value,
+        "half_value": half_value,
+        "t_half": t_half,
+    }
+
+
+_FIT_FAMILIES = {
+    "single_exponential_decay": FitFamilySpec(
+        model=single_exponential_decay,
+        equation="y = A * exp(-k * x) + C",
+        param_names=("A", "k", "C"),
+        min_points=3,
+        initial_guess=_single_exp_initial_guess,
+        bounds=lambda x, y: ([0.0, 0.0, -np.inf], [np.inf, np.inf, np.inf]),
+        derived_metrics=_single_exp_derived_metrics,
+    ),
+    "linear": FitFamilySpec(
+        model=linear,
+        equation="y = m * x + b",
+        param_names=("m", "b"),
+        min_points=2,
+        initial_guess=_linear_initial_guess,
+        bounds=lambda x, y: _unbounded(2),
+    ),
+    "logarithmic": FitFamilySpec(
+        model=logarithmic,
+        equation="y = A * log(x) + B",
+        param_names=("A", "B"),
+        min_points=2,
+        initial_guess=_logarithmic_initial_guess,
+        bounds=lambda x, y: _unbounded(2),
+        validate=lambda x, y: _validate_positive_x(x, "Logarithmic"),
+    ),
+    "hill": FitFamilySpec(
+        model=hill,
+        equation="y = bottom + (top - bottom) * x^n / (EC50^n + x^n)",
+        param_names=("bottom", "top", "ec50", "hill_coefficient"),
+        min_points=4,
+        initial_guess=_hill_initial_guess,
+        bounds=lambda x, y: ([-np.inf, -np.inf, np.finfo(float).eps, np.finfo(float).eps], [np.inf, np.inf, np.inf, np.inf]),
+        validate=lambda x, y: _validate_nonnegative_x(x, "Hill"),
+    ),
+    "sinusoidal": FitFamilySpec(
+        model=sinusoidal,
+        equation="y = amplitude * sin(angular_frequency * x + phase) + offset",
+        param_names=("amplitude", "angular_frequency", "phase", "offset"),
+        min_points=4,
+        initial_guess=_sinusoidal_initial_guess,
+        bounds=lambda x, y: _unbounded(4),
+    ),
+}
+
+
+_FIT_FAMILY_ALIASES = {
+    "curve_fit": "single_exponential_decay",
+    "analyze_curve_fit": "single_exponential_decay",
+    "single_exp": "single_exponential_decay",
+    "single_exponential": "single_exponential_decay",
+    "single_exponential_decay": "single_exponential_decay",
+    "exponential_decay": "single_exponential_decay",
+    "exp_decay": "single_exponential_decay",
+    "linear": "linear",
+    "line": "linear",
+    "lin": "linear",
+    "log": "logarithmic",
+    "logarithmic": "logarithmic",
+    "hill": "hill",
+    "hill_equation": "hill",
+    "dose_response": "hill",
+    "sin": "sinusoidal",
+    "sine": "sinusoidal",
+    "sinusoidal": "sinusoidal",
+    "sine_wave": "sinusoidal",
+}
+
+
+def _fit_family_spec(fit_family: str) -> FitFamilySpec:
+    try:
+        return _FIT_FAMILIES[fit_family]
+    except KeyError as exc:
+        supported = ", ".join(sorted(_FIT_FAMILIES))
+        raise NotImplementedError(f"Unsupported fit family: {fit_family}. Supported families: {supported}") from exc
+
+
 def _resolve_fit_family(config: dict) -> str:
     """Resolve the requested fit family from config aliases."""
     raw_family = config.get("fit_family") or config.get("module_type") or _DEFAULT_FIT_FAMILY
     family = str(raw_family).strip().lower()
-
-    aliases = {
-        "curve_fit": "single_exponential_decay",
-        "analyze_curve_fit": "single_exponential_decay",
-        "single_exp": "single_exponential_decay",
-        "single_exponential": "single_exponential_decay",
-        "single_exponential_decay": "single_exponential_decay",
-        "exponential_decay": "single_exponential_decay",
-    }
-    return aliases.get(family, family)
+    return _FIT_FAMILY_ALIASES.get(family, family)
 
 
 def _resolve_fit_source(config: dict, grouped_df, final_df) -> tuple[pd.DataFrame, pd.DataFrame, str]:
@@ -232,26 +408,50 @@ def _prepare_fit_frame(
     return fit_frame
 
 
-def _fit_single_exponential_decay(x: np.ndarray, y: np.ndarray) -> dict:
-    """Fit ``y = A * exp(-k * t) + C`` using the requested initial guesses."""
-    if len(x) < 3:
-        raise ValueError("Single exponential decay requires at least 3 data points.")
+def _empty_fit_result(fit_family: str, n_points: int) -> dict:
+    """Build a NaN-filled fit result shell for failed fits."""
+    spec = _fit_family_spec(fit_family)
+    result = {
+        "rmse": np.nan,
+        "r_squared": np.nan,
+        "n_points": int(n_points),
+    }
+    for param_name in spec.param_names:
+        result[param_name] = np.nan
+        result[f"{param_name}_std_err"] = np.nan
+        result[f"initial_{param_name}"] = np.nan
 
-    initial_A = float(np.nanmax(y))
-    initial_C = float(np.nanmin(y))
-    initial_k = 1.0
-    p0 = [initial_A, initial_k, initial_C]
+    if fit_family == "single_exponential_decay":
+        result.update(
+            {
+                "initial_value": np.nan,
+                "half_value": np.nan,
+                "t_half": np.nan,
+            }
+        )
 
+    return result
+
+
+def _fit_model_family(x: np.ndarray, y: np.ndarray, fit_family: str) -> dict:
+    """Fit one model family using the registered model specification."""
+    spec = _fit_family_spec(fit_family)
+    if len(x) < spec.min_points:
+        raise ValueError(f"{fit_family} requires at least {spec.min_points} data points.")
+    if spec.validate is not None:
+        spec.validate(x, y)
+
+    p0 = list(spec.initial_guess(x, y))
     params, covariance = curve_fit(
-        single_exponential_decay,
+        spec.model,
         x,
         y,
         p0=p0,
-        bounds=([0.0, 0.0, -np.inf], [np.inf, np.inf, np.inf]),
+        bounds=spec.bounds(x, y),
         maxfev=10000,
     )
 
-    fitted = single_exponential_decay(x, *params)
+    fitted = spec.model(x, *params)
     residuals = y - fitted
     ss_res = float(np.sum(residuals ** 2))
     ss_tot = float(np.sum((y - np.mean(y)) ** 2))
@@ -259,31 +459,24 @@ def _fit_single_exponential_decay(x: np.ndarray, y: np.ndarray) -> dict:
     rmse = float(np.sqrt(np.mean(residuals ** 2)))
 
     if covariance is None or np.any(~np.isfinite(covariance)):
-        stderr = np.array([np.nan, np.nan, np.nan], dtype=float)
+        stderr = np.full(len(spec.param_names), np.nan, dtype=float)
     else:
         stderr = np.sqrt(np.diag(covariance))
 
-    initial_value = float(params[0] + params[2])
-    half_value = float(params[2] + (params[0] / 2.0))
-    t_half = np.nan if params[1] <= 0 else float(np.log(2.0) / params[1])
-
-    return {
-        "A": float(params[0]),
-        "k": float(params[1]),
-        "C": float(params[2]),
-        "A_std_err": float(stderr[0]),
-        "k_std_err": float(stderr[1]),
-        "C_std_err": float(stderr[2]),
-        "initial_A": initial_A,
-        "initial_k": initial_k,
-        "initial_C": initial_C,
-        "initial_value": initial_value,
-        "half_value": half_value,
-        "t_half": t_half,
+    result = {
         "rmse": rmse,
         "r_squared": r_squared,
         "n_points": int(len(x)),
     }
+    for index, param_name in enumerate(spec.param_names):
+        result[param_name] = float(params[index])
+        result[f"{param_name}_std_err"] = float(stderr[index])
+        result[f"initial_{param_name}"] = float(p0[index])
+
+    if spec.derived_metrics is not None:
+        result.update(spec.derived_metrics(params))
+
+    return result
 
 
 def _build_group_key(group_df: pd.DataFrame, group_columns: list[str]) -> str:
@@ -326,36 +519,141 @@ def _fit_grouped_series(
             result[column] = working_df.iloc[0][column]
 
         try:
-            if fit_family == "single_exponential_decay":
-                result.update(_fit_single_exponential_decay(x, y))
-            else:
-                raise NotImplementedError(f"Unsupported fit family: {fit_family}")
+            result.update(_fit_model_family(x, y, fit_family))
         except Exception as exc:
-            result.update(
-                {
-                    "status": "failed",
-                    "message": str(exc),
-                    "A": np.nan,
-                    "k": np.nan,
-                    "C": np.nan,
-                    "A_std_err": np.nan,
-                    "k_std_err": np.nan,
-                    "C_std_err": np.nan,
-                    "initial_A": np.nan,
-                    "initial_k": np.nan,
-                    "initial_C": np.nan,
-                    "initial_value": np.nan,
-                    "half_value": np.nan,
-                    "t_half": np.nan,
-                    "rmse": np.nan,
-                    "r_squared": np.nan,
-                    "n_points": int(len(x)),
-                }
-            )
+            result.update({"status": "failed", "message": str(exc)})
+            result.update(_empty_fit_result(fit_family, len(x)))
 
         fit_results.append(result)
 
     return pd.DataFrame(fit_results)
+
+
+def _build_fit_curve(
+    fit_result,
+    fit_family: str,
+    x_min: float,
+    x_max: float,
+    num_points: int = _DEFAULT_FIT_PLOT_POINTS,
+) -> pd.DataFrame:
+    """Build a smooth fitted curve for plotting."""
+    spec = _fit_family_spec(fit_family)
+    num_points = max(int(num_points), 2)
+    x_values = np.linspace(float(x_min), float(x_max), num_points)
+    params = [float(fit_result[param_name]) for param_name in spec.param_names]
+    y_values = spec.model(x_values, *params)
+    return pd.DataFrame({"x": x_values, "y": y_values})
+
+
+def _format_fit_annotation(fit_result) -> str:
+    """Return a compact text summary for a fit diagnostics plot."""
+    fit_family = fit_result["fit_family"]
+    spec = _fit_family_spec(fit_family)
+    if fit_result["status"] != "success":
+        return f"{spec.equation}\nFit failed: {fit_result['message']}"
+
+    r_squared = fit_result["r_squared"]
+    r_squared_text = "nan" if pd.isna(r_squared) else f"{float(r_squared):.4f}"
+    lines = [spec.equation, f"R^2 = {r_squared_text}"]
+    for param_name in spec.param_names:
+        lines.append(f"{param_name} = {float(fit_result[param_name]):.4g}")
+    if "t_half" in fit_result.index and pd.notna(fit_result["t_half"]):
+        lines.append(f"t_half = {float(fit_result['t_half']):.4g}")
+    return "\n".join(lines)
+
+
+def _fit_rows_for_result(
+    fit_frame: pd.DataFrame,
+    fit_result,
+    group_columns: list[str],
+) -> pd.DataFrame:
+    """Return the rows that were used for one fit result."""
+    if not group_columns:
+        return fit_frame.copy()
+
+    mask = pd.Series(True, index=fit_frame.index)
+    for column in group_columns:
+        value = fit_result[column]
+        if pd.isna(value):
+            mask &= fit_frame[column].isna()
+        else:
+            mask &= fit_frame[column] == value
+    return fit_frame.loc[mask].copy()
+
+
+def _plot_fit_diagnostics(
+    fit_frame: pd.DataFrame,
+    fit_results: pd.DataFrame,
+    results_folder: str,
+    x_column: str,
+    y_column: str,
+    group_columns: list[str],
+    fit_family: str,
+    config: dict,
+) -> str | None:
+    """Write one diagnostics PDF page per fitted series."""
+    if not _config_bool(config, "plot_fits", True):
+        return None
+
+    os.makedirs(results_folder, exist_ok=True)
+    output_stem = str(config.get("fit_plot_output_stem", "curve_fit_plots")).strip() or "curve_fit_plots"
+    output_path = os.path.join(results_folder, f"{output_stem}.pdf")
+    fit_plot_points = int(config.get("fit_plot_points", _DEFAULT_FIT_PLOT_POINTS))
+
+    plt.close("all")
+    sns.set(style="whitegrid")
+
+    with PdfPages(output_path) as pdf:
+        for _, fit_result in fit_results.iterrows():
+            subset = _fit_rows_for_result(fit_frame, fit_result, group_columns).sort_values(x_column)
+            if subset.empty:
+                continue
+
+            fig, ax = plt.subplots(figsize=(16, 8))
+            sns.scatterplot(
+                data=subset,
+                x=x_column,
+                y=y_column,
+                color="black",
+                s=55,
+                ax=ax,
+                label="Fit input",
+            )
+
+            if fit_result["status"] == "success":
+                fit_curve = _build_fit_curve(
+                    fit_result,
+                    fit_family=fit_family,
+                    x_min=subset[x_column].min(),
+                    x_max=subset[x_column].max(),
+                    num_points=fit_plot_points,
+                )
+                sns.lineplot(
+                    data=fit_curve,
+                    x="x",
+                    y="y",
+                    color="#1f77b4",
+                    linewidth=2.5,
+                    ax=ax,
+                    label="Fit",
+                )
+
+            ax.set_title(f"{fit_result['group_key']} - {fit_family}")
+            ax.set_xlabel(x_column)
+            ax.set_ylabel(y_column)
+            handles, labels = ax.get_legend_handles_labels()
+            ax.legend(
+                handles=handles,
+                labels=labels,
+                title=_format_fit_annotation(fit_result),
+                loc="best",
+                framealpha=0.9,
+            )
+            fig.tight_layout()
+            pdf.savefig(fig)
+            plt.close(fig)
+
+    return output_path
 
 
 def analyze_curve_fit(grouped_df, final_df, results_folder, wavelength_list, norm_string, config):
@@ -367,6 +665,7 @@ def analyze_curve_fit(grouped_df, final_df, results_folder, wavelength_list, nor
     - ``analysis_target``: target y column to fit.
     - ``x_column``: x-axis column, defaults to ``time``.
     - ``group_by``: optional grouping columns for per-series fits.
+    - ``plot_fits``: writes a diagnostics PDF when true; defaults to true.
     """
     fit_family = _resolve_fit_family(config)
 
@@ -397,4 +696,18 @@ def analyze_curve_fit(grouped_df, final_df, results_folder, wavelength_list, nor
         fit_results.to_excel(writer, sheet_name="fit_results", index=False)
 
     print(f"Saved curve-fit results to '{output_path}'.")
+
+    fit_plot_path = _plot_fit_diagnostics(
+        fit_frame,
+        fit_results,
+        results_folder=results_folder,
+        x_column=x_column,
+        y_column=y_column,
+        group_columns=group_columns,
+        fit_family=fit_family,
+        config=config,
+    )
+    if fit_plot_path is not None:
+        print(f"Saved curve-fit diagnostics plots to '{fit_plot_path}'.")
+
     return fit_results

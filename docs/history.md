@@ -11,6 +11,34 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-07
+
+### Files Changed
+
+- `functions/data_analysis/curve_fit.py`
+- `functions/data_analysis/curve_fit.yaml`
+- `functions/df_transform/data_transform.py`
+- `tests/test_curve_fit_plots.py`
+- `tests/test_transform_parameter_only.py`
+- `docs/engineering/df-transform.md`
+- `docs/engineering/data-analysis.md`
+- `docs/history.md`
+
+### Summary
+
+- Fixed transform label construction so `unique_label` and `plotting_label` use populated canonical `parameter_*` metadata, including values and units from legacy alias columns when canonical cells are empty.
+- Added curve-fit diagnostics plotting so each fitted series writes a PDF page with the fit input data, fitted curve, and R^2/parameter summary.
+- Refactored curve fitting around a fit-family registry and added callable model support for linear, logarithmic, Hill, and sinusoidal fits alongside single-exponential decay.
+- Added config knobs for enabling diagnostics, naming the diagnostics PDF, and setting the smooth fitted-curve resolution.
+- Added regression tests for fit-curve generation, per-group diagnostics PDF creation, opt-out behavior, failed-fit data-only diagnostic pages, registered fit families, and logarithmic x-value validation.
+- Updated the data-analysis engineering notes with the new curve-fit diagnostics artifact.
+- Collapsed curve-fit diagnostics to a single combined legend so the fit statistics and input/fit entries no longer render as separate boxes.
+- Changed the combined diagnostics legend title to show the model equation before the fitted values, so parameter names are readable in context.
+
+### Follow-Ups
+
+- Consider adding multi-panel fit diagnostics if runs begin producing enough fit groups that one page per series becomes cumbersome.
+
 ## 2026-07-01
 
 ### Files Changed

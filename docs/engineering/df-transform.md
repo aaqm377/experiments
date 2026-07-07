@@ -37,6 +37,12 @@ input boundary. Older runs can still arrive with `inducer_*` and
 `*_value` fields before grouping, analysis, export, or plotting consume the
 data. The exported transform outputs are parameter-only.
 
+If canonical `parameter_*` columns exist but contain empty cells, the transform
+fills those cells from matching legacy alias columns before labels are built.
+`unique_label` and `plotting_label` share the same parameter label formatter so
+parameter names, values, and units stay consistent and missing values do not
+render as literal `nan` text.
+
 The mixed transform path now processes the `snap` and `time` sources
 sequentially when exporting `final_data.xlsx`. Large timeseries workbooks were
 timing out under concurrent `openpyxl` writes, so the transform now writes each

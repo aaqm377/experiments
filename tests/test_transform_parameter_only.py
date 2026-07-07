@@ -86,6 +86,63 @@ class TransformParameterOnlyTests(unittest.TestCase):
             self.assertNotIn("parameter_1_concentration", df.columns)
             self.assertNotIn("parameter_2_concentration", df.columns)
 
+    def test_parameter_alias_values_populate_unique_and_plotting_labels(self):
+        input_df = pd.DataFrame(
+            [
+                {
+                    "position": "A1",
+                    "time": 0,
+                    "condition": "strain",
+                    "reporter": "nluc",
+                    "selection": "none",
+                    "parameter_1": None,
+                    "parameter_1_value": None,
+                    "parameter_1_units": None,
+                    "parameter_2": None,
+                    "parameter_2_value": None,
+                    "parameter_2_units": None,
+                    "inducer_1": "IPTG",
+                    "inducer_1_value": 10.0,
+                    "inducer_1_units": "uM",
+                    "inducer_2": "Light",
+                    "inducer_2_value": 2.0,
+                    "inducer_2_units": "h",
+                    "replicate": 1,
+                    "control": "experimental",
+                    "reference": "ref",
+                    "OD600": 1.0,
+                }
+            ]
+        )
+
+        config = {
+            "plotting_label": {
+                "condition": False,
+                "reporter": False,
+                "condition_reporter": True,
+                "parameter_1": True,
+                "parameter_2": True,
+            }
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            grouped_df, final_df, _ = df_transform_data(tmpdir, input_df, ["OD600"], config)
+
+        expected_unique_label = "strain\nnluc\nIPTG (10uM)\nLight (2h)"
+        expected_plotting_label = "strain (nluc)\nIPTG (10uM)\nLight (2h)"
+
+        for df in (grouped_df, final_df):
+            self.assertEqual(df["parameter_1"].iloc[0], "IPTG")
+            self.assertEqual(df["parameter_1_value"].iloc[0], 10.0)
+            self.assertEqual(df["parameter_1_units"].iloc[0], "uM")
+            self.assertEqual(df["parameter_2"].iloc[0], "Light")
+            self.assertEqual(df["parameter_2_value"].iloc[0], 2.0)
+            self.assertEqual(df["parameter_2_units"].iloc[0], "h")
+            self.assertEqual(df["unique_label"].iloc[0], expected_unique_label)
+            self.assertEqual(df["plotting_label"].iloc[0], expected_plotting_label)
+            self.assertNotIn("nan", df["unique_label"].iloc[0].lower())
+            self.assertNotIn("nan", df["plotting_label"].iloc[0].lower())
+
 
 if __name__ == "__main__":
     unittest.main()
