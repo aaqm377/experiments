@@ -11,6 +11,35 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-08
+
+### Files Changed
+
+- `functions/data_analysis/curve_fit.py`
+- `functions/data_analysis/curve_fit.yaml`
+- `tests/test_curve_fit_plots.py`
+- `docs/engineering/data-analysis.md`
+- `docs/references/yaml-schema.md`
+- `docs/history.md`
+- Ignored run configs under `experiment_data/260515_nluc_test_r1/`, `experiment_data/260528_nluc_test_r2/`, `experiment_data/260602_nluc_test_r3/`, `experiment_data/260609_nbit_test_r1/`, `experiment_data/260610_nbit_test_r2/`, `experiment_data/260617_nbit_test_r3/`, `experiment_data/260630_nbit_test_r4/`, and `experiment_data/260703_nbit_test_r5/`
+
+### Summary
+
+- Added MASE to curve-fit results so every successful fit exports the scaled error metric alongside R^2 and RMSE.
+- Included MASE in the curve-fit diagnostics legend title beneath the model equation.
+- Expanded curve-fit analysis so `analysis_target` can be a list, giving mean and normalized data their own result rows and diagnostics pages in one analysis run.
+- Added standard-deviation support to curve-fit diagnostics so available input SD columns are exported and plotted as error bars.
+- Constrained the single-exponential decay baseline to `C >= 0` so half-life estimates cannot be driven by nonphysical negative asymptotes.
+- Moved curve-fit-owned files into `results/analysis/` and added per-page SVG export for curve-fit diagnostics.
+- Added nested `fit_plot` configuration for curve-fit diagnostic plot output names, axes, points, error bars, fit lines, and legends.
+- Updated active NLuc/NanoBiT run configs from `260515` through `260703` so curve fitting targets both raw and time-zero-normalized luminescence with the current diagnostics plot settings.
+- Reran `260528`, `260602`, `260609`, `260610`, `260617`, and `260630` after the config update; each produced curve-fit workbooks, PDFs, and matching SVG diagnostics under `results/analysis/`.
+- Added regression tests for the MASE formula, legend text, nonnegative exponential baselines, standard-deviation plotting, SVG output, nested plotting config, and multi-target result/plot generation.
+
+### Follow-Ups
+
+- Decide whether future diagnostics should flag MASE thresholds directly in the plot when a fit is poor.
+
 ## 2026-07-07
 
 ### Files Changed

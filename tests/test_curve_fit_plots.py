@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import sys
+from unittest.mock import patch
 
 import numpy as np
 import pandas as pd
@@ -35,6 +36,7 @@ class CurveFitPlotTests(unittest.TestCase):
                 "fit_family": "single_exponential_decay",
                 "status": "success",
                 "r_squared": 0.95,
+                "MASE": 0.25,
                 "A": 5.0,
                 "k": 0.7,
                 "C": 1.0,
@@ -46,6 +48,7 @@ class CurveFitPlotTests(unittest.TestCase):
 
         self.assertTrue(annotation.startswith("y = A * exp(-k * x) + C"))
         self.assertIn("R^2 = 0.9500", annotation)
+        self.assertIn("MASE = 0.2500", annotation)
         self.assertIn("A = 5", annotation)
 
     def test_build_fit_curve_uses_requested_resolution_and_model(self):
@@ -87,14 +90,159 @@ class CurveFitPlotTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir:
             results = analyze_curve_fit(df, df, tmpdir, [], [], config)
-            pdf_path = Path(tmpdir) / "curve_fit_plots.pdf"
+            analysis_path = Path(tmpdir) / "analysis"
+            pdf_path = analysis_path / "curve_fit_plots.pdf"
+            svg_paths = sorted((analysis_path / "svg" / "curve_fit_plots").glob("*.svg"))
 
+            self.assertTrue(analysis_path.exists())
             self.assertTrue(pdf_path.exists())
             self.assertGreater(pdf_path.stat().st_size, 0)
             self.assertEqual(_pdf_page_count(pdf_path), 2)
+            self.assertEqual(len(svg_paths), 2)
 
         self.assertEqual(results["status"].tolist(), ["success", "success"])
         self.assertTrue((results["r_squared"] > 0.999).all())
+        self.assertIn("MASE", results.columns)
+        self.assertTrue((results["MASE"] < 1e-6).all())
+
+    def test_analyze_curve_fit_plots_input_standard_deviation_when_available(self):
+        times = np.linspace(0, 5, 8)
+        std_values = np.linspace(0.05, 0.2, len(times))
+        df = pd.DataFrame(
+            {
+                "time": times,
+                "mean_signal": single_exponential_decay(times, 5.0, 0.7, 1.0),
+                "std_signal": std_values,
+                "unique_label": ["series_a"] * len(times),
+            }
+        )
+        config = {
+            "fit_family": "single_exponential_decay",
+            "analysis_target": "mean_signal",
+            "group_by": ["unique_label"],
+            "plot_fits": True,
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with patch("matplotlib.axes.Axes.errorbar", autospec=True) as errorbar:
+                analyze_curve_fit(df, df, tmpdir, [], [], config)
+            fit_input = pd.read_excel(Path(tmpdir) / "analysis" / "curve_fit_results.xlsx", sheet_name="fit_input")
+
+        self.assertIn("std_signal", fit_input.columns)
+        errorbar.assert_called_once()
+        np.testing.assert_allclose(errorbar.call_args.kwargs["yerr"].to_numpy(), std_values)
+        self.assertEqual(errorbar.call_args.kwargs["label"], "Input SD")
+
+    def test_single_exponential_decay_constrains_baseline_to_nonnegative_values(self):
+        times = np.linspace(0, 4, 97)
+        signal = 1171.275 * np.exp(-0.240336 * times)
+        signal += 35 * np.sin(times * 4)
+        df = pd.DataFrame(
+            {
+                "time": times,
+                "signal": signal,
+                "unique_label": ["series_a"] * len(times),
+            }
+        )
+        config = {
+            "fit_family": "single_exponential_decay",
+            "analysis_target": "signal",
+            "group_by": ["unique_label"],
+            "plot_fits": False,
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            results = analyze_curve_fit(df, df, tmpdir, [], [], config)
+
+        self.assertEqual(results["status"].tolist(), ["success"])
+        self.assertGreaterEqual(results["C"].iloc[0], 0)
+        self.assertLess(results["t_half"].iloc[0], 10)
+
+    def test_analyze_curve_fit_writes_rows_and_pages_for_multiple_targets(self):
+        times = np.linspace(0, 5, 8)
+        df = pd.DataFrame(
+            {
+                "time": times,
+                "signal": single_exponential_decay(times, 5.0, 0.7, 1.0),
+                "signal_norm0": single_exponential_decay(times, 1.0, 0.7, 0.2),
+                "unique_label": ["series_a"] * len(times),
+            }
+        )
+        config = {
+            "fit_family": "single_exponential_decay",
+            "analysis_target": ["signal", "signal_norm0"],
+            "group_by": ["unique_label"],
+            "plot_fits": True,
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            results = analyze_curve_fit(df, df, tmpdir, [], [], config)
+            fit_input = pd.read_excel(Path(tmpdir) / "analysis" / "curve_fit_results.xlsx", sheet_name="fit_input")
+            pdf_path = Path(tmpdir) / "analysis" / "curve_fit_plots.pdf"
+
+            self.assertEqual(_pdf_page_count(pdf_path), 2)
+
+        self.assertEqual(results["y_column"].tolist(), ["signal", "signal_norm0"])
+        self.assertEqual(fit_input["analysis_target"].drop_duplicates().tolist(), ["signal", "signal_norm0"])
+        self.assertTrue((results["r_squared"] > 0.999).all())
+
+    def test_nested_fit_plot_config_controls_diagnostic_output_names(self):
+        times = np.linspace(0, 5, 8)
+        df = pd.DataFrame(
+            {
+                "time": times,
+                "signal": single_exponential_decay(times, 5.0, 0.7, 1.0),
+                "unique_label": ["series_a"] * len(times),
+            }
+        )
+        config = {
+            "fit_family": "single_exponential_decay",
+            "analysis_target": "signal",
+            "group_by": ["unique_label"],
+            "plot_fits": True,
+            "fit_plot": {
+                "output_stem": "custom_curve_fit",
+                "points": 12,
+                "figsize": [8, 4],
+                "input": {"color": "#111111", "size": 20},
+                "fit": {"color": "#3366aa", "linewidth": 1.5},
+                "legend": {"value": True, "loc": "upper right"},
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            analyze_curve_fit(df, df, tmpdir, [], [], config)
+            analysis_path = Path(tmpdir) / "analysis"
+            pdf_path = analysis_path / "custom_curve_fit.pdf"
+            svg_paths = sorted((analysis_path / "svg" / "custom_curve_fit").glob("*.svg"))
+
+            self.assertTrue(pdf_path.exists())
+            self.assertEqual(_pdf_page_count(pdf_path), 1)
+            self.assertEqual(len(svg_paths), 1)
+
+    def test_mase_scales_fit_error_against_naive_step_error(self):
+        times = np.arange(4, dtype=float)
+        y = np.array([1.0, 3.0, 7.0, 13.0])
+        df = pd.DataFrame(
+            {
+                "time": times,
+                "signal": y,
+                "unique_label": ["series_a"] * len(times),
+            }
+        )
+        config = {
+            "fit_family": "linear",
+            "analysis_target": "signal",
+            "group_by": ["unique_label"],
+            "plot_fits": False,
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            results = analyze_curve_fit(df, df, tmpdir, [], [], config)
+
+        fitted = linear(times, results["m"].iloc[0], results["b"].iloc[0])
+        expected_mase = np.mean(np.abs(y - fitted)) / np.mean(np.abs(np.diff(y)))
+        self.assertAlmostEqual(results["MASE"].iloc[0], expected_mase)
 
     def test_plot_fits_false_skips_diagnostic_pdf(self):
         times = np.linspace(0, 5, 8)
@@ -115,8 +263,8 @@ class CurveFitPlotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             analyze_curve_fit(df, df, tmpdir, [], [], config)
 
-            self.assertTrue((Path(tmpdir) / "curve_fit_results.xlsx").exists())
-            self.assertFalse((Path(tmpdir) / "curve_fit_plots.pdf").exists())
+            self.assertTrue((Path(tmpdir) / "analysis" / "curve_fit_results.xlsx").exists())
+            self.assertFalse((Path(tmpdir) / "analysis" / "curve_fit_plots.pdf").exists())
 
     def test_failed_fit_still_writes_data_only_diagnostic_page(self):
         df = pd.DataFrame(
@@ -135,7 +283,7 @@ class CurveFitPlotTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir:
             results = analyze_curve_fit(df, df, tmpdir, [], [], config)
-            pdf_path = Path(tmpdir) / "curve_fit_plots.pdf"
+            pdf_path = Path(tmpdir) / "analysis" / "curve_fit_plots.pdf"
 
             self.assertTrue(pdf_path.exists())
             self.assertEqual(_pdf_page_count(pdf_path), 1)

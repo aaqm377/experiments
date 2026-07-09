@@ -48,9 +48,10 @@ The `curve_fit` analysis module currently supports a single exponential-decay fa
 - `analysis_target` or `fit_target`: names the y-column to fit.
 - `x_column`: names the x-axis column, usually `time`.
 - `group_by`: optional list of columns used to fit each series independently.
+- `fit_plot`: optional nested diagnostics plotting settings for output naming, curve resolution, axes, point styling, error-bar styling, fit-line styling, and legend placement.
 - `single_exponential_decay` uses the model `y = A * exp(-k * t) + C`.
 - The initial guesses are `A = max(data)`, `C = min(data)`, and `k = 1.0`.
-- The fit bounds keep `A >= 0` and `k >= 0` for decay-only fits.
+- The fit bounds keep `A >= 0`, `k >= 0`, and `C >= 0` for decay-only fits with a nonnegative signal baseline.
 - The returned analysis table includes `t_half`, `half_value`, and `initial_value` for each fitted series.
 
 ## Guidance

@@ -24,6 +24,8 @@ import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
 from scipy.optimize import curve_fit
 
+from functions.plotting.plotting_functions import save_figure_pdf_and_svg
+
 
 _DEFAULT_FIT_FAMILY = "single_exponential_decay"
 _DEFAULT_X_COLUMN = "time"
@@ -115,6 +117,78 @@ def _config_bool(config: dict, key: str, default: bool) -> bool:
     return bool(value)
 
 
+def _analysis_output_folder(results_folder: str) -> str:
+    """Return the curve-fit analysis output folder under the run results folder."""
+    analysis_folder = os.path.join(results_folder, "analysis")
+    os.makedirs(analysis_folder, exist_ok=True)
+    return analysis_folder
+
+
+def _fit_plot_config(config: dict) -> dict:
+    """Return diagnostics plot settings with plotting-style nested config support."""
+    fit_plot = config.get("fit_plot") or {}
+    if not isinstance(fit_plot, dict):
+        fit_plot = {}
+    return fit_plot
+
+
+def _plot_config_value(config: dict, key: str, default=None):
+    fit_plot = _fit_plot_config(config)
+    if key in fit_plot:
+        return fit_plot[key]
+    legacy_key = f"fit_plot_{key}"
+    if legacy_key in config:
+        return config[legacy_key]
+    return default
+
+
+def _nested_plot_config_value(config: dict, section: str, key: str, default=None):
+    fit_plot = _fit_plot_config(config)
+    section_config = fit_plot.get(section, {})
+    if isinstance(section_config, dict) and key in section_config:
+        return section_config[key]
+    return default
+
+
+def _as_figsize(value, default=(16, 8)) -> tuple[float, float]:
+    if value is None:
+        return default
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        return float(value[0]), float(value[1])
+    return default
+
+
+def _apply_diagnostics_axes(ax, fit_result, x_column: str, config: dict) -> None:
+    fit_plot = _fit_plot_config(config)
+    title_size = _plot_config_value(config, "axes_titlesize", None)
+    label_size = _plot_config_value(config, "axes_labelsize", None)
+    tick_size = _plot_config_value(config, "tick_labelsize", None)
+    x_tick_size = _plot_config_value(config, "xtick_labelsize", tick_size)
+    y_tick_size = _plot_config_value(config, "ytick_labelsize", tick_size)
+
+    ax.set_title(
+        f"{fit_result['group_key']} - {fit_result['y_column']} - {fit_result['fit_family']}",
+        fontsize=title_size,
+    )
+    ax.set_xlabel(_plot_config_value(config, "xlabel", x_column), fontsize=label_size)
+    ax.set_ylabel(_plot_config_value(config, "ylabel", fit_result["y_column"]), fontsize=label_size)
+
+    if x_tick_size is not None:
+        ax.tick_params(axis="x", labelsize=x_tick_size)
+    if y_tick_size is not None:
+        ax.tick_params(axis="y", labelsize=y_tick_size)
+
+    xlim = fit_plot.get("xlim")
+    if xlim is not None:
+        ax.set_xlim(xlim)
+    ylim = fit_plot.get("ylim")
+    if ylim is not None:
+        ax.set_ylim(ylim)
+    yaxis = fit_plot.get("yaxis")
+    if yaxis:
+        ax.set_yscale(yaxis)
+
+
 def _single_exp_initial_guess(x: np.ndarray, y: np.ndarray) -> list[float]:
     return [float(np.nanmax(y)), 1.0, float(np.nanmin(y))]
 
@@ -179,7 +253,7 @@ _FIT_FAMILIES = {
         param_names=("A", "k", "C"),
         min_points=3,
         initial_guess=_single_exp_initial_guess,
-        bounds=lambda x, y: ([0.0, 0.0, -np.inf], [np.inf, np.inf, np.inf]),
+        bounds=lambda x, y: ([0.0, 0.0, 0.0], [np.inf, np.inf, np.inf]),
         derived_metrics=_single_exp_derived_metrics,
     ),
     "linear": FitFamilySpec(
@@ -319,74 +393,81 @@ def _candidate_target_columns(config: dict, grouped_df: pd.DataFrame, final_df: 
     return list(dict.fromkeys(candidates))
 
 
-def _resolve_target_column(
+def _resolve_target_columns(
     config: dict,
     grouped_df: pd.DataFrame,
     final_df: pd.DataFrame,
-) -> tuple[pd.DataFrame, str]:
+) -> list[tuple[pd.DataFrame, str]]:
     """
-    Select the dataframe/column pair used for fitting.
+    Select the dataframe/column pairs used for fitting.
 
     Priority:
     1. Exact target in grouped_df or final_df.
     2. mean_<target> in grouped_df if exact target is not present there.
     """
     candidates = _candidate_target_columns(config, grouped_df, final_df)
+    explicit_targets = bool(config.get("analysis_target") or config.get("fit_target"))
     if not candidates:
         raise ValueError(
             "Could not infer a curve-fit target column. Set 'analysis_target' in the data_analysis params."
         )
 
-    if len(candidates) > 1 and "analysis_target" not in config and "fit_target" not in config:
+    if len(candidates) > 1 and not explicit_targets:
         print(
             "No explicit analysis target was provided. "
             f"Using the first inferred target column: '{candidates[0]}'. "
             f"Other numeric candidates were: {candidates[1:]}"
         )
+        candidates = candidates[:1]
 
+    target_columns: list[tuple[pd.DataFrame, str]] = []
+    seen_columns = set()
     for target in candidates:
         if target in grouped_df.columns:
-            return grouped_df, target
-        if target in final_df.columns:
-            return final_df, target
+            resolved = target
+            source_df = grouped_df
+        elif target in final_df.columns:
+            resolved = target
+            source_df = final_df
+        elif f"mean_{target}" in grouped_df.columns:
+            resolved = f"mean_{target}"
+            source_df = grouped_df
+        else:
+            continue
 
-        mean_target = f"mean_{target}"
-        if mean_target in grouped_df.columns:
-            return grouped_df, mean_target
+        if resolved in seen_columns:
+            continue
+        target_columns.append((source_df, resolved))
+        seen_columns.add(resolved)
 
-    raise ValueError(
-        "The requested curve-fit target column was not found in grouped or final data. "
-        f"Candidates checked: {candidates}"
-    )
-
-
-def _resolve_target_column_from_df(
-    config: dict,
-    target_df: pd.DataFrame,
-) -> str:
-    """Resolve a target column when the caller already selected the source dataframe."""
-    explicit_targets = _normalise_scalar_or_list(config.get("analysis_target") or config.get("fit_target"))
-    if explicit_targets:
-        for target in explicit_targets:
-            if target in target_df.columns:
-                return target
-            mean_target = f"mean_{target}"
-            if mean_target in target_df.columns:
-                return mean_target
+    if not target_columns:
         raise ValueError(
-            "The requested analysis target was not found in the selected dataframe. "
-            f"Requested targets: {explicit_targets}"
+            "The requested curve-fit target columns were not found in grouped or final data. "
+            f"Candidates checked: {candidates}"
         )
 
-    for col in target_df.columns:
-        if col in _EXCLUDED_COLUMNS:
-            continue
-        if col == "mean_time" or col == "mean_count" or col.startswith("std_"):
-            continue
-        if pd.api.types.is_numeric_dtype(target_df[col]):
-            return col
+    return target_columns
 
-    raise ValueError("Could not infer a curve-fit target column from the selected dataframe.")
+
+def _resolve_std_column(config: dict, df: pd.DataFrame, y_column: str) -> str | None:
+    """Return the standard-deviation column paired with a fit target, if present."""
+    configured = config.get("std_column") or config.get("standard_deviation_column")
+    if isinstance(configured, dict):
+        configured_column = configured.get(y_column)
+        if configured_column in df.columns:
+            return configured_column
+    elif isinstance(configured, str) and configured in df.columns:
+        return configured
+
+    candidates = []
+    if y_column.startswith("mean_"):
+        candidates.append(f"std_{y_column.removeprefix('mean_')}")
+    candidates.append(f"std_{y_column}")
+
+    for candidate in candidates:
+        if candidate in df.columns:
+            return candidate
+    return None
 
 
 def _prepare_fit_frame(
@@ -394,16 +475,21 @@ def _prepare_fit_frame(
     x_column: str,
     y_column: str,
     group_columns: list[str],
+    std_column: str | None = None,
 ) -> pd.DataFrame:
     """Return a cleaned frame with only the columns needed for fitting."""
     required_columns = [x_column, y_column] + group_columns
+    if std_column is not None:
+        required_columns.append(std_column)
     missing = [col for col in required_columns if col not in df.columns]
     if missing:
         raise ValueError(f"Cannot fit because the following columns are missing: {missing}")
 
-    fit_frame = df[required_columns].copy()
+    fit_frame = df[list(dict.fromkeys(required_columns))].copy()
     fit_frame[x_column] = pd.to_numeric(fit_frame[x_column], errors="coerce")
     fit_frame[y_column] = pd.to_numeric(fit_frame[y_column], errors="coerce")
+    if std_column is not None:
+        fit_frame[std_column] = pd.to_numeric(fit_frame[std_column], errors="coerce")
     fit_frame = fit_frame.dropna(subset=[x_column, y_column]).copy()
     return fit_frame
 
@@ -412,6 +498,7 @@ def _empty_fit_result(fit_family: str, n_points: int) -> dict:
     """Build a NaN-filled fit result shell for failed fits."""
     spec = _fit_family_spec(fit_family)
     result = {
+        "MASE": np.nan,
         "rmse": np.nan,
         "r_squared": np.nan,
         "n_points": int(n_points),
@@ -453,6 +540,10 @@ def _fit_model_family(x: np.ndarray, y: np.ndarray, fit_family: str) -> dict:
 
     fitted = spec.model(x, *params)
     residuals = y - fitted
+    absolute_errors = np.abs(residuals)
+    naive_absolute_errors = np.abs(np.diff(y))
+    naive_mae = float(np.mean(naive_absolute_errors)) if len(naive_absolute_errors) else np.nan
+    mase = np.nan if pd.isna(naive_mae) or naive_mae == 0 else float(np.mean(absolute_errors) / naive_mae)
     ss_res = float(np.sum(residuals ** 2))
     ss_tot = float(np.sum((y - np.mean(y)) ** 2))
     r_squared = np.nan if ss_tot == 0 else float(1 - (ss_res / ss_tot))
@@ -464,6 +555,7 @@ def _fit_model_family(x: np.ndarray, y: np.ndarray, fit_family: str) -> dict:
         stderr = np.sqrt(np.diag(covariance))
 
     result = {
+        "MASE": mase,
         "rmse": rmse,
         "r_squared": r_squared,
         "n_points": int(len(x)),
@@ -554,7 +646,9 @@ def _format_fit_annotation(fit_result) -> str:
 
     r_squared = fit_result["r_squared"]
     r_squared_text = "nan" if pd.isna(r_squared) else f"{float(r_squared):.4f}"
-    lines = [spec.equation, f"R^2 = {r_squared_text}"]
+    mase = fit_result["MASE"]
+    mase_text = "nan" if pd.isna(mase) else f"{float(mase):.4f}"
+    lines = [spec.equation, f"R^2 = {r_squared_text}", f"MASE = {mase_text}"]
     for param_name in spec.param_names:
         lines.append(f"{param_name} = {float(fit_result[param_name]):.4g}")
     if "t_half" in fit_result.index and pd.notna(fit_result["t_half"]):
@@ -569,22 +663,25 @@ def _fit_rows_for_result(
 ) -> pd.DataFrame:
     """Return the rows that were used for one fit result."""
     if not group_columns:
-        return fit_frame.copy()
+        mask = pd.Series(True, index=fit_frame.index)
+    else:
+        mask = pd.Series(True, index=fit_frame.index)
+        for column in group_columns:
+            value = fit_result[column]
+            if pd.isna(value):
+                mask &= fit_frame[column].isna()
+            else:
+                mask &= fit_frame[column] == value
 
-    mask = pd.Series(True, index=fit_frame.index)
-    for column in group_columns:
-        value = fit_result[column]
-        if pd.isna(value):
-            mask &= fit_frame[column].isna()
-        else:
-            mask &= fit_frame[column] == value
+    if "y_column" in fit_frame.columns and "y_column" in fit_result.index:
+        mask &= fit_frame["y_column"] == fit_result["y_column"]
     return fit_frame.loc[mask].copy()
 
 
 def _plot_fit_diagnostics(
     fit_frame: pd.DataFrame,
     fit_results: pd.DataFrame,
-    results_folder: str,
+    analysis_folder: str,
     x_column: str,
     y_column: str,
     group_columns: list[str],
@@ -595,30 +692,64 @@ def _plot_fit_diagnostics(
     if not _config_bool(config, "plot_fits", True):
         return None
 
-    os.makedirs(results_folder, exist_ok=True)
-    output_stem = str(config.get("fit_plot_output_stem", "curve_fit_plots")).strip() or "curve_fit_plots"
-    output_path = os.path.join(results_folder, f"{output_stem}.pdf")
-    fit_plot_points = int(config.get("fit_plot_points", _DEFAULT_FIT_PLOT_POINTS))
+    os.makedirs(analysis_folder, exist_ok=True)
+    output_stem = str(_plot_config_value(config, "output_stem", "curve_fit_plots")).strip() or "curve_fit_plots"
+    output_path = os.path.join(analysis_folder, f"{output_stem}.pdf")
+    fit_plot_points = int(_plot_config_value(config, "points", _DEFAULT_FIT_PLOT_POINTS))
+    figsize = _as_figsize(_plot_config_value(config, "figsize", None))
+    input_color = _nested_plot_config_value(config, "input", "color", "black")
+    input_size = float(_nested_plot_config_value(config, "input", "size", 55))
+    input_label = _nested_plot_config_value(config, "input", "label", "Fit input")
+    sd_color = _nested_plot_config_value(config, "input_sd", "color", input_color)
+    sd_linewidth = float(_nested_plot_config_value(config, "input_sd", "elinewidth", 1.1))
+    sd_capsize = float(_nested_plot_config_value(config, "input_sd", "capsize", 3))
+    sd_alpha = float(_nested_plot_config_value(config, "input_sd", "alpha", 0.55))
+    sd_label = _nested_plot_config_value(config, "input_sd", "label", "Input SD")
+    fit_color = _nested_plot_config_value(config, "fit", "color", "#1f77b4")
+    fit_linewidth = float(_nested_plot_config_value(config, "fit", "linewidth", 2.5))
+    fit_label = _nested_plot_config_value(config, "fit", "label", "Fit")
+    legend_config = _fit_plot_config(config).get("legend", {})
+    if not isinstance(legend_config, dict):
+        legend_config = {}
 
     plt.close("all")
     sns.set(style="whitegrid")
 
     with PdfPages(output_path) as pdf:
+        page_index = 1
         for _, fit_result in fit_results.iterrows():
             subset = _fit_rows_for_result(fit_frame, fit_result, group_columns).sort_values(x_column)
             if subset.empty:
                 continue
 
-            fig, ax = plt.subplots(figsize=(16, 8))
+            fig, ax = plt.subplots(figsize=figsize)
             sns.scatterplot(
                 data=subset,
                 x=x_column,
                 y=y_column,
-                color="black",
-                s=55,
+                color=input_color,
+                s=input_size,
                 ax=ax,
-                label="Fit input",
+                label=input_label,
             )
+
+            if "fit_y_std" in subset.columns:
+                std_values = pd.to_numeric(subset["fit_y_std"], errors="coerce")
+                errorbar_subset = subset.assign(fit_y_std=std_values)
+                errorbar_subset = errorbar_subset[errorbar_subset["fit_y_std"].ge(0)].copy()
+                errorbar_subset = errorbar_subset.dropna(subset=[x_column, y_column, "fit_y_std"])
+                if not errorbar_subset.empty:
+                    ax.errorbar(
+                        errorbar_subset[x_column],
+                        errorbar_subset[y_column],
+                        yerr=errorbar_subset["fit_y_std"],
+                        fmt="none",
+                        ecolor=sd_color,
+                        elinewidth=sd_linewidth,
+                        capsize=sd_capsize,
+                        alpha=sd_alpha,
+                        label=sd_label,
+                    )
 
             if fit_result["status"] == "success":
                 fit_curve = _build_fit_curve(
@@ -632,25 +763,28 @@ def _plot_fit_diagnostics(
                     data=fit_curve,
                     x="x",
                     y="y",
-                    color="#1f77b4",
-                    linewidth=2.5,
+                    color=fit_color,
+                    linewidth=fit_linewidth,
                     ax=ax,
-                    label="Fit",
+                    label=fit_label,
                 )
 
-            ax.set_title(f"{fit_result['group_key']} - {fit_family}")
-            ax.set_xlabel(x_column)
-            ax.set_ylabel(y_column)
-            handles, labels = ax.get_legend_handles_labels()
-            ax.legend(
-                handles=handles,
-                labels=labels,
-                title=_format_fit_annotation(fit_result),
-                loc="best",
-                framealpha=0.9,
-            )
+            _apply_diagnostics_axes(ax, fit_result, x_column, config)
+            if _config_bool(legend_config, "value", True):
+                handles, labels = ax.get_legend_handles_labels()
+                ax.legend(
+                    handles=handles,
+                    labels=labels,
+                    title=_format_fit_annotation(fit_result),
+                    loc=legend_config.get("loc", "best"),
+                    framealpha=legend_config.get("framealpha", 0.9),
+                    fontsize=legend_config.get("fontsize"),
+                )
+            elif ax.get_legend() is not None:
+                ax.get_legend().remove()
             fig.tight_layout()
-            pdf.savefig(fig)
+            save_figure_pdf_and_svg(pdf, analysis_folder, output_stem, page_index)
+            page_index += 1
             plt.close(fig)
 
     return output_path
@@ -662,48 +796,77 @@ def analyze_curve_fit(grouped_df, final_df, results_folder, wavelength_list, nor
 
     Parameters in ``config`` that affect fitting:
     - ``fit_family`` or ``module_type``: selects the fit family.
-    - ``analysis_target``: target y column to fit.
+    - ``analysis_target``: target y column or list of y columns to fit.
     - ``x_column``: x-axis column, defaults to ``time``.
     - ``group_by``: optional grouping columns for per-series fits.
     - ``plot_fits``: writes a diagnostics PDF when true; defaults to true.
     """
     fit_family = _resolve_fit_family(config)
+    analysis_folder = _analysis_output_folder(results_folder)
 
     grouped_df, final_df, fit_source = _resolve_fit_source(config, grouped_df, final_df)
-    target_df, y_column = _resolve_target_column(config, grouped_df, final_df)
-    if isinstance(grouped_df, pd.DataFrame):
-        y_column = _resolve_target_column_from_df(config, target_df)
-    x_column = _resolve_x_column(config, target_df)
-    group_columns = _resolve_group_columns(config, target_df)
-    fit_frame = _prepare_fit_frame(target_df, x_column, y_column, group_columns)
+    target_columns = _resolve_target_columns(config, grouped_df, final_df)
 
-    print(
-        f"Running curve fit family '{fit_family}' on source '{fit_source}' and column '{y_column}' "
-        f"using x='{x_column}' grouped by {group_columns or ['all_data']}."
-    )
+    fit_input_frames = []
+    plot_input_frames = []
+    fit_result_frames = []
+    x_column_for_plot = None
+    group_columns_for_plot = None
 
-    fit_results = _fit_grouped_series(
-        fit_frame,
-        x_column=x_column,
-        y_column=y_column,
-        group_columns=group_columns,
-        fit_family=fit_family,
-    )
+    for target_df, y_column in target_columns:
+        x_column = _resolve_x_column(config, target_df)
+        group_columns = _resolve_group_columns(config, target_df)
+        std_column = _resolve_std_column(config, target_df, y_column)
+        fit_frame = _prepare_fit_frame(target_df, x_column, y_column, group_columns, std_column)
 
-    output_path = os.path.join(results_folder, "curve_fit_results.xlsx")
+        print(
+            f"Running curve fit family '{fit_family}' on source '{fit_source}' and column '{y_column}' "
+            f"using x='{x_column}' grouped by {group_columns or ['all_data']}."
+        )
+
+        fit_results_for_target = _fit_grouped_series(
+            fit_frame,
+            x_column=x_column,
+            y_column=y_column,
+            group_columns=group_columns,
+            fit_family=fit_family,
+        )
+
+        export_frame = fit_frame.copy()
+        export_frame.insert(0, "analysis_target", y_column)
+        fit_input_frames.append(export_frame)
+
+        plot_frame = fit_frame[[x_column, *group_columns]].copy()
+        plot_frame["fit_y"] = fit_frame[y_column]
+        if std_column is not None:
+            plot_frame["fit_y_std"] = fit_frame[std_column]
+        plot_frame["y_column"] = y_column
+        plot_input_frames.append(plot_frame)
+        fit_result_frames.append(fit_results_for_target)
+
+        if x_column_for_plot is None:
+            x_column_for_plot = x_column
+        if group_columns_for_plot is None:
+            group_columns_for_plot = group_columns
+
+    fit_input = pd.concat(fit_input_frames, ignore_index=True, sort=False)
+    plot_input = pd.concat(plot_input_frames, ignore_index=True, sort=False)
+    fit_results = pd.concat(fit_result_frames, ignore_index=True, sort=False)
+
+    output_path = os.path.join(analysis_folder, "curve_fit_results.xlsx")
     with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
-        fit_frame.to_excel(writer, sheet_name="fit_input", index=False)
+        fit_input.to_excel(writer, sheet_name="fit_input", index=False)
         fit_results.to_excel(writer, sheet_name="fit_results", index=False)
 
     print(f"Saved curve-fit results to '{output_path}'.")
 
     fit_plot_path = _plot_fit_diagnostics(
-        fit_frame,
+        plot_input,
         fit_results,
-        results_folder=results_folder,
-        x_column=x_column,
-        y_column=y_column,
-        group_columns=group_columns,
+        analysis_folder=analysis_folder,
+        x_column=x_column_for_plot,
+        y_column="fit_y",
+        group_columns=group_columns_for_plot,
         fit_family=fit_family,
         config=config,
     )

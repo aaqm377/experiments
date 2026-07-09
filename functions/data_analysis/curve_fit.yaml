@@ -39,18 +39,69 @@
 
         # ---------------------------------
 
-        # analysis_target: 'Luminescence_norm0'
+        # analysis_target can be one column or a list of columns.
+        # analysis_target:
+        #   - 'mean_Luminescence'
+        #   - 'mean_Luminescence_norm0'
         # group_by:
         #   - condition_reporter
         #   - selection
+        # Standard-deviation columns are inferred from the analysis target when present:
+        #   mean_Luminescence -> std_Luminescence
+        #   mean_Luminescence_norm0 -> std_Luminescence_norm0
+        # Use std_column to override the inferred column for a single target, or map
+        # target columns to SD columns for multi-target analysis.
+        # std_column:
+        #   mean_Luminescence: 'std_Luminescence'
+        #   mean_Luminescence_norm0: 'std_Luminescence_norm0'
         # Supported fit_family values:
         #   single_exponential_decay, linear, logarithmic, hill, sinusoidal
         # Common aliases are also accepted, including curve_fit, exponential_decay,
         # line, log, hill_equation, dose_response, sine, and sine_wave.
         # fit_family: 'single_exponential_decay'
         # plot_fits: True
-        # fit_plot_output_stem: 'curve_fit_plots'
-        # fit_plot_points: 200
+
+        # Curve-fit diagnostics plotting parameters.
+        # Generated files are written under results/analysis/:
+        #   curve_fit_results.xlsx
+        #   curve_fit_plots.pdf
+        #   svg/curve_fit_plots/*.svg
+        # fit_plot:
+        #   output_stem:        'curve_fit_plots'
+        #   points:             200
+        #   figsize:            [16, 8]
+        #   xlim:
+        #   ylim:
+        #   yaxis:              'linear'
+        #   axes_titlesize:     18
+        #   axes_labelsize:     14
+        #   xtick_labelsize:    12
+        #   ytick_labelsize:    12
+        #   xlabel:             'Time (h)'
+        #   ylabel:
+        #
+        #   input:
+        #     label:            'Fit input'
+        #     color:            'black'
+        #     size:             55
+        #
+        #   input_sd:
+        #     label:            'Input SD'
+        #     color:            'black'
+        #     elinewidth:       1.1
+        #     capsize:          3
+        #     alpha:            0.55
+        #
+        #   fit:
+        #     label:            'Fit'
+        #     color:            '#1f77b4'
+        #     linewidth:        2.5
+        #
+        #   legend:
+        #     value:            True
+        #     loc:              'best'
+        #     framealpha:       0.9
+        #     fontsize:         10
 
         # ---------------------------------
 
