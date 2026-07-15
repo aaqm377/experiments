@@ -1,0 +1,131 @@
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import pandas as pd
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+from functions.plotting.bar_graph import plot_bar_graph
+
+
+def _row(unique_label, plotting_label, condition, replicate, od, lum):
+    return {
+        "time": 0.0,
+        "condition": condition,
+        "reporter": "",
+        "selection": "kan",
+        "parameter_1": "Dose",
+        "parameter_1_value": replicate,
+        "parameter_1_units": "uM",
+        "parameter_2": "none",
+        "parameter_2_value": 0,
+        "parameter_2_units": "",
+        "replicate": replicate,
+        "control": "experimental",
+        "reference": "ref" if replicate == 1 else "fold",
+        "condition_reporter": condition,
+        "unique_label": unique_label,
+        "plotting_label": plotting_label,
+        "OD600": od,
+        "Luminescence": lum,
+        "Luminescence/OD600": lum / od,
+        "mean_Luminescence/OD600 - fold/ref": lum / 100.0,
+    }
+
+
+def _grouped_row(unique_label, plotting_label, condition, od, lum):
+    return {
+        "time": 0.0,
+        "condition": condition,
+        "reporter": "",
+        "selection": "kan",
+        "parameter_1": "Dose",
+        "parameter_1_value": od,
+        "parameter_1_units": "uM",
+        "parameter_2": "none",
+        "parameter_2_value": 0,
+        "parameter_2_units": "",
+        "control": "experimental",
+        "reference": "ref" if od == 1 else "fold",
+        "condition_reporter": condition,
+        "unique_label": unique_label,
+        "plotting_label": plotting_label,
+        "mean_OD600": od,
+        "std_OD600": 0.01,
+        "mean_Luminescence": lum,
+        "std_Luminescence": 5.0,
+        "mean_Luminescence/OD600": lum / od,
+        "std_Luminescence/OD600": 3.0,
+        "mean_Luminescence/OD600 - fold/ref": lum / 100.0,
+        "count": 2,
+    }
+
+
+class BarGraphAxesTests(unittest.TestCase):
+    def test_initial_non_od_all_condition_bar_pages_apply_configured_ylim(self):
+        grouped = pd.DataFrame(
+            [
+                _grouped_row("series_a", "A", "strain_a", 1.0, 100.0),
+                _grouped_row("series_b", "B", "strain_b", 2.0, 300.0),
+            ]
+        )
+        final = pd.DataFrame(
+            [
+                _row("series_a", "A", "strain_a", 1, 1.0, 100.0),
+                _row("series_a", "A", "strain_a", 2, 1.1, 110.0),
+                _row("series_b", "B", "strain_b", 1, 2.0, 300.0),
+                _row("series_b", "B", "strain_b", 2, 2.1, 330.0),
+            ]
+        )
+        config = {
+            "color_mapping": {"use_gradient": False},
+            "palettes": {
+                "control": {"negative": "#eaeaea", "positive": "#6f6f6f"},
+                "experimental": {"blue": ["#d6eaff", "#1e5b99"]},
+            },
+            "legend_handles_case": "bar",
+            "bar_plot": {
+                "bar_width": 0.7,
+                "ylim": [0, 500],
+                "yaxis": "linear",
+                "axes_titlesize": 12,
+                "axes_labelsize": 10,
+                "legend_fontsize": 8,
+                "xtick_labelsize": 8,
+                "xtick_rotation": 45,
+                "ytick_labelsize": 8,
+                "ytick_rotation": 0,
+                "show_xtick_labels": True,
+                "show_xlabel": False,
+                "data_labels": False,
+                "data_labelsize": 8,
+                "xlabel": "Conditions",
+                "error_bars": {"label_padding": 2},
+                "ind_data_points": {"size": 4},
+                "legend": {"value": False, "title": "Conditions", "loc": "best"},
+            },
+            "output_stem": "bar_test",
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            with patch("matplotlib.axes.Axes.set_ylim", autospec=True) as set_ylim:
+                plot_bar_graph(
+                    grouped,
+                    final,
+                    tmpdir,
+                    ["OD600", "Luminescence"],
+                    ["Luminescence/OD600"],
+                    config,
+                )
+
+        matching_calls = [call for call in set_ylim.call_args_list if call.args[1] == [0, 500]]
+        self.assertGreaterEqual(len(matching_calls), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()

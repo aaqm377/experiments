@@ -111,6 +111,16 @@ def _apply_x_axis_labels(ax, labels, config) -> None:
         ax.set_xlabel("")
 
 
+def _apply_bar_axes(ax, config, *, apply_ylim: bool = True) -> None:
+    """Apply shared bar-plot y-axis scale and optional limits."""
+    bar_config = config["bar_plot"]
+    ax.set_yscale(bar_config.get("yaxis", "linear"))
+
+    ylim = bar_config.get("ylim")
+    if apply_ylim and ylim is not None and ylim != "auto":
+        ax.set_ylim(ylim)
+
+
 def plot_bar_graph(
                    grouped: pd.DataFrame,
                    final_combined_df: pd.DataFrame, 
@@ -320,6 +330,7 @@ def plot_bar_graph(
             
         # Figure Customizations
         _apply_x_axis_labels(ax, grouped['plotting_label'], config)
+        _apply_bar_axes(ax, config, apply_ylim=False)
 
         plt.title(f'{wavelength_list[0]} per Condition',
                   size = config['bar_plot']['axes_titlesize'])
@@ -634,8 +645,7 @@ def plot_bar_graph(
             
         # Figure Customizations
         _apply_x_axis_labels(ax, grouped['plotting_label'], config)
-
-        ax.set_yscale(config['bar_plot']['yaxis'])
+        _apply_bar_axes(ax, config)
 
         plt.title(f'{wavelength_list[1]} per Condition', size = config['bar_plot']['axes_titlesize'])
         if config['bar_plot'].get('show_xlabel', True):
@@ -712,8 +722,7 @@ def plot_bar_graph(
             
         # Figure Customizations
         _apply_x_axis_labels(ax, grouped['plotting_label'], config)
-        
-        ax.set_yscale(config['bar_plot']['yaxis'])
+        _apply_bar_axes(ax, config)
        
         plt.title(f'{norm_string[0]} per Condition', size = config['bar_plot']['axes_titlesize'])
         if config['bar_plot'].get('show_xlabel', True):
@@ -791,8 +800,7 @@ def plot_bar_graph(
             
         # Figure Customizations
         _apply_x_axis_labels(ax, grouped['plotting_label'], config)
- 
-        ax.set_yscale(config['bar_plot']['yaxis'])
+        _apply_bar_axes(ax, config)
        
         plt.title(f'{wavelength_list[1]} Fold Change per Condition', size = config['bar_plot']['axes_titlesize'])
         if config['bar_plot'].get('show_xlabel', True):

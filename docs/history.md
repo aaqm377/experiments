@@ -11,6 +11,58 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-15
+
+### Files Changed
+
+- `functions/plotting/bar_graph.py`
+- `tests/test_bar_graph_axes.py`
+- `docs/history.md`
+
+### Summary
+
+- Fixed the initial all-condition `bar_graph.py` pages so non-OD readout pages apply `bar_plot.yaxis` and `bar_plot.ylim`, while the OD600/OD700 page keeps its own autoscaled y-axis.
+- Added a regression test that verifies the configured bar-plot y-limits are applied to the initial non-OD all-condition bar pages.
+- Reran `260715_mag_test_r1_opaque` and `260715_mag_test_r1_optoplate`; both regenerated bar plots and analysis outputs successfully.
+
+### Follow-Ups
+
+- None.
+
+## 2026-07-14
+
+### Files Changed
+
+- `gen_template.py`
+- `functions/plotting/lum_graph.py`
+- `functions/plotting/lum_graph.yaml`
+- `functions/data_import/platereader_snap.py`
+- `functions/df_transform/data_transform.py`
+- `functions/df_transform/data_transform.yaml`
+- `tests/test_gen_template_clipboard.py`
+- `tests/test_lum_graph_plots.py`
+- `tests/test_platereader_snap.py`
+- `tests/test_transform_mix_export.py`
+- `docs/engineering/gen-template.md`
+- `docs/engineering/plotting.md`
+- `docs/engineering/df-transform.md`
+- `docs/history.md`
+
+### Summary
+
+- Added an OD600 per-condition bar plot to `lum_graph.py` that uses the snapshot side of the mixed import/transform bundle.
+- Added optional `od600_bar_plot` settings to the luminescence plotting YAML for visibility, y-axis scale/limits, label text, and value label formatting.
+- Changed mixed transforms to export one `results/final_data.xlsx` workbook with source-specific snap/time sheets instead of separate snap/time workbooks.
+- Fixed snapshot plate-reader import so Excel column labels like `1.0` normalize to well IDs like `B1`, allowing OD600 values to merge with template metadata.
+- Added block copy/paste support to `gen_template.py` so a selected source block can be pasted from one destination anchor well while preserving relative well offsets.
+- Added `normalization.method` to `data_transform.py`/`data_transform.yaml` so normalized columns can divide by either the initial value (`init`) or each series maximum (`max`).
+- Generalized normalized luminescence plot titles and y-axis labels so they no longer describe every normalized series as time-zero normalized.
+- Added regression tests that verify the mixed luminescence PDF/SVG bundle includes the OD600 snapshot bar page, the mixed transform workbook preserves OD600 and luminescence in the appropriate source sheets, snapshot column labels drop Excel float artifacts, template block clipboards paste with spreadsheet-style anchoring, and transform normalization supports both `init` and `max`.
+
+### Follow-Ups
+
+- Consider whether active mixed-run `master_config.yaml` files should set explicit `od600_bar_plot.ylim` values for consistent OD600 scale across runs.
+
 ## 2026-07-08
 
 ### Files Changed
