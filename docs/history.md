@@ -11,6 +11,29 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-21
+
+### Files Changed
+
+- `functions/plotting/lum_graph.py`
+- `functions/plotting/lum_graph.yaml`
+- `tests/test_lum_graph_plots.py`
+- `docs/engineering/plotting.md`
+- `docs/history.md`
+- Ignored run config `experiment_data/260721_mag_test_r2/master_config.yaml`
+
+### Summary
+
+- Generalized `lum_graph.py` so it accepts both standard one-source transform DataFrames and source-keyed mixed transform bundles.
+- Added plots for transform-provided reference-normalized readouts such as `RFP/OD600`, covering the full time course, condition-specific means, per-replicate traces, and selected-timepoint bars; mixed snapshot data receives normalized bar pages when available.
+- Kept raw-wavelength labels configurable while giving normalized readouts accurate fallback axis labels.
+- Configured `260721_mag_test_r2` to import one plate-reader time-series workbook and plot it with `lum_graph.py`.
+- Added regression coverage for both mixed two-source and standard one-source plotting inputs, and smoke-tested the mixed path against the transformed `260703` data.
+
+### Follow-Ups
+
+- Process `260721_mag_test_r2` after its raw workbook is available.
+
 ## 2026-07-15
 
 ### Files Changed

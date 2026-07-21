@@ -187,6 +187,17 @@
 
         # ---------------------------------
 
+        # OD600 bar plot generated from the mixed workflow snap data.
+        # Uses the same bar_plot styling unless overridden here.
+        od600_bar_plot:
+            value:              True
+            ylabel:             'OD600'
+            ylim:               # leave blank for autoscale
+            yaxis:              'linear'
+            data_label_fmt:     '%.2f'
+
+        # ---------------------------------
+
 
 # ====================================================================================================
 # ====================================================================================================

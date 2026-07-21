@@ -1,0 +1,365 @@
+from __future__ import annotations
+
+import re
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import pandas as pd
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+from functions.plotting.lum_graph import plot_lum_graph
+
+
+def _pdf_page_count(path: Path) -> int:
+    content = path.read_bytes()
+    return len(re.findall(rb"/Type\s*/Page\b", content))
+
+
+def _rows_for_label(label: str, plotting_label: str, p1_value: float):
+    rows = []
+    for time, mean, std, norm, norm_std in [
+        (0.0, 100.0 * p1_value, 5.0, 1.0, 0.0),
+        (1.0, 50.0 * p1_value, 3.0, 0.5, 0.03),
+    ]:
+        rows.append(
+            {
+                "time": time,
+                "condition": "NanoLuc",
+                "reporter": "NLuc",
+                "selection": "FFz",
+                "parameter_1": "OD600",
+                "parameter_1_value": p1_value,
+                "parameter_1_units": "AU",
+                "parameter_2": "none",
+                "parameter_2_value": 0.0,
+                "parameter_2_units": "",
+                "control": "experimental",
+                "reference": "none",
+                "condition_reporter": "NanoLuc",
+                "unique_label": label,
+                "plotting_label": plotting_label,
+                "mean_Luminescence": mean,
+                "std_Luminescence": std,
+                "mean_Luminescence_norm0": norm,
+                "std_Luminescence_norm0": norm_std,
+                "count": 2,
+            }
+        )
+    return rows
+
+
+def _final_rows_for_label(label: str, plotting_label: str, p1_value: float):
+    rows = []
+    for replicate, scale in [(1, 1.0), (2, 1.1)]:
+        for time, value in [(0.0, 100.0 * p1_value * scale), (1.0, 50.0 * p1_value * scale)]:
+            rows.append(
+                {
+                    "position": f"A{replicate}",
+                    "time": time,
+                    "condition": "NanoLuc",
+                    "reporter": "NLuc",
+                    "selection": "FFz",
+                    "parameter_1": "OD600",
+                    "parameter_1_value": p1_value,
+                    "parameter_1_units": "AU",
+                    "parameter_2": "none",
+                    "parameter_2_value": 0.0,
+                    "parameter_2_units": "",
+                    "replicate": replicate,
+                    "control": "experimental",
+                    "reference": "none",
+                    "condition_reporter": "NanoLuc",
+                    "unique_label": label,
+                    "plotting_label": plotting_label,
+                    "Luminescence": value,
+                    "Luminescence_norm0": value / (100.0 * p1_value * scale),
+                }
+            )
+    return rows
+
+
+def _snap_rows_for_label(label: str, plotting_label: str, p1_value: float):
+    return [
+        {
+            "time": 0.0,
+            "condition": "NanoLuc",
+            "reporter": "NLuc",
+            "selection": "FFz",
+            "parameter_1": "OD600",
+            "parameter_1_value": p1_value,
+            "parameter_1_units": "AU",
+            "parameter_2": "none",
+            "parameter_2_value": 0.0,
+            "parameter_2_units": "",
+            "control": "experimental",
+            "reference": "none",
+            "condition_reporter": "NanoLuc",
+            "unique_label": label,
+            "plotting_label": plotting_label,
+            "mean_OD600": p1_value,
+            "std_OD600": 0.02,
+            "count": 2,
+        }
+    ]
+
+
+def _snap_final_rows_for_label(label: str, plotting_label: str, p1_value: float):
+    rows = []
+    for replicate, delta in [(1, -0.01), (2, 0.01)]:
+        rows.append(
+            {
+                "position": f"B{replicate}",
+                "time": 0.0,
+                "condition": "NanoLuc",
+                "reporter": "NLuc",
+                "selection": "FFz",
+                "parameter_1": "OD600",
+                "parameter_1_value": p1_value,
+                "parameter_1_units": "AU",
+                "parameter_2": "none",
+                "parameter_2_value": 0.0,
+                "parameter_2_units": "",
+                "replicate": replicate,
+                "control": "experimental",
+                "reference": "none",
+                "condition_reporter": "NanoLuc",
+                "unique_label": label,
+                "plotting_label": plotting_label,
+                "OD600": p1_value + delta,
+            }
+        )
+    return rows
+
+
+def _single_source_grouped_rows():
+    rows = []
+    for time, od600, rfp in [(0.0, 0.5, 100.0), (1.0, 0.6, 150.0)]:
+        ratio = rfp / od600
+        rows.append(
+            {
+                "time": time,
+                "condition": "OptoCre",
+                "reporter": "RFP",
+                "selection": "Amp",
+                "parameter_1": "light",
+                "parameter_1_value": 1.0,
+                "parameter_1_units": "AU",
+                "parameter_2": "none",
+                "parameter_2_value": 0.0,
+                "parameter_2_units": "",
+                "control": "experimental",
+                "reference": "none",
+                "condition_reporter": "OptoCre\nRFP",
+                "unique_label": "opto_rfp",
+                "plotting_label": "OptoCre RFP",
+                "mean_OD600": od600,
+                "std_OD600": 0.02,
+                "mean_OD600_norm0": od600 / 0.5,
+                "std_OD600_norm0": 0.01,
+                "mean_RFP": rfp,
+                "std_RFP": 5.0,
+                "mean_RFP_norm0": rfp / 100.0,
+                "std_RFP_norm0": 0.03,
+                "mean_RFP/OD600": ratio,
+                "std_RFP/OD600": 4.0,
+                "mean_RFP/OD600_norm0": ratio / 200.0,
+                "std_RFP/OD600_norm0": 0.02,
+                "count": 2,
+            }
+        )
+    return rows
+
+
+def _single_source_final_rows():
+    rows = []
+    for replicate, scale in [(1, 1.0), (2, 1.1)]:
+        for time, od600, rfp in [(0.0, 0.5, 100.0), (1.0, 0.6, 150.0)]:
+            scaled_rfp = rfp * scale
+            ratio = scaled_rfp / od600
+            rows.append(
+                {
+                    "position": f"A{replicate}",
+                    "time": time,
+                    "condition": "OptoCre",
+                    "reporter": "RFP",
+                    "selection": "Amp",
+                    "parameter_1": "light",
+                    "parameter_1_value": 1.0,
+                    "parameter_1_units": "AU",
+                    "parameter_2": "none",
+                    "parameter_2_value": 0.0,
+                    "parameter_2_units": "",
+                    "replicate": replicate,
+                    "control": "experimental",
+                    "reference": "none",
+                    "condition_reporter": "OptoCre\nRFP",
+                    "unique_label": "opto_rfp",
+                    "plotting_label": "OptoCre RFP",
+                    "OD600": od600,
+                    "OD600_norm0": od600 / 0.5,
+                    "RFP": scaled_rfp,
+                    "RFP_norm0": rfp / 100.0,
+                    "RFP/OD600": ratio,
+                    "RFP/OD600_norm0": ratio / (200.0 * scale),
+                }
+            )
+    return rows
+
+
+def _single_source_plot_config():
+    return {
+        "color_mapping": {"use_gradient": False},
+        "palettes": {
+            "control": {"negative": "#eaeaea", "positive": "#6f6f6f"},
+            "experimental": {"blue": ["#d6eaff", "#1e5b99"]},
+        },
+        "legend_handles_case": "line",
+        "line_graph_range": -1,
+        "line_plot": {
+            "xlim": None,
+            "ylim": None,
+            "normalized_ylim": [0, 2.0],
+            "yaxis": "linear",
+            "marker": "o",
+            "style": "-",
+            "axes_titlesize": 12,
+            "axes_labelsize": 10,
+            "legend_fontsize": 8,
+            "xtick_labelsize": 8,
+            "ytick_labelsize": 8,
+            "xlabel": "Time (h)",
+            "ylabel_wl": ["OD600", "RFP"],
+            "fill": {"alpha": 0.2},
+            "legend": {"value": True, "title": "Conditions", "loc": "best"},
+        },
+        "snapshot_time": [0, -1],
+        "bar_plot": {
+            "bar_width": 0.7,
+            "xlim": None,
+            "ylim": None,
+            "yaxis": "linear",
+            "axes_titlesize": 12,
+            "axes_labelsize": 10,
+            "legend_fontsize": 8,
+            "xtick_labelsize": 8,
+            "xtick_rotation": 45,
+            "ytick_labelsize": 8,
+            "show_xtick_labels": True,
+            "show_xlabel": False,
+            "data_labels": True,
+            "data_labelsize": 8,
+            "xlabel": "Conditions",
+            "xlabel_labelsize": 10,
+            "error_bars": {"label_padding": 2},
+            "ind_data_points": {"size": 4},
+            "legend": {"value": True, "title": "Conditions", "loc": "best"},
+        },
+        "od600_bar_plot": {"value": True, "ylabel": "OD600", "ylim": None, "yaxis": "linear"},
+        "output_stem": "single_source_lum_test",
+    }
+
+
+class LumGraphPlotTests(unittest.TestCase):
+    def test_plot_lum_graph_adds_od600_bar_page_from_snap_data(self):
+        labels = [("series_a", "0.5 AU", 0.5), ("series_b", "1.0 AU", 1.0)]
+        grouped = pd.DataFrame([row for args in labels for row in _rows_for_label(*args)])
+        final = pd.DataFrame([row for args in labels for row in _final_rows_for_label(*args)])
+        snap_grouped = pd.DataFrame([row for args in labels for row in _snap_rows_for_label(*args)])
+        snap_final = pd.DataFrame([row for args in labels for row in _snap_final_rows_for_label(*args)])
+        config = {
+            "color_mapping": {"use_gradient": False},
+            "palettes": {
+                "control": {"negative": "#eaeaea", "positive": "#6f6f6f"},
+                "experimental": {"blue": ["#d6eaff", "#1e5b99"]},
+            },
+            "legend_handles_case": "line",
+            "line_graph_range": -1,
+            "line_plot": {
+                "xlim": None,
+                "ylim": None,
+                "normalized_ylim": [0, 1.2],
+                "yaxis": "linear",
+                "marker": "o",
+                "style": "-",
+                "axes_titlesize": 12,
+                "axes_labelsize": 10,
+                "legend_fontsize": 8,
+                "xtick_labelsize": 8,
+                "ytick_labelsize": 8,
+                "xlabel": "Time (h)",
+                "ylabel_wl": ["Luminescence"],
+                "fill": {"alpha": 0.2},
+                "legend": {"value": True, "title": "Conditions", "loc": "best"},
+            },
+            "snapshot_time": [0, -1],
+            "bar_plot": {
+                "bar_width": 0.7,
+                "xlim": None,
+                "ylim": None,
+                "yaxis": "linear",
+                "axes_titlesize": 12,
+                "axes_labelsize": 10,
+                "legend_fontsize": 8,
+                "xtick_labelsize": 8,
+                "xtick_rotation": 45,
+                "ytick_labelsize": 8,
+                "show_xtick_labels": True,
+                "show_xlabel": False,
+                "data_labels": True,
+                "data_labelsize": 8,
+                "xlabel": "Conditions",
+                "xlabel_labelsize": 10,
+                "error_bars": {"label_padding": 2},
+                "ind_data_points": {"size": 4},
+                "legend": {"value": True, "title": "Conditions", "loc": "best"},
+            },
+            "od600_bar_plot": {"value": True, "ylabel": "OD600", "ylim": None, "yaxis": "linear"},
+            "output_stem": "lum_test",
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot_lum_graph(
+                {"time": grouped, "snap": snap_grouped},
+                {"time": final, "snap": snap_final},
+                tmpdir,
+                {"time": ["Luminescence"], "snap": ["OD600"]},
+                {},
+                config,
+            )
+            pdf_path = Path(tmpdir) / "results" / "lum_test.pdf"
+            svg_paths = sorted((Path(tmpdir) / "results" / "svg" / "lum_test").glob("*.svg"))
+
+            self.assertTrue(pdf_path.exists())
+            self.assertEqual(_pdf_page_count(pdf_path), 9)
+            self.assertEqual(len(svg_paths), 9)
+            self.assertTrue(any("od600_per_condition" in path.name for path in svg_paths))
+
+    def test_plot_lum_graph_accepts_standard_input_and_plots_reference_normalized_readouts(self):
+        grouped = pd.DataFrame(_single_source_grouped_rows())
+        final = pd.DataFrame(_single_source_final_rows())
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot_lum_graph(
+                grouped,
+                final,
+                tmpdir,
+                ["OD600", "RFP"],
+                ["RFP/OD600"],
+                _single_source_plot_config(),
+            )
+            pdf_path = Path(tmpdir) / "results" / "single_source_lum_test.pdf"
+            svg_paths = sorted(
+                (Path(tmpdir) / "results" / "svg" / "single_source_lum_test").glob("*.svg")
+            )
+
+            self.assertTrue(pdf_path.exists())
+            self.assertEqual(_pdf_page_count(pdf_path), 24)
+            self.assertEqual(len(svg_paths), 24)
+            self.assertTrue(any("rfp_od600" in path.name for path in svg_paths))
+
+
+if __name__ == "__main__":
+    unittest.main()
