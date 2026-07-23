@@ -11,6 +11,7 @@ This repository separates code, run artifacts, and durable knowledge.
 - `docs/engineering/data-import.md` describes the import layer.
 - `docs/engineering/df-transform.md` describes the dataframe transform layer.
 - `docs/engineering/plotting.md` describes the plotting layer.
+- `docs/engineering/reporting.md` describes the offline experiment hub and standalone regeneration command.
 - `docs/engineering/gen-template.md` describes folder generation.
 - `docs/experiments/index.md` tracks experiment-level summaries.
 

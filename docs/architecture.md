@@ -10,12 +10,14 @@ The repository is organized around a small set of stable responsibilities.
 - `functions/df_transform/` handles normalization and transformation steps.
 - `functions/data_analysis/` handles reusable post-transform analysis steps.
 - `functions/plotting/` handles figure generation and plot-specific conventions.
+- `functions/reporting/` discovers persisted run artifacts and builds the offline experiment hub.
 
 ## Data Layout
 
 - `experiment_data/` stores one directory per experiment run.
 - Each run folder should contain raw data, configuration, templates, and results.
 - Analysis outputs, when enabled, are written to `results/analysis.xlsx` alongside the plotting artifacts.
+- Reporting writes `results/experiment_hub.html` and `results/run_manifest.json` after plotting.
 - General SOPs and repo knowledge should not live inside run folders.
 
 ## Documentation Layout

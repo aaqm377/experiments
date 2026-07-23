@@ -1,0 +1,205 @@
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import pandas as pd
+import yaml
+from bs4 import BeautifulSoup
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+from functions.reporting.html_report import (
+    generate_experiment_hub,
+    resolve_experiment_folder,
+)
+
+
+class HtmlReportTests(unittest.TestCase):
+    def _create_run(self, root: Path, name: str = "260723_report_test_r1") -> Path:
+        run = root / name
+        raw = run / "raw_data"
+        results = run / "results"
+        analysis = results / "analysis"
+        svg_folder = results / "svg" / "line_graphs"
+        raw.mkdir(parents=True)
+        analysis.mkdir(parents=True)
+        svg_folder.mkdir(parents=True)
+
+        config = {
+            "data_file": f"{name}.xlsx",
+            "data_import": {
+                "file": "platereader_timeseries",
+                "params": {"module_type": "extract_2_wavelengths_timeseries_data"},
+            },
+            "df_transform": {
+                "file": "data_transform",
+                "params": {"module_type": "df_transform_data"},
+            },
+            "data_analysis": {
+                "enabled": True,
+                "scripts": [
+                    {
+                        "file": "curve_fit",
+                        "params": {"module_type": "analyze_curve_fit"},
+                    }
+                ],
+            },
+            "plotting": {
+                "file": "line_graph",
+                "params": {"module_type": "plot_line_graph"},
+            },
+        }
+        (run / "master_config.yaml").write_text(
+            yaml.safe_dump(config, sort_keys=False),
+            encoding="utf-8",
+        )
+        (run / "gen_template_info.yaml").write_text("metadata: {}\n", encoding="utf-8")
+
+        raw_df = pd.DataFrame([["Instrument", "Value"], ["A1", 1.2], ["A2", 1.4]])
+        raw_df.to_excel(raw / f"{name}.xlsx", sheet_name="Plate 1", index=False, header=False)
+
+        grouped = pd.DataFrame(
+            {
+                "time": [0.0, 1.0],
+                "unique_label": ["sample", "sample"],
+                "mean_RFP": [100.0, 150.0],
+            }
+        )
+        final = pd.DataFrame(
+            {
+                "position": ["A1", "A1"],
+                "time": [0.0, 1.0],
+                "RFP": [100.0, 150.0],
+            }
+        )
+        with pd.ExcelWriter(results / "final_data.xlsx") as writer:
+            grouped.to_excel(writer, sheet_name="grouped_df", index=False)
+            final.to_excel(writer, sheet_name="final_combined_df", index=False)
+
+        analysis_df = pd.DataFrame({"group": ["sample"], "r_squared": [0.99]})
+        analysis_df.to_excel(results / "analysis.xlsx", sheet_name="curve_fit", index=False)
+        with pd.ExcelWriter(analysis / "curve_fit_results.xlsx") as writer:
+            analysis_df.to_excel(writer, sheet_name="fit_results", index=False)
+
+        # A stale root-level copy should not duplicate the canonical analysis workbook.
+        analysis_df.to_excel(results / "curve_fit_results.xlsx", index=False)
+        analysis_df.to_excel(results / "~$temporary.xlsx", index=False)
+
+        (svg_folder / "01_rfp_per_condition.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10">'
+            '<title>RFP per condition</title><rect width="20" height="10"/></svg>',
+            encoding="utf-8",
+        )
+        (results / "line_graphs.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+        return run
+
+    def test_generate_experiment_hub_discovers_tables_plots_and_files(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+
+            output = generate_experiment_hub(
+                run,
+                {"rows_per_page": 25},
+                {"timings_seconds": {"plotting": 1.25}},
+            )
+
+            self.assertEqual(output, (run / "results" / "experiment_hub.html").resolve())
+            self.assertTrue(output.exists())
+            self.assertTrue((run / "results" / "run_manifest.json").exists())
+
+            soup = BeautifulSoup(output.read_text(encoding="utf-8"), "html.parser")
+            self.assertEqual(
+                [section.get("id") for section in soup.select("main > section")],
+                ["overview", "plots", "raw-data", "final-data", "analysis", "files"],
+            )
+            self.assertEqual(len(soup.select("[data-plot-card]")), 1)
+            self.assertEqual(
+                soup.select_one("[data-plot-card] img").get("src"),
+                "svg/line_graphs/01_rfp_per_condition.svg",
+            )
+
+            datasets = json.loads(soup.select_one("#experiment-datasets").string)
+            sections = [dataset["section"] for dataset in datasets]
+            self.assertEqual(sections.count("raw"), 1)
+            self.assertEqual(sections.count("final"), 2)
+            self.assertEqual(sections.count("analysis"), 2)
+            raw_dataset = next(dataset for dataset in datasets if dataset["section"] == "raw")
+            self.assertEqual(raw_dataset["columns"], ["Column 1", "Column 2"])
+            self.assertEqual(raw_dataset["row_count"], 3)
+            self.assertFalse(any(dataset["workbook"].startswith("~$") for dataset in datasets))
+            self.assertEqual(
+                sum(dataset["workbook"] == "curve_fit_results.xlsx" for dataset in datasets),
+                1,
+            )
+
+            manifest = json.loads(
+                (run / "results" / "run_manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(manifest["experiment"], run.name)
+            self.assertEqual(manifest["pipeline"]["plotting"], "line_graph.plot_line_graph")
+            self.assertEqual(manifest["timings_seconds"]["plotting"], 1.25)
+            self.assertEqual(manifest["artifacts"]["plots"], 1)
+
+            file_labels = [link.get_text(strip=True) for link in soup.select(".files-table a")]
+            self.assertFalse(any("~$temporary" in label for label in file_labels))
+
+    def test_generate_experiment_hub_is_repeatable(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+
+            first = generate_experiment_hub(run)
+            first_html = first.read_text(encoding="utf-8")
+            second = generate_experiment_hub(run)
+            second_html = second.read_text(encoding="utf-8")
+
+            self.assertEqual(first, second)
+            self.assertIn("260723_report_test_r1", first_html)
+            self.assertIn("260723_report_test_r1", second_html)
+            second_soup = BeautifulSoup(second_html, "html.parser")
+            self.assertEqual(len(second_soup.select("[data-plot-card]")), 1)
+
+    def test_custom_output_and_page_size_are_reflected_without_self_link(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+
+            output = generate_experiment_hub(
+                run,
+                {"output_file": "custom_hub.html", "rows_per_page": 75},
+            )
+
+            soup = BeautifulSoup(output.read_text(encoding="utf-8"), "html.parser")
+            selected = soup.select_one('[data-page-size-select] option[selected]')
+            self.assertEqual(selected.get("value"), "75")
+            file_labels = [link.get_text(strip=True) for link in soup.select(".files-table a")]
+            self.assertFalse(any(label.endswith("custom_hub.html") for label in file_labels))
+
+    def test_resolve_experiment_folder_accepts_exact_name_and_unique_prefix(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            experiment_root = Path(tmpdir)
+            run = self._create_run(experiment_root)
+
+            self.assertEqual(
+                resolve_experiment_folder(run.name, experiment_root),
+                run.resolve(),
+            )
+            self.assertEqual(
+                resolve_experiment_folder("260723", experiment_root),
+                run.resolve(),
+            )
+
+    def test_resolve_experiment_folder_rejects_ambiguous_prefix(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            experiment_root = Path(tmpdir)
+            self._create_run(experiment_root, "260723_report_test_r1")
+            self._create_run(experiment_root, "260723_report_test_r2")
+
+            with self.assertRaisesRegex(ValueError, "Multiple experiment folders"):
+                resolve_experiment_folder("260723", experiment_root)
+
+
+if __name__ == "__main__":
+    unittest.main()

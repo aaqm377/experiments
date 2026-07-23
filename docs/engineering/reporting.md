@@ -1,0 +1,68 @@
+# Experiment Hub Reporting
+
+The reporting stage builds a run-local, offline HTML index from files already persisted in an experiment folder.
+
+## Outputs
+
+After a successful `master_main.py` run, reporting writes:
+
+- `results/experiment_hub.html`: the browser-readable run hub.
+- `results/run_manifest.json`: a machine-readable summary of pipeline stages, artifact counts, warnings, timings, and in-memory dataframe shapes when available.
+
+The hub includes:
+
+- SVG plot galleries and PDF fallbacks.
+- Searchable, sortable, paginated views of raw, finalized, and analysis workbook sheets.
+- Links to the original workbooks, PDFs, configuration, and other run artifacts.
+
+All table values, styling, and table interaction code are embedded in the HTML. Plot and file links remain relative, so keep the entire experiment folder together when moving or archiving the hub.
+
+## Pipeline Configuration
+
+New templates include this optional block:
+
+```yaml
+reporting:
+    enabled:             true
+    output_file:         experiment_hub.html
+    rows_per_page:       50
+    include_raw_data:    true
+    include_final_data:  true
+    include_analysis:    true
+```
+
+Reporting defaults to enabled even for older run configurations that do not contain the block. Set `enabled: false` to skip automatic generation. `output_file` must be a filename inside `results/`.
+
+## Standalone Regeneration
+
+Use the shell helper to rebuild a hub without rerunning import, transform, analysis, or plotting:
+
+```shell
+experiment-hub 260721
+```
+
+The argument can be an absolute run-folder path, an exact folder name, or a unique folder prefix. Ambiguous prefixes are rejected with the matching folder names.
+
+The equivalent repository command is:
+
+```shell
+conda run --no-capture-output -n DunlopLab \
+  python -m functions.reporting.html_report 260721
+```
+
+Optional CLI flags are `--output-file` and `--rows-per-page`.
+
+## Artifact Discovery
+
+The generator reads artifacts rather than depending on pipeline-only variables:
+
+- Raw workbooks: `raw_data/*.xlsx`, read without assuming a header row.
+- Finalized data: `results/final_data.xlsx`, with `final_data_legacy.xlsx` as a compatibility fallback.
+- Analysis data: `results/analysis.xlsx`, workbooks under `results/analysis/`, and legacy root-level analysis or fit-result workbooks when no canonical copy exists.
+- Plots: all SVG and PDF files below `results/`.
+
+Hidden files, Excel lock files such as `~$*.xlsx`, the generated hub, and the run manifest are excluded from discovery. Regeneration is repeatable and replaces both report files atomically.
+
+## Design Boundary
+
+`master_main.py` passes only a small runtime manifest into reporting. The visible tables and plots are always rediscovered from disk. This keeps standalone regeneration equivalent to automatic generation and makes historical runs usable without recreating their internal Python objects.

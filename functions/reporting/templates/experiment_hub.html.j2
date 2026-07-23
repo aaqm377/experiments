@@ -1,0 +1,1102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{ experiment_name }} · Experiment Hub</title>
+  <style>
+    :root {
+      --bg: #f5f7f8;
+      --surface: #ffffff;
+      --surface-alt: #edf2f3;
+      --text: #182124;
+      --muted: #5e6b70;
+      --border: #cfd9dc;
+      --accent: #176b72;
+      --accent-strong: #0f565c;
+      --accent-soft: #dceff0;
+      --focus: #d37a18;
+      --shadow: 0 8px 24px rgba(24, 33, 36, 0.08);
+      --radius: 14px;
+      --font: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #101719;
+        --surface: #172124;
+        --surface-alt: #202d31;
+        --text: #edf5f6;
+        --muted: #aab9bd;
+        --border: #35464b;
+        --accent: #70c7ce;
+        --accent-strong: #9fdae0;
+        --accent-soft: #173b3f;
+        --focus: #f0a64e;
+        --shadow: 0 10px 30px rgba(0, 0, 0, 0.24);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.5;
+    }
+
+    a {
+      color: var(--accent-strong);
+      text-underline-offset: 0.18em;
+    }
+
+    a:hover {
+      text-decoration-thickness: 2px;
+    }
+
+    button,
+    input,
+    select {
+      color: inherit;
+      font: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    a:focus-visible,
+    summary:focus-visible {
+      outline: 3px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-shell {
+      width: min(1560px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 80px;
+    }
+
+    .hero {
+      display: grid;
+      gap: 18px;
+      padding: 28px;
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) + 4px);
+      background:
+        radial-gradient(circle at top right, var(--accent-soft), transparent 42%),
+        var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .eyebrow {
+      margin: 0;
+      color: var(--accent-strong);
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    h1,
+    h2,
+    h3 {
+      line-height: 1.18;
+    }
+
+    h1 {
+      margin: 3px 0 0;
+      font-size: clamp(1.8rem, 4vw, 3.2rem);
+      letter-spacing: -0.035em;
+      overflow-wrap: anywhere;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(1.35rem, 2.4vw, 2rem);
+      letter-spacing: -0.02em;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 1.05rem;
+    }
+
+    .hero-meta,
+    .toolbar,
+    .section-heading,
+    .pagination,
+    .group-heading,
+    .file-meta {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hero-meta {
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .status-chip,
+    .count-chip,
+    .file-kind {
+      display: inline-flex;
+      align-items: center;
+      min-height: 28px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent-strong);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .main-nav {
+      display: flex;
+      gap: 8px;
+      margin: 18px 0 6px;
+      overflow-x: auto;
+      padding: 8px 2px;
+    }
+
+    .main-nav a {
+      flex: 0 0 auto;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.88rem;
+      font-weight: 650;
+      text-decoration: none;
+    }
+
+    .main-nav a:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .section {
+      margin-top: 42px;
+      scroll-margin-top: 20px;
+    }
+
+    .section-heading {
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .section-copy {
+      max-width: 760px;
+      margin: 7px 0 0;
+      color: var(--muted);
+    }
+
+    .summary-grid,
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+    }
+
+    .summary-card,
+    .pipeline-card,
+    .explorer,
+    .plot-card,
+    .pdf-card,
+    .files-panel,
+    .warning-panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+
+    .summary-card,
+    .pipeline-card {
+      padding: 18px;
+    }
+
+    .summary-label,
+    .pipeline-label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .summary-value {
+      display: block;
+      font-size: 1.6rem;
+      font-weight: 720;
+    }
+
+    .summary-context,
+    .pipeline-value {
+      color: var(--muted);
+      font-size: 0.9rem;
+      overflow-wrap: anywhere;
+    }
+
+    .pipeline-grid {
+      margin-top: 14px;
+    }
+
+    .warning-panel {
+      margin-top: 14px;
+      padding: 16px 18px;
+      border-color: color-mix(in srgb, var(--focus), var(--border) 55%);
+    }
+
+    .warning-panel ul {
+      margin: 8px 0 0;
+      padding-left: 20px;
+    }
+
+    .plot-toolbar {
+      margin-bottom: 14px;
+    }
+
+    .field {
+      display: grid;
+      gap: 5px;
+      min-width: min(100%, 240px);
+    }
+
+    .field.grow {
+      flex: 1 1 320px;
+    }
+
+    .field label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    input[type="search"],
+    select {
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 11px;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      background: var(--surface);
+    }
+
+    details.plot-group {
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    details.plot-group:first-of-type {
+      border-top: 0;
+    }
+
+    details.plot-group > summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 16px 0;
+    }
+
+    details.plot-group > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.plot-group > summary::before {
+      content: "▸";
+      display: inline-block;
+      margin-right: 9px;
+      color: var(--accent-strong);
+      transition: transform 120ms ease;
+    }
+
+    details.plot-group[open] > summary::before {
+      transform: rotate(90deg);
+    }
+
+    .plot-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      padding-bottom: 22px;
+    }
+
+    .plot-card {
+      overflow: hidden;
+    }
+
+    .plot-card[hidden],
+    .plot-group[hidden] {
+      display: none;
+    }
+
+    .plot-card a {
+      display: block;
+      background: var(--surface-alt);
+    }
+
+    .plot-card img {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      background: #ffffff;
+    }
+
+    .plot-card figcaption {
+      padding: 11px 13px 13px;
+      color: var(--text);
+      font-size: 0.88rem;
+      overflow-wrap: anywhere;
+    }
+
+    .pdf-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-top: 20px;
+    }
+
+    .pdf-card {
+      padding: 14px;
+    }
+
+    .pdf-card object {
+      width: 100%;
+      min-height: 440px;
+      margin-top: 10px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--surface-alt);
+    }
+
+    .explorer {
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .explorer-controls {
+      padding: 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .dataset-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .table-viewport {
+      max-width: 100%;
+      overflow: auto;
+      background: var(--surface);
+    }
+
+    table.data-table,
+    table.files-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.83rem;
+    }
+
+    table.data-table {
+      min-width: max-content;
+    }
+
+    th,
+    td {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th:last-child,
+    td:last-child {
+      border-right: 0;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    th button {
+      appearance: none;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      font-weight: inherit;
+    }
+
+    th button::after {
+      content: " ↕";
+      color: var(--muted);
+      font-weight: 400;
+    }
+
+    th[aria-sort="ascending"] button::after {
+      content: " ↑";
+      color: var(--accent-strong);
+    }
+
+    th[aria-sort="descending"] button::after {
+      content: " ↓";
+      color: var(--accent-strong);
+    }
+
+    tbody tr:nth-child(even) {
+      background: color-mix(in srgb, var(--surface-alt), transparent 45%);
+    }
+
+    tbody tr:hover {
+      background: var(--accent-soft);
+    }
+
+    td {
+      max-width: 420px;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    .pagination {
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .pagination-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .button {
+      min-height: 36px;
+      padding: 7px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 650;
+    }
+
+    .button:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+
+    .empty-state {
+      padding: 28px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .files-panel {
+      overflow: hidden;
+    }
+
+    .files-table td:first-child {
+      width: 62%;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      overflow-wrap: anywhere;
+    }
+
+    .file-kind {
+      min-height: 24px;
+      padding: 2px 8px;
+    }
+
+    .footer {
+      margin-top: 48px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 720px) {
+      .page-shell {
+        width: min(100% - 20px, 1560px);
+        padding-top: 10px;
+      }
+
+      .hero {
+        padding: 20px;
+      }
+
+      .plot-grid,
+      .pdf-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .pdf-card object {
+        min-height: 340px;
+      }
+
+      .pagination {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+
+    @media print {
+      .main-nav,
+      .toolbar,
+      .pagination,
+      .plot-toolbar {
+        display: none;
+      }
+
+      body {
+        background: #ffffff;
+        color: #000000;
+      }
+
+      .hero,
+      .explorer {
+        box-shadow: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Experiment hub</p>
+        <h1>{{ experiment_name }}</h1>
+      </div>
+      <div class="hero-meta">
+        <span class="status-chip">{{ manifest.status|default("completed")|capitalize }}</span>
+        <span>Generated {{ generated_at }}</span>
+        {% if config_href %}
+        <a href="{{ config_href }}">Master configuration</a>
+        {% endif %}
+        <a href="{{ manifest_href }}">Run manifest</a>
+      </div>
+    </header>
+
+    <nav class="main-nav" aria-label="Experiment hub sections">
+      <a href="#overview">Overview</a>
+      <a href="#plots">Plots</a>
+      <a href="#raw-data">Raw data</a>
+      <a href="#final-data">Finalized data</a>
+      <a href="#analysis">Analysis</a>
+      <a href="#files">Files</a>
+    </nav>
+
+    <main>
+      <section class="section" id="overview">
+        <div class="section-heading">
+          <div>
+            <h2>Overview</h2>
+            <p class="section-copy">A compact record of the persisted artifacts and pipeline configuration for this run.</p>
+          </div>
+        </div>
+
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="summary-label">Plots</span>
+            <span class="summary-value">{{ manifest.artifacts.plots|default(0) }}</span>
+            <span class="summary-context">{{ manifest.artifacts.plot_groups|default(0) }} galleries</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Raw data</span>
+            <span class="summary-value">{{ dataset_summary.raw.rows }}</span>
+            <span class="summary-context">{{ dataset_summary.raw.sheets }} workbook sheets</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Finalized data</span>
+            <span class="summary-value">{{ dataset_summary.final.rows }}</span>
+            <span class="summary-context">{{ dataset_summary.final.sheets }} workbook sheets</span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Analysis data</span>
+            <span class="summary-value">{{ dataset_summary.analysis.rows }}</span>
+            <span class="summary-context">{{ dataset_summary.analysis.sheets }} workbook sheets</span>
+          </div>
+        </div>
+
+        <div class="pipeline-grid" aria-label="Pipeline stages">
+          <div class="pipeline-card">
+            <span class="pipeline-label">Import</span>
+            <span class="pipeline-value">{{ pipeline.data_import or "Not recorded" }}</span>
+          </div>
+          <div class="pipeline-card">
+            <span class="pipeline-label">Transform</span>
+            <span class="pipeline-value">{{ pipeline.transform or "Not recorded" }}</span>
+          </div>
+          <div class="pipeline-card">
+            <span class="pipeline-label">Analysis</span>
+            <span class="pipeline-value">
+              {% if pipeline.analysis %}
+                {{ pipeline.analysis|join(", ") }}
+              {% else %}
+                Not configured
+              {% endif %}
+            </span>
+          </div>
+          <div class="pipeline-card">
+            <span class="pipeline-label">Plotting</span>
+            <span class="pipeline-value">{{ pipeline.plotting or "Not recorded" }}</span>
+          </div>
+        </div>
+
+        {% if manifest.warnings %}
+        <aside class="warning-panel" aria-label="Report warnings">
+          <strong>Report warnings</strong>
+          <ul>
+            {% for warning in manifest.warnings %}
+            <li>{{ warning }}</li>
+            {% endfor %}
+          </ul>
+        </aside>
+        {% endif %}
+      </section>
+
+      <section class="section" id="plots">
+        <div class="section-heading">
+          <div>
+            <h2>Plots</h2>
+            <p class="section-copy">Browse SVG output at full resolution. Open any figure in a separate browser tab for closer inspection.</p>
+          </div>
+        </div>
+
+        {% if plot_groups %}
+        <div class="toolbar plot-toolbar">
+          <div class="field grow">
+            <label for="plot-search">Search plots</label>
+            <input id="plot-search" type="search" placeholder="Condition, readout, timepoint…">
+          </div>
+          <span id="plot-search-count" class="count-chip" aria-live="polite"></span>
+        </div>
+
+        <div id="plot-groups">
+          {% for group in plot_groups %}
+          <details class="plot-group" data-plot-group {% if loop.first %}open{% endif %}>
+            <summary>
+              <span class="group-heading">
+                <strong>{{ group.label }}</strong>
+                <span class="count-chip">{{ group.count }} plots</span>
+                {% for pdf in group.pdfs %}
+                <a href="{{ pdf.href }}" onclick="event.stopPropagation()">Open {{ pdf.label }} · {{ pdf.size }}</a>
+                {% endfor %}
+              </span>
+            </summary>
+            <div class="plot-grid">
+              {% for plot in group.plots %}
+              <figure class="plot-card" data-plot-card data-search="{{ plot.search_text }}">
+                <a href="{{ plot.href }}" target="_blank" rel="noopener">
+                  <img src="{{ plot.href }}" alt="{{ plot.title }}" loading="lazy">
+                </a>
+                <figcaption>{{ plot.title }}</figcaption>
+              </figure>
+              {% endfor %}
+            </div>
+          </details>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">No SVG plots were found for this run.</div>
+        {% endif %}
+
+        {% if pdf_fallbacks %}
+        <div class="pdf-grid" aria-label="PDF plot files">
+          {% for pdf in pdf_fallbacks %}
+          <article class="pdf-card">
+            <h3>{{ pdf.title }}</h3>
+            <div class="file-meta">
+              <a href="{{ pdf.href }}" target="_blank" rel="noopener">Open PDF</a>
+              <span>{{ pdf.size }}</span>
+            </div>
+            <object data="{{ pdf.href }}" type="application/pdf">
+              <p>PDF preview is unavailable. <a href="{{ pdf.href }}">Open the PDF directly.</a></p>
+            </object>
+          </article>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </section>
+
+      {% set data_sections = [
+        ("raw", "raw-data", "Raw data", "Original workbook sheets are preserved without assuming a header row."),
+        ("final", "final-data", "Finalized data", "Processed tables exported by the transform stage."),
+        ("analysis", "analysis", "Analysis", "Analysis summaries, fit inputs, and result workbooks.")
+      ] %}
+      {% for section_key, section_id, section_title, section_description in data_sections %}
+      <section class="section" id="{{ section_id }}">
+        <div class="section-heading">
+          <div>
+            <h2>{{ section_title }}</h2>
+            <p class="section-copy">{{ section_description }}</p>
+          </div>
+        </div>
+
+        {% if dataset_summary[section_key].sheets %}
+        <div class="explorer" data-explorer data-section="{{ section_key }}" data-page-size="{{ page_size }}">
+          <div class="explorer-controls">
+            <div class="toolbar">
+              <div class="field grow">
+                <label for="{{ section_key }}-dataset">Workbook sheet</label>
+                <select id="{{ section_key }}-dataset" data-dataset-select></select>
+              </div>
+              <div class="field grow">
+                <label for="{{ section_key }}-search">Search table</label>
+                <input id="{{ section_key }}-search" type="search" data-table-search placeholder="Search every column…">
+              </div>
+              <div class="field">
+                <label for="{{ section_key }}-page-size">Rows per page</label>
+                <select id="{{ section_key }}-page-size" data-page-size-select>
+                  {% for size in page_sizes %}
+                  <option value="{{ size }}" {% if size == page_size %}selected{% endif %}>{{ size }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+            <div class="dataset-meta">
+              <span data-dataset-description></span>
+              <a data-source-link href="#">Open source workbook</a>
+            </div>
+          </div>
+
+          <div class="table-viewport">
+            <table class="data-table">
+              <thead data-table-head></thead>
+              <tbody data-table-body></tbody>
+            </table>
+          </div>
+
+          <div class="pagination">
+            <span data-page-description aria-live="polite"></span>
+            <div class="pagination-actions">
+              <button class="button" type="button" data-previous-page>Previous</button>
+              <button class="button" type="button" data-next-page>Next</button>
+            </div>
+          </div>
+        </div>
+        {% else %}
+        <div class="empty-state">No {{ section_title|lower }} workbooks were found for this run.</div>
+        {% endif %}
+      </section>
+      {% endfor %}
+
+      <section class="section" id="files">
+        <div class="section-heading">
+          <div>
+            <h2>Files</h2>
+            <p class="section-copy">Open canonical run artifacts in their native format.</p>
+          </div>
+        </div>
+
+        {% if file_links %}
+        <div class="files-panel">
+          <div class="table-viewport">
+            <table class="files-table">
+              <thead>
+                <tr>
+                  <th>Path</th>
+                  <th>Type</th>
+                  <th>Size</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for file in file_links %}
+                <tr>
+                  <td><a href="{{ file.href }}">{{ file.label }}</a></td>
+                  <td><span class="file-kind">{{ file.kind }}</span></td>
+                  <td>{{ file.size }}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        {% else %}
+        <div class="empty-state">No downloadable artifacts were found.</div>
+        {% endif %}
+      </section>
+    </main>
+
+    <footer class="footer">
+      Generated from persisted run artifacts. Regenerate this hub after changing workbooks, analysis, or plots.
+    </footer>
+  </div>
+
+  <script id="experiment-datasets" type="application/json">{{ datasets_json|safe }}</script>
+  <script>
+    (() => {
+      "use strict";
+
+      const datasetElement = document.getElementById("experiment-datasets");
+      const datasets = JSON.parse(datasetElement.textContent || "[]");
+      const bySection = new Map();
+
+      for (const dataset of datasets) {
+        if (!bySection.has(dataset.section)) {
+          bySection.set(dataset.section, []);
+        }
+        bySection.get(dataset.section).push(dataset);
+      }
+
+      const asSearchText = (value) => {
+        if (value === null || value === undefined) return "";
+        return String(value).toLocaleLowerCase();
+      };
+
+      const compareValues = (left, right) => {
+        if (left === right) return 0;
+        if (left === null || left === undefined) return 1;
+        if (right === null || right === undefined) return -1;
+        if (typeof left === "number" && typeof right === "number") return left - right;
+        return String(left).localeCompare(String(right), undefined, {
+          numeric: true,
+          sensitivity: "base"
+        });
+      };
+
+      const cellText = (value) => {
+        if (value === null || value === undefined) return "";
+        if (typeof value === "number") {
+          return Number.isInteger(value) ? String(value) : value.toLocaleString(undefined, {
+            maximumSignificantDigits: 8
+          });
+        }
+        return String(value);
+      };
+
+      const initializeExplorer = (root) => {
+        const section = root.dataset.section;
+        const sectionDatasets = bySection.get(section) || [];
+        if (!sectionDatasets.length) return;
+
+        const datasetSelect = root.querySelector("[data-dataset-select]");
+        const searchInput = root.querySelector("[data-table-search]");
+        const pageSizeSelect = root.querySelector("[data-page-size-select]");
+        const description = root.querySelector("[data-dataset-description]");
+        const sourceLink = root.querySelector("[data-source-link]");
+        const tableHead = root.querySelector("[data-table-head]");
+        const tableBody = root.querySelector("[data-table-body]");
+        const pageDescription = root.querySelector("[data-page-description]");
+        const previousButton = root.querySelector("[data-previous-page]");
+        const nextButton = root.querySelector("[data-next-page]");
+
+        for (const dataset of sectionDatasets) {
+          const option = document.createElement("option");
+          option.value = dataset.id;
+          option.textContent = dataset.label;
+          datasetSelect.append(option);
+        }
+
+        const state = {
+          dataset: sectionDatasets[0],
+          query: "",
+          page: 1,
+          pageSize: Number(pageSizeSelect.value || root.dataset.pageSize || 50),
+          sortColumn: null,
+          sortDirection: "ascending",
+          filteredRows: []
+        };
+
+        const updateRows = () => {
+          const query = state.query.trim().toLocaleLowerCase();
+          let rows = state.dataset.rows.map((row, index) => ({ row, index }));
+          if (query) {
+            rows = rows.filter(({ row }) => row.some((value) => asSearchText(value).includes(query)));
+          }
+          if (state.sortColumn !== null) {
+            const direction = state.sortDirection === "ascending" ? 1 : -1;
+            rows.sort((left, right) => {
+              const compared = compareValues(
+                left.row[state.sortColumn],
+                right.row[state.sortColumn]
+              );
+              return compared === 0 ? left.index - right.index : compared * direction;
+            });
+          }
+          state.filteredRows = rows;
+          const pageCount = Math.max(1, Math.ceil(rows.length / state.pageSize));
+          state.page = Math.min(Math.max(1, state.page), pageCount);
+        };
+
+        const renderHeader = () => {
+          const row = document.createElement("tr");
+          state.dataset.columns.forEach((column, columnIndex) => {
+            const header = document.createElement("th");
+            if (state.sortColumn === columnIndex) {
+              header.setAttribute("aria-sort", state.sortDirection);
+            } else {
+              header.setAttribute("aria-sort", "none");
+            }
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = column;
+            button.addEventListener("click", () => {
+              if (state.sortColumn === columnIndex) {
+                state.sortDirection =
+                  state.sortDirection === "ascending" ? "descending" : "ascending";
+              } else {
+                state.sortColumn = columnIndex;
+                state.sortDirection = "ascending";
+              }
+              state.page = 1;
+              render();
+            });
+            header.append(button);
+            row.append(header);
+          });
+          tableHead.replaceChildren(row);
+        };
+
+        const renderBody = () => {
+          const start = (state.page - 1) * state.pageSize;
+          const visibleRows = state.filteredRows.slice(start, start + state.pageSize);
+          const fragment = document.createDocumentFragment();
+
+          for (const { row } of visibleRows) {
+            const tableRow = document.createElement("tr");
+            for (const value of row) {
+              const cell = document.createElement("td");
+              cell.textContent = cellText(value);
+              tableRow.append(cell);
+            }
+            fragment.append(tableRow);
+          }
+
+          if (!visibleRows.length) {
+            const tableRow = document.createElement("tr");
+            const cell = document.createElement("td");
+            cell.colSpan = Math.max(1, state.dataset.columns.length);
+            cell.textContent = "No rows match the current search.";
+            tableRow.append(cell);
+            fragment.append(tableRow);
+          }
+          tableBody.replaceChildren(fragment);
+        };
+
+        const renderPagination = () => {
+          const total = state.filteredRows.length;
+          const pageCount = Math.max(1, Math.ceil(total / state.pageSize));
+          const start = total ? (state.page - 1) * state.pageSize + 1 : 0;
+          const end = Math.min(total, state.page * state.pageSize);
+          pageDescription.textContent =
+            `${start.toLocaleString()}–${end.toLocaleString()} of ${total.toLocaleString()} rows · page ${state.page} of ${pageCount}`;
+          previousButton.disabled = state.page <= 1;
+          nextButton.disabled = state.page >= pageCount;
+        };
+
+        const render = () => {
+          updateRows();
+          renderHeader();
+          renderBody();
+          renderPagination();
+          description.textContent =
+            `${state.dataset.row_count.toLocaleString()} rows × ${state.dataset.column_count.toLocaleString()} columns · ${state.dataset.source_size}`;
+          sourceLink.href = state.dataset.source_href;
+        };
+
+        datasetSelect.addEventListener("change", () => {
+          state.dataset = sectionDatasets.find((dataset) => dataset.id === datasetSelect.value);
+          state.page = 1;
+          state.sortColumn = null;
+          state.sortDirection = "ascending";
+          render();
+        });
+
+        let searchTimer = null;
+        searchInput.addEventListener("input", () => {
+          window.clearTimeout(searchTimer);
+          searchTimer = window.setTimeout(() => {
+            state.query = searchInput.value;
+            state.page = 1;
+            render();
+          }, 120);
+        });
+
+        pageSizeSelect.addEventListener("change", () => {
+          state.pageSize = Number(pageSizeSelect.value);
+          state.page = 1;
+          render();
+        });
+
+        previousButton.addEventListener("click", () => {
+          state.page -= 1;
+          render();
+        });
+
+        nextButton.addEventListener("click", () => {
+          state.page += 1;
+          render();
+        });
+
+        render();
+      };
+
+      document.querySelectorAll("[data-explorer]").forEach(initializeExplorer);
+
+      const plotSearch = document.getElementById("plot-search");
+      const plotCount = document.getElementById("plot-search-count");
+      const plotCards = Array.from(document.querySelectorAll("[data-plot-card]"));
+      const plotGroups = Array.from(document.querySelectorAll("[data-plot-group]"));
+
+      const filterPlots = () => {
+        const query = (plotSearch?.value || "").trim().toLocaleLowerCase();
+        let visibleCount = 0;
+        for (const card of plotCards) {
+          const visible = !query || card.dataset.search.includes(query);
+          card.hidden = !visible;
+          if (visible) visibleCount += 1;
+        }
+        for (const group of plotGroups) {
+          const hasVisiblePlot = Boolean(group.querySelector("[data-plot-card]:not([hidden])"));
+          group.hidden = !hasVisiblePlot;
+          if (query && hasVisiblePlot) group.open = true;
+        }
+        if (plotCount) {
+          plotCount.textContent = `${visibleCount.toLocaleString()} of ${plotCards.length.toLocaleString()} plots`;
+        }
+      };
+
+      if (plotSearch) {
+        plotSearch.addEventListener("input", filterPlots);
+        filterPlots();
+      }
+    })();
+  </script>
+</body>
+</html>

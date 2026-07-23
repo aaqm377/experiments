@@ -5,7 +5,7 @@ Created on Thu Jul 10 15:20:04 2025
 
 @author: andres
 
-Main script for data import, analysis, and plotting.
+Main script for data import, analysis, plotting, and run reporting.
 """
 
 # ====================================================================================================
@@ -17,6 +17,8 @@ import os
 import pandas as pd
 import re
 import argparse
+import time
+from datetime import datetime
 
 import sys
 # print("Python executable:", sys.executable)
@@ -165,6 +167,21 @@ def _analysis_result_to_dataframe(result):
     if isinstance(result, (list, tuple)):
         return pd.DataFrame(result)
     return pd.DataFrame([{"value": result}])
+
+
+def _summarize_dataframe_payload(payload):
+    """Return JSON-safe row/column summaries for standard or mixed payloads."""
+    if isinstance(payload, pd.DataFrame):
+        return {
+            "rows": int(payload.shape[0]),
+            "columns": int(payload.shape[1]),
+        }
+    if isinstance(payload, dict):
+        return {
+            str(key): _summarize_dataframe_payload(value)
+            for key, value in payload.items()
+        }
+    return {"type": type(payload).__name__}
 
 
 def _running_in_terminal():
@@ -447,7 +464,12 @@ def _resolve_experiment_path(explicit_folder):
 
 # Run extraction, analysis, and plotting
 def main():
-    parser = argparse.ArgumentParser(description="Run experiment data import, analysis, and plotting.")
+    pipeline_started = time.perf_counter()
+    stage_durations = {}
+
+    parser = argparse.ArgumentParser(
+        description="Run experiment data import, analysis, plotting, and reporting."
+    )
     parser.add_argument(
         "--folder",
         help="Explicit experiment folder to process. Accepts an absolute path, a relative path, or a folder name under experiment_data/.",
@@ -484,15 +506,18 @@ def main():
 
 
     # Import data and create dataframe
+    stage_started = time.perf_counter()
     import_func = dynamic_import(
         f"functions.data_import.{import_type}",       # Which .py file
         f"{import_module}"                 # Which function
         )
     import_result = import_func(data_file, config['data_import']['params'])
+    stage_durations["data_import"] = round(time.perf_counter() - stage_started, 3)
 
 
     
     # Transform dataframe for analysis and plotting
+    stage_started = time.perf_counter()
     transform_func = dynamic_import(
         f"functions.df_transform.{transform_type}",      # Which .py file
         f"{transform_module}"                           # Which function
@@ -512,6 +537,7 @@ def main():
             wavelength_list,
             config['df_transform']['params'],
         )
+    stage_durations["df_transform"] = round(time.perf_counter() - stage_started, 3)
 
 
     # Optional analysis stage. Runs configured scripts in order and leaves
@@ -521,7 +547,8 @@ def main():
     else:
         wavelength_payload = wavelength_list
 
-    run_data_analysis(
+    stage_started = time.perf_counter()
+    analysis_outputs = run_data_analysis(
         analysis_config,
         grouped,
         df,
@@ -530,10 +557,12 @@ def main():
         norm_string,
         config['df_transform']['params'],
     )
+    stage_durations["data_analysis"] = round(time.perf_counter() - stage_started, 3)
 
 
 
     # Plot dataframe (per type of graph). Plotting functions now emit both PDF and SVG.
+    stage_started = time.perf_counter()
     plot_func = dynamic_import(
         f"functions.plotting.{plotting_type}",            # Which .py file
         f"{plotting_module}")                             # Which function
@@ -554,6 +583,32 @@ def main():
             wavelength_list,
             norm_string,
             config['plotting']['params'] | config['df_transform']['params'],
+        )
+    stage_durations["plotting"] = round(time.perf_counter() - stage_started, 3)
+
+    reporting_config = config.get("reporting", {})
+    if reporting_config is None:
+        reporting_config = {}
+    if not isinstance(reporting_config, dict):
+        raise TypeError("reporting configuration must be a mapping.")
+
+    if reporting_config.get("enabled", True):
+        from functions.reporting.html_report import generate_experiment_hub
+
+        runtime_manifest = {
+            "completed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "duration_seconds": round(time.perf_counter() - pipeline_started, 3),
+            "timings_seconds": stage_durations,
+            "runtime_datasets": {
+                "grouped": _summarize_dataframe_payload(grouped),
+                "final": _summarize_dataframe_payload(df),
+                "analysis_outputs": sorted(analysis_outputs),
+            },
+        }
+        generate_experiment_hub(
+            experiment_path,
+            reporting_config=reporting_config,
+            run_manifest=runtime_manifest,
         )
     
     # if config['bar_graph']:

@@ -1,0 +1,606 @@
+#!/usr/bin/env python3
+"""Generate an offline HTML hub from persisted experiment-run artifacts."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import re
+import tempfile
+from dataclasses import dataclass
+from datetime import date, datetime
+from pathlib import Path
+from typing import Any, Iterable
+from urllib.parse import quote
+
+import pandas as pd
+import yaml
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+EXPERIMENT_ROOT = PROJECT_ROOT / "experiment_data"
+TEMPLATE_ROOT = Path(__file__).resolve().parent / "templates"
+DEFAULT_OUTPUT_FILE = "experiment_hub.html"
+DEFAULT_PAGE_SIZE = 50
+
+
+@dataclass(frozen=True)
+class WorkbookSpec:
+    path: Path
+    section: str
+    raw: bool = False
+
+
+def _natural_key(value: str) -> list[Any]:
+    return [int(part) if part.isdigit() else part.casefold() for part in re.split(r"(\d+)", value)]
+
+
+def _is_visible_artifact(path: Path) -> bool:
+    return not any(part.startswith(".") or part.startswith("~$") for part in path.parts)
+
+
+def _relative_href(path: Path, output_dir: Path) -> str:
+    relative = Path(os.path.relpath(path, output_dir)).as_posix()
+    return quote(relative, safe="/._-()")
+
+
+def _human_size(size: int) -> str:
+    value = float(size)
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if value < 1024 or unit == "GiB":
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+    return f"{size} B"
+
+
+def _title_from_stem(stem: str) -> str:
+    stem = re.sub(r"^\d+[_-]+", "", stem)
+    words = stem.replace("_", " ").replace("-", " ").split()
+    formatted = []
+    for word in words:
+        upper = word.upper()
+        if upper in {"OD600", "OD700", "RFP", "GFP", "CFU", "MIC", "PDF", "SVG"}:
+            formatted.append(upper)
+        elif re.fullmatch(r"\d+(?:\.\d+)?h", word, flags=re.IGNORECASE):
+            formatted.append(word)
+        else:
+            formatted.append(word.capitalize())
+    return " ".join(formatted) or stem
+
+
+def _group_label(relative_parent: Path) -> str:
+    parts = [part for part in relative_parent.parts if part.casefold() != "svg"]
+    if not parts:
+        return "Plots"
+    return " · ".join(_title_from_stem(part) for part in parts)
+
+
+def _json_value(value: Any) -> Any:
+    if value is None:
+        return None
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+
+    if isinstance(value, (datetime, date, pd.Timestamp)):
+        return value.isoformat()
+    if hasattr(value, "item"):
+        try:
+            return _json_value(value.item())
+        except (TypeError, ValueError):
+            pass
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return None
+        return value
+    if isinstance(value, (str, int, bool)):
+        return value
+    return str(value)
+
+
+def _json_for_html(value: Any) -> str:
+    serialized = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    return (
+        serialized.replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+    )
+
+
+def _unique_column_names(columns: Iterable[Any]) -> list[str]:
+    counts: dict[str, int] = {}
+    unique = []
+    for index, column in enumerate(columns, start=1):
+        base = str(column) if str(column).strip() else f"Column {index}"
+        count = counts.get(base, 0) + 1
+        counts[base] = count
+        unique.append(base if count == 1 else f"{base} ({count})")
+    return unique
+
+
+def _load_yaml(path: Path) -> dict[str, Any]:
+    if not path.exists():
+        return {}
+    with path.open("r", encoding="utf-8") as handle:
+        loaded = yaml.safe_load(handle)
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _pipeline_summary(config: dict[str, Any]) -> dict[str, Any]:
+    def stage_label(stage_name: str) -> str | None:
+        stage = config.get(stage_name, {})
+        if not isinstance(stage, dict):
+            return None
+        file_name = stage.get("file")
+        params = stage.get("params", {})
+        module_name = params.get("module_type") if isinstance(params, dict) else None
+        if file_name and module_name:
+            return f"{file_name}.{module_name}"
+        return str(file_name or module_name) if file_name or module_name else None
+
+    analysis_labels = []
+    analysis = config.get("data_analysis", {})
+    if isinstance(analysis, dict) and analysis.get("enabled", False):
+        for script in analysis.get("scripts", []):
+            if not isinstance(script, dict):
+                continue
+            file_name = script.get("file")
+            params = script.get("params", {})
+            module_name = params.get("module_type") if isinstance(params, dict) else None
+            if file_name or module_name:
+                analysis_labels.append(
+                    f"{file_name}.{module_name}" if file_name and module_name else str(file_name or module_name)
+                )
+
+    return {
+        "data_import": stage_label("data_import"),
+        "transform": stage_label("df_transform"),
+        "analysis": analysis_labels,
+        "plotting": stage_label("plotting"),
+    }
+
+
+def _discover_workbooks(experiment_path: Path) -> list[WorkbookSpec]:
+    results = experiment_path / "results"
+    workbooks: list[WorkbookSpec] = []
+
+    raw_folder = experiment_path / "raw_data"
+    if raw_folder.exists():
+        for path in sorted(raw_folder.glob("*.xlsx"), key=lambda p: _natural_key(p.name)):
+            if _is_visible_artifact(path):
+                workbooks.append(WorkbookSpec(path=path, section="raw", raw=True))
+
+    final_path = results / "final_data.xlsx"
+    legacy_final_path = results / "final_data_legacy.xlsx"
+    if final_path.exists():
+        workbooks.append(WorkbookSpec(path=final_path, section="final"))
+    elif legacy_final_path.exists():
+        workbooks.append(WorkbookSpec(path=legacy_final_path, section="final"))
+    else:
+        final_candidates = sorted(
+            (
+                path
+                for path in results.glob("final*.xlsx")
+                if _is_visible_artifact(path)
+            ),
+            key=lambda p: _natural_key(p.name),
+        )
+        workbooks.extend(WorkbookSpec(path=path, section="final") for path in final_candidates)
+
+    canonical_analysis_names: set[str] = set()
+    analysis_workbook = results / "analysis.xlsx"
+    if analysis_workbook.exists():
+        workbooks.append(WorkbookSpec(path=analysis_workbook, section="analysis"))
+        canonical_analysis_names.add(analysis_workbook.name)
+
+    analysis_folder = results / "analysis"
+    if analysis_folder.exists():
+        for path in sorted(analysis_folder.glob("*.xlsx"), key=lambda p: _natural_key(p.name)):
+            if _is_visible_artifact(path):
+                workbooks.append(WorkbookSpec(path=path, section="analysis"))
+                canonical_analysis_names.add(path.name)
+
+    for path in sorted(results.glob("*analysis*.xlsx"), key=lambda p: _natural_key(p.name)):
+        if _is_visible_artifact(path) and path.name not in canonical_analysis_names:
+            workbooks.append(WorkbookSpec(path=path, section="analysis"))
+            canonical_analysis_names.add(path.name)
+    for path in sorted(results.glob("*fit*_results.xlsx"), key=lambda p: _natural_key(p.name)):
+        if _is_visible_artifact(path) and path.name not in canonical_analysis_names:
+            workbooks.append(WorkbookSpec(path=path, section="analysis"))
+            canonical_analysis_names.add(path.name)
+
+    return workbooks
+
+
+def _serialize_workbook(
+    spec: WorkbookSpec,
+    output_dir: Path,
+    dataset_start: int,
+) -> tuple[list[dict[str, Any]], list[str]]:
+    datasets = []
+    warnings = []
+    try:
+        excel = pd.ExcelFile(spec.path)
+    except Exception as exc:
+        return [], [f"Could not open {spec.path.name}: {exc}"]
+
+    try:
+        for sheet_index, sheet_name in enumerate(excel.sheet_names, start=1):
+            try:
+                dataframe = pd.read_excel(
+                    excel,
+                    sheet_name=sheet_name,
+                    header=None if spec.raw else 0,
+                )
+            except Exception as exc:
+                warnings.append(f"Could not read {spec.path.name} / {sheet_name}: {exc}")
+                continue
+
+            if spec.raw:
+                dataframe.columns = [f"Column {index}" for index in range(1, len(dataframe.columns) + 1)]
+            else:
+                dataframe.columns = _unique_column_names(dataframe.columns)
+
+            rows = [
+                [_json_value(value) for value in row]
+                for row in dataframe.itertuples(index=False, name=None)
+            ]
+            dataset_id = f"dataset-{dataset_start + len(datasets)}"
+            datasets.append(
+                {
+                    "id": dataset_id,
+                    "section": spec.section,
+                    "workbook": spec.path.name,
+                    "sheet": str(sheet_name),
+                    "label": f"{spec.path.name} · {sheet_name}",
+                    "columns": [str(column) for column in dataframe.columns],
+                    "rows": rows,
+                    "row_count": len(rows),
+                    "column_count": len(dataframe.columns),
+                    "source_href": _relative_href(spec.path, output_dir),
+                    "source_size": _human_size(spec.path.stat().st_size),
+                    "sheet_index": sheet_index,
+                }
+            )
+    finally:
+        excel.close()
+
+    return datasets, warnings
+
+
+def _discover_plot_groups(results_folder: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    svg_paths = sorted(
+        (
+            path
+            for path in results_folder.rglob("*.svg")
+            if _is_visible_artifact(path)
+        ),
+        key=lambda p: (_natural_key(str(p.parent)), _natural_key(p.name)),
+    )
+    grouped: dict[str, list[Path]] = {}
+    for path in svg_paths:
+        relative_parent = path.parent.relative_to(results_folder)
+        grouped.setdefault(relative_parent.as_posix(), []).append(path)
+
+    pdf_paths = sorted(
+        (
+            path
+            for path in results_folder.rglob("*.pdf")
+            if _is_visible_artifact(path)
+        ),
+        key=lambda p: _natural_key(str(p.relative_to(results_folder))),
+    )
+
+    plot_groups = []
+    covered_pdf_paths: set[Path] = set()
+    for parent_string, paths in grouped.items():
+        relative_parent = Path(parent_string)
+        group_stem = relative_parent.name
+        matching_pdfs = [path for path in pdf_paths if path.stem == group_stem]
+        covered_pdf_paths.update(matching_pdfs)
+        plot_groups.append(
+            {
+                "id": f"plot-group-{len(plot_groups) + 1}",
+                "label": _group_label(relative_parent),
+                "count": len(paths),
+                "pdfs": [
+                    {
+                        "label": path.name,
+                        "href": _relative_href(path, results_folder),
+                        "size": _human_size(path.stat().st_size),
+                    }
+                    for path in matching_pdfs
+                ],
+                "plots": [
+                    {
+                        "title": _title_from_stem(path.stem),
+                        "href": _relative_href(path, results_folder),
+                        "search_text": f"{path.stem} {parent_string}".replace("_", " ").casefold(),
+                    }
+                    for path in paths
+                ],
+            }
+        )
+
+    pdf_fallbacks = [
+        {
+            "title": _title_from_stem(path.stem),
+            "href": _relative_href(path, results_folder),
+            "size": _human_size(path.stat().st_size),
+        }
+        for path in pdf_paths
+        if path not in covered_pdf_paths
+    ]
+    return plot_groups, pdf_fallbacks
+
+
+def _discover_file_links(
+    experiment_path: Path,
+    output_dir: Path,
+    output_name: str = DEFAULT_OUTPUT_FILE,
+) -> list[dict[str, Any]]:
+    candidates = []
+    for path in experiment_path.iterdir():
+        if path.is_file() and _is_visible_artifact(path):
+            candidates.append(path)
+    for folder_name in ("raw_data", "results"):
+        folder = experiment_path / folder_name
+        if not folder.exists():
+            continue
+        for path in folder.rglob("*"):
+            if not path.is_file() or not _is_visible_artifact(path):
+                continue
+            if path.suffix.casefold() == ".svg":
+                continue
+            if path.name in {DEFAULT_OUTPUT_FILE, output_name, "run_manifest.json"}:
+                continue
+            candidates.append(path)
+
+    unique_paths = sorted(
+        set(candidates),
+        key=lambda p: _natural_key(str(p.relative_to(experiment_path))),
+    )
+    return [
+        {
+            "label": str(path.relative_to(experiment_path)),
+            "href": _relative_href(path, output_dir),
+            "kind": path.suffix.lstrip(".").upper() or "FILE",
+            "size": _human_size(path.stat().st_size),
+        }
+        for path in unique_paths
+    ]
+
+
+def _deep_merge(base: dict[str, Any], update: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(base)
+    for key, value in update.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _write_json_atomic(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=path.parent,
+        suffix=".json",
+        delete=False,
+    )
+    temp_path = Path(handle.name)
+    try:
+        with handle:
+            json.dump(value, handle, indent=2, ensure_ascii=False, allow_nan=False)
+            handle.write("\n")
+        os.replace(temp_path, path)
+    finally:
+        if temp_path.exists():
+            temp_path.unlink()
+
+
+def _write_text_atomic(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle = tempfile.NamedTemporaryFile(
+        mode="w",
+        encoding="utf-8",
+        dir=path.parent,
+        suffix=".html",
+        delete=False,
+    )
+    temp_path = Path(handle.name)
+    try:
+        with handle:
+            handle.write(text)
+        os.replace(temp_path, path)
+    finally:
+        if temp_path.exists():
+            temp_path.unlink()
+
+
+def generate_experiment_hub(
+    experiment_path: str | Path,
+    reporting_config: dict[str, Any] | None = None,
+    run_manifest: dict[str, Any] | None = None,
+) -> Path:
+    """Generate ``results/experiment_hub.html`` from persisted run artifacts."""
+    experiment_path = Path(experiment_path).expanduser().resolve()
+    if not experiment_path.is_dir():
+        raise FileNotFoundError(f"Experiment folder not found: {experiment_path}")
+
+    reporting_config = dict(reporting_config or {})
+    results_folder = experiment_path / "results"
+    results_folder.mkdir(parents=True, exist_ok=True)
+
+    output_name = str(reporting_config.get("output_file", DEFAULT_OUTPUT_FILE))
+    if Path(output_name).name != output_name:
+        raise ValueError("reporting.output_file must be a filename inside the results folder.")
+    output_path = results_folder / output_name
+
+    page_size = int(reporting_config.get("rows_per_page", DEFAULT_PAGE_SIZE))
+    if page_size <= 0:
+        raise ValueError("reporting.rows_per_page must be a positive integer.")
+
+    config = _load_yaml(experiment_path / "master_config.yaml")
+    datasets = []
+    warnings = []
+    section_enabled = {
+        "raw": bool(reporting_config.get("include_raw_data", True)),
+        "final": bool(reporting_config.get("include_final_data", True)),
+        "analysis": bool(reporting_config.get("include_analysis", True)),
+    }
+    for spec in _discover_workbooks(experiment_path):
+        if not section_enabled.get(spec.section, True):
+            continue
+        workbook_datasets, workbook_warnings = _serialize_workbook(
+            spec,
+            results_folder,
+            len(datasets) + 1,
+        )
+        datasets.extend(workbook_datasets)
+        warnings.extend(workbook_warnings)
+
+    plot_groups, pdf_fallbacks = _discover_plot_groups(results_folder)
+    file_links = _discover_file_links(experiment_path, results_folder, output_name)
+
+    dataset_summary = {
+        section: {
+            "sheets": sum(dataset["section"] == section for dataset in datasets),
+            "rows": sum(dataset["row_count"] for dataset in datasets if dataset["section"] == section),
+        }
+        for section in ("raw", "final", "analysis")
+    }
+    generated_at = datetime.now().astimezone().isoformat(timespec="seconds")
+    base_manifest = {
+        "experiment": experiment_path.name,
+        "generated_at": generated_at,
+        "status": "completed",
+        "pipeline": _pipeline_summary(config),
+        "datasets": dataset_summary,
+        "artifacts": {
+            "plot_groups": len(plot_groups),
+            "plots": sum(group["count"] for group in plot_groups),
+            "pdf_fallbacks": len(pdf_fallbacks),
+            "files": len(file_links),
+        },
+        "warnings": warnings,
+        "report": str(output_path.relative_to(experiment_path)),
+    }
+    manifest = _deep_merge(base_manifest, run_manifest or {})
+    manifest["generated_at"] = generated_at
+    manifest["report"] = str(output_path.relative_to(experiment_path))
+    manifest["warnings"] = list(dict.fromkeys(base_manifest["warnings"] + manifest.get("warnings", [])))
+
+    manifest_path = results_folder / "run_manifest.json"
+    _write_json_atomic(manifest_path, manifest)
+
+    environment = Environment(
+        loader=FileSystemLoader(TEMPLATE_ROOT),
+        autoescape=select_autoescape(("html", "xml")),
+        trim_blocks=True,
+        lstrip_blocks=True,
+    )
+    template = environment.get_template("experiment_hub.html.j2")
+    html = template.render(
+        experiment_name=experiment_path.name,
+        generated_at=generated_at,
+        manifest=manifest,
+        pipeline=manifest.get("pipeline", {}),
+        dataset_summary=dataset_summary,
+        datasets=datasets,
+        datasets_json=_json_for_html(datasets),
+        plot_groups=plot_groups,
+        pdf_fallbacks=pdf_fallbacks,
+        file_links=file_links,
+        page_size=page_size,
+        page_sizes=sorted({25, 50, 100, 250, page_size}),
+        config_href=(
+            _relative_href(experiment_path / "master_config.yaml", results_folder)
+            if (experiment_path / "master_config.yaml").exists()
+            else None
+        ),
+        manifest_href=_relative_href(manifest_path, results_folder),
+    )
+    _write_text_atomic(output_path, html)
+    print(f"Saved experiment hub to '{output_path}'.")
+    return output_path
+
+
+def resolve_experiment_folder(
+    folder: str | Path,
+    experiment_root: Path = EXPERIMENT_ROOT,
+) -> Path:
+    """Resolve an absolute path, folder name, or unique run prefix."""
+    raw = Path(folder).expanduser()
+    if raw.is_dir():
+        return raw.resolve()
+
+    direct = experiment_root / raw
+    if direct.is_dir():
+        return direct.resolve()
+
+    matches = sorted(
+        path
+        for path in experiment_root.glob(f"{raw.name}*")
+        if path.is_dir()
+    )
+    if len(matches) == 1:
+        return matches[0].resolve()
+    if not matches:
+        raise FileNotFoundError(f"No experiment folder matched '{folder}'.")
+    match_list = "\n".join(f"  - {path.name}" for path in matches)
+    raise ValueError(f"Multiple experiment folders matched '{folder}':\n{match_list}")
+
+
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Generate an offline HTML hub for a completed experiment run."
+    )
+    parser.add_argument(
+        "folder",
+        nargs="?",
+        help="Experiment folder path, exact folder name, or unique run prefix.",
+    )
+    parser.add_argument(
+        "--folder",
+        dest="folder_option",
+        help="Alternative named form of the experiment folder argument.",
+    )
+    parser.add_argument(
+        "--output-file",
+        default=DEFAULT_OUTPUT_FILE,
+        help=f"HTML filename written inside results/ (default: {DEFAULT_OUTPUT_FILE}).",
+    )
+    parser.add_argument(
+        "--rows-per-page",
+        type=int,
+        default=DEFAULT_PAGE_SIZE,
+        help=f"Initial table page size (default: {DEFAULT_PAGE_SIZE}).",
+    )
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = _parse_args()
+    folder_value = args.folder_option or args.folder
+    if not folder_value:
+        raise SystemExit("Provide an experiment folder path, name, or unique prefix.")
+    experiment_path = resolve_experiment_folder(folder_value)
+    generate_experiment_hub(
+        experiment_path,
+        {
+            "output_file": args.output_file,
+            "rows_per_page": args.rows_per_page,
+        },
+    )
+
+
+if __name__ == "__main__":
+    main()

@@ -11,6 +11,36 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-23
+
+### Files Changed
+
+- `master_main.py`
+- `functions/gen_template/master_config_REF.yaml`
+- `functions/reporting/__init__.py`
+- `functions/reporting/html_report.py`
+- `functions/reporting/templates/experiment_hub.html.j2`
+- `tests/test_html_report.py`
+- `docs/index.md`
+- `docs/architecture.md`
+- `docs/engineering/data-flow.md`
+- `docs/engineering/reporting.md`
+- `docs/history.md`
+- User shell configuration `~/.zshrc`
+
+### Summary
+
+- Added an artifact-driven reporting stage that writes a self-contained, run-local experiment hub and JSON run manifest after plotting.
+- Added offline plot galleries, PDF fallbacks, searchable/sortable/paginated workbook tables, native artifact links, pipeline metadata, and runtime timing/dataframe summaries.
+- Added a standalone CLI that accepts an absolute path, exact experiment name, or unique date/name prefix, plus an `experiment-hub` zsh helper that activates the `DunlopLab` environment before invoking it.
+- Enabled reporting by default for older configurations and added an explicit reporting block to new experiment templates.
+- Added discovery, rendering, repeatability, custom-output, and run-prefix regression coverage.
+- Generated and structurally validated hubs for representative historical runs, then verified the automatic hook on one-source `260416_mCherry_rep_test_r1` and mixed-source `260703_nbit_test_r5`.
+
+### Follow-Ups
+
+- Perform a manual browser visual pass on a generated hub; the in-app browser backend was unavailable during this session.
+
 ## 2026-07-21
 
 ### Files Changed
