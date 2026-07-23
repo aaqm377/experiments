@@ -143,6 +143,20 @@ class HtmlReportTests(unittest.TestCase):
             )
             self.assertFalse(soup.select_one("[data-plot-card]").find_parent("details"))
 
+            density_options = soup.select("#plot-density option")
+            self.assertEqual(
+                [option.get("value") for option in density_options],
+                ["1", "2", "3"],
+            )
+            self.assertEqual(
+                soup.select_one("#plot-density option[selected]").get("value"),
+                "2",
+            )
+            self.assertNotIn(
+                "aspect-ratio: 16 / 9",
+                soup.select_one("style").get_text(),
+            )
+
             condition_options = {
                 option.get("value")
                 for option in soup.select("#plot-condition-filter option")

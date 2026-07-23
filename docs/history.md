@@ -40,6 +40,7 @@ Each session entry should include:
 - Made the raw, finalized, and analysis sections collapsible and added mouse-drag panning to every wide table.
 - Added collapsible, flattened path/value tables for reading the master configuration and run manifest without opening their source files.
 - Regenerated the `250909`, `260416`, `260703`, and `260721` hubs and expanded report tests to cover categorization, inline plots, collapsible sections, draggable tables, and run-detail tables.
+- Removed the fixed 16:9 plot preview frame so SVG figures render at their complete natural aspect ratio, and added a one/two/three-plots-per-row display-density selector with a single-column mobile fallback.
 
 ### Follow-Ups
 

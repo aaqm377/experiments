@@ -11,7 +11,7 @@ After a successful `master_main.py` run, reporting writes:
 
 The hub includes:
 
-- Inline SVG plot galleries with combined plot-set, condition-scope, plot-type, and text filters, plus PDF fallbacks.
+- Full-aspect inline SVG plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/text filters, and PDF fallbacks.
 - Collapsible, searchable, sortable, paginated views of raw, finalized, and analysis workbook sheets.
 - Mouse-drag panning on wide tables, so horizontal navigation works from any visible row.
 - Collapsible path/value tables for `master_config.yaml` and `run_manifest.json`.
@@ -74,6 +74,8 @@ Plot filters are generated from the artifacts available in each run:
 - **Plot type** is inferred from the plot filename, with categories for intensity, normalized intensity, wavelength, normalized wavelength, wavelength/OD ratios, normalized wavelength/OD ratios, fold change, curve fitting, and uncategorized plots.
 
 The dropdowns combine with one another and with the text search. Leaving a dropdown on its `All …` option means that dimension does not restrict the results.
+
+The display-density dropdown changes only the number of plots per row. Plot images retain their natural aspect ratio at every density, and narrow screens always fall back to one plot per row.
 
 ## Design Boundary
 

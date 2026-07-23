@@ -312,9 +312,13 @@
       margin-bottom: 14px;
     }
 
+    #plot-groups {
+      --plot-columns: 2;
+    }
+
     .plot-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+      grid-template-columns: repeat(var(--plot-columns), minmax(0, 1fr));
       gap: 16px;
       padding-bottom: 22px;
     }
@@ -331,8 +335,7 @@
     .plot-card img {
       display: block;
       width: 100%;
-      aspect-ratio: 16 / 9;
-      object-fit: contain;
+      height: auto;
       background: #ffffff;
     }
 
@@ -811,6 +814,14 @@
               {% endfor %}
             </select>
           </div>
+          <div class="field">
+            <label for="plot-density">Display density</label>
+            <select id="plot-density">
+              <option value="1">1 plot per row · Full width</option>
+              <option value="2" selected>2 plots per row · Balanced</option>
+              <option value="3">3 plots per row · Compact</option>
+            </select>
+          </div>
           <div class="field grow">
             <label for="plot-search">Search plots</label>
             <input id="plot-search" type="search" placeholder="Condition, readout, timepoint…">
@@ -1256,6 +1267,8 @@
       const plotFamilyFilter = document.getElementById("plot-family-filter");
       const plotConditionFilter = document.getElementById("plot-condition-filter");
       const plotTypeFilter = document.getElementById("plot-type-filter");
+      const plotDensity = document.getElementById("plot-density");
+      const plotGroupsContainer = document.getElementById("plot-groups");
       const plotCount = document.getElementById("plot-search-count");
       const plotCards = Array.from(document.querySelectorAll("[data-plot-card]"));
       const plotGroups = Array.from(document.querySelectorAll("[data-plot-group]"));
@@ -1299,6 +1312,19 @@
       }
       if (plotCards.length) {
         filterPlots();
+      }
+
+      const applyPlotDensity = () => {
+        if (!plotDensity || !plotGroupsContainer) return;
+        const columns = ["1", "2", "3"].includes(plotDensity.value)
+          ? plotDensity.value
+          : "2";
+        plotGroupsContainer.style.setProperty("--plot-columns", columns);
+      };
+
+      if (plotDensity) {
+        plotDensity.addEventListener("change", applyPlotDensity);
+        applyPlotDensity();
       }
 
       const initializeDragScroll = (viewport) => {
