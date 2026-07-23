@@ -30,6 +30,12 @@ Each session entry should include:
 - `docs/engineering/reporting.md`
 - `docs/history.md`
 - User shell configuration `~/.zshrc`
+- `main_hub.py`
+- `functions/main_hub/__init__.py`
+- `functions/main_hub/controller.py`
+- `tests/test_main_hub.py`
+- `docs/engineering/main-hub.md`
+- `AGENTS.md`
 
 ### Summary
 
@@ -50,6 +56,9 @@ Each session entry should include:
 - Added a data-display filter that separates grouped mean plots from per-replicate plots, with an `Other` fallback for curve-fit diagnostics.
 - Added a plate-setup section that mirrors the generated workbook's worksheets, coordinates, multiline well contents, and selection colors, with a direct link to the source workbook.
 - Made the complete Plots section collapsible by default; navigating to its section link expands it automatically.
+- Added the first Marimo experiment-main-hub scaffold with setup, processing, and browsing menus over the existing pipeline entry points.
+- Added a testable controller for run discovery, Drive source matching and copying, two-source importer prompt input, run-local locking/logging, report regeneration, template-GUI launching, and local artifact opening.
+- Installed Marimo in the `DunlopLab` environment and added a `main-hub` shell helper; the plate-layout GUI continues to launch through `DunlopLab_GUI`.
 
 ### Follow-Ups
 
