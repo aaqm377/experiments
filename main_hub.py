@@ -8,6 +8,14 @@ app = marimo.App(width="full")
 
 
 @app.cell
+def _(mo):
+    get_active_workflow, set_active_workflow = mo.state(
+        "1 · Set up a new run"
+    )
+    return get_active_workflow, set_active_workflow
+
+
+@app.cell
 def _():
     from pathlib import Path
 
@@ -230,6 +238,7 @@ def _(
     build_pipeline_stdin,
     copy_source_files,
     drive_source_files,
+    get_active_workflow,
     mo,
     primary_source,
     process_button,
@@ -417,7 +426,9 @@ def _(
     setup_launch,
     setup_name,
     setup_plate_format,
+    set_active_workflow,
 ):
+    active_workflow = get_active_workflow()
     if selected_run is None:
         selected_summary = mo.callout(
             "No experiment folders were found. Start by creating a new run.",
@@ -588,7 +599,8 @@ def _(
                     "2 · Process a run": process_panel,
                     "3 · Browse results": browse_panel,
                 },
-                value="1 · Set up a new run",
+                value=active_workflow,
+                on_change=set_active_workflow,
                 lazy=False,
             ),
         ],

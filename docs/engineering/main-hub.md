@@ -59,6 +59,8 @@ The hub discovers run status, raw workbook count, importer, plate setup, and rep
 
 Report-only output is written to `results/main_hub_report.log`.
 
+The active workflow tab is stored independently from the reactive panel contents. Changing run selectors, source roles, confirmations, table controls, or other fields therefore keeps the user on the current workflow instead of returning to the setup tab.
+
 ## Code Boundary
 
 - `main_hub.py` contains Marimo components and reactive presentation state.
