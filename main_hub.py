@@ -13,6 +13,13 @@ def _():
 
     import marimo as mo
 
+    from functions.main_hub.config_builder import (
+        build_master_config_preview,
+        discover_config_modules,
+        module_catalog_by_key,
+        modules_for_step,
+        write_master_config,
+    )
     from functions.main_hub.controller import (
         build_pipeline_stdin,
         copy_source_files,
@@ -26,15 +33,20 @@ def _():
 
     return (
         Path,
+        build_master_config_preview,
         build_pipeline_stdin,
         copy_source_files,
+        discover_config_modules,
         discover_runs,
         launch_template_designer,
         matching_source_files,
         mo,
+        module_catalog_by_key,
+        modules_for_step,
         open_local_path,
         regenerate_report,
         run_pipeline,
+        write_master_config,
     )
 
 
@@ -191,6 +203,161 @@ def _(mo):
         full_width=True,
     )
     return setup_button, setup_name, setup_plate_format
+
+
+@app.cell
+def _(discover_config_modules, module_catalog_by_key):
+    config_modules = discover_config_modules()
+    config_module_lookup = module_catalog_by_key(config_modules)
+    return config_module_lookup, config_modules
+
+
+@app.cell
+def _(config_modules, mo, modules_for_step):
+    def _module_options(step):
+        return {
+            f"{option.file}.py → {option.module_type}": option.key
+            for option in modules_for_step(config_modules, step)
+        }
+
+    def _default_label(options, preferred_module):
+        for label, key in options.items():
+            if key.endswith(f":{preferred_module}"):
+                return label
+        return next(iter(options), None)
+
+    config_import_options = _module_options("data_import")
+    config_transform_options = _module_options("df_transform")
+    config_analysis_options = _module_options("data_analysis")
+    config_plotting_options = _module_options("plotting")
+
+    config_import_selector = mo.ui.dropdown(
+        options=config_import_options,
+        value=_default_label(
+            config_import_options,
+            "extract_2_wavelengths_timeseries_data",
+        ),
+        allow_select_none=False,
+        searchable=True,
+        label="1 · Data import",
+        full_width=True,
+    )
+    config_transform_selector = mo.ui.dropdown(
+        options=config_transform_options,
+        value=_default_label(config_transform_options, "df_transform_data"),
+        allow_select_none=False,
+        searchable=True,
+        label="2 · Dataframe transform",
+        full_width=True,
+    )
+    config_analysis_selector = mo.ui.multiselect(
+        options=config_analysis_options,
+        value=[],
+        label="3 · Data analysis · optional, executes in selection order",
+        full_width=True,
+    )
+    config_plotting_selector = mo.ui.dropdown(
+        options=config_plotting_options,
+        value=_default_label(config_plotting_options, "plot_lum_graph"),
+        allow_select_none=False,
+        searchable=True,
+        label="4 · Plotting",
+        full_width=True,
+    )
+    config_write_confirm = mo.ui.checkbox(
+        label=(
+            "Replace this run's master_config.yaml with the validated preview. "
+            "Keep the previous file as master_config.before-main-hub.yaml."
+        )
+    )
+    config_write_button = mo.ui.run_button(
+        label="Write master_config.yaml",
+        kind="success",
+        full_width=True,
+    )
+    return (
+        config_analysis_selector,
+        config_import_selector,
+        config_plotting_selector,
+        config_transform_selector,
+        config_write_button,
+        config_write_confirm,
+    )
+
+
+@app.cell
+def _(
+    build_master_config_preview,
+    config_analysis_selector,
+    config_import_selector,
+    config_module_lookup,
+    config_plotting_selector,
+    config_transform_selector,
+    selected_run,
+):
+    config_preview = None
+    config_preview_error = None
+    if selected_run is not None:
+        try:
+            config_preview = build_master_config_preview(
+                selected_run,
+                data_import=config_module_lookup[config_import_selector.value],
+                df_transform=config_module_lookup[config_transform_selector.value],
+                data_analysis=[
+                    config_module_lookup[key]
+                    for key in config_analysis_selector.value
+                ],
+                plotting=config_module_lookup[config_plotting_selector.value],
+            )
+        except Exception as exc:
+            config_preview_error = str(exc)
+    config_selected_rows = (
+        [option.table_row() for option in config_preview.selections]
+        if config_preview is not None
+        else []
+    )
+    return config_preview, config_preview_error, config_selected_rows
+
+
+@app.cell
+def _(config_preview, mo):
+    config_preview_editor = mo.ui.code_editor(
+        value=config_preview.yaml_text if config_preview is not None else "",
+        language="yaml",
+        disabled=True,
+        min_height=360,
+        max_height=720,
+        show_copy_button=True,
+        label="Generated master_config.yaml preview",
+    )
+    return (config_preview_editor,)
+
+
+@app.cell
+def _(
+    config_preview,
+    config_write_button,
+    config_write_confirm,
+    selected_run,
+    write_master_config,
+):
+    config_write_error = None
+    config_write_result = None
+    if config_write_button.value:
+        try:
+            if selected_run is None:
+                raise ValueError("Select the new experiment run first.")
+            if config_preview is None:
+                raise ValueError("No configuration preview is available.")
+            if not config_write_confirm.value:
+                raise ValueError("Confirm the validated configuration first.")
+            config_write_result = write_master_config(
+                selected_run,
+                config_preview,
+            )
+        except Exception as exc:
+            config_write_error = str(exc)
+    return config_write_error, config_write_result
 
 
 @app.cell
@@ -405,6 +572,18 @@ def _(mo):
 
 @app.cell
 def _(
+    config_analysis_selector,
+    config_import_selector,
+    config_plotting_selector,
+    config_preview,
+    config_preview_editor,
+    config_preview_error,
+    config_selected_rows,
+    config_transform_selector,
+    config_write_button,
+    config_write_confirm,
+    config_write_error,
+    config_write_result,
     copied_sources,
     drive_source_files,
     mo,
@@ -473,6 +652,106 @@ def _(
             else mo.md("")
         )
     )
+    if config_preview_error:
+        config_validation = mo.callout(config_preview_error, kind="danger")
+    elif config_preview is None:
+        config_validation = mo.callout(
+            "Select an experiment to build its configuration.",
+            kind="warn",
+        )
+    elif config_preview.valid:
+        config_validation = mo.callout(
+            "The preview satisfies the current master_main.py module and key contract.",
+            kind="success",
+        )
+    else:
+        config_validation = mo.vstack(
+            [
+                mo.callout(
+                    "Resolve the configuration errors before writing.",
+                    kind="danger",
+                ),
+                mo.ui.table(
+                    [
+                        {
+                            "Severity": issue.severity,
+                            "Path": issue.path,
+                            "Message": issue.message,
+                        }
+                        for issue in config_preview.issues
+                    ],
+                    selection=None,
+                    pagination=False,
+                    show_column_summaries=False,
+                    show_data_types=False,
+                    show_download=False,
+                    label="Configuration validation",
+                ),
+            ],
+            gap=0.75,
+        )
+    if config_write_error:
+        config_write_feedback = mo.callout(config_write_error, kind="danger")
+    elif config_write_result is None:
+        config_write_feedback = mo.md("")
+    elif config_write_result.changed:
+        backup_note = (
+            f" Previous config saved as `{config_write_result.backup_path.name}`."
+            if config_write_result.backup_path is not None
+            else ""
+        )
+        config_write_feedback = mo.callout(
+            f"Wrote `{config_write_result.config_path.name}`.{backup_note}",
+            kind="success",
+        )
+    else:
+        config_write_feedback = mo.callout(
+            "`master_config.yaml` already matches this preview.",
+            kind="info",
+        )
+    config_selection_table = (
+        mo.ui.table(
+            config_selected_rows,
+            selection=None,
+            pagination=False,
+            show_column_summaries=False,
+            show_data_types=False,
+            show_download=False,
+            label="Selected configuration modules",
+        )
+        if config_selected_rows
+        else mo.md("")
+    )
+    config_builder_panel = mo.vstack(
+        [
+            mo.md(
+                "### Build `master_config.yaml`\n"
+                "Choose canonical step modules for the selected experiment. Analysis "
+                "is optional and may contain multiple modules; an empty selection "
+                "writes `enabled: false`. The preview inherits the run's generated "
+                "plate format and preserves its reporting settings."
+            ),
+            mo.hstack(
+                [config_import_selector, config_transform_selector],
+                widths="equal",
+                align="end",
+                wrap=True,
+                gap=1,
+            ),
+            config_analysis_selector,
+            config_plotting_selector,
+            config_selection_table,
+            config_validation,
+            mo.accordion(
+                {"Review generated YAML": config_preview_editor},
+                lazy=True,
+            ),
+            config_write_confirm,
+            config_write_button,
+            config_write_feedback,
+        ],
+        gap=1,
+    )
     setup_panel = mo.vstack(
         [
             mo.md(
@@ -490,6 +769,8 @@ def _(
             ),
             setup_button,
             setup_feedback,
+            mo.md("---"),
+            config_builder_panel,
         ],
         gap=1,
     )

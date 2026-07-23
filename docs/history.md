@@ -33,10 +33,12 @@ Each session entry should include:
 - `main_hub.py`
 - `functions/main_hub/__init__.py`
 - `functions/main_hub/controller.py`
+- `functions/main_hub/config_builder.py`
 - `tests/test_main_hub.py`
 - `docs/engineering/main-hub.md`
 - `AGENTS.md`
 - `.gitignore`
+- Reusable Codex skill `~/.codex/skills/master-config/`
 
 ### Summary
 
@@ -61,6 +63,8 @@ Each session entry should include:
 - Added a testable controller for run discovery, Drive source matching and copying, two-source importer prompt input, run-local locking/logging, report regeneration, template-GUI launching, and local artifact opening.
 - Installed Marimo in the `DunlopLab` environment and added a `main-hub` shell helper; the plate-layout GUI continues to launch through `DunlopLab_GUI`.
 - Replaced rebuildable main-hub tabs with a stable navigation control so reactive field changes no longer return Process or Browse users to the initial Setup tab.
+- Updated the reusable `$master-config` skill and its format reference for the optional ordered `data_analysis` stage between transformation and plotting.
+- Added a Set Up configuration builder that discovers canonical import, transform, analysis, and plotting modules; previews a complete four-stage config; inherits generated plate format and reporting settings; validates module functions and mixed-workflow compatibility; and atomically writes `master_config.yaml` while retaining the prior file.
 
 ### Follow-Ups
 

@@ -12,7 +12,8 @@ The repository is organized around a small set of stable responsibilities.
 - `functions/data_analysis/` handles reusable post-transform analysis steps.
 - `functions/plotting/` handles figure generation and plot-specific conventions.
 - `functions/reporting/` discovers persisted run artifacts and builds the offline experiment hub.
-- `functions/main_hub/` contains the filesystem and subprocess controller used by the interactive main hub.
+- `functions/main_hub/controller.py` contains the filesystem and subprocess controller used by the interactive main hub.
+- `functions/main_hub/config_builder.py` catalogs canonical step YAML modules, assembles and validates the four processing stages, and safely writes run-local master configurations.
 
 ## Data Layout
 

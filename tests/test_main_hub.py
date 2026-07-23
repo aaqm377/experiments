@@ -10,6 +10,12 @@ import yaml
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
+from functions.main_hub.config_builder import (
+    build_master_config_preview,
+    discover_config_modules,
+    module_catalog_by_key,
+    write_master_config,
+)
 from functions.main_hub.controller import (
     build_pipeline_command,
     build_pipeline_stdin,
@@ -297,6 +303,192 @@ class MainHubControllerTests(unittest.TestCase):
         ]
         self.assertEqual(len(tab_value_consumers), 1)
         self.assertIsNot(tab_value_consumers[0], tab_definition_cells[0])
+
+    def test_config_catalog_includes_documented_active_and_commented_modules(self):
+        catalog = discover_config_modules()
+        by_key = module_catalog_by_key(catalog)
+
+        expected = {
+            "data_import:platereader_timeseries:extract_2_wavelengths_timeseries_data",
+            "data_import:platereader_timeseries:extract_wavelength_2_source_timeseries_data",
+            "df_transform:data_transform:df_transform_data",
+            "df_transform:data_transform:df_transform_mix_data",
+            "data_analysis:curve_fit:analyze_curve_fit",
+            "data_analysis:stats:analyze_stats",
+            "plotting:lum_graph:plot_lum_graph",
+        }
+        self.assertTrue(expected.issubset(by_key))
+        self.assertEqual(
+            by_key[
+                "data_import:platereader_snap:extract_2_wavelengths_snap_data"
+            ].params["plate_format"],
+            96,
+        )
+        self.assertEqual(
+            by_key[
+                "plotting:lum_graph:plot_lum_graph"
+            ].params["output_stem"],
+            "lum_graphs",
+        )
+
+    def test_config_preview_builds_four_stages_and_inherits_plate_format(self):
+        catalog = module_catalog_by_key(discover_config_modules())
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = Path(tmpdir) / "260723_config_test_r1"
+            run.mkdir()
+            (run / "gen_template_info.yaml").write_text(
+                yaml.safe_dump(
+                    {
+                        "metadata": {
+                            "experiment_name": run.name,
+                            "plate_format": 48,
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (run / "master_config.yaml").write_text(
+                yaml.safe_dump(
+                    {
+                        "data_file": None,
+                        "reporting": {
+                            "enabled": True,
+                            "output_file": "custom_hub.html",
+                        },
+                    },
+                    sort_keys=False,
+                ),
+                encoding="utf-8",
+            )
+
+            preview = build_master_config_preview(
+                run,
+                data_import=catalog[
+                    "data_import:platereader_snap:extract_2_wavelengths_snap_data"
+                ],
+                df_transform=catalog[
+                    "df_transform:data_transform:df_transform_data"
+                ],
+                plotting=catalog["plotting:lum_graph:plot_lum_graph"],
+            )
+            parsed = yaml.safe_load(preview.yaml_text)
+
+            self.assertTrue(preview.valid, preview.issues)
+            self.assertEqual(parsed["data_file"], f"{run.name}.xlsx")
+            self.assertEqual(
+                parsed["data_import"]["params"]["plate_format"],
+                48,
+            )
+            self.assertEqual(parsed["data_import"]["params"]["row_num"], 6)
+            self.assertEqual(
+                parsed["data_analysis"],
+                {"enabled": False, "scripts": []},
+            )
+            self.assertEqual(
+                parsed["reporting"]["output_file"],
+                "custom_hub.html",
+            )
+            stage_positions = [
+                preview.yaml_text.index(f"STEP {index}:")
+                for index in range(1, 5)
+            ]
+            self.assertEqual(stage_positions, sorted(stage_positions))
+
+    def test_config_preview_preserves_analysis_selection_order(self):
+        catalog = module_catalog_by_key(discover_config_modules())
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = Path(tmpdir) / "260723_analysis_test_r1"
+            run.mkdir()
+            preview = build_master_config_preview(
+                run,
+                data_import=catalog[
+                    "data_import:platereader_timeseries:extract_2_wavelengths_timeseries_data"
+                ],
+                df_transform=catalog[
+                    "df_transform:data_transform:df_transform_data"
+                ],
+                data_analysis=[
+                    catalog["data_analysis:stats:analyze_stats"],
+                    catalog["data_analysis:curve_fit:analyze_curve_fit"],
+                ],
+                plotting=catalog["plotting:lum_graph:plot_lum_graph"],
+            )
+
+            scripts = preview.config["data_analysis"]["scripts"]
+            self.assertTrue(preview.valid, preview.issues)
+            self.assertTrue(preview.config["data_analysis"]["enabled"])
+            self.assertEqual(
+                [script["file"] for script in scripts],
+                ["stats", "curve_fit"],
+            )
+
+    def test_config_validation_rejects_incompatible_mixed_modules(self):
+        catalog = module_catalog_by_key(discover_config_modules())
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = Path(tmpdir) / "260723_invalid_mix_r1"
+            run.mkdir()
+            preview = build_master_config_preview(
+                run,
+                data_import=catalog["data_import:platereader_mix:extract_mix_data"],
+                df_transform=catalog[
+                    "df_transform:data_transform:df_transform_data"
+                ],
+                plotting=catalog["plotting:line_graph:plot_line_graph"],
+            )
+
+            self.assertFalse(preview.valid)
+            self.assertTrue(
+                any(
+                    issue.path == "df_transform.params.module_type"
+                    for issue in preview.issues
+                )
+            )
+
+    def test_config_writer_keeps_backup_and_writes_atomically(self):
+        catalog = module_catalog_by_key(discover_config_modules())
+        with tempfile.TemporaryDirectory() as tmpdir:
+            experiment_root = Path(tmpdir) / "experiment_data"
+            run = experiment_root / "260723_write_test_r1"
+            run.mkdir(parents=True)
+            old_text = "data_file: old.xlsx\n"
+            (run / "master_config.yaml").write_text(old_text, encoding="utf-8")
+            preview = build_master_config_preview(
+                run,
+                data_import=catalog[
+                    "data_import:platereader_timeseries:extract_2_wavelengths_timeseries_data"
+                ],
+                df_transform=catalog[
+                    "df_transform:data_transform:df_transform_data"
+                ],
+                plotting=catalog["plotting:lum_graph:plot_lum_graph"],
+            )
+
+            result = write_master_config(
+                run,
+                preview,
+                experiment_root=experiment_root,
+            )
+
+            self.assertTrue(result.changed)
+            self.assertEqual(
+                (run / "master_config.yaml").read_text(encoding="utf-8"),
+                preview.yaml_text,
+            )
+            self.assertEqual(
+                result.backup_path.read_text(encoding="utf-8"),
+                old_text,
+            )
+            self.assertEqual(list(run.glob(".master_config.*.yaml")), [])
+
+    def test_setup_panel_contains_config_builder_controls(self):
+        source = (
+            Path(__file__).resolve().parents[1] / "main_hub.py"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("Build `master_config.yaml`", source)
+        self.assertIn("config_analysis_selector = mo.ui.multiselect", source)
+        self.assertIn("Review generated YAML", source)
+        self.assertIn("write_master_config", source)
 
 
 if __name__ == "__main__":
