@@ -11,7 +11,7 @@ After a successful `master_main.py` run, reporting writes:
 
 The hub includes:
 
-- Full-aspect inline SVG plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/text filters, and PDF fallbacks.
+- Full-aspect inline SVG plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/Y-axis-scale/temporal-normalization/text filters, and PDF fallbacks.
 - Collapsible, searchable, sortable, paginated views of raw, finalized, and analysis workbook sheets.
 - Mouse-drag panning on wide tables, so horizontal navigation works from any visible row.
 - Collapsible path/value tables for `master_config.yaml` and `run_manifest.json`.
@@ -72,6 +72,8 @@ Plot filters are generated from the artifacts available in each run:
 - **Plot set** comes from the SVG output folder, such as `Lum Graphs`, `Bar Plot`, or `Analysis · Curve Fit Plots`.
 - **Condition scope** uses `condition_reporter` and `control` metadata from finalized workbook sheets to separate all-condition, experimental-condition, control, and fallback condition plots.
 - **Plot type** is inferred from the plot filename, with categories for intensity, normalized intensity, wavelength, normalized wavelength, wavelength/OD ratios, normalized wavelength/OD ratios, fold change, curve fitting, and uncategorized plots.
+- **Y-axis scale** recognizes the stable `Linear Y` and `Log Y` tags emitted by `lum_graph.py`; older plots without either tag remain available as `Unspecified`.
+- **Temporal normalization** recognizes `Initial Normalized` and `Peak Normalized` tags. Raw plots and plots without temporal normalization use `None`.
 
 The dropdowns combine with one another and with the text search. Leaving a dropdown on its `All …` option means that dimension does not restrict the results.
 

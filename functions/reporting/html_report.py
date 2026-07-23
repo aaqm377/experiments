@@ -378,11 +378,13 @@ def _classify_plot(
                 "cfu",
                 "fold",
                 "gfp",
+                "initial_normalized",
                 "intensity",
                 "luminescence",
                 "mic",
                 "normalized",
                 "od",
+                "peak_normalized",
                 "rfp",
                 "wavelength",
                 "yfp",
@@ -425,10 +427,26 @@ def _classify_plot(
     else:
         plot_type = "Other"
 
+    if re.search(r"(?:^|_)log_y(?:_|$)", stem):
+        axis_scale = "Log Y"
+    elif re.search(r"(?:^|_)linear_y(?:_|$)", stem):
+        axis_scale = "Linear Y"
+    else:
+        axis_scale = "Unspecified"
+
+    if "initial_normalized" in stem:
+        normalization_basis = "Initial"
+    elif "peak_normalized" in stem:
+        normalization_basis = "Peak"
+    else:
+        normalization_basis = "None"
+
     return {
         "family": _group_label(relative_parent),
         "condition_scope": condition_scope,
         "plot_type": plot_type,
+        "axis_scale": axis_scale,
+        "normalization_basis": normalization_basis,
     }
 
 
@@ -478,7 +496,9 @@ def _discover_plot_groups(
                         f"{path.stem} {parent_string} "
                         f"{classification['family']} "
                         f"{classification['condition_scope']} "
-                        f"{classification['plot_type']}"
+                        f"{classification['plot_type']} "
+                        f"{classification['axis_scale']} "
+                        f"{classification['normalization_basis']}"
                     )
                     .replace("_", " ")
                     .casefold(),
@@ -673,6 +693,16 @@ def generate_experiment_hub(
                 "Other",
             )
             if any(plot["plot_type"] == label for plot in all_plots)
+        ],
+        "axis_scales": [
+            label
+            for label in ("Linear Y", "Log Y", "Unspecified")
+            if any(plot["axis_scale"] == label for plot in all_plots)
+        ],
+        "normalization_bases": [
+            label
+            for label in ("Initial", "Peak", "None")
+            if any(plot["normalization_basis"] == label for plot in all_plots)
         ],
     }
     file_links = _discover_file_links(experiment_path, results_folder, output_name)

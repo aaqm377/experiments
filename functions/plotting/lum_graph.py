@@ -5,17 +5,18 @@ Luminescence plotting for standard and mixed workflows.
 
 This module consumes either the standard transform output or the time-series
 side of the mixed transform output and renders:
-  - luminescence line plots across the full time course
-  - condition-specific line plots
-  - normalized line plots, including per-replicate traces
+  - linear- and log-scale line plots across the full time course
+  - linear- and log-scale condition-specific line plots
+  - initial- and peak-normalized line plots, including per-replicate traces
   - reference-normalized readouts supplied by data_transform.py
-  - OD600 bar plots from the snapshot side of the mixed bundle
-  - bar plots at the first and last timepoints
+  - linear- and log-scale OD600 bar plots from mixed snapshot data
+  - linear- and log-scale bar plots at selected timepoints
 """
 
 from __future__ import annotations
 
 import os
+import shutil
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -194,19 +195,123 @@ def _subset_at_time(df: pd.DataFrame, snapshot_time: float) -> pd.DataFrame:
     return df[df["time"].sub(snapshot_time).abs() < 1e-6].copy()
 
 
+def _normalization_denominator(series_df: pd.DataFrame, value_col: str, method: str):
+    """Return the initial or peak denominator for one replicate series."""
+    values = pd.to_numeric(series_df[value_col], errors="coerce")
+    if method == "peak":
+        return values.max()
+
+    ordered = series_df.assign(__normalization_value=values).sort_values("time")
+    time_zero = ordered["time"].sub(0).abs() < 1e-6
+    if time_zero.any():
+        return ordered.loc[time_zero, "__normalization_value"].mean()
+    return ordered["__normalization_value"].iloc[0]
+
+
+def _add_temporal_normalization_variants(
+    grouped: pd.DataFrame,
+    final_combined_df: pd.DataFrame,
+    readouts: list[str],
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, dict[str, str]]]:
+    """Add initial- and peak-normalized replicate values and grouped statistics."""
+    grouped = grouped.copy()
+    final_combined_df = final_combined_df.copy()
+
+    required_columns = {"time", "unique_label"}
+    missing = required_columns - set(final_combined_df.columns)
+    if missing:
+        raise ValueError(
+            "Temporal normalization requires final-data columns: "
+            f"{sorted(missing)}."
+        )
+
+    series_columns = ["unique_label"]
+    if "replicate" in final_combined_df.columns:
+        series_columns.append("replicate")
+
+    group_keys = ["unique_label", "time"]
+    grouped_index = pd.MultiIndex.from_frame(grouped[group_keys])
+    variants: dict[str, dict[str, str]] = {}
+
+    for readout in readouts:
+        if readout not in final_combined_df.columns:
+            raise ValueError(
+                f"Expected raw readout column '{readout}' for temporal normalization."
+            )
+
+        variants[readout] = {}
+        for method in ("initial", "peak"):
+            normalized_col = f"{readout}_norm_{method}"
+            final_combined_df[normalized_col] = float("nan")
+
+            for _, series_df in final_combined_df.groupby(
+                series_columns,
+                dropna=False,
+                sort=False,
+            ):
+                denominator = _normalization_denominator(series_df, readout, method)
+                if pd.isna(denominator) or denominator == 0:
+                    continue
+                final_combined_df.loc[series_df.index, normalized_col] = (
+                    pd.to_numeric(series_df[readout], errors="coerce") / denominator
+                )
+
+            stats = (
+                final_combined_df.groupby(group_keys, dropna=False)[normalized_col]
+                .agg(["mean", "std"])
+            )
+            grouped[f"mean_{normalized_col}"] = stats["mean"].reindex(grouped_index).to_numpy()
+            grouped[f"std_{normalized_col}"] = stats["std"].reindex(grouped_index).to_numpy()
+            variants[readout][method] = normalized_col
+
+    return grouped, final_combined_df, variants
+
+
+def _axis_variants() -> tuple[tuple[str, str], ...]:
+    return (("linear", "Linear Y"), ("log", "Log Y"))
+
+
+def _variant_title(base_title: str, axis_label: str, normalization: str | None = None) -> str:
+    if normalization:
+        return f"{normalization.title()} Normalized {base_title} - {axis_label}"
+    return f"{base_title} - {axis_label}"
+
+
 def _add_half_value_line(ax) -> None:
     """Mark the half-value threshold on normalized plots."""
     ax.axhline(y=0.5, color="red", linestyle="--", linewidth=1.5, zorder=0)
 
 
-def _apply_normalized_ylim(ax, config) -> None:
+def _set_ylim_for_scale(ax, ylim, yscale: str) -> None:
+    """Apply configured limits while allowing a positive automatic log lower bound."""
+    if ylim is None or ylim == "auto":
+        return
+    if (
+        yscale == "log"
+        and isinstance(ylim, (list, tuple))
+        and len(ylim) >= 2
+        and ylim[0] is not None
+        and ylim[0] <= 0
+    ):
+        ax.set_ylim(top=ylim[1])
+        return
+    ax.set_ylim(ylim)
+
+
+def _apply_normalized_ylim(ax, config, yscale: str = "linear") -> None:
     """Apply an optional y-limit to normalized plots."""
     normalized_ylim = config["line_plot"].get("normalized_ylim")
-    if normalized_ylim is not None:
-        ax.set_ylim(normalized_ylim)
+    _set_ylim_for_scale(ax, normalized_ylim, yscale)
 
 
-def _apply_line_axes(ax, config, *, normalized: bool = False) -> None:
+def _apply_line_axes(
+    ax,
+    config,
+    *,
+    normalized: bool = False,
+    use_configured_ylim: bool = True,
+    yscale: str = "linear",
+) -> None:
     """Apply shared line-plot axis limits from config."""
     line_plot_config = config["line_plot"]
 
@@ -215,12 +320,14 @@ def _apply_line_axes(ax, config, *, normalized: bool = False) -> None:
         ax.set_xlim(xlim)
 
     if normalized:
-        _apply_normalized_ylim(ax, config)
+        _apply_normalized_ylim(ax, config, yscale)
+        return
+
+    if not use_configured_ylim:
         return
 
     ylim = line_plot_config.get("ylim")
-    if ylim is not None:
-        ax.set_ylim(ylim)
+    _set_ylim_for_scale(ax, ylim, yscale)
 
 
 def _apply_bar_axes(ax, config, *, ylim=None, yaxis=None) -> None:
@@ -233,10 +340,9 @@ def _apply_bar_axes(ax, config, *, ylim=None, yaxis=None) -> None:
 
     if ylim is None:
         ylim = bar_plot_config.get("ylim")
-    if ylim != "auto" and ylim is not None:
-        ax.set_ylim(ylim)
-
-    ax.set_yscale(yaxis or bar_plot_config.get("yaxis", "linear"))
+    resolved_yaxis = yaxis or bar_plot_config.get("yaxis", "linear")
+    ax.set_yscale(resolved_yaxis)
+    _set_ylim_for_scale(ax, ylim, resolved_yaxis)
 
 
 def _display_wavelength_label(label: str) -> str:
@@ -244,6 +350,11 @@ def _display_wavelength_label(label: str) -> str:
     if isinstance(label, str) and label.lower() == "luminescence":
         return "Intensity"
     return label
+
+
+def _is_od600_readout(readout: str) -> bool:
+    """Return whether a plotted readout is the raw OD600 channel."""
+    return str(readout).strip().upper() == "OD600"
 
 
 def _resolve_readout_ylabel(
@@ -344,6 +455,160 @@ def _plot_condition_bar(
     return page_index + 1
 
 
+def _plot_mean_line(
+    pdf,
+    results_folder: str,
+    svg_stem: str,
+    page_index: int,
+    data: pd.DataFrame,
+    value_col: str,
+    std_col: str,
+    title: str,
+    ylabel: str,
+    config: dict,
+    color_mapping: dict,
+    palette: dict,
+    line_range,
+    *,
+    yscale: str,
+    normalized: bool = False,
+    use_configured_ylim: bool = True,
+) -> int:
+    """Render one grouped mean line plot and return the next page index."""
+    plt.figure(figsize=(16, 8))
+    ax = plt.gca()
+
+    for unique_label in data["unique_label"].dropna().unique():
+        subset = data[data["unique_label"] == unique_label].copy()
+        subset = _slice_subset_to_range(subset, line_range)
+        if subset.empty:
+            continue
+
+        sns.lineplot(
+            data=subset,
+            x="time",
+            y=value_col,
+            marker=config["line_plot"]["marker"],
+            linestyle=config["line_plot"]["style"],
+            hue="unique_label",
+            palette=palette,
+            legend=config["line_plot"]["legend"]["value"],
+        )
+        if std_col in subset.columns:
+            plt.fill_between(
+                subset["time"],
+                subset[value_col] - subset[std_col],
+                subset[value_col] + subset[std_col],
+                alpha=config["line_plot"]["fill"]["alpha"],
+            )
+
+    legend_handles = build_legend_handles(ax, data, config, color_mapping, plot_kind="line")
+    if config["line_plot"]["legend"]["value"]:
+        plt.legend(
+            handles=legend_handles,
+            title=config["line_plot"]["legend"]["title"],
+            loc=config["line_plot"]["legend"]["loc"],
+        )
+    else:
+        legend = ax.get_legend()
+        if legend is not None:
+            legend.remove()
+
+    ax.set_yscale(yscale)
+    if normalized:
+        _add_half_value_line(ax)
+    _apply_line_axes(
+        ax,
+        config,
+        normalized=normalized,
+        use_configured_ylim=use_configured_ylim,
+        yscale=yscale,
+    )
+    plt.title(title, size=config["line_plot"]["axes_titlesize"])
+    plt.xlabel(config["line_plot"]["xlabel"])
+    plt.ylabel(ylabel)
+    plt.tight_layout()
+
+    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+    plt.close()
+    return page_index + 1
+
+
+def _plot_replicate_line(
+    pdf,
+    results_folder: str,
+    svg_stem: str,
+    page_index: int,
+    data: pd.DataFrame,
+    value_col: str,
+    title: str,
+    ylabel: str,
+    config: dict,
+    color_mapping: dict,
+    palette: dict,
+    line_range,
+    *,
+    yscale: str,
+    normalized: bool = False,
+    use_configured_ylim: bool = True,
+) -> int:
+    """Render one per-replicate line plot and return the next page index."""
+    plt.figure(figsize=(16, 8))
+    ax = plt.gca()
+
+    if "replicate" in data.columns:
+        replicate_values = data["replicate"].dropna().unique()
+    else:
+        replicate_values = [None]
+
+    for replicate in replicate_values:
+        replicate_subset = data if replicate is None else data[data["replicate"] == replicate]
+        replicate_subset = _slice_subset_to_range(replicate_subset.copy(), line_range)
+        if replicate_subset.empty:
+            continue
+        sns.lineplot(
+            data=replicate_subset,
+            x="time",
+            y=value_col,
+            marker=config["line_plot"]["marker"],
+            linestyle=config["line_plot"]["style"],
+            hue="unique_label",
+            palette=palette,
+            legend=config["line_plot"]["legend"]["value"],
+        )
+
+    legend_handles = build_legend_handles(ax, data, config, color_mapping, plot_kind="line")
+    if config["line_plot"]["legend"]["value"]:
+        plt.legend(
+            handles=legend_handles,
+            title=config["line_plot"]["legend"]["title"],
+            loc=config["line_plot"]["legend"]["loc"],
+        )
+    else:
+        legend = ax.get_legend()
+        if legend is not None:
+            legend.remove()
+
+    ax.set_yscale(yscale)
+    if normalized:
+        _add_half_value_line(ax)
+    _apply_line_axes(
+        ax,
+        config,
+        normalized=normalized,
+        use_configured_ylim=use_configured_ylim,
+        yscale=yscale,
+    )
+    plt.title(title, size=config["line_plot"]["axes_titlesize"])
+    plt.xlabel(config["line_plot"]["xlabel"])
+    plt.ylabel(ylabel)
+    plt.tight_layout()
+
+    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+    plt.close()
+    return page_index + 1
+
+
 def plot_lum_graph(
     grouped_bundle: dict | pd.DataFrame,
     final_combined_bundle: dict | pd.DataFrame,
@@ -393,6 +658,20 @@ def plot_lum_graph(
         snap_final_combined_df = snap_final_combined_df[
             snap_final_combined_df["condition_reporter"].astype(str).str.lower() != "blank"
         ].copy()
+
+    temporal_normalization_readouts = [
+        readout
+        for readout in plot_readout_list
+        if not _is_od600_readout(readout)
+    ]
+    grouped, final_combined_df, normalization_variants = (
+        _add_temporal_normalization_variants(
+            grouped,
+            final_combined_df,
+            temporal_normalization_readouts,
+        )
+    )
+
     grouped = sort_controls_first(grouped, config)
     final_combined_df = sort_controls_first(final_combined_df, config)
     if snap_grouped is not None:
@@ -417,6 +696,9 @@ def plot_lum_graph(
     output_stem = config.get("output_stem", "lum_graphs")
     pdf_file_path = os.path.join(results_folder, f"{output_stem}.pdf")
     svg_stem = output_stem
+    svg_output_folder = os.path.join(results_folder, "svg", svg_stem)
+    if os.path.isdir(svg_output_folder):
+        shutil.rmtree(svg_output_folder)
     page_index = 1
 
     color_mapping, _, _ = build_color_mapping(grouped, config)
@@ -428,11 +710,9 @@ def plot_lum_graph(
         else {}
     )
 
-    yscale = config["line_plot"].get("yaxis", "linear")
     line_range = config.get("line_graph_range", -1)
     ylabel_list = config["line_plot"].get("ylabel_wl", [])
     snapshot_times = _resolve_snapshot_times(grouped, config)
-    jitter_value = bool(max(grouped["count"]) > 3) if not grouped.empty else False
 
     with PdfPages(pdf_file_path) as pdf:
         # ------------------------------------------------------------------
@@ -440,119 +720,67 @@ def plot_lum_graph(
         # ------------------------------------------------------------------
         for i, wavelength in enumerate(plot_readout_list):
             display_wavelength = _display_wavelength_label(wavelength)
+            is_od600 = _is_od600_readout(wavelength)
             mean_col = f"mean_{wavelength}"
             std_col = f"std_{wavelength}"
-            norm0_col = f"{wavelength}_norm0"
-            mean_norm0_col = f"mean_{norm0_col}"
-            std_norm0_col = f"std_{norm0_col}"
             if mean_col not in grouped.columns:
                 raise ValueError(f"Expected column '{mean_col}' in mixed transform output.")
-            if mean_norm0_col not in grouped.columns:
-                raise ValueError(f"Expected column '{mean_norm0_col}' in mixed transform output.")
 
-            plt.figure(figsize=(16, 8))
-            ax = plt.gca()
-
-            for unique_label in grouped["unique_label"].dropna().unique():
-                subset = grouped[grouped["unique_label"] == unique_label].copy()
-                subset = _slice_subset_to_range(subset, line_range)
-                if subset.empty:
-                    continue
-
-                sns.lineplot(
-                    data=subset,
-                    x="time",
-                    y=mean_col,
-                    marker=config["line_plot"]["marker"],
-                    linestyle=config["line_plot"]["style"],
-                    hue="unique_label",
-                    palette=bar_palette,
-                    legend=config["line_plot"]["legend"]["value"],
+            for yscale, axis_label in _axis_variants():
+                page_index = _plot_mean_line(
+                    pdf,
+                    results_folder,
+                    svg_stem,
+                    page_index,
+                    grouped,
+                    mean_col,
+                    std_col,
+                    _variant_title(
+                        f"{display_wavelength} per Condition",
+                        axis_label,
+                    ),
+                    _resolve_readout_ylabel(
+                        wavelength,
+                        i,
+                        wavelength_list,
+                        ylabel_list,
+                    ),
+                    config,
+                    color_mapping,
+                    bar_palette,
+                    line_range,
+                    yscale=yscale,
+                    use_configured_ylim=not is_od600,
                 )
-                if std_col in subset.columns:
-                    plt.fill_between(
-                        subset["time"],
-                        subset[mean_col] - subset[std_col],
-                        subset[mean_col] + subset[std_col],
-                        alpha=config["line_plot"]["fill"]["alpha"],
+
+            if is_od600:
+                continue
+
+            for normalization, normalized_col in normalization_variants[wavelength].items():
+                mean_normalized_col = f"mean_{normalized_col}"
+                std_normalized_col = f"std_{normalized_col}"
+                for yscale, axis_label in _axis_variants():
+                    page_index = _plot_mean_line(
+                        pdf,
+                        results_folder,
+                        svg_stem,
+                        page_index,
+                        grouped,
+                        mean_normalized_col,
+                        std_normalized_col,
+                        _variant_title(
+                            f"{display_wavelength} per Condition",
+                            axis_label,
+                            normalization,
+                        ),
+                        f"{normalization.title()} Normalized {display_wavelength}",
+                        config,
+                        color_mapping,
+                        bar_palette,
+                        line_range,
+                        yscale=yscale,
+                        normalized=True,
                     )
-
-            legend_handles = build_legend_handles(ax, grouped, config, color_mapping, plot_kind="line")
-            if config["line_plot"]["legend"]["value"]:
-                plt.legend(
-                    handles=legend_handles,
-                    title=config["line_plot"]["legend"]["title"],
-                    loc=config["line_plot"]["legend"]["loc"],
-                )
-            else:
-                leg = ax.get_legend()
-                if leg is not None:
-                    leg.remove()
-
-            ax.set_yscale(yscale)
-            _apply_line_axes(ax, config)
-            plt.title(f"{display_wavelength} per Condition", size=config["line_plot"]["axes_titlesize"])
-            plt.xlabel(config["line_plot"]["xlabel"])
-            plt.ylabel(_resolve_readout_ylabel(wavelength, i, wavelength_list, ylabel_list))
-            plt.tight_layout()
-
-            save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-            page_index += 1
-            plt.close()
-
-            plt.figure(figsize=(16, 8))
-            ax = plt.gca()
-
-            for unique_label in grouped["unique_label"].dropna().unique():
-                subset = grouped[grouped["unique_label"] == unique_label].copy()
-                subset = _slice_subset_to_range(subset, line_range)
-                if subset.empty:
-                    continue
-
-                sns.lineplot(
-                    data=subset,
-                    x="time",
-                    y=mean_norm0_col,
-                    marker=config["line_plot"]["marker"],
-                    linestyle=config["line_plot"]["style"],
-                    hue="unique_label",
-                    palette=bar_palette,
-                    legend=config["line_plot"]["legend"]["value"],
-                )
-                if std_norm0_col in subset.columns:
-                    plt.fill_between(
-                        subset["time"],
-                        subset[mean_norm0_col] - subset[std_norm0_col],
-                        subset[mean_norm0_col] + subset[std_norm0_col],
-                        alpha=config["line_plot"]["fill"]["alpha"],
-                    )
-
-            legend_handles = build_legend_handles(ax, grouped, config, color_mapping, plot_kind="line")
-            if config["line_plot"]["legend"]["value"]:
-                plt.legend(
-                    handles=legend_handles,
-                    title=config["line_plot"]["legend"]["title"],
-                    loc=config["line_plot"]["legend"]["loc"],
-                )
-            else:
-                leg = ax.get_legend()
-                if leg is not None:
-                    leg.remove()
-
-            ax.set_yscale("linear")
-            plt.title(
-                f"Normalized {display_wavelength} per Condition",
-                size=config["line_plot"]["axes_titlesize"],
-            )
-            plt.xlabel(config["line_plot"]["xlabel"])
-            plt.ylabel(f"Normalized {display_wavelength}")
-            _add_half_value_line(ax)
-            _apply_line_axes(ax, config, normalized=True)
-            plt.tight_layout()
-
-            save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-            page_index += 1
-            plt.close()
 
         # ------------------------------------------------------------------
         # 2) Condition-specific line plots, including controls
@@ -560,219 +788,120 @@ def plot_lum_graph(
         for cond_rep, df_cr in grouped.groupby("condition_reporter"):
             for i, wavelength in enumerate(plot_readout_list):
                 display_wavelength = _display_wavelength_label(wavelength)
+                is_od600 = _is_od600_readout(wavelength)
                 mean_col = f"mean_{wavelength}"
                 std_col = f"std_{wavelength}"
-                norm0_col = f"{wavelength}_norm0"
-                mean_norm0_col = f"mean_{norm0_col}"
-                std_norm0_col = f"std_{norm0_col}"
-
-                plt.figure(figsize=(16, 8))
-                ax = plt.gca()
-
-                for unique_label in df_cr["unique_label"].dropna().unique():
-                    subset = df_cr[df_cr["unique_label"] == unique_label].copy()
-                    subset = _slice_subset_to_range(subset, line_range)
-                    if subset.empty:
-                        continue
-
-                    sns.lineplot(
-                        data=subset,
-                        x="time",
-                        y=mean_col,
-                        marker=config["line_plot"]["marker"],
-                        linestyle=config["line_plot"]["style"],
-                        hue="unique_label",
-                        palette=bar_palette,
-                        legend=config["line_plot"]["legend"]["value"],
+                for yscale, axis_label in _axis_variants():
+                    page_index = _plot_mean_line(
+                        pdf,
+                        results_folder,
+                        svg_stem,
+                        page_index,
+                        df_cr,
+                        mean_col,
+                        std_col,
+                        _variant_title(
+                            f"{cond_rep} - Mean {display_wavelength} per Condition",
+                            axis_label,
+                        ),
+                        _resolve_readout_ylabel(
+                            wavelength,
+                            i,
+                            wavelength_list,
+                            ylabel_list,
+                        ),
+                        config,
+                        color_mapping,
+                        bar_palette,
+                        line_range,
+                        yscale=yscale,
+                        use_configured_ylim=not is_od600,
                     )
-                    if std_col in subset.columns:
-                        plt.fill_between(
-                            subset["time"],
-                            subset[mean_col] - subset[std_col],
-                            subset[mean_col] + subset[std_col],
-                            alpha=config["line_plot"]["fill"]["alpha"],
-                        )
 
-                legend_handles = build_legend_handles(ax, df_cr, config, color_mapping, plot_kind="line")
-                if config["line_plot"]["legend"]["value"]:
-                    plt.legend(
-                        handles=legend_handles,
-                        title=config["line_plot"]["legend"]["title"],
-                        loc=config["line_plot"]["legend"]["loc"],
+                # Per-replicate raw line plot
+                raw_rep_subset_df = final_combined_df[
+                    final_combined_df["condition_reporter"] == cond_rep
+                ].copy()
+                for yscale, axis_label in _axis_variants():
+                    page_index = _plot_replicate_line(
+                        pdf,
+                        results_folder,
+                        svg_stem,
+                        page_index,
+                        raw_rep_subset_df,
+                        wavelength,
+                        _variant_title(
+                            f"{cond_rep} - {display_wavelength} per Condition per Replicate",
+                            axis_label,
+                        ),
+                        _resolve_readout_ylabel(
+                            wavelength,
+                            i,
+                            wavelength_list,
+                            ylabel_list,
+                        ),
+                        config,
+                        color_mapping,
+                        bar_palette,
+                        line_range,
+                        yscale=yscale,
+                        use_configured_ylim=not is_od600,
                     )
-                else:
-                    leg = ax.get_legend()
-                    if leg is not None:
-                        leg.remove()
 
-                ax.set_yscale(yscale)
-                _apply_line_axes(ax, config)
-                plt.title(
-                    f"{cond_rep} - Mean {display_wavelength} per Condition",
-                    size=config["line_plot"]["axes_titlesize"],
-                )
-                plt.xlabel(config["line_plot"]["xlabel"])
-                plt.ylabel(_resolve_readout_ylabel(wavelength, i, wavelength_list, ylabel_list))
-                plt.tight_layout()
-
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-                page_index += 1
-                plt.close()
-
-                plt.figure(figsize=(16, 8))
-                ax = plt.gca()
+                if is_od600:
+                    continue
 
                 cond_subset = grouped[grouped["condition_reporter"] == cond_rep].copy()
-                if mean_norm0_col not in cond_subset.columns:
-                    raise ValueError(f"Expected column '{mean_norm0_col}' in mixed transform output.")
-
-                for unique_label in cond_subset["unique_label"].dropna().unique():
-                    subset = cond_subset[cond_subset["unique_label"] == unique_label].copy()
-                    subset = _slice_subset_to_range(subset, line_range)
-                    if subset.empty:
-                        continue
-
-                    sns.lineplot(
-                        data=subset,
-                        x="time",
-                        y=mean_norm0_col,
-                        marker=config["line_plot"]["marker"],
-                        linestyle=config["line_plot"]["style"],
-                        hue="unique_label",
-                        palette=bar_palette,
-                        legend=config["line_plot"]["legend"]["value"],
-                    )
-                    if std_norm0_col in subset.columns:
-                        plt.fill_between(
-                            subset["time"],
-                            subset[mean_norm0_col] - subset[std_norm0_col],
-                            subset[mean_norm0_col] + subset[std_norm0_col],
-                            alpha=config["line_plot"]["fill"]["alpha"],
-                        )
-
-                legend_handles = build_legend_handles(ax, cond_subset, config, color_mapping, plot_kind="line")
-                if config["line_plot"]["legend"]["value"]:
-                    plt.legend(
-                        handles=legend_handles,
-                        title=config["line_plot"]["legend"]["title"],
-                        loc=config["line_plot"]["legend"]["loc"],
-                    )
-                else:
-                    leg = ax.get_legend()
-                    if leg is not None:
-                        leg.remove()
-
-                ax.set_yscale("linear")
-                plt.title(
-                    f"{cond_rep} - Normalized {display_wavelength} per Condition",
-                    size=config["line_plot"]["axes_titlesize"],
-                )
-                plt.xlabel(config["line_plot"]["xlabel"])
-                plt.ylabel(f"Normalized {display_wavelength}")
-                _add_half_value_line(ax)
-                _apply_line_axes(ax, config, normalized=True)
-                plt.tight_layout()
-
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-                page_index += 1
-                plt.close()
-
-                # Per-replicate normalized line plot
-                plt.figure(figsize=(16, 8))
-                ax = plt.gca()
-
                 rep_subset_df = final_combined_df[final_combined_df["condition_reporter"] == cond_rep].copy()
-                if norm0_col not in rep_subset_df.columns:
-                    raise ValueError(f"Expected column '{norm0_col}' in mixed transform output.")
-
-                for rep in rep_subset_df["replicate"].dropna().unique():
-                    rep_subset = rep_subset_df[rep_subset_df["replicate"] == rep].copy()
-                    rep_subset = _slice_subset_to_range(rep_subset, line_range)
-                    if rep_subset.empty:
-                        continue
-
-                    sns.lineplot(
-                        data=rep_subset,
-                        x="time",
-                        y=norm0_col,
-                        marker=config["line_plot"]["marker"],
-                        linestyle=config["line_plot"]["style"],
-                        hue="unique_label",
-                        palette=bar_palette,
-                        legend=config["line_plot"]["legend"]["value"],
-                    )
-
-                legend_handles = build_legend_handles(ax, rep_subset_df, config, color_mapping, plot_kind="line")
-                if config["line_plot"]["legend"]["value"]:
-                    plt.legend(
-                        handles=legend_handles,
-                        title=config["line_plot"]["legend"]["title"],
-                        loc=config["line_plot"]["legend"]["loc"],
-                    )
-                else:
-                    leg = ax.get_legend()
-                    if leg is not None:
-                        leg.remove()
-
-                ax.set_yscale("linear")
-                plt.title(
-                    f"{cond_rep} - Normalized {display_wavelength} per Condition per Replicate",
-                    size=config["line_plot"]["axes_titlesize"],
-                )
-                plt.xlabel(config["line_plot"]["xlabel"])
-                plt.ylabel(f"Normalized {display_wavelength}")
-                _add_half_value_line(ax)
-                _apply_line_axes(ax, config, normalized=True)
-                plt.tight_layout()
-
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-                page_index += 1
-                plt.close()
-
-                plt.figure(figsize=(16, 8))
-                ax = plt.gca()
-
-                subset = final_combined_df[final_combined_df["condition_reporter"] == cond_rep].copy()
-                subset = _slice_subset_to_range(subset, line_range)
-
-                for rep in subset["replicate"].dropna().unique():
-                    rep_subset = subset[subset["replicate"] == rep]
-                    sns.lineplot(
-                        data=rep_subset,
-                        x="time",
-                        y=wavelength,
-                        marker=config["line_plot"]["marker"],
-                        linestyle=config["line_plot"]["style"],
-                        hue="unique_label",
-                        palette=bar_palette,
-                        legend=config["line_plot"]["legend"]["value"],
-                    )
-
-                legend_handles = build_legend_handles(ax, subset, config, color_mapping, plot_kind="line")
-                if config["line_plot"]["legend"]["value"]:
-                    plt.legend(
-                        handles=legend_handles,
-                        title=config["line_plot"]["legend"]["title"],
-                        loc=config["line_plot"]["legend"]["loc"],
-                    )
-                else:
-                    leg = ax.get_legend()
-                    if leg is not None:
-                        leg.remove()
-
-                ax.set_yscale(yscale)
-                _apply_line_axes(ax, config)
-                plt.title(
-                    f"{cond_rep} - {display_wavelength} per Condition per Replicate",
-                    size=config["line_plot"]["axes_titlesize"],
-                )
-                plt.xlabel(config["line_plot"]["xlabel"])
-                plt.ylabel(_resolve_readout_ylabel(wavelength, i, wavelength_list, ylabel_list))
-                plt.tight_layout()
-
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-                page_index += 1
-                plt.close()
+                for normalization, normalized_col in normalization_variants[wavelength].items():
+                    mean_normalized_col = f"mean_{normalized_col}"
+                    std_normalized_col = f"std_{normalized_col}"
+                    for yscale, axis_label in _axis_variants():
+                        page_index = _plot_mean_line(
+                            pdf,
+                            results_folder,
+                            svg_stem,
+                            page_index,
+                            cond_subset,
+                            mean_normalized_col,
+                            std_normalized_col,
+                            _variant_title(
+                                (
+                                    f"{cond_rep} - {normalization.title()} Normalized "
+                                    f"{display_wavelength} per Condition"
+                                ),
+                                axis_label,
+                            ),
+                            f"{normalization.title()} Normalized {display_wavelength}",
+                            config,
+                            color_mapping,
+                            bar_palette,
+                            line_range,
+                            yscale=yscale,
+                            normalized=True,
+                        )
+                        page_index = _plot_replicate_line(
+                            pdf,
+                            results_folder,
+                            svg_stem,
+                            page_index,
+                            rep_subset_df,
+                            normalized_col,
+                            _variant_title(
+                                (
+                                    f"{cond_rep} - {normalization.title()} Normalized "
+                                    f"{display_wavelength} per Condition per Replicate"
+                                ),
+                                axis_label,
+                            ),
+                            f"{normalization.title()} Normalized {display_wavelength}",
+                            config,
+                            color_mapping,
+                            bar_palette,
+                            line_range,
+                            yscale=yscale,
+                            normalized=True,
+                        )
 
         # ------------------------------------------------------------------
         # 3) OD600 bar plot from the snapshot side of the mixed bundle
@@ -811,29 +940,33 @@ def plot_lum_graph(
                 if snap_subset.empty:
                     continue
 
-                page_index = _plot_condition_bar(
-                    pdf,
-                    results_folder,
-                    svg_stem,
-                    page_index,
-                    snap_subset,
-                    snap_ind_subset,
-                    snap_wavelength,
-                    snap_mean_col,
-                    snap_std_col,
-                    f"{snap_wavelength} per Condition",
-                    (
-                        snap_wavelength
-                        if snap_wavelength in snap_normalized_readouts
-                        else od600_bar_config.get("ylabel", snap_wavelength)
-                    ),
-                    config,
-                    color_mapping,
-                    snap_bar_palette,
-                    ylim=od600_bar_config.get("ylim", "auto"),
-                    yaxis=od600_bar_config.get("yaxis", "linear"),
-                    label_fmt=od600_bar_config.get("data_label_fmt", "%.2f"),
-                )
+                for yscale, axis_label in _axis_variants():
+                    page_index = _plot_condition_bar(
+                        pdf,
+                        results_folder,
+                        svg_stem,
+                        page_index,
+                        snap_subset,
+                        snap_ind_subset,
+                        snap_wavelength,
+                        snap_mean_col,
+                        snap_std_col,
+                        _variant_title(
+                            f"{snap_wavelength} per Condition",
+                            axis_label,
+                        ),
+                        (
+                            snap_wavelength
+                            if snap_wavelength in snap_normalized_readouts
+                            else od600_bar_config.get("ylabel", snap_wavelength)
+                        ),
+                        config,
+                        color_mapping,
+                        snap_bar_palette,
+                        ylim=od600_bar_config.get("ylim", "auto"),
+                        yaxis=yscale,
+                        label_fmt=od600_bar_config.get("data_label_fmt", "%.2f"),
+                    )
 
         # ------------------------------------------------------------------
         # 4) Luminescence bar plots at the first and last timepoints
@@ -850,69 +983,40 @@ def plot_lum_graph(
                 mean_col = f"mean_{wavelength}"
                 std_col = f"std_{wavelength}"
 
-                plt.figure(figsize=(16, 8))
-                ax = plt.gca()
-
-                sns.barplot(
-                    data=subset,
-                    x="unique_label",
-                    y=mean_col,
-                    hue="unique_label",
-                    width=config["bar_plot"]["bar_width"],
-                    errorbar=None,
-                    palette=bar_palette,
-                    legend=config["bar_plot"]["legend"]["value"],
-                )
-
-                plt.errorbar(
-                    x=range(len(subset)),
-                    y=subset[mean_col],
-                    yerr=subset[std_col] if std_col in subset.columns else None,
-                    fmt="none",
-                    capsize=5,
-                    color="black",
-                )
-
-                add_bar_data_labels(ax, config, fmt="%.2f")
-
-                sns.stripplot(
-                    data=ind_subset,
-                    x="unique_label",
-                    y=wavelength,
-                    color="black",
-                    size=config["bar_plot"]["ind_data_points"]["size"],
-                    jitter=jitter_value,
-                    dodge=False,
-                    alpha=0.6,
-                    ax=ax,
-                )
-
-                legend_handles = build_legend_handles(ax, subset, config, color_mapping, plot_kind="bar")
-                if config["bar_plot"]["legend"]["value"]:
-                    plt.legend(
-                        handles=legend_handles,
-                        title=config["bar_plot"]["legend"]["title"],
-                        loc=config["bar_plot"]["legend"]["loc"],
+                for yscale, axis_label in _axis_variants():
+                    page_index = _plot_condition_bar(
+                        pdf,
+                        results_folder,
+                        svg_stem,
+                        page_index,
+                        subset,
+                        ind_subset,
+                        wavelength,
+                        mean_col,
+                        std_col,
+                        _variant_title(
+                            (
+                                f"{display_wavelength} per Condition "
+                                f"({snapshot_time:.2f}h Timepoint)"
+                            ),
+                            axis_label,
+                        ),
+                        _resolve_readout_ylabel(
+                            wavelength,
+                            i,
+                            wavelength_list,
+                            ylabel_list,
+                        ),
+                        config,
+                        color_mapping,
+                        bar_palette,
+                        ylim=(
+                            "auto"
+                            if _is_od600_readout(wavelength)
+                            else config["bar_plot"].get("ylim")
+                        ),
+                        yaxis=yscale,
+                        label_fmt="%.2f",
                     )
-                else:
-                    leg = ax.get_legend()
-                    if leg is not None:
-                        leg.remove()
-
-                ax.set_xticks(range(len(subset)))
-                ax.set_xticklabels(subset["plotting_label"], rotation=config["bar_plot"]["xtick_rotation"])
-                ax.set_yscale(config["bar_plot"]["yaxis"])
-
-                plt.title(
-                    f"{display_wavelength} per Condition ({snapshot_time:.2f}h Timepoint)",
-                    size=config["bar_plot"]["axes_titlesize"],
-                )
-                plt.xlabel(config["bar_plot"]["xlabel"])
-                plt.ylabel(_resolve_readout_ylabel(wavelength, i, wavelength_list, ylabel_list))
-                plt.tight_layout()
-
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-                page_index += 1
-                plt.close()
 
     print(f"✅ Luminescence graphs saved to: {pdf_file_path}")

@@ -20,7 +20,10 @@ Each session entry should include:
 - `functions/reporting/__init__.py`
 - `functions/reporting/html_report.py`
 - `functions/reporting/templates/experiment_hub.html.j2`
+- `functions/plotting/lum_graph.py`
+- `functions/plotting/lum_graph.yaml`
 - `tests/test_html_report.py`
+- `tests/test_lum_graph_plots.py`
 - `docs/index.md`
 - `docs/architecture.md`
 - `docs/engineering/data-flow.md`
@@ -41,6 +44,9 @@ Each session entry should include:
 - Added collapsible, flattened path/value tables for reading the master configuration and run manifest without opening their source files.
 - Regenerated the `250909`, `260416`, `260703`, and `260721` hubs and expanded report tests to cover categorization, inline plots, collapsible sections, draggable tables, and run-detail tables.
 - Removed the fixed 16:9 plot preview frame so SVG figures render at their complete natural aspect ratio, and added a one/two/three-plots-per-row display-density selector with a single-column mobile fallback.
+- Changed `lum_graph.py` to always generate linear- and log-Y versions, plus initial- and peak-normalized line versions calculated per replicate; stable title and filename tags make every variant searchable and filterable.
+- Added explicit Y-axis-scale and temporal-normalization filters to the experiment hub, while preserving condition-first names for condition-specific plots.
+- Reprocessed one-source `260721_mag_test_r2` and mixed-source `260703_nbit_test_r5`, then confirmed the generated hubs classify the new variants correctly.
 
 ### Follow-Ups
 

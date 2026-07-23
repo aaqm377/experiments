@@ -32,25 +32,37 @@ per-replicate, and selected-timepoint bar pages as the corresponding raw
 readouts. Mixed snapshot sources can also produce reference-normalized bar
 pages when those columns are present.
 
-`lum_graph.py` now treats the transform output as the source of truth for
-normalization. It reads the exported `*_norm0` columns from the
-grouped/final dataframes instead of recalculating those values inside the
-plotting stage.
+`lum_graph.py` generates both initial- and peak-normalized views from the raw
+per-replicate time series. Initial normalization divides each replicate by its
+time-zero value (or its earliest value when no zero timepoint exists); peak
+normalization divides it by that replicate's maximum. The plotter then computes
+the grouped mean and standard deviation for each normalization basis. Raw
+OD600 remains unnormalized.
 
-The normalized luminescence plots can also accept `line_plot.normalized_ylim`
-from `master_config.yaml` to clamp the y-axis only on the normalized
-pages.
+Every raw line plot, normalized line plot, snapshot-source bar plot, and
+selected-timepoint bar plot is written in both linear- and log-Y variants.
+Normalized lines are the full cross product of initial/peak normalization and
+linear/log scale. The SVG title and filename contain stable `Initial
+Normalized`, `Peak Normalized`, `Linear Y`, and `Log Y` tags so the experiment
+hub can classify and filter each variant. Condition-specific titles keep the
+condition label first so condition-scope classification remains reliable.
 
-The mixed luminescence plotter now applies `line_plot.xlim` on both raw and
-normalized line pages. Raw line pages also honor `line_plot.ylim`,
-while normalized pages continue to use `line_plot.normalized_ylim` when it is
-set.
+Normalized luminescence plots can accept `line_plot.normalized_ylim` from
+`master_config.yaml` to clamp only normalized pages. On a log page, a
+non-positive configured lower bound is ignored while the configured upper
+bound is retained.
+
+The mixed luminescence plotter applies `line_plot.xlim` on raw and normalized
+line pages. Raw non-OD line pages honor `line_plot.ylim`, normalized pages use
+`line_plot.normalized_ylim` when set, and raw OD600 line pages autoscale.
 
 `lum_graph.py` also renders an OD600 per-condition bar plot when the mixed
 transform bundle includes snapshot data with `mean_OD600`/`std_OD600` columns.
 The page uses the same bar styling and legend machinery as the luminescence
 snapshot bars, with optional `od600_bar_plot` settings for visibility, y-axis
-limits, y-axis scale, label text, and value label formatting.
+limits, label text, and value label formatting. The legacy `yaxis` keys in
+`line_plot`, `bar_plot`, and `od600_bar_plot` remain accepted for configuration
+compatibility, but `lum_graph.py` always emits both scales.
 
 Legend generation now stays scoped to the rows actually present in the plotted
 subset, so control-only figures do not inherit legend entries from unrelated
@@ -61,4 +73,5 @@ conditions elsewhere in the run.
 - Keep figure naming and output stems explicit.
 - Keep layout and styling conventions documented separately from code.
 - Put reusable plot rules in documentation when they matter across multiple modules.
-- Prefer exporting reusable normalization logic from the transform layer so plot modules stay focused on presentation.
+- Keep temporal normalization calculations per replicate before grouped means
+  are computed.

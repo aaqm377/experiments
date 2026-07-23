@@ -781,7 +781,7 @@
         <div class="section-heading">
           <div>
             <h2>Plots</h2>
-            <p class="section-copy">Filter the inline figures by plot set, condition scope, or readout type. Use the full-size link only when closer inspection is needed.</p>
+            <p class="section-copy">Filter the inline figures by plot set, condition scope, readout type, Y-axis scale, or temporal normalization. Use the full-size link only when closer inspection is needed.</p>
           </div>
         </div>
 
@@ -811,6 +811,24 @@
               <option value="">All plot types</option>
               {% for plot_type in plot_filters.plot_types %}
               <option value="{{ plot_type }}">{{ plot_type }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="plot-axis-filter">Y-axis scale</label>
+            <select id="plot-axis-filter">
+              <option value="">All Y-axis scales</option>
+              {% for axis_scale in plot_filters.axis_scales %}
+              <option value="{{ axis_scale }}">{{ axis_scale }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="plot-normalization-filter">Temporal normalization</label>
+            <select id="plot-normalization-filter">
+              <option value="">All temporal normalizations</option>
+              {% for normalization_basis in plot_filters.normalization_bases %}
+              <option value="{{ normalization_basis }}">{{ normalization_basis }}</option>
               {% endfor %}
             </select>
           </div>
@@ -848,11 +866,13 @@
                 data-family="{{ plot.family }}"
                 data-condition-scope="{{ plot.condition_scope }}"
                 data-plot-type="{{ plot.plot_type }}"
+                data-axis-scale="{{ plot.axis_scale }}"
+                data-normalization-basis="{{ plot.normalization_basis }}"
               >
                 <img src="{{ plot.href }}" alt="{{ plot.title }}" loading="lazy">
                 <figcaption>
                   <span class="plot-title">{{ plot.title }}</span>
-                  <span class="plot-meta">{{ plot.condition_scope }} · {{ plot.plot_type }}</span>
+                  <span class="plot-meta">{{ plot.condition_scope }} · {{ plot.plot_type }} · {{ plot.axis_scale }}{% if plot.normalization_basis != "None" %} · {{ plot.normalization_basis }} normalization{% endif %}</span>
                   <a class="plot-actions" href="{{ plot.href }}" target="_blank" rel="noopener">Open full size</a>
                 </figcaption>
               </figure>
@@ -1267,6 +1287,8 @@
       const plotFamilyFilter = document.getElementById("plot-family-filter");
       const plotConditionFilter = document.getElementById("plot-condition-filter");
       const plotTypeFilter = document.getElementById("plot-type-filter");
+      const plotAxisFilter = document.getElementById("plot-axis-filter");
+      const plotNormalizationFilter = document.getElementById("plot-normalization-filter");
       const plotDensity = document.getElementById("plot-density");
       const plotGroupsContainer = document.getElementById("plot-groups");
       const plotCount = document.getElementById("plot-search-count");
@@ -1278,13 +1300,17 @@
         const family = plotFamilyFilter?.value || "";
         const conditionScope = plotConditionFilter?.value || "";
         const plotType = plotTypeFilter?.value || "";
+        const axisScale = plotAxisFilter?.value || "";
+        const normalizationBasis = plotNormalizationFilter?.value || "";
         let visibleCount = 0;
         for (const card of plotCards) {
           const visible =
             (!query || card.dataset.search.includes(query)) &&
             (!family || card.dataset.family === family) &&
             (!conditionScope || card.dataset.conditionScope === conditionScope) &&
-            (!plotType || card.dataset.plotType === plotType);
+            (!plotType || card.dataset.plotType === plotType) &&
+            (!axisScale || card.dataset.axisScale === axisScale) &&
+            (!normalizationBasis || card.dataset.normalizationBasis === normalizationBasis);
           card.hidden = !visible;
           if (visible) visibleCount += 1;
         }
@@ -1305,7 +1331,9 @@
         plotSearch,
         plotFamilyFilter,
         plotConditionFilter,
-        plotTypeFilter
+        plotTypeFilter,
+        plotAxisFilter,
+        plotNormalizationFilter
       ]) {
         if (!control) continue;
         control.addEventListener(control === plotSearch ? "input" : "change", filterPlots);

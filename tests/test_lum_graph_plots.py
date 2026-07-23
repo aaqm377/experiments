@@ -6,11 +6,16 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import pandas as pd
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from functions.plotting.lum_graph import plot_lum_graph
+from functions.plotting.lum_graph import (
+    _add_temporal_normalization_variants,
+    _apply_line_axes,
+    plot_lum_graph,
+)
 
 
 def _pdf_page_count(path: Path) -> int:
@@ -263,6 +268,71 @@ def _single_source_plot_config():
 
 
 class LumGraphPlotTests(unittest.TestCase):
+    def test_temporal_normalization_builds_initial_and_peak_variants(self):
+        final = pd.DataFrame(
+            {
+                "unique_label": ["sample"] * 4,
+                "replicate": [1, 1, 2, 2],
+                "time": [0.0, 1.0, 0.0, 1.0],
+                "RFP": [2.0, 4.0, 4.0, 2.0],
+            }
+        )
+        grouped = pd.DataFrame(
+            {
+                "unique_label": ["sample", "sample"],
+                "time": [0.0, 1.0],
+            }
+        )
+
+        normalized_grouped, normalized_final, variants = (
+            _add_temporal_normalization_variants(grouped, final, ["RFP"])
+        )
+
+        self.assertEqual(
+            variants,
+            {
+                "RFP": {
+                    "initial": "RFP_norm_initial",
+                    "peak": "RFP_norm_peak",
+                }
+            },
+        )
+        self.assertEqual(
+            normalized_final["RFP_norm_initial"].tolist(),
+            [1.0, 2.0, 1.0, 0.5],
+        )
+        self.assertEqual(
+            normalized_final["RFP_norm_peak"].tolist(),
+            [0.5, 1.0, 1.0, 0.5],
+        )
+        self.assertEqual(
+            normalized_grouped["mean_RFP_norm_initial"].tolist(),
+            [1.0, 1.25],
+        )
+        self.assertEqual(
+            normalized_grouped["mean_RFP_norm_peak"].tolist(),
+            [0.75, 0.75],
+        )
+
+    def test_line_axes_can_leave_raw_ylim_automatic(self):
+        config = {
+            "line_plot": {
+                "xlim": None,
+                "ylim": [0, 1],
+                "normalized_ylim": [0, 2],
+            }
+        }
+        fig, ax = plt.subplots()
+        try:
+            ax.plot([0, 1], [10, 20])
+            automatic_ylim = ax.get_ylim()
+
+            _apply_line_axes(ax, config, use_configured_ylim=False)
+
+            self.assertEqual(ax.get_ylim(), automatic_ylim)
+        finally:
+            plt.close(fig)
+
     def test_plot_lum_graph_adds_od600_bar_page_from_snap_data(self):
         labels = [("series_a", "0.5 AU", 0.5), ("series_b", "1.0 AU", 1.0)]
         grouped = pd.DataFrame([row for args in labels for row in _rows_for_label(*args)])
@@ -333,15 +403,29 @@ class LumGraphPlotTests(unittest.TestCase):
             svg_paths = sorted((Path(tmpdir) / "results" / "svg" / "lum_test").glob("*.svg"))
 
             self.assertTrue(pdf_path.exists())
-            self.assertEqual(_pdf_page_count(pdf_path), 9)
-            self.assertEqual(len(svg_paths), 9)
+            self.assertEqual(_pdf_page_count(pdf_path), 24)
+            self.assertEqual(len(svg_paths), 24)
             self.assertTrue(any("od600_per_condition" in path.name for path in svg_paths))
+            self.assertTrue(any("initial_normalized" in path.name for path in svg_paths))
+            self.assertTrue(any("peak_normalized" in path.name for path in svg_paths))
+            self.assertTrue(any("linear_y" in path.name for path in svg_paths))
+            self.assertTrue(any("log_y" in path.name for path in svg_paths))
 
     def test_plot_lum_graph_accepts_standard_input_and_plots_reference_normalized_readouts(self):
         grouped = pd.DataFrame(_single_source_grouped_rows())
         final = pd.DataFrame(_single_source_final_rows())
 
         with tempfile.TemporaryDirectory() as tmpdir:
+            stale_svg = (
+                Path(tmpdir)
+                / "results"
+                / "svg"
+                / "single_source_lum_test"
+                / "stale_normalized_od600.svg"
+            )
+            stale_svg.parent.mkdir(parents=True)
+            stale_svg.write_text("stale", encoding="utf-8")
+
             plot_lum_graph(
                 grouped,
                 final,
@@ -356,9 +440,15 @@ class LumGraphPlotTests(unittest.TestCase):
             )
 
             self.assertTrue(pdf_path.exists())
-            self.assertEqual(_pdf_page_count(pdf_path), 24)
-            self.assertEqual(len(svg_paths), 24)
+            self.assertEqual(_pdf_page_count(pdf_path), 54)
+            self.assertEqual(len(svg_paths), 54)
             self.assertTrue(any("rfp_od600" in path.name for path in svg_paths))
+            self.assertTrue(any("initial_normalized_rfp" in path.name for path in svg_paths))
+            self.assertTrue(any("peak_normalized_rfp_od600" in path.name for path in svg_paths))
+            self.assertTrue(any("linear_y" in path.name for path in svg_paths))
+            self.assertTrue(any("log_y" in path.name for path in svg_paths))
+            self.assertFalse(any("normalized_od600" in path.name for path in svg_paths))
+            self.assertFalse(stale_svg.exists())
 
 
 if __name__ == "__main__":

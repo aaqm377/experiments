@@ -116,7 +116,7 @@
             xlim:
             ylim:               [0, 10000]
             normalized_ylim:
-            yaxis:              'linear'    # linear or log
+            yaxis:              'linear'    # Compatibility value; lum_graph emits both linear and log variants
             marker:             'o'
             style:              '-'
             axes_titlesize:     18
@@ -155,7 +155,7 @@
             xlim:
             ylim:               [0, 10000]
 
-            yaxis:              'linear'
+            yaxis:              'linear'    # Compatibility value; lum_graph emits both linear and log variants
 
             axes_titlesize:     18
             axes_labelsize:     12
@@ -193,7 +193,7 @@
             value:              True
             ylabel:             'OD600'
             ylim:               # leave blank for autoscale
-            yaxis:              'linear'
+            yaxis:              'linear'    # Compatibility value; lum_graph emits both linear and log variants
             data_label_fmt:     '%.2f'
 
         # ---------------------------------
@@ -204,7 +204,6 @@
 
 # Output naming for this rerun
 output_stem:        'lum_graphs'
-
 
 
 
