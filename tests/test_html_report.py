@@ -9,6 +9,8 @@ from pathlib import Path
 import pandas as pd
 import yaml
 from bs4 import BeautifulSoup
+from openpyxl import Workbook
+from openpyxl.styles import PatternFill
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
@@ -58,6 +60,22 @@ class HtmlReportTests(unittest.TestCase):
             encoding="utf-8",
         )
         (run / "gen_template_info.yaml").write_text("metadata: {}\n", encoding="utf-8")
+
+        plate_workbook = Workbook()
+        plate_sheet = plate_workbook.active
+        plate_sheet.title = "Exposure #1"
+        plate_sheet["B1"] = "Exposure Plate #1"
+        for column, header in enumerate((1, 2, 3), start=2):
+            plate_sheet.cell(2, column, header)
+        for row, label in enumerate(("A", "B"), start=3):
+            plate_sheet.cell(row, 1, label)
+        plate_sheet["B3"] = "sample\nRFP\nFFz (20 µM)\nexperimental"
+        plate_sheet["B3"].fill = PatternFill(
+            fill_type="solid",
+            fgColor="FA9A64",
+        )
+        plate_sheet["C3"] = "blank\nnone"
+        plate_workbook.save(run / "plate_setup.xlsx")
 
         raw_df = pd.DataFrame([["Instrument", "Value"], ["A1", 1.2], ["A2", 1.4]])
         raw_df.to_excel(raw / f"{name}.xlsx", sheet_name="Plate 1", index=False, header=False)
@@ -142,6 +160,7 @@ class HtmlReportTests(unittest.TestCase):
                 [section.get("id") for section in soup.select("main > section")],
                 [
                     "overview",
+                    "plate-setup",
                     "plots",
                     "raw-data",
                     "final-data",
@@ -155,7 +174,29 @@ class HtmlReportTests(unittest.TestCase):
                 soup.select_one("[data-plot-card] img").get("src"),
                 "svg/line_graphs/01_rfp_per_condition_linear_y.svg",
             )
-            self.assertFalse(soup.select_one("[data-plot-card]").find_parent("details"))
+            plot_details = soup.select_one("#plots > details[data-collapsible-section]")
+            self.assertIsNotNone(plot_details)
+            self.assertFalse(plot_details.has_attr("open"))
+            self.assertIs(soup.select_one("[data-plot-card]").find_parent("details"), plot_details)
+
+            plate_section = soup.select_one("#plate-setup")
+            self.assertIsNotNone(plate_section)
+            self.assertEqual(
+                [header.get_text(strip=True) for header in plate_section.select("thead th")[1:]],
+                ["1", "2", "3"],
+            )
+            self.assertEqual(
+                [header.get_text(strip=True) for header in plate_section.select("tbody th")],
+                ["A", "B"],
+            )
+            sample_well = plate_section.select_one('[data-well="A1"]')
+            self.assertIn("sample", sample_well.get_text())
+            self.assertIn("background-color: #FA9A64", sample_well.get("style"))
+            self.assertTrue(
+                plate_section.select_one('a[href="../plate_setup.xlsx"]')
+                .get_text(strip=True)
+                .startswith("Open plate_setup.xlsx")
+            )
 
             density_options = soup.select("#plot-density option")
             self.assertEqual(
@@ -289,10 +330,27 @@ class HtmlReportTests(unittest.TestCase):
             self.assertEqual(manifest["experiment"], run.name)
             self.assertEqual(manifest["pipeline"]["plotting"], "line_graph.plot_line_graph")
             self.assertEqual(manifest["timings_seconds"]["plotting"], 1.25)
+            self.assertEqual(manifest["artifacts"]["plate_setup_sheets"], 1)
             self.assertEqual(manifest["artifacts"]["plots"], 5)
 
             file_labels = [link.get_text(strip=True) for link in soup.select(".files-table a")]
             self.assertFalse(any("~$temporary" in label for label in file_labels))
+
+    def test_generate_experiment_hub_handles_missing_plate_setup(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            (run / "plate_setup.xlsx").unlink()
+
+            output = generate_experiment_hub(run)
+            soup = BeautifulSoup(output.read_text(encoding="utf-8"), "html.parser")
+            self.assertEqual(
+                soup.select_one("#plate-setup .empty-state").get_text(strip=True),
+                "No plate setup workbook was found for this run.",
+            )
+            manifest = json.loads(
+                (run / "results" / "run_manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(manifest["artifacts"]["plate_setup_sheets"], 0)
 
     def test_generate_experiment_hub_is_repeatable(self):
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -18,6 +18,8 @@ from urllib.parse import quote
 import pandas as pd
 import yaml
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from openpyxl import load_workbook
+from openpyxl.styles.colors import COLOR_INDEX
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -305,6 +307,135 @@ def _serialize_workbook(
         excel.close()
 
     return datasets, warnings
+
+
+def _cell_fill_hex(cell: Any) -> str | None:
+    """Return a solid Excel cell fill as a browser-safe RGB hex value."""
+    fill = cell.fill
+    if fill.fill_type != "solid":
+        return None
+
+    color = fill.fgColor
+    raw_color: str | None = None
+    if color.type == "rgb" and isinstance(color.rgb, str):
+        raw_color = color.rgb[-6:]
+    elif color.type == "indexed" and isinstance(color.indexed, int):
+        if 0 <= color.indexed < len(COLOR_INDEX):
+            raw_color = COLOR_INDEX[color.indexed][-6:]
+
+    if raw_color and re.fullmatch(r"[0-9A-Fa-f]{6}", raw_color):
+        return f"#{raw_color.upper()}"
+    return None
+
+
+def _contrast_text_color(background: str) -> str:
+    """Choose readable text for a six-digit RGB background."""
+    red, green, blue = (
+        int(background[index : index + 2], 16)
+        for index in (1, 3, 5)
+    )
+    luminance = (0.2126 * red) + (0.7152 * green) + (0.0722 * blue)
+    return "#182124" if luminance >= 145 else "#FFFFFF"
+
+
+def _serialize_plate_setup(
+    experiment_path: Path,
+    output_dir: Path,
+) -> tuple[dict[str, Any] | None, list[str]]:
+    """Serialize the plate workbook while preserving its generated grid and fills."""
+    path = experiment_path / "plate_setup.xlsx"
+    if not path.exists():
+        return None, []
+
+    try:
+        workbook = load_workbook(path, data_only=True, read_only=False)
+    except Exception as exc:
+        return None, [f"Could not open {path.name}: {exc}"]
+
+    sheets: list[dict[str, Any]] = []
+    warnings: list[str] = []
+    try:
+        for worksheet in workbook.worksheets:
+            row_positions = [
+                (row_index, str(worksheet.cell(row_index, 1).value).strip().upper())
+                for row_index in range(1, worksheet.max_row + 1)
+                if isinstance(worksheet.cell(row_index, 1).value, str)
+                and re.fullmatch(
+                    r"[A-Za-z]+",
+                    str(worksheet.cell(row_index, 1).value).strip(),
+                )
+            ]
+            if not row_positions:
+                warnings.append(
+                    f"Could not find plate row labels in {path.name} / {worksheet.title}."
+                )
+                continue
+
+            header_row = max(1, row_positions[0][0] - 1)
+            populated_columns = [
+                column_index
+                for column_index in range(2, worksheet.max_column + 1)
+                if worksheet.cell(header_row, column_index).value not in (None, "")
+                or any(
+                    worksheet.cell(row_index, column_index).value not in (None, "")
+                    for row_index, _ in row_positions
+                )
+            ]
+            if not populated_columns:
+                warnings.append(
+                    f"Could not find plate columns in {path.name} / {worksheet.title}."
+                )
+                continue
+
+            last_column = max(populated_columns)
+            column_headers = [
+                str(
+                    _json_value(worksheet.cell(header_row, column_index).value)
+                    or column_index - 1
+                )
+                for column_index in range(2, last_column + 1)
+            ]
+            rows = []
+            for row_index, row_label in row_positions:
+                cells = []
+                for offset, column_index in enumerate(range(2, last_column + 1)):
+                    cell = worksheet.cell(row_index, column_index)
+                    value = "" if cell.value is None else str(_json_value(cell.value))
+                    fill_color = _cell_fill_hex(cell)
+                    cells.append(
+                        {
+                            "well": f"{row_label}{column_headers[offset]}",
+                            "value": value,
+                            "fill_color": fill_color,
+                            "text_color": (
+                                _contrast_text_color(fill_color)
+                                if fill_color
+                                else None
+                            ),
+                        }
+                    )
+                rows.append({"label": row_label, "cells": cells})
+
+            title_value = worksheet.cell(1, 2).value
+            sheets.append(
+                {
+                    "name": worksheet.title,
+                    "title": str(title_value or worksheet.title),
+                    "column_headers": column_headers,
+                    "rows": rows,
+                }
+            )
+    finally:
+        workbook.close()
+
+    return (
+        {
+            "source_href": _relative_href(path, output_dir),
+            "source_size": _human_size(path.stat().st_size),
+            "sheets": sheets,
+        },
+        warnings,
+    )
 
 
 def _condition_scope_map(datasets: list[dict[str, Any]]) -> dict[str, str]:
@@ -670,6 +801,12 @@ def generate_experiment_hub(
         datasets.extend(workbook_datasets)
         warnings.extend(workbook_warnings)
 
+    plate_setup, plate_setup_warnings = _serialize_plate_setup(
+        experiment_path,
+        results_folder,
+    )
+    warnings.extend(plate_setup_warnings)
+
     condition_scopes = _condition_scope_map(datasets)
     plot_groups, pdf_fallbacks = _discover_plot_groups(results_folder, condition_scopes)
     all_plots = [plot for group in plot_groups for plot in group["plots"]]
@@ -736,6 +873,7 @@ def generate_experiment_hub(
         "pipeline": _pipeline_summary(config),
         "datasets": dataset_summary,
         "artifacts": {
+            "plate_setup_sheets": len(plate_setup["sheets"]) if plate_setup else 0,
             "plot_groups": len(plot_groups),
             "plots": sum(group["count"] for group in plot_groups),
             "pdf_fallbacks": len(pdf_fallbacks),
@@ -767,6 +905,7 @@ def generate_experiment_hub(
         dataset_summary=dataset_summary,
         datasets=datasets,
         datasets_json=_json_for_html(datasets),
+        plate_setup=plate_setup,
         plot_groups=plot_groups,
         plot_filters=plot_filters,
         pdf_fallbacks=pdf_fallbacks,

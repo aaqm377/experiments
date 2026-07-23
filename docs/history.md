@@ -48,6 +48,8 @@ Each session entry should include:
 - Added explicit Y-axis-scale and temporal-normalization filters to the experiment hub, while preserving condition-first names for condition-specific plots.
 - Reprocessed one-source `260721_mag_test_r2` and mixed-source `260703_nbit_test_r5`, then confirmed the generated hubs classify the new variants correctly.
 - Added a data-display filter that separates grouped mean plots from per-replicate plots, with an `Other` fallback for curve-fit diagnostics.
+- Added a plate-setup section that mirrors the generated workbook's worksheets, coordinates, multiline well contents, and selection colors, with a direct link to the source workbook.
+- Made the complete Plots section collapsible by default; navigating to its section link expands it automatically.
 
 ### Follow-Ups
 

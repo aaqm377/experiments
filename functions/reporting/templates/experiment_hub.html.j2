@@ -270,6 +270,83 @@
       margin-bottom: 14px;
     }
 
+    .plate-stack {
+      display: grid;
+      gap: 22px;
+    }
+
+    .plate-panel {
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+
+    .plate-heading {
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .plate-sheet-name {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    .plate-table {
+      width: max-content;
+      min-width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 0.8rem;
+    }
+
+    .plate-table th,
+    .plate-table td {
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    .plate-table thead th {
+      text-align: center;
+    }
+
+    .plate-table tbody th {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      min-width: 44px;
+      text-align: center;
+    }
+
+    .plate-table thead th:first-child {
+      left: 0;
+      z-index: 3;
+    }
+
+    .plate-table td {
+      width: 180px;
+      min-width: 180px;
+      height: 110px;
+      padding: 9px 10px;
+      white-space: normal;
+    }
+
+    .well-coordinate {
+      display: block;
+      margin-bottom: 5px;
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      opacity: 0.72;
+    }
+
+    .well-content {
+      display: block;
+      white-space: pre-line;
+    }
+
     .field {
       display: grid;
       gap: 5px;
@@ -651,6 +728,11 @@
         grid-template-columns: 1fr;
       }
 
+      .plate-table td {
+        width: 145px;
+        min-width: 145px;
+      }
+
       .pdf-card object {
         min-height: 340px;
       }
@@ -700,6 +782,7 @@
 
     <nav class="main-nav" aria-label="Experiment hub sections">
       <a href="#overview">Overview</a>
+      <a href="#plate-setup">Plate setup</a>
       <a href="#plots">Plots</a>
       <a href="#raw-data">Raw data</a>
       <a href="#final-data">Finalized data</a>
@@ -777,13 +860,74 @@
         {% endif %}
       </section>
 
-      <section class="section" id="plots">
+      <section class="section" id="plate-setup">
         <div class="section-heading">
           <div>
-            <h2>Plots</h2>
-            <p class="section-copy">Filter the inline figures by plot set, condition scope, readout type, data display, Y-axis scale, or temporal normalization. Use the full-size link only when closer inspection is needed.</p>
+            <h2>Plate setup</h2>
+            <p class="section-copy">The generated plate layout, including well annotations and selection colors from <code>plate_setup.xlsx</code>. Drag horizontally to move across wide plates.</p>
           </div>
+          {% if plate_setup %}
+          <a href="{{ plate_setup.source_href }}">Open plate_setup.xlsx · {{ plate_setup.source_size }}</a>
+          {% endif %}
         </div>
+
+        {% if plate_setup and plate_setup.sheets %}
+        <div class="plate-stack">
+          {% for plate in plate_setup.sheets %}
+          <article class="plate-panel">
+            <div class="group-heading plate-heading">
+              <h3>{{ plate.title }}</h3>
+              <span class="plate-sheet-name">Worksheet: {{ plate.name }}</span>
+            </div>
+            <div class="table-viewport" data-drag-scroll>
+              <table class="plate-table">
+                <thead>
+                  <tr>
+                    <th scope="col" aria-label="Plate row"></th>
+                    {% for column in plate.column_headers %}
+                    <th scope="col">{{ column }}</th>
+                    {% endfor %}
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in plate.rows %}
+                  <tr>
+                    <th scope="row">{{ row.label }}</th>
+                    {% for cell in row.cells %}
+                    <td
+                      data-well="{{ cell.well }}"
+                      aria-label="{{ cell.well }}{% if cell.value %}: {{ cell.value }}{% else %}: empty{% endif %}"
+                      {% if cell.fill_color %}style="background-color: {{ cell.fill_color }}; color: {{ cell.text_color }};"{% endif %}
+                    >
+                      <span class="well-coordinate">{{ cell.well }}</span>
+                      {% if cell.value %}
+                      <span class="well-content">{{ cell.value }}</span>
+                      {% endif %}
+                    </td>
+                    {% endfor %}
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="empty-state">No plate setup workbook was found for this run.</div>
+        {% endif %}
+      </section>
+
+      <section class="section" id="plots">
+        <details class="data-section-details" data-collapsible-section>
+          <summary>
+            <span class="collapsible-heading">
+              <span class="collapsible-title">Plots</span>
+              <span class="count-chip">{{ manifest.artifacts.plots|default(0) }} plots</span>
+            </span>
+          </summary>
+          <div class="data-section-body">
+            <p class="section-copy">Filter the inline figures by plot set, condition scope, readout type, data display, Y-axis scale, or temporal normalization. Use the full-size link only when closer inspection is needed.</p>
 
         {% if plot_groups %}
         <div class="toolbar plot-toolbar">
@@ -911,6 +1055,8 @@
           {% endfor %}
         </div>
         {% endif %}
+          </div>
+        </details>
       </section>
 
       {% set data_sections = [

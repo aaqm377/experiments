@@ -11,7 +11,8 @@ After a successful `master_main.py` run, reporting writes:
 
 The hub includes:
 
-- Full-aspect inline SVG plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/data-display/Y-axis-scale/temporal-normalization/text filters, and PDF fallbacks.
+- A plate-layout view reconstructed from `plate_setup.xlsx`, including generated worksheet names, well coordinates, multiline well annotations, and selection-color fills.
+- Collapsible full-aspect inline SVG plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/data-display/Y-axis-scale/temporal-normalization/text filters, and PDF fallbacks.
 - Collapsible, searchable, sortable, paginated views of raw, finalized, and analysis workbook sheets.
 - Mouse-drag panning on wide tables, so horizontal navigation works from any visible row.
 - Collapsible path/value tables for `master_config.yaml` and `run_manifest.json`.
@@ -58,6 +59,7 @@ Optional CLI flags are `--output-file` and `--rows-per-page`.
 
 The generator reads artifacts rather than depending on pipeline-only variables:
 
+- Plate setup: the run-level `plate_setup.xlsx`, read as a coordinate grid while preserving solid well fills.
 - Raw workbooks: `raw_data/*.xlsx`, read without assuming a header row.
 - Finalized data: `results/final_data.xlsx`, with `final_data_legacy.xlsx` as a compatibility fallback.
 - Analysis data: `results/analysis.xlsx`, workbooks under `results/analysis/`, and legacy root-level analysis or fit-result workbooks when no canonical copy exists.
