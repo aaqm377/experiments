@@ -78,6 +78,10 @@ def _group_label(relative_parent: Path) -> str:
     return " · ".join(_title_from_stem(part) for part in parts)
 
 
+def _slugify(value: Any) -> str:
+    return re.sub(r"[^a-zA-Z0-9]+", "_", str(value)).strip("_").casefold()
+
+
 def _json_value(value: Any) -> Any:
     if value is None:
         return None
@@ -163,6 +167,36 @@ def _pipeline_summary(config: dict[str, Any]) -> dict[str, Any]:
         "analysis": analysis_labels,
         "plotting": stage_label("plotting"),
     }
+
+
+def _flatten_for_table(value: Any, prefix: str = "") -> list[dict[str, str]]:
+    """Flatten nested YAML/JSON data into readable path/value rows."""
+    if isinstance(value, dict):
+        if not value:
+            return [{"path": prefix or "(root)", "value": "{}", "type": "mapping"}]
+        rows = []
+        for key, child in value.items():
+            child_path = f"{prefix}.{key}" if prefix else str(key)
+            rows.extend(_flatten_for_table(child, child_path))
+        return rows
+    if isinstance(value, list):
+        if not value:
+            return [{"path": prefix or "(root)", "value": "[]", "type": "list"}]
+        rows = []
+        for index, child in enumerate(value):
+            rows.extend(_flatten_for_table(child, f"{prefix}[{index}]"))
+        return rows
+
+    if value is None:
+        display_value = "null"
+        value_type = "null"
+    elif isinstance(value, bool):
+        display_value = "true" if value else "false"
+        value_type = "boolean"
+    else:
+        display_value = str(_json_value(value))
+        value_type = type(value).__name__
+    return [{"path": prefix or "(root)", "value": display_value, "type": value_type}]
 
 
 def _discover_workbooks(experiment_path: Path) -> list[WorkbookSpec]:
@@ -273,7 +307,136 @@ def _serialize_workbook(
     return datasets, warnings
 
 
-def _discover_plot_groups(results_folder: Path) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+def _condition_scope_map(datasets: list[dict[str, Any]]) -> dict[str, str]:
+    """Map filename-safe condition labels to control or experimental scopes."""
+    scope_by_slug: dict[str, str] = {}
+    for dataset in datasets:
+        if dataset["section"] != "final":
+            continue
+        column_lookup = {
+            str(column).strip().casefold(): index
+            for index, column in enumerate(dataset["columns"])
+        }
+        label_index = next(
+            (
+                column_lookup[name]
+                for name in ("condition_reporter", "reporter", "condition")
+                if name in column_lookup
+            ),
+            None,
+        )
+        control_index = next(
+            (
+                column_lookup[name]
+                for name in ("control", "control_type")
+                if name in column_lookup
+            ),
+            None,
+        )
+        if label_index is None:
+            continue
+
+        for row in dataset["rows"]:
+            if label_index >= len(row) or row[label_index] in (None, ""):
+                continue
+            label = str(row[label_index])
+            slug = _slugify(label)
+            control_value = ""
+            if control_index is not None and control_index < len(row):
+                control_value = str(row[control_index] or "").strip().casefold()
+
+            if slug == "blank" or control_value in {"negative", "positive", "control"}:
+                scope_by_slug[slug] = "Controls"
+            elif control_value == "experimental":
+                scope_by_slug[slug] = "Experimental conditions"
+            else:
+                scope_by_slug.setdefault(slug, "Other conditions")
+    return scope_by_slug
+
+
+def _classify_plot(
+    path: Path,
+    relative_parent: Path,
+    condition_scopes: dict[str, str],
+) -> dict[str, str]:
+    """Classify a plot from its generated filename and persisted condition metadata."""
+    stem = re.sub(r"^\d+[_-]+", "", path.stem.casefold())
+    parent_text = relative_parent.as_posix().casefold()
+
+    if "control_conditions" in stem:
+        condition_scope = "Controls"
+    else:
+        condition_scope = ""
+        for condition_slug in sorted(condition_scopes, key=len, reverse=True):
+            if stem == condition_slug or stem.startswith(f"{condition_slug}_"):
+                condition_scope = condition_scopes[condition_slug]
+                break
+        if not condition_scope:
+            global_prefixes = (
+                "absorbance",
+                "cfp",
+                "cfu",
+                "fold",
+                "gfp",
+                "intensity",
+                "luminescence",
+                "mic",
+                "normalized",
+                "od",
+                "rfp",
+                "wavelength",
+                "yfp",
+            )
+            condition_scope = (
+                "All conditions"
+                if stem.startswith(global_prefixes)
+                else "Other conditions"
+            )
+
+    normalized = "normalized" in stem or "_norm0" in stem
+    fold_change = "fold_change" in stem or "fold_ref" in stem
+    ratio = bool(
+        re.search(
+            r"(?:cfp|gfp|intensity|luminescence|rfp|yfp)_od\d+",
+            stem,
+        )
+    )
+    intensity = "intensity" in stem or "luminescence" in stem
+    wavelength = bool(
+        re.search(r"(?:^|_)(?:cfp|gfp|od\d+|rfp|wavelength|yfp)(?:_|$)", stem)
+    )
+
+    if fold_change:
+        plot_type = "Fold change"
+    elif normalized and ratio:
+        plot_type = "Normalized wavelength / OD"
+    elif ratio:
+        plot_type = "Wavelength / OD"
+    elif normalized and intensity:
+        plot_type = "Normalized intensity"
+    elif intensity:
+        plot_type = "Intensity"
+    elif normalized and wavelength:
+        plot_type = "Normalized wavelength"
+    elif wavelength:
+        plot_type = "Wavelength"
+    elif "curve_fit" in parent_text:
+        plot_type = "Curve fit"
+    else:
+        plot_type = "Other"
+
+    return {
+        "family": _group_label(relative_parent),
+        "condition_scope": condition_scope,
+        "plot_type": plot_type,
+    }
+
+
+def _discover_plot_groups(
+    results_folder: Path,
+    condition_scopes: dict[str, str] | None = None,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    condition_scopes = condition_scopes or {}
     svg_paths = sorted(
         (
             path
@@ -303,6 +466,24 @@ def _discover_plot_groups(results_folder: Path) -> tuple[list[dict[str, Any]], l
         group_stem = relative_parent.name
         matching_pdfs = [path for path in pdf_paths if path.stem == group_stem]
         covered_pdf_paths.update(matching_pdfs)
+        plots = []
+        for path in paths:
+            classification = _classify_plot(path, relative_parent, condition_scopes)
+            plots.append(
+                {
+                    "title": _title_from_stem(path.stem),
+                    "href": _relative_href(path, results_folder),
+                    **classification,
+                    "search_text": (
+                        f"{path.stem} {parent_string} "
+                        f"{classification['family']} "
+                        f"{classification['condition_scope']} "
+                        f"{classification['plot_type']}"
+                    )
+                    .replace("_", " ")
+                    .casefold(),
+                }
+            )
         plot_groups.append(
             {
                 "id": f"plot-group-{len(plot_groups) + 1}",
@@ -316,14 +497,7 @@ def _discover_plot_groups(results_folder: Path) -> tuple[list[dict[str, Any]], l
                     }
                     for path in matching_pdfs
                 ],
-                "plots": [
-                    {
-                        "title": _title_from_stem(path.stem),
-                        "href": _relative_href(path, results_folder),
-                        "search_text": f"{path.stem} {parent_string}".replace("_", " ").casefold(),
-                    }
-                    for path in paths
-                ],
+                "plots": plots,
             }
         )
 
@@ -467,7 +641,40 @@ def generate_experiment_hub(
         datasets.extend(workbook_datasets)
         warnings.extend(workbook_warnings)
 
-    plot_groups, pdf_fallbacks = _discover_plot_groups(results_folder)
+    condition_scopes = _condition_scope_map(datasets)
+    plot_groups, pdf_fallbacks = _discover_plot_groups(results_folder, condition_scopes)
+    all_plots = [plot for group in plot_groups for plot in group["plots"]]
+    plot_filters = {
+        "families": sorted(
+            {plot["family"] for plot in all_plots},
+            key=_natural_key,
+        ),
+        "condition_scopes": [
+            label
+            for label in (
+                "All conditions",
+                "Experimental conditions",
+                "Controls",
+                "Other conditions",
+            )
+            if any(plot["condition_scope"] == label for plot in all_plots)
+        ],
+        "plot_types": [
+            label
+            for label in (
+                "Intensity",
+                "Normalized intensity",
+                "Wavelength",
+                "Normalized wavelength",
+                "Wavelength / OD",
+                "Normalized wavelength / OD",
+                "Fold change",
+                "Curve fit",
+                "Other",
+            )
+            if any(plot["plot_type"] == label for plot in all_plots)
+        ],
+    }
     file_links = _discover_file_links(experiment_path, results_folder, output_name)
 
     dataset_summary = {
@@ -517,8 +724,11 @@ def generate_experiment_hub(
         datasets=datasets,
         datasets_json=_json_for_html(datasets),
         plot_groups=plot_groups,
+        plot_filters=plot_filters,
         pdf_fallbacks=pdf_fallbacks,
         file_links=file_links,
+        config_rows=_flatten_for_table(config),
+        manifest_rows=_flatten_for_table(manifest),
         page_size=page_size,
         page_sizes=sorted({25, 50, 100, 250, page_size}),
         config_href=(

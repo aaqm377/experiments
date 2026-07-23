@@ -36,6 +36,10 @@ Each session entry should include:
 - Enabled reporting by default for older configurations and added an explicit reporting block to new experiment templates.
 - Added discovery, rendering, repeatability, custom-output, and run-prefix regression coverage.
 - Generated and structurally validated hubs for representative historical runs, then verified the automatic hook on one-source `260416_mCherry_rep_test_r1` and mixed-source `260703_nbit_test_r5`.
+- Replaced collapsed plot galleries with always-visible inline figures and combined dropdown filters for plot set, condition scope, and plot type; condition classification uses finalized run metadata rather than a fixed list of strain names.
+- Made the raw, finalized, and analysis sections collapsible and added mouse-drag panning to every wide table.
+- Added collapsible, flattened path/value tables for reading the master configuration and run manifest without opening their source files.
+- Regenerated the `250909`, `260416`, `260703`, and `260721` hubs and expanded report tests to cover categorization, inline plots, collapsible sections, draggable tables, and run-detail tables.
 
 ### Follow-Ups
 

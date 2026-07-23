@@ -11,8 +11,10 @@ After a successful `master_main.py` run, reporting writes:
 
 The hub includes:
 
-- SVG plot galleries and PDF fallbacks.
-- Searchable, sortable, paginated views of raw, finalized, and analysis workbook sheets.
+- Inline SVG plot galleries with combined plot-set, condition-scope, plot-type, and text filters, plus PDF fallbacks.
+- Collapsible, searchable, sortable, paginated views of raw, finalized, and analysis workbook sheets.
+- Mouse-drag panning on wide tables, so horizontal navigation works from any visible row.
+- Collapsible path/value tables for `master_config.yaml` and `run_manifest.json`.
 - Links to the original workbooks, PDFs, configuration, and other run artifacts.
 
 All table values, styling, and table interaction code are embedded in the HTML. Plot and file links remain relative, so keep the entire experiment folder together when moving or archiving the hub.
@@ -62,6 +64,16 @@ The generator reads artifacts rather than depending on pipeline-only variables:
 - Plots: all SVG and PDF files below `results/`.
 
 Hidden files, Excel lock files such as `~$*.xlsx`, the generated hub, and the run manifest are excluded from discovery. Regeneration is repeatable and replaces both report files atomically.
+
+## Plot Classification
+
+Plot filters are generated from the artifacts available in each run:
+
+- **Plot set** comes from the SVG output folder, such as `Lum Graphs`, `Bar Plot`, or `Analysis · Curve Fit Plots`.
+- **Condition scope** uses `condition_reporter` and `control` metadata from finalized workbook sheets to separate all-condition, experimental-condition, control, and fallback condition plots.
+- **Plot type** is inferred from the plot filename, with categories for intensity, normalized intensity, wavelength, normalized wavelength, wavelength/OD ratios, normalized wavelength/OD ratios, fold change, curve fitting, and uncategorized plots.
+
+The dropdowns combine with one another and with the text search. Leaving a dropdown on its `All …` option means that dimension does not restrict the results.
 
 ## Design Boundary
 

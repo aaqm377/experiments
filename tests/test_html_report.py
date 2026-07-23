@@ -74,6 +74,8 @@ class HtmlReportTests(unittest.TestCase):
                 "position": ["A1", "A1"],
                 "time": [0.0, 1.0],
                 "RFP": [100.0, 150.0],
+                "condition_reporter": ["sample", "sample"],
+                "control": ["experimental", "experimental"],
             }
         )
         with pd.ExcelWriter(results / "final_data.xlsx") as writer:
@@ -92,6 +94,16 @@ class HtmlReportTests(unittest.TestCase):
         (svg_folder / "01_rfp_per_condition.svg").write_text(
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10">'
             '<title>RFP per condition</title><rect width="20" height="10"/></svg>',
+            encoding="utf-8",
+        )
+        (svg_folder / "02_sample_normalized_intensity_per_condition.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10">'
+            '<title>Sample normalized intensity</title><rect width="20" height="10"/></svg>',
+            encoding="utf-8",
+        )
+        (svg_folder / "03_rfp_control_conditions.svg").write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10">'
+            '<title>RFP control conditions</title><rect width="20" height="10"/></svg>',
             encoding="utf-8",
         )
         (results / "line_graphs.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
@@ -114,13 +126,74 @@ class HtmlReportTests(unittest.TestCase):
             soup = BeautifulSoup(output.read_text(encoding="utf-8"), "html.parser")
             self.assertEqual(
                 [section.get("id") for section in soup.select("main > section")],
-                ["overview", "plots", "raw-data", "final-data", "analysis", "files"],
+                [
+                    "overview",
+                    "plots",
+                    "raw-data",
+                    "final-data",
+                    "analysis",
+                    "run-details",
+                    "files",
+                ],
             )
-            self.assertEqual(len(soup.select("[data-plot-card]")), 1)
+            self.assertEqual(len(soup.select("[data-plot-card]")), 3)
             self.assertEqual(
                 soup.select_one("[data-plot-card] img").get("src"),
                 "svg/line_graphs/01_rfp_per_condition.svg",
             )
+            self.assertFalse(soup.select_one("[data-plot-card]").find_parent("details"))
+
+            condition_options = {
+                option.get("value")
+                for option in soup.select("#plot-condition-filter option")
+            }
+            self.assertTrue(
+                {"", "All conditions", "Experimental conditions", "Controls"}
+                <= condition_options
+            )
+            plot_type_options = {
+                option.get("value")
+                for option in soup.select("#plot-type-filter option")
+            }
+            self.assertTrue(
+                {"", "Wavelength", "Normalized intensity"} <= plot_type_options
+            )
+            classified_plots = {
+                card.select_one(".plot-title").get_text(strip=True): (
+                    card.get("data-condition-scope"),
+                    card.get("data-plot-type"),
+                )
+                for card in soup.select("[data-plot-card]")
+            }
+            self.assertEqual(
+                classified_plots["RFP Per Condition"],
+                ("All conditions", "Wavelength"),
+            )
+            self.assertEqual(
+                classified_plots["Sample Normalized Intensity Per Condition"],
+                ("Experimental conditions", "Normalized intensity"),
+            )
+            self.assertEqual(
+                classified_plots["RFP Control Conditions"],
+                ("Controls", "Wavelength"),
+            )
+
+            for section_id in ("raw-data", "final-data", "analysis"):
+                details = soup.select_one(f"#{section_id} > details[data-collapsible-section]")
+                self.assertIsNotNone(details)
+                self.assertFalse(details.has_attr("open"))
+            self.assertTrue(soup.select("[data-explorer] [data-drag-scroll]"))
+
+            config_paths = {
+                cell.get_text(strip=True)
+                for cell in soup.select("#run-details .run-detail:first-of-type tbody td:first-child")
+            }
+            manifest_paths = {
+                cell.get_text(strip=True)
+                for cell in soup.select("#run-details .run-detail:nth-of-type(2) tbody td:first-child")
+            }
+            self.assertIn("plotting.file", config_paths)
+            self.assertIn("artifacts.plots", manifest_paths)
 
             datasets = json.loads(soup.select_one("#experiment-datasets").string)
             sections = [dataset["section"] for dataset in datasets]
@@ -142,7 +215,7 @@ class HtmlReportTests(unittest.TestCase):
             self.assertEqual(manifest["experiment"], run.name)
             self.assertEqual(manifest["pipeline"]["plotting"], "line_graph.plot_line_graph")
             self.assertEqual(manifest["timings_seconds"]["plotting"], 1.25)
-            self.assertEqual(manifest["artifacts"]["plots"], 1)
+            self.assertEqual(manifest["artifacts"]["plots"], 3)
 
             file_labels = [link.get_text(strip=True) for link in soup.select(".files-table a")]
             self.assertFalse(any("~$temporary" in label for label in file_labels))
@@ -160,7 +233,7 @@ class HtmlReportTests(unittest.TestCase):
             self.assertIn("260723_report_test_r1", first_html)
             self.assertIn("260723_report_test_r1", second_html)
             second_soup = BeautifulSoup(second_html, "html.parser")
-            self.assertEqual(len(second_soup.select("[data-plot-card]")), 1)
+            self.assertEqual(len(second_soup.select("[data-plot-card]")), 3)
 
     def test_custom_output_and_page_size_are_reflected_without_self_link(self):
         with tempfile.TemporaryDirectory() as tmpdir:
