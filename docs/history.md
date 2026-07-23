@@ -36,6 +36,7 @@ Each session entry should include:
 - `tests/test_main_hub.py`
 - `docs/engineering/main-hub.md`
 - `AGENTS.md`
+- `.gitignore`
 
 ### Summary
 
@@ -59,7 +60,7 @@ Each session entry should include:
 - Added the first Marimo experiment-main-hub scaffold with setup, processing, and browsing menus over the existing pipeline entry points.
 - Added a testable controller for run discovery, Drive source matching and copying, two-source importer prompt input, run-local locking/logging, report regeneration, template-GUI launching, and local artifact opening.
 - Installed Marimo in the `DunlopLab` environment and added a `main-hub` shell helper; the plate-layout GUI continues to launch through `DunlopLab_GUI`.
-- Persisted the active main-hub workflow so reactive field changes no longer return Process or Browse users to the initial Setup tab.
+- Replaced rebuildable main-hub tabs with a stable navigation control so reactive field changes no longer return Process or Browse users to the initial Setup tab.
 
 ### Follow-Ups
 

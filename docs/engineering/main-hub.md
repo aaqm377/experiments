@@ -59,7 +59,7 @@ The hub discovers run status, raw workbook count, importer, plate setup, and rep
 
 Report-only output is written to `results/main_hub_report.log`.
 
-The active workflow tab is stored independently from the reactive panel contents. Changing run selectors, source roles, confirmations, table controls, or other fields therefore keeps the user on the current workflow instead of returning to the setup tab.
+The workflow tabs are created as a stable navigation control independently from the reactive panel contents. The selected tab owns its value while Process or Browse panels rebuild beneath it, so changing run selectors, source roles, confirmations, table controls, or other fields does not return the user to Setup.
 
 ## Code Boundary
 

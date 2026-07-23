@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ast
 import sys
 import tempfile
 import unittest
@@ -252,6 +253,50 @@ class MainHubControllerTests(unittest.TestCase):
                 ),
             )
             self.assertEqual(command[-2:], ("--load-info", str(seed_path.resolve())))
+
+    def test_workflow_tabs_are_defined_in_a_stable_cell(self):
+        source_path = Path(__file__).resolve().parents[1] / "main_hub.py"
+        module = ast.parse(source_path.read_text(encoding="utf-8"))
+        cell_functions = [
+            node
+            for node in module.body
+            if isinstance(node, ast.FunctionDef)
+            and any(
+                isinstance(decorator, ast.Attribute)
+                and decorator.attr == "cell"
+                for decorator in node.decorator_list
+            )
+        ]
+
+        tab_definition_cells = [
+            function
+            for function in cell_functions
+            if any(
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "tabs"
+                for node in ast.walk(function)
+            )
+        ]
+        self.assertEqual(len(tab_definition_cells), 1)
+        self.assertEqual(
+            [argument.arg for argument in tab_definition_cells[0].args.args],
+            ["mo"],
+        )
+
+        tab_value_consumers = [
+            function
+            for function in cell_functions
+            if any(
+                isinstance(node, ast.Attribute)
+                and node.attr == "value"
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "workflow_tabs"
+                for node in ast.walk(function)
+            )
+        ]
+        self.assertEqual(len(tab_value_consumers), 1)
+        self.assertIsNot(tab_value_consumers[0], tab_definition_cells[0])
 
 
 if __name__ == "__main__":

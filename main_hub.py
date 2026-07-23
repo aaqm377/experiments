@@ -8,14 +8,6 @@ app = marimo.App(width="full")
 
 
 @app.cell
-def _(mo):
-    get_active_workflow, set_active_workflow = mo.state(
-        "1 · Set up a new run"
-    )
-    return get_active_workflow, set_active_workflow
-
-
-@app.cell
 def _():
     from pathlib import Path
 
@@ -44,6 +36,20 @@ def _():
         regenerate_report,
         run_pipeline,
     )
+
+
+@app.cell
+def _(mo):
+    workflow_tabs = mo.ui.tabs(
+        {
+            "1 · Set up a new run": "",
+            "2 · Process a run": "",
+            "3 · Browse results": "",
+        },
+        value="1 · Set up a new run",
+        lazy=False,
+    )
+    return (workflow_tabs,)
 
 
 @app.cell
@@ -238,7 +244,6 @@ def _(
     build_pipeline_stdin,
     copy_source_files,
     drive_source_files,
-    get_active_workflow,
     mo,
     primary_source,
     process_button,
@@ -426,9 +431,8 @@ def _(
     setup_launch,
     setup_name,
     setup_plate_format,
-    set_active_workflow,
+    workflow_tabs,
 ):
-    active_workflow = get_active_workflow()
     if selected_run is None:
         selected_summary = mo.callout(
             "No experiment folders were found. Start by creating a new run.",
@@ -578,6 +582,13 @@ def _(
         gap=1,
     )
 
+    workflow_panels = {
+        "1 · Set up a new run": setup_panel,
+        "2 · Process a run": process_panel,
+        "3 · Browse results": browse_panel,
+    }
+    active_panel = workflow_panels.get(workflow_tabs.value, setup_panel)
+
     mo.vstack(
         [
             mo.md(
@@ -593,16 +604,8 @@ def _(
                 gap=1,
             ),
             selected_summary,
-            mo.ui.tabs(
-                {
-                    "1 · Set up a new run": setup_panel,
-                    "2 · Process a run": process_panel,
-                    "3 · Browse results": browse_panel,
-                },
-                value=active_workflow,
-                on_change=set_active_workflow,
-                lazy=False,
-            ),
+            workflow_tabs,
+            active_panel,
         ],
         gap=1.25,
     )
