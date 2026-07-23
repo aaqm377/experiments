@@ -9,6 +9,7 @@ app = marimo.App(width="full")
 
 @app.cell
 def _():
+    from datetime import datetime
     from pathlib import Path
 
     import marimo as mo
@@ -20,6 +21,23 @@ def _():
         modules_for_step,
         parse_master_config_draft,
         write_master_config,
+    )
+    from functions.main_hub.integrated_setup import (
+        BLANK_PRESET,
+        CONTROL_OPTIONS,
+        LAYOUT_FIELDS,
+        PLATE_TYPE_OPTIONS,
+        REFERENCE_OPTIONS,
+        SELECTION_OPTIONS,
+        apply_well_values,
+        build_plate_setup_preview,
+        clear_wells,
+        create_setup_draft,
+        plate_grid_rows,
+        propose_setup,
+        save_integrated_setup,
+        selected_cells_to_wells,
+        set_plate_type,
     )
     from functions.main_hub.controller import (
         build_pipeline_stdin,
@@ -34,9 +52,20 @@ def _():
 
     return (
         Path,
+        BLANK_PRESET,
+        CONTROL_OPTIONS,
+        LAYOUT_FIELDS,
+        PLATE_TYPE_OPTIONS,
+        REFERENCE_OPTIONS,
+        SELECTION_OPTIONS,
+        apply_well_values,
         build_master_config_preview,
+        build_plate_setup_preview,
         build_pipeline_stdin,
+        clear_wells,
         copy_source_files,
+        create_setup_draft,
+        datetime,
         discover_config_modules,
         discover_runs,
         launch_template_designer,
@@ -46,8 +75,13 @@ def _():
         modules_for_step,
         open_local_path,
         parse_master_config_draft,
+        plate_grid_rows,
+        propose_setup,
         regenerate_report,
         run_pipeline,
+        save_integrated_setup,
+        selected_cells_to_wells,
+        set_plate_type,
         write_master_config,
     )
 
@@ -205,6 +239,616 @@ def _(mo):
         full_width=True,
     )
     return setup_button, setup_name, setup_plate_format
+
+
+@app.cell
+def _(mo):
+    get_setup_draft, set_setup_draft = mo.state(None)
+    get_setup_plate, set_setup_plate = mo.state(1)
+    return (
+        get_setup_draft,
+        get_setup_plate,
+        set_setup_draft,
+        set_setup_plate,
+    )
+
+
+@app.cell
+def _(datetime, mo):
+    integrated_setup_mode = mo.ui.radio(
+        options={
+            "Start a new family": "new",
+            "Clone a previous family": "clone",
+        },
+        value="Start a new family",
+        inline=True,
+        label="Starting point",
+    )
+    integrated_setup_date = mo.ui.text(
+        value=datetime.now().strftime("%y%m%d"),
+        label="Run date · YYMMDD",
+        full_width=True,
+    )
+    return integrated_setup_date, integrated_setup_mode
+
+
+@app.cell
+def _(integrated_setup_mode, mo, run_records):
+    _cloneable_runs = [
+        record
+        for record in run_records
+        if (record.path / "gen_template_info.yaml").is_file()
+    ]
+    integrated_clone_options = {
+        record.name: str(record.path)
+        for record in _cloneable_runs
+    }
+    _default_clone = next(iter(integrated_clone_options), None)
+    integrated_clone_source = mo.ui.dropdown(
+        options=integrated_clone_options,
+        value=_default_clone,
+        allow_select_none=False,
+        searchable=True,
+        label="Previous run to clone",
+        full_width=True,
+        disabled=(
+            integrated_setup_mode.value != "clone"
+            or not integrated_clone_options
+        ),
+    )
+    integrated_setup_family = mo.ui.text(
+        placeholder=(
+            "Leave blank to keep the source family"
+            if integrated_setup_mode.value == "clone"
+            else "experiment_family"
+        ),
+        label="Experiment family",
+        full_width=True,
+    )
+    integrated_plate_format = mo.ui.dropdown(
+        options=["6", "12", "24", "48", "96"],
+        value="96",
+        label="Plate format",
+        full_width=True,
+        disabled=integrated_setup_mode.value == "clone",
+    )
+    integrated_plate_count = mo.ui.number(
+        start=1,
+        stop=8,
+        step=1,
+        value=1,
+        label="Number of plates",
+        full_width=True,
+        disabled=integrated_setup_mode.value == "clone",
+    )
+    integrated_default_plate_type = mo.ui.dropdown(
+        options=["Exposure", "Readout"],
+        value="Exposure",
+        label="Default plate type",
+        full_width=True,
+        disabled=integrated_setup_mode.value == "clone",
+    )
+    integrated_initialize_button = mo.ui.run_button(
+        label="Create editable setup draft",
+        kind="success",
+        full_width=True,
+    )
+    return (
+        integrated_clone_source,
+        integrated_default_plate_type,
+        integrated_initialize_button,
+        integrated_plate_count,
+        integrated_plate_format,
+        integrated_setup_family,
+    )
+
+
+@app.cell
+def _(
+    Path,
+    integrated_clone_source,
+    integrated_setup_date,
+    integrated_setup_family,
+    integrated_setup_mode,
+    propose_setup,
+    run_records,
+):
+    integrated_setup_proposal = None
+    integrated_proposal_error = None
+    try:
+        _source = (
+            Path(integrated_clone_source.value)
+            if (
+                integrated_setup_mode.value == "clone"
+                and integrated_clone_source.value
+            )
+            else None
+        )
+        integrated_setup_proposal = propose_setup(
+            mode=integrated_setup_mode.value,
+            run_date=integrated_setup_date.value,
+            family=integrated_setup_family.value,
+            existing_runs=run_records,
+            source_run=_source,
+        )
+    except Exception as exc:
+        integrated_proposal_error = str(exc)
+    return integrated_proposal_error, integrated_setup_proposal
+
+
+@app.cell
+def _(
+    create_setup_draft,
+    integrated_default_plate_type,
+    integrated_initialize_button,
+    integrated_plate_count,
+    integrated_plate_format,
+    integrated_setup_proposal,
+    set_setup_draft,
+    set_setup_plate,
+):
+    integrated_initialize_error = None
+    integrated_initialize_message = None
+    if integrated_initialize_button.value:
+        try:
+            if integrated_setup_proposal is None:
+                raise ValueError("Resolve the setup details before creating a draft.")
+            _draft = create_setup_draft(
+                integrated_setup_proposal,
+                plate_format=int(integrated_plate_format.value),
+                num_plates=int(integrated_plate_count.value),
+                default_plate_type=integrated_default_plate_type.value,
+            )
+            set_setup_draft(_draft)
+            set_setup_plate(1)
+            integrated_initialize_message = (
+                f"Loaded editable setup for {_draft.experiment_name}."
+            )
+        except Exception as exc:
+            integrated_initialize_error = str(exc)
+    return integrated_initialize_error, integrated_initialize_message
+
+
+@app.cell
+def _(get_setup_draft):
+    integrated_setup_draft = get_setup_draft()
+    return (integrated_setup_draft,)
+
+
+@app.cell
+def _(
+    get_setup_plate,
+    integrated_setup_draft,
+    mo,
+    set_setup_plate,
+):
+    _plate_options = (
+        {
+            f"Plate {index} · {plate_type}": index
+            for index, plate_type in enumerate(
+                integrated_setup_draft.plate_types,
+                start=1,
+            )
+        }
+        if integrated_setup_draft is not None
+        else {"No draft loaded": 1}
+    )
+    _requested_plate = get_setup_plate()
+    _plate = (
+        min(max(int(_requested_plate), 1), integrated_setup_draft.num_plates)
+        if integrated_setup_draft is not None
+        else 1
+    )
+    _plate_label = next(
+        (
+            label
+            for label, value in _plate_options.items()
+            if value == _plate
+        ),
+        next(iter(_plate_options)),
+    )
+    integrated_plate_selector = mo.ui.dropdown(
+        options=_plate_options,
+        value=_plate_label,
+        allow_select_none=False,
+        label="Plate to edit",
+        on_change=set_setup_plate,
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    return (integrated_plate_selector,)
+
+
+@app.cell
+def _(
+    PLATE_TYPE_OPTIONS,
+    integrated_plate_selector,
+    integrated_setup_draft,
+    mo,
+    plate_grid_rows,
+):
+    if integrated_setup_draft is None:
+        _grid_rows = [{"Row": "", "Layout": "Create a setup draft to begin."}]
+        _current_plate_type = "Exposure"
+        _wrapped_columns = ["Layout"]
+        _column_widths = {"Row": 60, "Layout": 320}
+    else:
+        _grid_rows = plate_grid_rows(
+            integrated_setup_draft,
+            int(integrated_plate_selector.value),
+        )
+        _current_plate_type = integrated_setup_draft.plate_types[
+            int(integrated_plate_selector.value) - 1
+        ]
+        _wrapped_columns = [
+            key for key in _grid_rows[0] if key != "Row"
+        ]
+        _column_widths = {
+            key: (58 if key == "Row" else 150)
+            for key in _grid_rows[0]
+        }
+    integrated_plate_grid = mo.ui.table(
+        _grid_rows,
+        selection="multi-cell" if integrated_setup_draft is not None else None,
+        pagination=False,
+        show_column_summaries=False,
+        show_data_types=False,
+        show_download=False,
+        show_search=False,
+        freeze_columns_left=["Row"],
+        wrapped_columns=_wrapped_columns,
+        column_widths=_column_widths,
+        max_height=620,
+        label="Select one or more wells",
+    )
+    _plate_type_label = next(
+        (
+            value
+            for value in PLATE_TYPE_OPTIONS
+            if value == _current_plate_type
+        ),
+        "Exposure",
+    )
+    integrated_plate_type = mo.ui.dropdown(
+        options=list(PLATE_TYPE_OPTIONS),
+        value=_plate_type_label,
+        label="Selected plate type",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_plate_type_button = mo.ui.run_button(
+        label="Update plate type",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    return (
+        integrated_plate_grid,
+        integrated_plate_type,
+        integrated_plate_type_button,
+    )
+
+
+@app.cell
+def _(
+    CONTROL_OPTIONS,
+    LAYOUT_FIELDS,
+    REFERENCE_OPTIONS,
+    SELECTION_OPTIONS,
+    integrated_setup_draft,
+    mo,
+):
+    _field_labels = {
+        field.replace("_", " ").title(): field
+        for field in LAYOUT_FIELDS
+    }
+    integrated_apply_fields = mo.ui.multiselect(
+        options=_field_labels,
+        value=[],
+        label="Fields to apply to selected wells",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_well_preset = mo.ui.radio(
+        options={"Custom values": "custom", "Blank preset": "blank"},
+        value="Custom values",
+        inline=True,
+        label="Well preset",
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_condition = mo.ui.text(
+        label="Condition",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_reporter = mo.ui.text(
+        label="Reporter",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_selection = mo.ui.dropdown(
+        options=list(SELECTION_OPTIONS),
+        value="",
+        label="Selection",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_parameter_1 = mo.ui.text(
+        label="Parameter 1",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_parameter_1_value = mo.ui.text(
+        label="Parameter 1 value",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_parameter_1_units = mo.ui.text(
+        label="Parameter 1 units",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_parameter_2 = mo.ui.text(
+        label="Parameter 2",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_parameter_2_value = mo.ui.text(
+        label="Parameter 2 value",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_parameter_2_units = mo.ui.text(
+        label="Parameter 2 units",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_replicate = mo.ui.number(
+        start=1,
+        stop=1000,
+        step=1,
+        value=1,
+        label="Replicate",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_control = mo.ui.dropdown(
+        options=list(CONTROL_OPTIONS),
+        value="",
+        label="Control",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_reference = mo.ui.dropdown(
+        options=list(REFERENCE_OPTIONS),
+        value="",
+        label="Reference",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_apply_button = mo.ui.run_button(
+        label="Apply to selected wells",
+        kind="success",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_clear_button = mo.ui.run_button(
+        label="Clear selected wells",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    return (
+        integrated_apply_button,
+        integrated_apply_fields,
+        integrated_clear_button,
+        integrated_condition,
+        integrated_control,
+        integrated_parameter_1,
+        integrated_parameter_1_units,
+        integrated_parameter_1_value,
+        integrated_parameter_2,
+        integrated_parameter_2_units,
+        integrated_parameter_2_value,
+        integrated_reference,
+        integrated_replicate,
+        integrated_reporter,
+        integrated_selection,
+        integrated_well_preset,
+    )
+
+
+@app.cell
+def _(
+    BLANK_PRESET,
+    apply_well_values,
+    clear_wells,
+    integrated_apply_button,
+    integrated_apply_fields,
+    integrated_clear_button,
+    integrated_condition,
+    integrated_control,
+    integrated_parameter_1,
+    integrated_parameter_1_units,
+    integrated_parameter_1_value,
+    integrated_parameter_2,
+    integrated_parameter_2_units,
+    integrated_parameter_2_value,
+    integrated_plate_grid,
+    integrated_plate_selector,
+    integrated_plate_type,
+    integrated_plate_type_button,
+    integrated_reference,
+    integrated_replicate,
+    integrated_reporter,
+    integrated_selection,
+    integrated_setup_draft,
+    integrated_well_preset,
+    selected_cells_to_wells,
+    set_plate_type,
+    set_setup_draft,
+):
+    integrated_layout_error = None
+    integrated_layout_message = None
+    if integrated_plate_type_button.value:
+        try:
+            if integrated_setup_draft is None:
+                raise ValueError("Create a setup draft first.")
+            _plate = int(integrated_plate_selector.value)
+            set_setup_draft(
+                set_plate_type(
+                    integrated_setup_draft,
+                    _plate,
+                    integrated_plate_type.value,
+                )
+            )
+            integrated_layout_message = (
+                f"Updated plate {_plate} to {integrated_plate_type.value}."
+            )
+        except Exception as exc:
+            integrated_layout_error = str(exc)
+    elif integrated_apply_button.value or integrated_clear_button.value:
+        try:
+            if integrated_setup_draft is None:
+                raise ValueError("Create a setup draft first.")
+            _plate = int(integrated_plate_selector.value)
+            _wells = selected_cells_to_wells(
+                integrated_plate_grid.value,
+                plate=_plate,
+                plate_format=integrated_setup_draft.plate_format,
+            )
+            if integrated_clear_button.value:
+                _updated = clear_wells(integrated_setup_draft, _wells)
+                _verb = "Cleared"
+            else:
+                if integrated_well_preset.value == "blank":
+                    _values = BLANK_PRESET
+                else:
+                    if not integrated_apply_fields.value:
+                        raise ValueError(
+                            "Choose at least one field to apply to the selected wells."
+                        )
+                    _all_values = {
+                        "condition": integrated_condition.value,
+                        "reporter": integrated_reporter.value,
+                        "selection": integrated_selection.value,
+                        "parameter_1": integrated_parameter_1.value,
+                        "parameter_1_value": integrated_parameter_1_value.value,
+                        "parameter_1_units": integrated_parameter_1_units.value,
+                        "parameter_2": integrated_parameter_2.value,
+                        "parameter_2_value": integrated_parameter_2_value.value,
+                        "parameter_2_units": integrated_parameter_2_units.value,
+                        "replicate": int(integrated_replicate.value),
+                        "control": integrated_control.value,
+                        "reference": integrated_reference.value,
+                    }
+                    _values = {
+                        field: _all_values[field]
+                        for field in integrated_apply_fields.value
+                    }
+                _updated = apply_well_values(
+                    integrated_setup_draft,
+                    _wells,
+                    _values,
+                )
+                _verb = "Applied values to"
+            set_setup_draft(_updated)
+            integrated_layout_message = (
+                f"{_verb} {len(_wells)} well(s) on plate {_plate}."
+            )
+        except Exception as exc:
+            integrated_layout_error = str(exc)
+    return integrated_layout_error, integrated_layout_message
+
+
+@app.cell
+def _(integrated_setup_draft, mo):
+    integrated_preview_button = mo.ui.run_button(
+        label="Generate plate_setup.xlsx preview",
+        kind="success",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_save_confirm = mo.ui.checkbox(
+        label=(
+            "I reviewed the current workbook preview and want to create this "
+            "experiment folder."
+        ),
+        disabled=integrated_setup_draft is None,
+    )
+    integrated_save_button = mo.ui.run_button(
+        label="Save experiment setup",
+        kind="success",
+        full_width=True,
+        disabled=integrated_setup_draft is None,
+    )
+    return (
+        integrated_preview_button,
+        integrated_save_button,
+        integrated_save_confirm,
+    )
+
+
+@app.cell
+def _(
+    build_plate_setup_preview,
+    integrated_preview_button,
+    integrated_setup_draft,
+    mo,
+):
+    integrated_workbook_preview = None
+    integrated_preview_error = None
+    if integrated_preview_button.value:
+        try:
+            if integrated_setup_draft is None:
+                raise ValueError("Create a setup draft first.")
+            with mo.status.spinner(
+                title="Building workbook preview",
+                subtitle="Generating plate_setup.xlsx from the current layout.",
+            ):
+                integrated_workbook_preview = build_plate_setup_preview(
+                    integrated_setup_draft
+                )
+        except Exception as exc:
+            integrated_preview_error = str(exc)
+    return integrated_preview_error, integrated_workbook_preview
+
+
+@app.cell
+def _(
+    integrated_save_button,
+    integrated_save_confirm,
+    integrated_setup_draft,
+    integrated_workbook_preview,
+    mo,
+    save_integrated_setup,
+):
+    integrated_save_error = None
+    integrated_save_result = None
+    if integrated_save_button.value:
+        try:
+            if integrated_setup_draft is None:
+                raise ValueError("Create a setup draft first.")
+            if integrated_workbook_preview is None:
+                raise ValueError("Generate and review the workbook preview first.")
+            if (
+                integrated_workbook_preview.draft_fingerprint
+                != integrated_setup_draft.fingerprint
+            ):
+                raise ValueError(
+                    "The plate layout changed after preview. Generate a fresh "
+                    "workbook preview before saving."
+                )
+            if not integrated_save_confirm.value:
+                raise ValueError("Confirm the reviewed workbook preview first.")
+            with mo.status.spinner(
+                title=f"Saving {integrated_setup_draft.experiment_name}",
+                subtitle="Writing the run folder and starter files atomically.",
+            ):
+                integrated_save_result = save_integrated_setup(
+                    integrated_setup_draft
+                )
+        except Exception as exc:
+            integrated_save_error = str(exc)
+    return integrated_save_error, integrated_save_result
 
 
 @app.cell
@@ -597,6 +1241,322 @@ def _(mo):
 
 @app.cell
 def _(
+    integrated_apply_button,
+    integrated_apply_fields,
+    integrated_clear_button,
+    integrated_clone_source,
+    integrated_condition,
+    integrated_control,
+    integrated_default_plate_type,
+    integrated_initialize_button,
+    integrated_initialize_error,
+    integrated_initialize_message,
+    integrated_layout_error,
+    integrated_layout_message,
+    integrated_parameter_1,
+    integrated_parameter_1_units,
+    integrated_parameter_1_value,
+    integrated_parameter_2,
+    integrated_parameter_2_units,
+    integrated_parameter_2_value,
+    integrated_plate_count,
+    integrated_plate_format,
+    integrated_plate_grid,
+    integrated_plate_selector,
+    integrated_plate_type,
+    integrated_plate_type_button,
+    integrated_preview_button,
+    integrated_preview_error,
+    integrated_proposal_error,
+    integrated_reference,
+    integrated_replicate,
+    integrated_reporter,
+    integrated_save_button,
+    integrated_save_confirm,
+    integrated_save_error,
+    integrated_save_result,
+    integrated_selection,
+    integrated_setup_date,
+    integrated_setup_draft,
+    integrated_setup_family,
+    integrated_setup_mode,
+    integrated_setup_proposal,
+    integrated_well_preset,
+    integrated_workbook_preview,
+    mo,
+):
+    if integrated_proposal_error:
+        _proposal_notice = mo.callout(integrated_proposal_error, kind="warn")
+    elif integrated_setup_proposal is None:
+        _proposal_notice = mo.md("")
+    else:
+        _source_note = (
+            f" Cloning `{integrated_setup_proposal.source_path.name}`."
+            if integrated_setup_proposal.source_path is not None
+            else ""
+        )
+        _proposal_notice = mo.callout(
+            (
+                f"Next run: **{integrated_setup_proposal.experiment_name}** "
+                f"(replicate {integrated_setup_proposal.replicate})."
+                f"{_source_note}"
+            ),
+            kind="info",
+        )
+
+    if integrated_initialize_error:
+        _initialize_notice = mo.callout(
+            integrated_initialize_error,
+            kind="danger",
+        )
+    elif integrated_initialize_message:
+        _initialize_notice = mo.callout(
+            integrated_initialize_message,
+            kind="success",
+        )
+    else:
+        _initialize_notice = mo.md("")
+
+    _source_control = (
+        integrated_clone_source
+        if integrated_setup_mode.value == "clone"
+        else mo.md("")
+    )
+    _new_plate_controls = (
+        mo.hstack(
+            [
+                integrated_plate_format,
+                integrated_plate_count,
+                integrated_default_plate_type,
+            ],
+            widths="equal",
+            align="end",
+            wrap=True,
+            gap=1,
+        )
+        if integrated_setup_mode.value == "new"
+        else mo.callout(
+            "Plate format, plate types, and well assignments will be copied "
+            "from the selected run and can be edited before saving.",
+            kind="info",
+        )
+    )
+
+    if integrated_setup_draft is None:
+        _draft_summary = mo.callout(
+            "Choose a starting point and create a draft to unlock the plate editor.",
+            kind="warn",
+        )
+    else:
+        _draft_summary = mo.hstack(
+            [
+                mo.stat(
+                    integrated_setup_draft.experiment_name,
+                    label="Draft run",
+                ),
+                mo.stat(
+                    f"{integrated_setup_draft.plate_format}-well",
+                    label="Plate format",
+                ),
+                mo.stat(
+                    str(integrated_setup_draft.num_plates),
+                    label="Plates",
+                    caption=(
+                        "Cloned layout"
+                        if integrated_setup_draft.mode == "clone"
+                        else "New layout"
+                    ),
+                ),
+            ],
+            widths="equal",
+            wrap=True,
+            gap=1,
+        )
+
+    if integrated_layout_error:
+        _layout_notice = mo.callout(integrated_layout_error, kind="danger")
+    elif integrated_layout_message:
+        _layout_notice = mo.callout(
+            integrated_layout_message,
+            kind="success",
+        )
+    else:
+        _layout_notice = mo.md("")
+
+    _layout_editor = mo.vstack(
+        [
+            mo.md(
+                "### Plate layout\n"
+                "Select cells in the plate table, choose only the fields you "
+                "want to change, and apply them as a batch. Existing values in "
+                "unselected fields are preserved when cloning."
+            ),
+            mo.hstack(
+                [
+                    integrated_plate_selector,
+                    integrated_plate_type,
+                    integrated_plate_type_button,
+                ],
+                widths=[1, 1, 1],
+                align="end",
+                wrap=True,
+                gap=1,
+            ),
+            integrated_plate_grid,
+            integrated_well_preset,
+            integrated_apply_fields,
+            mo.hstack(
+                [
+                    integrated_condition,
+                    integrated_reporter,
+                    integrated_selection,
+                    integrated_replicate,
+                ],
+                widths="equal",
+                align="end",
+                wrap=True,
+                gap=1,
+            ),
+            mo.hstack(
+                [
+                    integrated_parameter_1,
+                    integrated_parameter_1_value,
+                    integrated_parameter_1_units,
+                ],
+                widths="equal",
+                align="end",
+                wrap=True,
+                gap=1,
+            ),
+            mo.hstack(
+                [
+                    integrated_parameter_2,
+                    integrated_parameter_2_value,
+                    integrated_parameter_2_units,
+                ],
+                widths="equal",
+                align="end",
+                wrap=True,
+                gap=1,
+            ),
+            mo.hstack(
+                [integrated_control, integrated_reference],
+                widths="equal",
+                align="end",
+                wrap=True,
+                gap=1,
+            ),
+            mo.hstack(
+                [integrated_apply_button, integrated_clear_button],
+                widths="equal",
+                wrap=True,
+                gap=1,
+            ),
+            _layout_notice,
+        ],
+        gap=1,
+    )
+
+    if integrated_preview_error:
+        _preview_content = mo.callout(integrated_preview_error, kind="danger")
+    elif integrated_workbook_preview is None:
+        _preview_content = mo.callout(
+            "Generate a preview after the plate layout is ready. Saving is "
+            "blocked until the current draft has been previewed.",
+            kind="info",
+        )
+    else:
+        _sheet_tables = {
+            sheet.name: mo.ui.table(
+                list(sheet.rows),
+                selection=None,
+                pagination=False,
+                show_column_summaries=False,
+                show_data_types=False,
+                show_download=False,
+                show_search=False,
+                wrapped_columns=[
+                    key
+                    for key in sheet.rows[0]
+                    if key != "Row"
+                ],
+                freeze_columns_left=["Row"],
+                label=f"{sheet.name} worksheet preview",
+            )
+            for sheet in integrated_workbook_preview.sheets
+        }
+        _preview_content = mo.vstack(
+            [
+                mo.callout(
+                    (
+                        "Preview generated from the current draft as "
+                        f"`{integrated_workbook_preview.workbook_path.name}`."
+                    ),
+                    kind="success",
+                ),
+                mo.accordion(_sheet_tables, lazy=False),
+            ],
+            gap=1,
+        )
+
+    if integrated_save_error:
+        _save_notice = mo.callout(integrated_save_error, kind="danger")
+    elif integrated_save_result is not None:
+        _clone_note = (
+            f" Layout and configuration cloned from "
+            f"`{integrated_save_result.cloned_from.name}`."
+            if integrated_save_result.cloned_from is not None
+            else ""
+        )
+        _save_notice = mo.callout(
+            (
+                f"Created `{integrated_save_result.run_path.name}` with "
+                "`template.xlsx`, `plate_setup.xlsx`, `master_config.yaml`, "
+                f"and `gen_template_info.yaml`.{_clone_note} Refresh the "
+                "experiment list to select it and finish the YAML configuration."
+            ),
+            kind="success",
+        )
+    else:
+        _save_notice = mo.md("")
+
+    integrated_setup_panel = mo.vstack(
+        [
+            mo.md(
+                "## Integrated experiment setup\n"
+                "Start a family from scratch or inherit a previous family's "
+                "layout. The next replicate is selected across all matching "
+                "runs, regardless of run date."
+            ),
+            integrated_setup_mode,
+            mo.hstack(
+                [integrated_setup_date, integrated_setup_family],
+                widths="equal",
+                align="end",
+                wrap=True,
+                gap=1,
+            ),
+            _source_control,
+            _new_plate_controls,
+            _proposal_notice,
+            integrated_initialize_button,
+            _initialize_notice,
+            _draft_summary,
+            _layout_editor,
+            mo.md("### Workbook preview"),
+            integrated_preview_button,
+            _preview_content,
+            integrated_save_confirm,
+            integrated_save_button,
+            _save_notice,
+        ],
+        gap=1,
+    )
+    return (integrated_setup_panel,)
+
+
+@app.cell
+def _(
     config_analysis_selector,
     config_draft,
     config_draft_error,
@@ -612,6 +1572,7 @@ def _(
     config_write_result,
     copied_sources,
     drive_source_files,
+    integrated_setup_panel,
     mo,
     open_error,
     open_folder_button,
@@ -781,23 +1742,34 @@ def _(
     )
     setup_panel = mo.vstack(
         [
-            mo.md(
-                "### Set up a new run\n"
-                "Start the existing desktop plate-layout designer with a prefilled "
-                "experiment name. It will continue generating `template.xlsx`, "
-                "`plate_setup.xlsx`, `master_config.yaml`, and `gen_template_info.yaml`."
-            ),
-            mo.hstack(
-                [setup_name, setup_plate_format],
-                widths=[2, 1],
-                align="end",
-                wrap=True,
-                gap=1,
-            ),
-            setup_button,
-            setup_feedback,
+            integrated_setup_panel,
             mo.md("---"),
             config_builder_panel,
+            mo.md("---"),
+            mo.accordion(
+                {
+                    "Legacy desktop plate-layout designer": mo.vstack(
+                        [
+                            mo.md(
+                                "Use the original `gen_template.py` desktop "
+                                "interface when you need its clipboard workflow "
+                                "or want to compare behavior."
+                            ),
+                            mo.hstack(
+                                [setup_name, setup_plate_format],
+                                widths=[2, 1],
+                                align="end",
+                                wrap=True,
+                                gap=1,
+                            ),
+                            setup_button,
+                            setup_feedback,
+                        ],
+                        gap=1,
+                    )
+                },
+                lazy=True,
+            ),
         ],
         gap=1,
     )

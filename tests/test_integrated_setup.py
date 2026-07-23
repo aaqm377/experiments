@@ -1,0 +1,235 @@
+from __future__ import annotations
+
+import tempfile
+import unittest
+from io import BytesIO
+from pathlib import Path
+
+import yaml
+from openpyxl import load_workbook
+
+from functions.main_hub.integrated_setup import (
+    BLANK_PRESET,
+    apply_well_values,
+    build_plate_setup_preview,
+    clear_wells,
+    create_setup_draft,
+    next_replicate_number,
+    plate_grid_rows,
+    propose_setup,
+    save_integrated_setup,
+    selected_cells_to_wells,
+    set_plate_type,
+)
+
+
+class _Cell:
+    def __init__(self, row, column, value=None):
+        self.row = row
+        self.column = column
+        self.value = value
+
+
+class IntegratedSetupTests(unittest.TestCase):
+    def test_proposals_advance_family_replicates_across_dates_and_suffixes(self):
+        existing = [
+            "260101_mag_test_r1",
+            "260201_mag_test_r2_opaque",
+            "260301_other_r8",
+        ]
+
+        self.assertEqual(next_replicate_number("mag_test", existing), 3)
+        new_proposal = propose_setup(
+            mode="new",
+            run_date="260723",
+            family="fresh_family",
+            existing_runs=existing,
+        )
+        clone_proposal = propose_setup(
+            mode="clone",
+            run_date="260723",
+            family="",
+            existing_runs=existing,
+            source_run=Path("/tmp/260201_mag_test_r2_opaque"),
+        )
+
+        self.assertEqual(new_proposal.experiment_name, "260723_fresh_family_r1")
+        self.assertEqual(clone_proposal.experiment_name, "260723_mag_test_r3")
+        self.assertEqual(clone_proposal.replicate, 3)
+
+    def test_plate_grid_selection_apply_and_clear_use_canonical_records(self):
+        proposal = propose_setup(
+            mode="new",
+            run_date="260723",
+            family="layout_test",
+            existing_runs=[],
+        )
+        draft = create_setup_draft(
+            proposal,
+            plate_format=6,
+            num_plates=1,
+        )
+        selected = selected_cells_to_wells(
+            [_Cell(0, "1"), _Cell(1, "3"), _Cell(0, "Row")],
+            plate=1,
+            plate_format=6,
+        )
+        updated = apply_well_values(
+            draft,
+            selected,
+            {
+                "condition": "test",
+                "selection": "cm",
+                "replicate": 2,
+            },
+        )
+        grid = plate_grid_rows(updated, 1)
+
+        self.assertEqual(selected, ((1, "A1"), (1, "B3")))
+        self.assertIn("test", grid[0]["1"])
+        self.assertIn("cm", grid[1]["3"])
+
+        cleared = clear_wells(updated, [(1, "A1")])
+        cleared_grid = plate_grid_rows(cleared, 1)
+        self.assertEqual(cleared_grid[0]["1"], "A1")
+        self.assertIn("test", cleared_grid[1]["3"])
+
+    def test_clone_inherits_layout_plate_types_and_config(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            source = root / "260701_clone_family_r2"
+            source.mkdir()
+            source_spec = {
+                "metadata": {
+                    "experiment_name": source.name,
+                    "plate_format": 6,
+                    "num_plates": 2,
+                    "plate_types": {1: "Exposure", 2: "Readout"},
+                },
+                "layout_columns": [
+                    "plate",
+                    "well",
+                    "row",
+                    "col",
+                    "condition",
+                    "inducer_1",
+                ],
+                "layout_records": [
+                    {
+                        "plate": 1,
+                        "well": "A1",
+                        "row": "A",
+                        "col": 1,
+                        "condition": "source",
+                        "inducer_1": "IPTG",
+                    }
+                ],
+            }
+            (source / "gen_template_info.yaml").write_text(
+                yaml.safe_dump(source_spec, sort_keys=False),
+                encoding="utf-8",
+            )
+            (source / "master_config.yaml").write_text(
+                "data_file: old.xlsx\nplotting:\n  file: lum_graph\n",
+                encoding="utf-8",
+            )
+            proposal = propose_setup(
+                mode="clone",
+                run_date="260723",
+                family="",
+                existing_runs=[source],
+                source_run=source,
+            )
+
+            draft = create_setup_draft(proposal)
+
+            self.assertEqual(draft.experiment_name, "260723_clone_family_r3")
+            self.assertEqual(draft.plate_format, 6)
+            self.assertEqual(draft.plate_types, ("Exposure", "Readout"))
+            self.assertEqual(len(draft.records), 12)
+            first = next(record for record in draft.records if record["well"] == "A1")
+            self.assertEqual(first["condition"], "source")
+            self.assertEqual(first["parameter_1"], "IPTG")
+
+    def test_workbook_preview_is_generated_from_current_layout_before_save(self):
+        proposal = propose_setup(
+            mode="new",
+            run_date="260723",
+            family="preview_test",
+            existing_runs=[],
+        )
+        draft = create_setup_draft(
+            proposal,
+            plate_format=6,
+            num_plates=2,
+        )
+        draft = set_plate_type(draft, 2, "Readout")
+        draft = apply_well_values(
+            draft,
+            [(1, "A1")],
+            {
+                "condition": "blank",
+                "selection": "cm",
+                "parameter_1": "IPTG",
+                "parameter_1_value": "10",
+                "parameter_1_units": "µM",
+            },
+        )
+        with tempfile.TemporaryDirectory() as tmpdir:
+            preview = build_plate_setup_preview(draft, preview_root=tmpdir)
+
+            self.assertTrue(preview.workbook_path.is_file())
+            self.assertEqual(
+                [sheet.name for sheet in preview.sheets],
+                ["Exposure #1", "Readout #1"],
+            )
+            self.assertIn("blank", preview.sheets[0].rows[0]["1"])
+            self.assertIn("IPTG (10 µM)", preview.sheets[0].rows[0]["1"])
+            workbook = load_workbook(
+                BytesIO(preview.workbook_path.read_bytes())
+            )
+            self.assertEqual(
+                workbook["Exposure #1"]["B3"].fill.start_color.rgb,
+                "FF99CCFF",
+            )
+            workbook.close()
+            config_text = (
+                preview.workbook_path.parent / "master_config.yaml"
+            ).read_text(encoding="utf-8")
+            self.assertIn(
+                f"data_file: {draft.experiment_name}.xlsx",
+                config_text,
+            )
+
+    def test_save_writes_complete_run_and_refuses_existing_target(self):
+        proposal = propose_setup(
+            mode="new",
+            run_date="260723",
+            family="save_test",
+            existing_runs=[],
+        )
+        draft = create_setup_draft(proposal, plate_format=6, num_plates=1)
+        draft = apply_well_values(draft, [(1, "B2")], BLANK_PRESET)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir) / "experiment_data"
+            result = save_integrated_setup(draft, experiment_root=root)
+
+            self.assertEqual(result.run_path.name, "260723_save_test_r1")
+            self.assertTrue((result.run_path / "raw_data").is_dir())
+            self.assertTrue(all(path.is_file() for path in result.files))
+            spec = yaml.safe_load(
+                (result.run_path / "gen_template_info.yaml").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(
+                spec["metadata"]["experiment_name"],
+                draft.experiment_name,
+            )
+            with self.assertRaises(FileExistsError):
+                save_integrated_setup(draft, experiment_root=root)
+
+
+if __name__ == "__main__":
+    unittest.main()

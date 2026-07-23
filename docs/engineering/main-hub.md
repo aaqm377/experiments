@@ -1,6 +1,6 @@
 # Experiment Main Hub
 
-`main_hub.py` is the local interactive entry point for beginning or resuming an experiment workflow. It orchestrates the existing scripts; it does not replace `gen_template.py`, `master_main.py`, or the portable run-local HTML hubs.
+`main_hub.py` is the local interactive entry point for beginning or resuming an experiment workflow. Its integrated setup reproduces the core data model and workbook output of `gen_template.py`; the desktop designer remains available as a fallback. Processing still runs through `master_main.py`, and results remain in portable run-local HTML hubs.
 
 ## Launch
 
@@ -23,13 +23,33 @@ conda run --no-capture-output -n DunlopLab \
   python -m pip install marimo==0.23.14
 ```
 
-`gen_template.py` continues to run in `DunlopLab_GUI`, where PySide6 is installed.
+The optional legacy `gen_template.py` designer continues to run in `DunlopLab_GUI`, where PySide6 is installed.
 
 ## Initial Workflows
 
 ### Set Up a New Run
 
-The hub accepts an experiment name and plate format, writes a temporary `gen_template_info.yaml` seed, and launches the existing desktop plate-layout designer through `DunlopLab_GUI`. After the GUI creates the run folder, refresh the experiment list to continue.
+The integrated setup supports two starting points:
+
+- Start a new family by entering a `YYMMDD` run date, family name, plate format, plate count, and default plate type.
+- Clone any discovered run that has `gen_template_info.yaml`; the new draft inherits its plate format, plate types, complete well layout, and `master_config.yaml`.
+
+Both paths inspect all discovered run names for the selected family and automatically assign the next replicate number, even when the earlier replicates use different dates or suffixes.
+
+After creating a draft, select one or more cells in the plate table and apply only the chosen fields. Condition, reporter, selection, two parameter/value/unit sets, within-plate replicate, control, and reference fields are available. The blank preset matches the desktop designer's standard blank-well values. Plate type can be changed independently for every plate.
+
+The preview action materializes the current draft using the same reference workbooks as `gen_template.py`, then reads the generated `plate_setup.xlsx` back into worksheet tables. Saving is blocked until that exact draft fingerprint has been previewed and explicitly confirmed. A successful save atomically creates:
+
+```text
+experiment_data/<YYMMDD_family_rN>/
+├── raw_data/
+├── template.xlsx
+├── plate_setup.xlsx
+├── master_config.yaml
+└── gen_template_info.yaml
+```
+
+New families begin with the reference master configuration. Cloned families inherit the source configuration, with `data_file` updated to the new run workbook name. The original desktop designer remains under the Set Up panel's legacy accordion for clipboard-oriented editing or behavior comparison.
 
 The same Set Up panel can build the selected run's `master_config.yaml` without cloning an earlier run. Its module selectors are populated from the canonical YAMLs under:
 
@@ -98,14 +118,16 @@ The workflow tabs are created as a stable navigation control independently from 
 
 - `main_hub.py` contains Marimo components and reactive presentation state.
 - `functions/main_hub/controller.py` owns filesystem discovery, source copying, command construction, process execution, locks, logs, and local file opening.
+- `functions/main_hub/integrated_setup.py` owns setup naming, replicate selection, immutable well-layout updates, cloning, workbook generation and preview parsing, and atomic run-folder creation.
 - `functions/main_hub/config_builder.py` owns step-template discovery, config assembly, validation, rendering, and atomic replacement.
-- `tests/test_main_hub.py` tests the controller and config builder without launching the GUI or processing real experiments.
+- `tests/test_integrated_setup.py` tests naming, cloning, well editing, workbook preview contents and styles, and safe folder creation.
+- `tests/test_main_hub.py` tests the controller, config builder, and stable presence of the integrated UI controls without launching the GUI or processing real experiments.
 
 Commands are constructed as argument vectors rather than shell strings. The controller accepts only explicitly selected run folders and known repository entry points.
 
 ## Current Limits
 
-- The template designer remains a separate desktop window.
+- The integrated editor supports multi-cell selection and batch field assignment but does not yet include the desktop designer's clipboard copy/paste workflow.
 - The setup YAML editor creates or replaces the original run configuration. Reusing it to modify an existing run, launch a selective plotting rerun, and refresh the result hub remains a later workflow.
 - Field-level schema forms with dedicated boolean, numeric, color, font, and path controls—as well as inline descriptions and permitted values—remain a later layer over the raw YAML editor.
 - Pipeline work runs synchronously in the active Marimo session; the full captured log appears when the command completes.

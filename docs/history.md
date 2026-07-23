@@ -34,7 +34,9 @@ Each session entry should include:
 - `functions/main_hub/__init__.py`
 - `functions/main_hub/controller.py`
 - `functions/main_hub/config_builder.py`
+- `functions/main_hub/integrated_setup.py`
 - `tests/test_main_hub.py`
+- `tests/test_integrated_setup.py`
 - `docs/engineering/main-hub.md`
 - `AGENTS.md`
 - `.gitignore`
@@ -66,6 +68,8 @@ Each session entry should include:
 - Updated the reusable `$master-config` skill and its format reference for the optional ordered `data_analysis` stage between transformation and plotting.
 - Added a Set Up configuration builder that discovers canonical import, transform, analysis, and plotting modules; previews a complete four-stage config; inherits generated plate format and reporting settings; validates module functions and mixed-workflow compatibility; and atomically writes `master_config.yaml` while retaining the prior file.
 - Made the generated setup config an editable YAML draft with live syntax, duplicate-key, stage-order, filename, module/function, and compatibility validation; confirmed writes now use the edited text exactly, while module selectors remain authoritative. Existing-run editing, plotting reruns, and hub refresh are reserved for the later rerun workflow.
+- Added integrated experiment setup to the main hub: start a new family or clone a prior run, automatically choose the next family replicate, edit multi-selected plate wells in batches, preview the actual generated `plate_setup.xlsx`, and atomically save the complete starter run only after preview confirmation.
+- Kept the original desktop `gen_template.py` interface available in a legacy accordion while moving reusable naming, plate-state, workbook, and cloning operations into a GUI-independent setup module with regression coverage.
 
 ### Follow-Ups
 

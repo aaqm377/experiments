@@ -584,6 +584,18 @@ class MainHubControllerTests(unittest.TestCase):
         self.assertIn("parse_master_config_draft", source)
         self.assertIn("write_master_config", source)
 
+    def test_setup_panel_contains_integrated_plate_workflow(self):
+        source = (
+            Path(__file__).resolve().parents[1] / "main_hub.py"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("Start a new family", source)
+        self.assertIn("Clone a previous family", source)
+        self.assertIn('selection="multi-cell"', source)
+        self.assertIn("Generate plate_setup.xlsx preview", source)
+        self.assertIn("save_integrated_setup", source)
+        self.assertIn("Legacy desktop plate-layout designer", source)
+
 
 if __name__ == "__main__":
     unittest.main()
