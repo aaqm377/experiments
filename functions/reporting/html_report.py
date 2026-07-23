@@ -441,12 +441,20 @@ def _classify_plot(
     else:
         normalization_basis = "None"
 
+    if "per_replicate" in stem:
+        data_display = "Per replicate"
+    elif "curve_fit" in parent_text:
+        data_display = "Other"
+    else:
+        data_display = "Mean"
+
     return {
         "family": _group_label(relative_parent),
         "condition_scope": condition_scope,
         "plot_type": plot_type,
         "axis_scale": axis_scale,
         "normalization_basis": normalization_basis,
+        "data_display": data_display,
     }
 
 
@@ -498,7 +506,8 @@ def _discover_plot_groups(
                         f"{classification['condition_scope']} "
                         f"{classification['plot_type']} "
                         f"{classification['axis_scale']} "
-                        f"{classification['normalization_basis']}"
+                        f"{classification['normalization_basis']} "
+                        f"{classification['data_display']}"
                     )
                     .replace("_", " ")
                     .casefold(),
@@ -703,6 +712,11 @@ def generate_experiment_hub(
             label
             for label in ("Initial", "Peak", "None")
             if any(plot["normalization_basis"] == label for plot in all_plots)
+        ],
+        "data_displays": [
+            label
+            for label in ("Mean", "Per replicate", "Other")
+            if any(plot["data_display"] == label for plot in all_plots)
         ],
     }
     file_links = _discover_file_links(experiment_path, results_folder, output_name)

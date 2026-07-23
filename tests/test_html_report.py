@@ -111,6 +111,15 @@ class HtmlReportTests(unittest.TestCase):
             '<title>Sample peak normalized intensity</title><rect width="20" height="10"/></svg>',
             encoding="utf-8",
         )
+        (
+            svg_folder
+            / "05_sample_peak_normalized_intensity_per_condition_per_replicate_log_y.svg"
+        ).write_text(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10">'
+            '<title>Sample peak normalized intensity per replicate</title>'
+            '<rect width="20" height="10"/></svg>',
+            encoding="utf-8",
+        )
         (results / "line_graphs.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
         return run
 
@@ -141,7 +150,7 @@ class HtmlReportTests(unittest.TestCase):
                     "files",
                 ],
             )
-            self.assertEqual(len(soup.select("[data-plot-card]")), 4)
+            self.assertEqual(len(soup.select("[data-plot-card]")), 5)
             self.assertEqual(
                 soup.select_one("[data-plot-card] img").get("src"),
                 "svg/line_graphs/01_rfp_per_condition_linear_y.svg",
@@ -177,6 +186,11 @@ class HtmlReportTests(unittest.TestCase):
             self.assertTrue(
                 {"", "Wavelength", "Normalized intensity"} <= plot_type_options
             )
+            data_display_options = {
+                option.get("value")
+                for option in soup.select("#plot-data-display-filter option")
+            }
+            self.assertTrue({"", "Mean", "Per replicate"} <= data_display_options)
             axis_options = {
                 option.get("value")
                 for option in soup.select("#plot-axis-filter option")
@@ -191,6 +205,7 @@ class HtmlReportTests(unittest.TestCase):
                 card.select_one(".plot-title").get_text(strip=True): (
                     card.get("data-condition-scope"),
                     card.get("data-plot-type"),
+                    card.get("data-data-display"),
                     card.get("data-axis-scale"),
                     card.get("data-normalization-basis"),
                 )
@@ -198,19 +213,43 @@ class HtmlReportTests(unittest.TestCase):
             }
             self.assertEqual(
                 classified_plots["RFP Per Condition Linear Y"],
-                ("All conditions", "Wavelength", "Linear Y", "None"),
+                ("All conditions", "Wavelength", "Mean", "Linear Y", "None"),
             )
             self.assertEqual(
                 classified_plots["Sample Initial Normalized Intensity Per Condition Log Y"],
-                ("Experimental conditions", "Normalized intensity", "Log Y", "Initial"),
+                (
+                    "Experimental conditions",
+                    "Normalized intensity",
+                    "Mean",
+                    "Log Y",
+                    "Initial",
+                ),
             )
             self.assertEqual(
                 classified_plots["RFP Control Conditions Linear Y"],
-                ("Controls", "Wavelength", "Linear Y", "None"),
+                ("Controls", "Wavelength", "Mean", "Linear Y", "None"),
             )
             self.assertEqual(
                 classified_plots["Sample Peak Normalized Intensity Per Condition Linear Y"],
-                ("Experimental conditions", "Normalized intensity", "Linear Y", "Peak"),
+                (
+                    "Experimental conditions",
+                    "Normalized intensity",
+                    "Mean",
+                    "Linear Y",
+                    "Peak",
+                ),
+            )
+            self.assertEqual(
+                classified_plots[
+                    "Sample Peak Normalized Intensity Per Condition Per Replicate Log Y"
+                ],
+                (
+                    "Experimental conditions",
+                    "Normalized intensity",
+                    "Per replicate",
+                    "Log Y",
+                    "Peak",
+                ),
             )
 
             for section_id in ("raw-data", "final-data", "analysis"):
@@ -250,7 +289,7 @@ class HtmlReportTests(unittest.TestCase):
             self.assertEqual(manifest["experiment"], run.name)
             self.assertEqual(manifest["pipeline"]["plotting"], "line_graph.plot_line_graph")
             self.assertEqual(manifest["timings_seconds"]["plotting"], 1.25)
-            self.assertEqual(manifest["artifacts"]["plots"], 4)
+            self.assertEqual(manifest["artifacts"]["plots"], 5)
 
             file_labels = [link.get_text(strip=True) for link in soup.select(".files-table a")]
             self.assertFalse(any("~$temporary" in label for label in file_labels))
@@ -268,7 +307,7 @@ class HtmlReportTests(unittest.TestCase):
             self.assertIn("260723_report_test_r1", first_html)
             self.assertIn("260723_report_test_r1", second_html)
             second_soup = BeautifulSoup(second_html, "html.parser")
-            self.assertEqual(len(second_soup.select("[data-plot-card]")), 4)
+            self.assertEqual(len(second_soup.select("[data-plot-card]")), 5)
 
     def test_custom_output_and_page_size_are_reflected_without_self_link(self):
         with tempfile.TemporaryDirectory() as tmpdir:

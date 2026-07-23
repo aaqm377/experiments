@@ -781,7 +781,7 @@
         <div class="section-heading">
           <div>
             <h2>Plots</h2>
-            <p class="section-copy">Filter the inline figures by plot set, condition scope, readout type, Y-axis scale, or temporal normalization. Use the full-size link only when closer inspection is needed.</p>
+            <p class="section-copy">Filter the inline figures by plot set, condition scope, readout type, data display, Y-axis scale, or temporal normalization. Use the full-size link only when closer inspection is needed.</p>
           </div>
         </div>
 
@@ -811,6 +811,15 @@
               <option value="">All plot types</option>
               {% for plot_type in plot_filters.plot_types %}
               <option value="{{ plot_type }}">{{ plot_type }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label for="plot-data-display-filter">Data display</label>
+            <select id="plot-data-display-filter">
+              <option value="">All data displays</option>
+              {% for data_display in plot_filters.data_displays %}
+              <option value="{{ data_display }}">{{ data_display }}</option>
               {% endfor %}
             </select>
           </div>
@@ -866,13 +875,14 @@
                 data-family="{{ plot.family }}"
                 data-condition-scope="{{ plot.condition_scope }}"
                 data-plot-type="{{ plot.plot_type }}"
+                data-data-display="{{ plot.data_display }}"
                 data-axis-scale="{{ plot.axis_scale }}"
                 data-normalization-basis="{{ plot.normalization_basis }}"
               >
                 <img src="{{ plot.href }}" alt="{{ plot.title }}" loading="lazy">
                 <figcaption>
                   <span class="plot-title">{{ plot.title }}</span>
-                  <span class="plot-meta">{{ plot.condition_scope }} · {{ plot.plot_type }} · {{ plot.axis_scale }}{% if plot.normalization_basis != "None" %} · {{ plot.normalization_basis }} normalization{% endif %}</span>
+                  <span class="plot-meta">{{ plot.condition_scope }} · {{ plot.plot_type }} · {{ plot.data_display }} · {{ plot.axis_scale }}{% if plot.normalization_basis != "None" %} · {{ plot.normalization_basis }} normalization{% endif %}</span>
                   <a class="plot-actions" href="{{ plot.href }}" target="_blank" rel="noopener">Open full size</a>
                 </figcaption>
               </figure>
@@ -1287,6 +1297,7 @@
       const plotFamilyFilter = document.getElementById("plot-family-filter");
       const plotConditionFilter = document.getElementById("plot-condition-filter");
       const plotTypeFilter = document.getElementById("plot-type-filter");
+      const plotDataDisplayFilter = document.getElementById("plot-data-display-filter");
       const plotAxisFilter = document.getElementById("plot-axis-filter");
       const plotNormalizationFilter = document.getElementById("plot-normalization-filter");
       const plotDensity = document.getElementById("plot-density");
@@ -1300,6 +1311,7 @@
         const family = plotFamilyFilter?.value || "";
         const conditionScope = plotConditionFilter?.value || "";
         const plotType = plotTypeFilter?.value || "";
+        const dataDisplay = plotDataDisplayFilter?.value || "";
         const axisScale = plotAxisFilter?.value || "";
         const normalizationBasis = plotNormalizationFilter?.value || "";
         let visibleCount = 0;
@@ -1309,6 +1321,7 @@
             (!family || card.dataset.family === family) &&
             (!conditionScope || card.dataset.conditionScope === conditionScope) &&
             (!plotType || card.dataset.plotType === plotType) &&
+            (!dataDisplay || card.dataset.dataDisplay === dataDisplay) &&
             (!axisScale || card.dataset.axisScale === axisScale) &&
             (!normalizationBasis || card.dataset.normalizationBasis === normalizationBasis);
           card.hidden = !visible;
@@ -1332,6 +1345,7 @@
         plotFamilyFilter,
         plotConditionFilter,
         plotTypeFilter,
+        plotDataDisplayFilter,
         plotAxisFilter,
         plotNormalizationFilter
       ]) {
