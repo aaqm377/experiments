@@ -57,8 +57,12 @@ The builder also:
 - Checks the required `master_main.py` keys.
 - Rejects incompatible mixed import/transform/plotting combinations.
 - Preserves the run's existing reporting mapping.
-- Shows the complete generated YAML before writing.
+- Opens the complete generated YAML as an editable draft before writing.
+- Revalidates parameter edits after a short pause, including YAML syntax, duplicate keys, required key types, stage order, run workbook naming, and Python module/function references.
+- Keeps file/function choices synchronized with the module selectors while allowing nested parameters such as limits, fonts, colors, booleans, labels, and analysis settings to be edited directly.
 - Requires explicit confirmation and stores the previous file as `master_config.before-main-hub.yaml`.
+
+Choose all modules before editing because changing a selector regenerates the draft. A successful write preserves the draft text exactly, including any comments or formatting added in the editor.
 
 ### Process a Run
 
@@ -102,7 +106,8 @@ Commands are constructed as argument vectors rather than shell strings. The cont
 ## Current Limits
 
 - The template designer remains a separate desktop window.
-- The first config-builder iteration selects modules and shows a read-only YAML preview. Field-level schema forms, inline descriptions/permitted values, validation of parameter combinations, and advanced raw-YAML editing remain the next editor iteration.
+- The setup YAML editor creates or replaces the original run configuration. Reusing it to modify an existing run, launch a selective plotting rerun, and refresh the result hub remains a later workflow.
+- Field-level schema forms with dedicated boolean, numeric, color, font, and path controls—as well as inline descriptions and permitted values—remain a later layer over the raw YAML editor.
 - Pipeline work runs synchronously in the active Marimo session; the full captured log appears when the command completes.
 - The experiment list must be refreshed after an external GUI creates a folder or after a pipeline changes a run.
 - Selective stage reruns, background queues, and cancellation remain later iterations.

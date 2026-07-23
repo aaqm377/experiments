@@ -65,6 +65,7 @@ Each session entry should include:
 - Replaced rebuildable main-hub tabs with a stable navigation control so reactive field changes no longer return Process or Browse users to the initial Setup tab.
 - Updated the reusable `$master-config` skill and its format reference for the optional ordered `data_analysis` stage between transformation and plotting.
 - Added a Set Up configuration builder that discovers canonical import, transform, analysis, and plotting modules; previews a complete four-stage config; inherits generated plate format and reporting settings; validates module functions and mixed-workflow compatibility; and atomically writes `master_config.yaml` while retaining the prior file.
+- Made the generated setup config an editable YAML draft with live syntax, duplicate-key, stage-order, filename, module/function, and compatibility validation; confirmed writes now use the edited text exactly, while module selectors remain authoritative. Existing-run editing, plotting reruns, and hub refresh are reserved for the later rerun workflow.
 
 ### Follow-Ups
 

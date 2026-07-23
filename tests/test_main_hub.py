@@ -14,6 +14,7 @@ from functions.main_hub.config_builder import (
     build_master_config_preview,
     discover_config_modules,
     module_catalog_by_key,
+    parse_master_config_draft,
     write_master_config,
 )
 from functions.main_hub.controller import (
@@ -444,15 +445,45 @@ class MainHubControllerTests(unittest.TestCase):
                 )
             )
 
-    def test_config_writer_keeps_backup_and_writes_atomically(self):
+    def test_yaml_editor_validates_and_preserves_parameter_edits(self):
         catalog = module_catalog_by_key(discover_config_modules())
         with tempfile.TemporaryDirectory() as tmpdir:
-            experiment_root = Path(tmpdir) / "experiment_data"
-            run = experiment_root / "260723_write_test_r1"
-            run.mkdir(parents=True)
-            old_text = "data_file: old.xlsx\n"
-            (run / "master_config.yaml").write_text(old_text, encoding="utf-8")
-            preview = build_master_config_preview(
+            run = Path(tmpdir) / "260723_edit_test_r1"
+            run.mkdir()
+            generated = build_master_config_preview(
+                run,
+                data_import=catalog[
+                    "data_import:platereader_timeseries:extract_2_wavelengths_timeseries_data"
+                ],
+                df_transform=catalog[
+                    "df_transform:data_transform:df_transform_data"
+                ],
+                plotting=catalog["plotting:lum_graph:plot_lum_graph"],
+            )
+            edited_text = generated.yaml_text.replace(
+                "axes_titlesize: 18",
+                "axes_titlesize: 24",
+            )
+
+            edited = parse_master_config_draft(
+                edited_text,
+                selections=generated.selections,
+                expected_data_file=f"{run.name}.xlsx",
+            )
+
+            self.assertTrue(edited.valid, edited.issues)
+            self.assertEqual(edited.yaml_text, edited_text)
+            self.assertEqual(
+                edited.config["plotting"]["params"]["line_plot"]["axes_titlesize"],
+                24,
+            )
+
+    def test_yaml_editor_rejects_syntax_duplicates_and_module_changes(self):
+        catalog = module_catalog_by_key(discover_config_modules())
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = Path(tmpdir) / "260723_invalid_edit_r1"
+            run.mkdir()
+            generated = build_master_config_preview(
                 run,
                 data_import=catalog[
                     "data_import:platereader_timeseries:extract_2_wavelengths_timeseries_data"
@@ -463,16 +494,78 @@ class MainHubControllerTests(unittest.TestCase):
                 plotting=catalog["plotting:lum_graph:plot_lum_graph"],
             )
 
+            with self.assertRaisesRegex(ValueError, "duplicate key"):
+                parse_master_config_draft(
+                    generated.yaml_text + f"\ndata_file: {run.name}.xlsx\n",
+                    selections=generated.selections,
+                    expected_data_file=f"{run.name}.xlsx",
+                )
+            with self.assertRaisesRegex(ValueError, "YAML syntax error"):
+                parse_master_config_draft("data_file: [unterminated")
+
+            changed_module = parse_master_config_draft(
+                generated.yaml_text.replace(
+                    "module_type: plot_lum_graph",
+                    "module_type: plot_line_graph",
+                ),
+                selections=generated.selections,
+                expected_data_file=f"{run.name}.xlsx",
+            )
+            changed_data_file = parse_master_config_draft(
+                generated.yaml_text.replace(
+                    f"data_file: {run.name}.xlsx",
+                    "data_file: wrong.xlsx",
+                ),
+                selections=generated.selections,
+                expected_data_file=f"{run.name}.xlsx",
+            )
+
+            self.assertFalse(changed_module.valid)
+            self.assertTrue(
+                any(issue.path == "plotting" for issue in changed_module.issues)
+            )
+            self.assertFalse(changed_data_file.valid)
+            self.assertTrue(
+                any(issue.path == "data_file" for issue in changed_data_file.issues)
+            )
+
+    def test_config_writer_keeps_backup_and_writes_atomically(self):
+        catalog = module_catalog_by_key(discover_config_modules())
+        with tempfile.TemporaryDirectory() as tmpdir:
+            experiment_root = Path(tmpdir) / "experiment_data"
+            run = experiment_root / "260723_write_test_r1"
+            run.mkdir(parents=True)
+            old_text = "data_file: old.xlsx\n"
+            (run / "master_config.yaml").write_text(old_text, encoding="utf-8")
+            generated = build_master_config_preview(
+                run,
+                data_import=catalog[
+                    "data_import:platereader_timeseries:extract_2_wavelengths_timeseries_data"
+                ],
+                df_transform=catalog[
+                    "df_transform:data_transform:df_transform_data"
+                ],
+                plotting=catalog["plotting:lum_graph:plot_lum_graph"],
+            )
+            edited = parse_master_config_draft(
+                generated.yaml_text.replace(
+                    "axes_titlesize: 18",
+                    "axes_titlesize: 25",
+                ),
+                selections=generated.selections,
+                expected_data_file=f"{run.name}.xlsx",
+            )
+
             result = write_master_config(
                 run,
-                preview,
+                edited,
                 experiment_root=experiment_root,
             )
 
             self.assertTrue(result.changed)
             self.assertEqual(
                 (run / "master_config.yaml").read_text(encoding="utf-8"),
-                preview.yaml_text,
+                edited.yaml_text,
             )
             self.assertEqual(
                 result.backup_path.read_text(encoding="utf-8"),
@@ -487,7 +580,8 @@ class MainHubControllerTests(unittest.TestCase):
 
         self.assertIn("Build `master_config.yaml`", source)
         self.assertIn("config_analysis_selector = mo.ui.multiselect", source)
-        self.assertIn("Review generated YAML", source)
+        self.assertIn("Editable master_config.yaml draft", source)
+        self.assertIn("parse_master_config_draft", source)
         self.assertIn("write_master_config", source)
 
 

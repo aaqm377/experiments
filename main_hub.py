@@ -18,6 +18,7 @@ def _():
         discover_config_modules,
         module_catalog_by_key,
         modules_for_step,
+        parse_master_config_draft,
         write_master_config,
     )
     from functions.main_hub.controller import (
@@ -44,6 +45,7 @@ def _():
         module_catalog_by_key,
         modules_for_step,
         open_local_path,
+        parse_master_config_draft,
         regenerate_report,
         run_pipeline,
         write_master_config,
@@ -324,11 +326,11 @@ def _(config_preview, mo):
     config_preview_editor = mo.ui.code_editor(
         value=config_preview.yaml_text if config_preview is not None else "",
         language="yaml",
-        disabled=True,
         min_height=360,
         max_height=720,
         show_copy_button=True,
-        label="Generated master_config.yaml preview",
+        debounce=500,
+        label="Editable master_config.yaml draft",
     )
     return (config_preview_editor,)
 
@@ -336,6 +338,27 @@ def _(config_preview, mo):
 @app.cell
 def _(
     config_preview,
+    config_preview_editor,
+    parse_master_config_draft,
+    selected_run,
+):
+    config_draft = None
+    config_draft_error = None
+    if config_preview is not None and selected_run is not None:
+        try:
+            config_draft = parse_master_config_draft(
+                config_preview_editor.value,
+                selections=config_preview.selections,
+                expected_data_file=f"{selected_run.name}.xlsx",
+            )
+        except Exception as exc:
+            config_draft_error = str(exc)
+    return config_draft, config_draft_error
+
+
+@app.cell
+def _(
+    config_draft,
     config_write_button,
     config_write_confirm,
     selected_run,
@@ -347,13 +370,15 @@ def _(
         try:
             if selected_run is None:
                 raise ValueError("Select the new experiment run first.")
-            if config_preview is None:
-                raise ValueError("No configuration preview is available.")
+            if config_draft is None:
+                raise ValueError("No valid YAML draft is available.")
+            if not config_draft.valid:
+                raise ValueError("Resolve the YAML validation errors before writing.")
             if not config_write_confirm.value:
                 raise ValueError("Confirm the validated configuration first.")
             config_write_result = write_master_config(
                 selected_run,
-                config_preview,
+                config_draft,
             )
         except Exception as exc:
             config_write_error = str(exc)
@@ -573,9 +598,10 @@ def _(mo):
 @app.cell
 def _(
     config_analysis_selector,
+    config_draft,
+    config_draft_error,
     config_import_selector,
     config_plotting_selector,
-    config_preview,
     config_preview_editor,
     config_preview_error,
     config_selected_rows,
@@ -654,14 +680,16 @@ def _(
     )
     if config_preview_error:
         config_validation = mo.callout(config_preview_error, kind="danger")
-    elif config_preview is None:
+    elif config_draft_error:
+        config_validation = mo.callout(config_draft_error, kind="danger")
+    elif config_draft is None:
         config_validation = mo.callout(
             "Select an experiment to build its configuration.",
             kind="warn",
         )
-    elif config_preview.valid:
+    elif config_draft.valid:
         config_validation = mo.callout(
-            "The preview satisfies the current master_main.py module and key contract.",
+            "The edited draft satisfies the current master_main.py module and key contract.",
             kind="success",
         )
     else:
@@ -678,7 +706,7 @@ def _(
                             "Path": issue.path,
                             "Message": issue.message,
                         }
-                        for issue in config_preview.issues
+                        for issue in config_draft.issues
                     ],
                     selection=None,
                     pagination=False,
@@ -706,7 +734,7 @@ def _(
         )
     else:
         config_write_feedback = mo.callout(
-            "`master_config.yaml` already matches this preview.",
+            "`master_config.yaml` already matches this edited draft.",
             kind="info",
         )
     config_selection_table = (
@@ -728,8 +756,10 @@ def _(
                 "### Build `master_config.yaml`\n"
                 "Choose canonical step modules for the selected experiment. Analysis "
                 "is optional and may contain multiple modules; an empty selection "
-                "writes `enabled: false`. The preview inherits the run's generated "
-                "plate format and preserves its reporting settings."
+                "writes `enabled: false`. Choose modules first, then edit their "
+                "parameters in YAML. Changing a module selection regenerates the "
+                "draft. The starting draft inherits the run's generated plate format "
+                "and preserves its reporting settings."
             ),
             mo.hstack(
                 [config_import_selector, config_transform_selector],
@@ -741,11 +771,8 @@ def _(
             config_analysis_selector,
             config_plotting_selector,
             config_selection_table,
+            config_preview_editor,
             config_validation,
-            mo.accordion(
-                {"Review generated YAML": config_preview_editor},
-                lazy=True,
-            ),
             config_write_confirm,
             config_write_button,
             config_write_feedback,

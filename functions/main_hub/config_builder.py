@@ -50,6 +50,10 @@ class _FirstKeySafeLoader(yaml.SafeLoader):
     """Load copy-template YAMLs while retaining the first documented alternative."""
 
 
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """Reject duplicate keys in user-edited YAML drafts."""
+
+
 def _construct_first_key_mapping(loader, node, deep=False):
     mapping = {}
     for key_node, value_node in node.value:
@@ -63,6 +67,27 @@ def _construct_first_key_mapping(loader, node, deep=False):
 _FirstKeySafeLoader.add_constructor(
     yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
     _construct_first_key_mapping,
+)
+
+
+def _construct_unique_key_mapping(loader, node, deep=False):
+    mapping = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in mapping:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping",
+                node.start_mark,
+                f"found duplicate key {key!r}",
+                key_node.start_mark,
+            )
+        mapping[key] = loader.construct_object(value_node, deep=deep)
+    return mapping
+
+
+_UniqueKeySafeLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
+    _construct_unique_key_mapping,
 )
 
 
@@ -372,6 +397,8 @@ def _function_names(path: Path) -> set[str]:
 def validate_master_config(
     config: Mapping[str, object],
     selections: Iterable[ModuleOption] = (),
+    *,
+    expected_data_file: str | None = None,
 ) -> tuple[ValidationIssue, ...]:
     """Validate the keys and compatibility rules consumed by ``master_main.py``."""
     issues: list[ValidationIssue] = []
@@ -382,6 +409,19 @@ def validate_master_config(
     data_file = config.get("data_file")
     if not isinstance(data_file, str) or not data_file.endswith(".xlsx"):
         error("data_file", "Set data_file to the run workbook name ending in .xlsx.")
+    elif expected_data_file is not None and data_file != expected_data_file:
+        error(
+            "data_file",
+            f"New-run configs must use {expected_data_file!r}.",
+        )
+
+    present_steps = [key for key in config if key in STEP_ORDER]
+    if present_steps != list(STEP_ORDER):
+        error(
+            "root",
+            "Keep processing sections ordered as data_import, df_transform, "
+            "data_analysis, then plotting.",
+        )
 
     for step in ("data_import", "df_transform", "plotting"):
         section = config.get(step)
@@ -437,16 +477,98 @@ def validate_master_config(
                     )
 
     selected = tuple(selections)
-    for option in selected:
-        if not option.python_path.is_file():
-            error(
-                f"{option.step}.{option.file}",
-                f"Python file not found: {option.python_path}",
+    if selected:
+        for step in ("data_import", "df_transform", "plotting"):
+            option = next(
+                (option for option in selected if option.step == step),
+                None,
             )
-        elif option.module_type not in _function_names(option.python_path):
+            if option is None:
+                continue
+            section = config.get(step, {})
+            params = section.get("params", {}) if isinstance(section, dict) else {}
+            if (
+                not isinstance(section, dict)
+                or section.get("file") != option.file
+                or not isinstance(params, dict)
+                or params.get("module_type") != option.module_type
+            ):
+                error(
+                    step,
+                    "Use the module selector to change this stage's file or function; "
+                    "the YAML editor is for its parameters.",
+                )
+        expected_analysis = [
+            (option.file, option.module_type)
+            for option in selected
+            if option.step == "data_analysis"
+        ]
+        actual_analysis = []
+        if isinstance(analysis, dict) and isinstance(analysis.get("scripts"), list):
+            for script in analysis["scripts"]:
+                if not isinstance(script, dict):
+                    continue
+                params = script.get("params", {})
+                actual_analysis.append(
+                    (
+                        script.get("file"),
+                        params.get("module_type")
+                        if isinstance(params, dict)
+                        else None,
+                    )
+                )
+        if actual_analysis != expected_analysis or (
+            isinstance(analysis, dict)
+            and analysis.get("enabled") != bool(expected_analysis)
+        ):
             error(
-                f"{option.step}.{option.file}.{option.module_type}",
-                "The selected function is not defined in the matching Python file.",
+                "data_analysis",
+                "Use the analysis selector to add, remove, or reorder analysis "
+                "modules; edit their parameters in YAML.",
+            )
+
+    module_references = []
+    for step in ("data_import", "df_transform", "plotting"):
+        section = config.get(step, {})
+        params = section.get("params", {}) if isinstance(section, dict) else {}
+        if isinstance(section, dict) and isinstance(params, dict):
+            module_references.append(
+                (
+                    step,
+                    str(section.get("file") or ""),
+                    str(params.get("module_type") or ""),
+                    step,
+                )
+            )
+    if isinstance(analysis, dict) and isinstance(analysis.get("scripts"), list):
+        for index, script in enumerate(analysis["scripts"]):
+            if not isinstance(script, dict):
+                continue
+            params = script.get("params", {})
+            if isinstance(params, dict):
+                module_references.append(
+                    (
+                        "data_analysis",
+                        str(script.get("file") or ""),
+                        str(params.get("module_type") or ""),
+                        f"data_analysis.scripts[{index}]",
+                    )
+                )
+    for step, file_name, module_type, issue_path in module_references:
+        if not file_name or not module_type:
+            continue
+        python_path = (
+            PROJECT_ROOT
+            / "functions"
+            / STEP_DIRECTORIES[step]
+            / f"{file_name}.py"
+        )
+        if not python_path.is_file():
+            error(issue_path, f"Python file not found: {python_path}")
+        elif module_type not in _function_names(python_path):
+            error(
+                f"{issue_path}.params.module_type",
+                f"{module_type!r} is not defined in {python_path.name}.",
             )
 
     import_module = (
@@ -530,12 +652,51 @@ def build_master_config_preview(
         if isinstance(existing.get("reporting", DEFAULT_REPORTING), dict)
         else DEFAULT_REPORTING
     )
-    issues = validate_master_config(config, selections)
+    issues = validate_master_config(
+        config,
+        selections,
+        expected_data_file=f"{run_path.name}.xlsx",
+    )
     return ConfigPreview(
         config=config,
         yaml_text=render_master_config(config),
         issues=issues,
         selections=selections,
+    )
+
+
+def parse_master_config_draft(
+    yaml_text: str,
+    *,
+    selections: Iterable[ModuleOption] = (),
+    expected_data_file: str | None = None,
+) -> ConfigPreview:
+    """Parse and validate an editable YAML draft without rewriting its text."""
+    if not yaml_text.strip():
+        raise ValueError("The YAML draft is empty.")
+    try:
+        loaded = yaml.load(yaml_text, Loader=_UniqueKeySafeLoader)
+    except yaml.YAMLError as exc:
+        problem = getattr(exc, "problem", None) or str(exc)
+        mark = getattr(exc, "problem_mark", None)
+        location = (
+            f" at line {mark.line + 1}, column {mark.column + 1}"
+            if mark is not None
+            else ""
+        )
+        raise ValueError(f"YAML syntax error{location}: {problem}") from exc
+    if not isinstance(loaded, dict):
+        raise ValueError("The YAML draft must contain one top-level mapping.")
+    selected = tuple(selections)
+    return ConfigPreview(
+        config=loaded,
+        yaml_text=yaml_text,
+        issues=validate_master_config(
+            loaded,
+            selected,
+            expected_data_file=expected_data_file,
+        ),
+        selections=selected,
     )
 
 
