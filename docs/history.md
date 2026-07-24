@@ -11,6 +11,22 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-24
+
+### Files Changed
+
+- `docs/history.md`
+
+### Summary
+
+- Audited and consolidated the documentation for the July 23 experiment workflow work, covering the offline results hub, expanded plotting and filtering, stable Marimo navigation, schema-driven YAML configuration, and integrated new-family/clone setup.
+- Confirmed the engineering guides already describe automatic replicate selection, multi-well plate editing, generated-workbook preview validation, atomic setup-folder creation, and the legacy desktop designer fallback.
+- Corrected the July 23 file inventory to include the plotting engineering guide changed during that session.
+
+### Follow-Ups
+
+- Perform a manual browser click-through of the interactive main-hub setup workflow when a browser session is available.
+
 ## 2026-07-23
 
 ### Files Changed
@@ -27,6 +43,7 @@ Each session entry should include:
 - `docs/index.md`
 - `docs/architecture.md`
 - `docs/engineering/data-flow.md`
+- `docs/engineering/plotting.md`
 - `docs/engineering/reporting.md`
 - `docs/history.md`
 - User shell configuration `~/.zshrc`
