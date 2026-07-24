@@ -591,7 +591,11 @@ class MainHubControllerTests(unittest.TestCase):
 
         self.assertIn("Start a new family", source)
         self.assertIn("Clone a previous family", source)
-        self.assertIn('selection="multi-cell"', source)
+        self.assertIn("PlateLayoutWidget", source)
+        self.assertIn("integrated_field_checks", source)
+        self.assertIn("Copy selected well(s)", source)
+        self.assertIn("Paste into selection", source)
+        self.assertIn("style_cell=_sheet_cell_style(sheet)", source)
         self.assertIn("Generate plate_setup.xlsx preview", source)
         self.assertIn("save_integrated_setup", source)
         self.assertIn("Legacy desktop plate-layout designer", source)

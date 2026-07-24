@@ -11,14 +11,19 @@ from openpyxl import load_workbook
 from functions.main_hub.integrated_setup import (
     BLANK_PRESET,
     apply_well_values,
+    build_layout_clipboard,
     build_plate_setup_preview,
     clear_wells,
     create_setup_draft,
     next_replicate_number,
+    paste_layout_clipboard,
     plate_grid_rows,
+    plate_widget_cells,
     propose_setup,
     save_integrated_setup,
     selected_cells_to_wells,
+    selected_well_targets,
+    selected_well_values,
     set_plate_type,
 )
 
@@ -93,6 +98,92 @@ class IntegratedSetupTests(unittest.TestCase):
         cleared_grid = plate_grid_rows(cleared, 1)
         self.assertEqual(cleared_grid[0]["1"], "A1")
         self.assertIn("test", cleared_grid[1]["3"])
+
+    def test_widget_cells_targets_and_single_selection_values(self):
+        proposal = propose_setup(
+            mode="new",
+            run_date="260724",
+            family="widget_test",
+            existing_runs=[],
+        )
+        draft = create_setup_draft(proposal, plate_format=6, num_plates=1)
+        draft = apply_well_values(
+            draft,
+            [(1, "A2")],
+            {
+                "condition": "selected",
+                "selection": "kan",
+                "replicate": 3,
+            },
+        )
+
+        cells = plate_widget_cells(draft, 1)
+        targets = selected_well_targets(
+            ["A2", "B3", "Z9"],
+            plate=1,
+            plate_format=6,
+        )
+        values = selected_well_values(draft, [(1, "A2")])
+
+        a2 = next(cell for cell in cells if cell["well"] == "A2")
+        self.assertEqual(a2["color"], "#fade57")
+        self.assertIn("selected", a2["text"])
+        self.assertEqual(targets, ((1, "A2"), (1, "B3")))
+        self.assertEqual(values["condition"], "selected")
+        self.assertEqual(values["replicate"], 3)
+
+    def test_single_and_block_clipboards_match_gen_template_paste_rules(self):
+        proposal = propose_setup(
+            mode="new",
+            run_date="260724",
+            family="clipboard_test",
+            existing_runs=[],
+        )
+        draft = create_setup_draft(proposal, plate_format=96, num_plates=1)
+        source_values = {
+            "B2": {"condition": "A", "selection": "kan", "replicate": 1},
+            "B3": {"condition": "B", "selection": "amp", "replicate": 2},
+            "C2": {"condition": "C", "selection": "cm", "replicate": 3},
+        }
+        for well, values in source_values.items():
+            draft = apply_well_values(draft, [(1, well)], values)
+
+        single = build_layout_clipboard(draft, [(1, "B2")])
+        single_paste, single_count = paste_layout_clipboard(
+            draft,
+            [(1, "A1"), (1, "A2")],
+            single,
+        )
+        self.assertEqual(single_count, 2)
+        self.assertEqual(
+            selected_well_values(single_paste, [(1, "A1")])["condition"],
+            "A",
+        )
+
+        block = build_layout_clipboard(
+            draft,
+            [(1, "B2"), (1, "B3"), (1, "C2")],
+        )
+        block_paste, block_count = paste_layout_clipboard(
+            draft,
+            [(1, "E5")],
+            block,
+        )
+        self.assertEqual(block_count, 3)
+        self.assertEqual(
+            selected_well_values(block_paste, [(1, "E5")])["condition"],
+            "A",
+        )
+        self.assertEqual(
+            selected_well_values(block_paste, [(1, "E6")])["condition"],
+            "B",
+        )
+        self.assertEqual(
+            selected_well_values(block_paste, [(1, "F5")])["condition"],
+            "C",
+        )
+        with self.assertRaisesRegex(ValueError, "outside the plate"):
+            paste_layout_clipboard(draft, [(1, "H12")], block)
 
     def test_clone_inherits_layout_plate_types_and_config(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -185,6 +276,10 @@ class IntegratedSetupTests(unittest.TestCase):
             )
             self.assertIn("blank", preview.sheets[0].rows[0]["1"])
             self.assertIn("IPTG (10 µM)", preview.sheets[0].rows[0]["1"])
+            self.assertEqual(
+                preview.sheets[0].fills[0]["1"],
+                "#99CCFF",
+            )
             workbook = load_workbook(
                 BytesIO(preview.workbook_path.read_bytes())
             )

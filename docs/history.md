@@ -15,6 +15,15 @@ Each session entry should include:
 
 ### Files Changed
 
+- `main_hub.py`
+- `functions/main_hub/integrated_setup.py`
+- `functions/main_hub/plate_widget.py`
+- `functions/main_hub/plate_widget.js`
+- `functions/main_hub/plate_widget.css`
+- `requirements-main-hub.txt`
+- `tests/test_integrated_setup.py`
+- `tests/test_main_hub.py`
+- `docs/engineering/main-hub.md`
 - `docs/history.md`
 
 ### Summary
@@ -22,10 +31,15 @@ Each session entry should include:
 - Audited and consolidated the documentation for the July 23 experiment workflow work, covering the offline results hub, expanded plotting and filtering, stable Marimo navigation, schema-driven YAML configuration, and integrated new-family/clone setup.
 - Confirmed the engineering guides already describe automatic replicate selection, multi-well plate editing, generated-workbook preview validation, atomic setup-folder creation, and the legacy desktop designer fallback.
 - Corrected the July 23 file inventory to include the plotting engineering guide changed during that session.
+- Replaced the setup plate table with a color-aware AnyWidget grid that supports rectangular mouse dragging plus Control/Command additive selection.
+- Changed field targeting from a multi-select control to an **Apply** checkbox beside every field and populated the editor from the selected well's current values.
+- Added single-well-to-many and relative block copy/paste behavior matching the desktop template designer, including plate-boundary validation.
+- Read Selection fill colors back from the generated `plate_setup.xlsx` and applied them directly to the workbook preview tables, avoiding a lossy image conversion.
+- Pinned the Marimo/AnyWidget runtime dependencies and added regression coverage for well-selection adapters, clipboards, generated fill colors, and the new hub controls.
 
 ### Follow-Ups
 
-- Perform a manual browser click-through of the interactive main-hub setup workflow when a browser session is available.
+- Perform a manual browser click-through of pointer dragging, additive selection, and field hydration in the interactive main-hub setup workflow.
 
 ## 2026-07-23
 

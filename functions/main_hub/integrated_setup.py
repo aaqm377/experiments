@@ -150,6 +150,7 @@ class SetupDraft:
 class SheetPreview:
     name: str
     rows: tuple[dict[str, object], ...]
+    fills: tuple[dict[str, str | None], ...]
 
 
 @dataclass(frozen=True)
@@ -484,6 +485,210 @@ def plate_grid_rows(draft: SetupDraft, plate: int) -> list[dict[str, str]]:
     return output
 
 
+def plate_widget_cells(
+    draft: SetupDraft,
+    plate: int,
+) -> list[dict[str, object]]:
+    """Return compact, color-aware cell records for the drag-selection widget."""
+    if not 1 <= plate <= draft.num_plates:
+        raise ValueError(f"Plate {plate} is outside this layout.")
+    output = []
+    for record in draft.records:
+        if int(record["plate"]) != plate:
+            continue
+        well = str(record["well"])
+        text = plate_setup_cell_text(record)
+        output.append(
+            {
+                "well": well,
+                "text": text or well,
+                "summary": f"{well}: {text}" if text else f"{well}: empty",
+                "color": _selection_color(record.get("selection")),
+            }
+        )
+    return output
+
+
+def selected_well_targets(
+    selected_wells: Sequence[str],
+    *,
+    plate: int,
+    plate_format: int,
+) -> tuple[tuple[int, str], ...]:
+    """Convert widget well IDs into validated canonical plate/well targets."""
+    rows, num_columns = PLATE_GEOMETRIES[plate_format]
+    valid = {
+        f"{row}{column}"
+        for row in rows
+        for column in range(1, num_columns + 1)
+    }
+    targets = []
+    for well in selected_wells:
+        normalized = str(well).strip().upper()
+        if normalized in valid:
+            targets.append((plate, normalized))
+    return tuple(dict.fromkeys(targets))
+
+
+def selected_well_values(
+    draft: SetupDraft,
+    wells: Sequence[tuple[int, str]],
+) -> dict[str, object]:
+    """Return values for one well, or common values shared by many wells."""
+    targets = {(int(plate), str(well).upper()) for plate, well in wells}
+    records = [
+        record
+        for record in draft.records
+        if (int(record["plate"]), str(record["well"]).upper()) in targets
+    ]
+    if not records:
+        return {field: None for field in LAYOUT_FIELDS}
+    return {
+        field: (
+            records[0].get(field)
+            if all(record.get(field) == records[0].get(field) for record in records)
+            else None
+        )
+        for field in LAYOUT_FIELDS
+    }
+
+
+def build_layout_clipboard(
+    draft: SetupDraft,
+    wells: Sequence[tuple[int, str]],
+) -> dict[str, object]:
+    """Copy one well or a rectangular/sparse block using gen_template semantics."""
+    targets = tuple(
+        dict.fromkeys(
+            (int(plate), str(well).upper())
+            for plate, well in wells
+        )
+    )
+    if not targets:
+        raise ValueError("Select one or more wells to copy.")
+    source_plate = targets[0][0]
+    if any(plate != source_plate for plate, _ in targets):
+        raise ValueError("Copied wells must come from one plate.")
+    rows, num_columns = PLATE_GEOMETRIES[draft.plate_format]
+    by_target = {
+        (int(record["plate"]), str(record["well"]).upper()): record
+        for record in draft.records
+    }
+    indexed = []
+    for plate, well in targets:
+        record = by_target.get((plate, well))
+        if record is None:
+            raise ValueError(f"Well P{plate}:{well} is outside this layout.")
+        row = str(record["row"])
+        column = int(record["col"])
+        if row not in rows or not 1 <= column <= num_columns:
+            raise ValueError(f"Well P{plate}:{well} is outside this layout.")
+        indexed.append((plate, well, rows.index(row), column - 1, record))
+    if len(indexed) == 1:
+        plate, well, _, _, record = indexed[0]
+        return {
+            "mode": "single",
+            "source_plate": plate,
+            "source_well": well,
+            "values": {
+                field: copy.deepcopy(record.get(field))
+                for field in LAYOUT_FIELDS
+            },
+        }
+    min_row = min(item[2] for item in indexed)
+    min_column = min(item[3] for item in indexed)
+    return {
+        "mode": "block",
+        "source_plate": source_plate,
+        "source_anchor": f"{rows[min_row]}{min_column + 1}",
+        "cells": [
+            {
+                "row_offset": row_index - min_row,
+                "column_offset": column_index - min_column,
+                "source_well": well,
+                "values": {
+                    field: copy.deepcopy(record.get(field))
+                    for field in LAYOUT_FIELDS
+                },
+            }
+            for _, well, row_index, column_index, record in sorted(
+                indexed,
+                key=lambda item: (item[2], item[3]),
+            )
+        ],
+    }
+
+
+def paste_layout_clipboard(
+    draft: SetupDraft,
+    destination_wells: Sequence[tuple[int, str]],
+    clipboard: Mapping[str, object],
+) -> tuple[SetupDraft, int]:
+    """Paste a single well into many targets or a copied block from one anchor."""
+    destinations = tuple(
+        dict.fromkeys(
+            (int(plate), str(well).upper())
+            for plate, well in destination_wells
+        )
+    )
+    if not destinations:
+        raise ValueError("Select one or more destination wells.")
+    mode = clipboard.get("mode")
+    if mode == "single":
+        values = clipboard.get("values")
+        if not isinstance(values, Mapping):
+            raise ValueError("The copied well has no layout values.")
+        return apply_well_values(draft, destinations, values), len(destinations)
+    if mode != "block":
+        raise ValueError("Copy one or more wells before pasting.")
+    if len(destinations) != 1:
+        raise ValueError(
+            "For a copied block, select exactly one destination anchor well."
+        )
+    destination_plate, destination_anchor = destinations[0]
+    rows, num_columns = PLATE_GEOMETRIES[draft.plate_format]
+    anchor_record = next(
+        (
+            record
+            for record in draft.records
+            if int(record["plate"]) == destination_plate
+            and str(record["well"]).upper() == destination_anchor
+        ),
+        None,
+    )
+    if anchor_record is None:
+        raise ValueError(
+            f"Destination P{destination_plate}:{destination_anchor} is outside "
+            "this layout."
+        )
+    anchor_row = rows.index(str(anchor_record["row"]))
+    anchor_column = int(anchor_record["col"]) - 1
+    cells = clipboard.get("cells")
+    if not isinstance(cells, Sequence):
+        raise ValueError("The copied block has no layout values.")
+    updates = []
+    for cell in cells:
+        if not isinstance(cell, Mapping):
+            raise ValueError("The copied block contains invalid cell data.")
+        row_index = anchor_row + int(cell.get("row_offset", 0))
+        column_index = anchor_column + int(cell.get("column_offset", 0))
+        if not 0 <= row_index < len(rows) or not 0 <= column_index < num_columns:
+            raise ValueError("The copied block would extend outside the plate.")
+        values = cell.get("values")
+        if not isinstance(values, Mapping):
+            raise ValueError("The copied block contains a cell with no values.")
+        updates.append(
+            (
+                (destination_plate, f"{rows[row_index]}{column_index + 1}"),
+                values,
+            )
+        )
+    updated = draft
+    for target, values in updates:
+        updated = apply_well_values(updated, [target], values)
+    return updated, len(updates)
+
+
 def selected_cells_to_wells(
     cells: Sequence[object],
     *,
@@ -680,7 +885,6 @@ def _read_plate_setup_preview(
 ) -> tuple[SheetPreview, ...]:
     workbook = load_workbook(
         BytesIO(workbook_path.read_bytes()),
-        read_only=True,
         data_only=True,
     )
     rows, num_columns = PLATE_GEOMETRIES[draft.plate_format]
@@ -692,16 +896,32 @@ def _read_plate_setup_preview(
             if str(worksheet.cell(row=index, column=1).value).strip().upper() in rows
         }
         table_rows = []
+        table_fills = []
         for row in rows:
             values = {"Row": row}
+            fills: dict[str, str | None] = {"Row": None}
             for column in range(1, num_columns + 1):
-                value = worksheet.cell(
+                cell = worksheet.cell(
                     row=row_indices[row],
                     column=column + 1,
-                ).value
+                )
+                value = cell.value
                 values[str(column)] = value or ""
+                color = None
+                if cell.fill.fill_type == "solid":
+                    rgb = cell.fill.fgColor.rgb
+                    if isinstance(rgb, str) and len(rgb) in {6, 8}:
+                        color = "#" + rgb[-6:]
+                fills[str(column)] = color
             table_rows.append(values)
-        previews.append(SheetPreview(worksheet.title, tuple(table_rows)))
+            table_fills.append(fills)
+        previews.append(
+            SheetPreview(
+                worksheet.title,
+                tuple(table_rows),
+                tuple(table_fills),
+            )
+        )
     workbook.close()
     return tuple(previews)
 

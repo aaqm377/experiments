@@ -26,19 +26,24 @@ def _():
         BLANK_PRESET,
         CONTROL_OPTIONS,
         LAYOUT_FIELDS,
+        PLATE_GEOMETRIES,
         PLATE_TYPE_OPTIONS,
         REFERENCE_OPTIONS,
         SELECTION_OPTIONS,
         apply_well_values,
+        build_layout_clipboard,
         build_plate_setup_preview,
         clear_wells,
         create_setup_draft,
-        plate_grid_rows,
+        paste_layout_clipboard,
+        plate_widget_cells,
         propose_setup,
         save_integrated_setup,
-        selected_cells_to_wells,
+        selected_well_targets,
+        selected_well_values,
         set_plate_type,
     )
+    from functions.main_hub.plate_widget import PlateLayoutWidget
     from functions.main_hub.controller import (
         build_pipeline_stdin,
         copy_source_files,
@@ -55,11 +60,14 @@ def _():
         BLANK_PRESET,
         CONTROL_OPTIONS,
         LAYOUT_FIELDS,
+        PLATE_GEOMETRIES,
         PLATE_TYPE_OPTIONS,
+        PlateLayoutWidget,
         REFERENCE_OPTIONS,
         SELECTION_OPTIONS,
         apply_well_values,
         build_master_config_preview,
+        build_layout_clipboard,
         build_plate_setup_preview,
         build_pipeline_stdin,
         clear_wells,
@@ -75,12 +83,14 @@ def _():
         modules_for_step,
         open_local_path,
         parse_master_config_draft,
-        plate_grid_rows,
+        paste_layout_clipboard,
+        plate_widget_cells,
         propose_setup,
         regenerate_report,
         run_pipeline,
         save_integrated_setup,
-        selected_cells_to_wells,
+        selected_well_targets,
+        selected_well_values,
         set_plate_type,
         write_master_config,
     )
@@ -243,13 +253,19 @@ def _(mo):
 
 @app.cell
 def _(mo):
+    get_setup_clipboard, set_setup_clipboard = mo.state(None)
     get_setup_draft, set_setup_draft = mo.state(None)
     get_setup_plate, set_setup_plate = mo.state(1)
+    get_setup_selection, set_setup_selection = mo.state(())
     return (
+        get_setup_clipboard,
         get_setup_draft,
         get_setup_plate,
+        get_setup_selection,
+        set_setup_clipboard,
         set_setup_draft,
         set_setup_plate,
+        set_setup_selection,
     )
 
 
@@ -386,6 +402,7 @@ def _(
     integrated_setup_proposal,
     set_setup_draft,
     set_setup_plate,
+    set_setup_selection,
 ):
     integrated_initialize_error = None
     integrated_initialize_message = None
@@ -401,6 +418,7 @@ def _(
             )
             set_setup_draft(_draft)
             set_setup_plate(1)
+            set_setup_selection(())
             integrated_initialize_message = (
                 f"Loaded editable setup for {_draft.experiment_name}."
             )
@@ -421,6 +439,7 @@ def _(
     integrated_setup_draft,
     mo,
     set_setup_plate,
+    set_setup_selection,
 ):
     _plate_options = (
         {
@@ -447,12 +466,16 @@ def _(
         ),
         next(iter(_plate_options)),
     )
+    def _select_plate(value):
+        set_setup_plate(value)
+        set_setup_selection(())
+
     integrated_plate_selector = mo.ui.dropdown(
         options=_plate_options,
         value=_plate_label,
         allow_select_none=False,
         label="Plate to edit",
-        on_change=set_setup_plate,
+        on_change=_select_plate,
         full_width=True,
         disabled=integrated_setup_draft is None,
     )
@@ -461,45 +484,52 @@ def _(
 
 @app.cell
 def _(
+    PLATE_GEOMETRIES,
     PLATE_TYPE_OPTIONS,
+    PlateLayoutWidget,
+    get_setup_selection,
     integrated_plate_selector,
     integrated_setup_draft,
     mo,
-    plate_grid_rows,
+    plate_widget_cells,
 ):
     if integrated_setup_draft is None:
-        _grid_rows = [{"Row": "", "Layout": "Create a setup draft to begin."}]
+        _plate_rows = ["A"]
+        _plate_columns = [1]
+        _plate_cells = [
+            {
+                "well": "A1",
+                "text": "Create a setup draft",
+                "summary": "Create a setup draft to begin.",
+                "color": None,
+            }
+        ]
+        _selected_wells = []
         _current_plate_type = "Exposure"
-        _wrapped_columns = ["Layout"]
-        _column_widths = {"Row": 60, "Layout": 320}
     else:
-        _grid_rows = plate_grid_rows(
+        _plate_rows, _num_columns = PLATE_GEOMETRIES[
+            integrated_setup_draft.plate_format
+        ]
+        _plate_columns = list(range(1, _num_columns + 1))
+        _plate_cells = plate_widget_cells(
             integrated_setup_draft,
             int(integrated_plate_selector.value),
         )
+        _valid_wells = {cell["well"] for cell in _plate_cells}
+        _selected_wells = [
+            well for well in get_setup_selection() if well in _valid_wells
+        ]
         _current_plate_type = integrated_setup_draft.plate_types[
             int(integrated_plate_selector.value) - 1
         ]
-        _wrapped_columns = [
-            key for key in _grid_rows[0] if key != "Row"
-        ]
-        _column_widths = {
-            key: (58 if key == "Row" else 150)
-            for key in _grid_rows[0]
-        }
-    integrated_plate_grid = mo.ui.table(
-        _grid_rows,
-        selection="multi-cell" if integrated_setup_draft is not None else None,
-        pagination=False,
-        show_column_summaries=False,
-        show_data_types=False,
-        show_download=False,
-        show_search=False,
-        freeze_columns_left=["Row"],
-        wrapped_columns=_wrapped_columns,
-        column_widths=_column_widths,
-        max_height=620,
-        label="Select one or more wells",
+    integrated_plate_grid = mo.ui.anywidget(
+        PlateLayoutWidget(
+            rows=list(_plate_rows),
+            columns=list(_plate_columns),
+            cells=list(_plate_cells),
+            selected_wells=_selected_wells,
+            disabled=integrated_setup_draft is None,
+        )
     )
     _plate_type_label = next(
         (
@@ -534,112 +564,186 @@ def _(
     LAYOUT_FIELDS,
     REFERENCE_OPTIONS,
     SELECTION_OPTIONS,
+    integrated_plate_grid,
+    integrated_plate_selector,
     integrated_setup_draft,
     mo,
+    selected_well_targets,
+    selected_well_values,
 ):
-    _field_labels = {
-        field.replace("_", " ").title(): field
-        for field in LAYOUT_FIELDS
-    }
-    integrated_apply_fields = mo.ui.multiselect(
-        options=_field_labels,
-        value=[],
-        label="Fields to apply to selected wells",
-        full_width=True,
-        disabled=integrated_setup_draft is None,
+    _selected_wells = (
+        list(integrated_plate_grid.selected_wells)
+        if integrated_setup_draft is not None
+        else []
     )
+    integrated_selected_targets = (
+        selected_well_targets(
+            _selected_wells,
+            plate=int(integrated_plate_selector.value),
+            plate_format=integrated_setup_draft.plate_format,
+        )
+        if integrated_setup_draft is not None and _selected_wells
+        else ()
+    )
+    _current_values = (
+        selected_well_values(
+            integrated_setup_draft,
+            integrated_selected_targets,
+        )
+        if integrated_setup_draft is not None and integrated_selected_targets
+        else {}
+    )
+    _disabled = integrated_setup_draft is None
+
+    def _text_value(field):
+        value = _current_values.get(field)
+        return "" if value is None else str(value)
+
+    def _dropdown_options(options, field):
+        current = _text_value(field)
+        return list(options) if current in options else [current, *options]
+
+    _replicate_value = _current_values.get("replicate")
+    try:
+        _replicate_value = max(1, int(_replicate_value))
+    except (TypeError, ValueError):
+        _replicate_value = 1
+
     integrated_well_preset = mo.ui.radio(
         options={"Custom values": "custom", "Blank preset": "blank"},
         value="Custom values",
         inline=True,
         label="Well preset",
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_condition = mo.ui.text(
+        value=_text_value("condition"),
         label="Condition",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_reporter = mo.ui.text(
+        value=_text_value("reporter"),
         label="Reporter",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_selection = mo.ui.dropdown(
-        options=list(SELECTION_OPTIONS),
-        value="",
+        options=_dropdown_options(SELECTION_OPTIONS, "selection"),
+        value=_text_value("selection"),
         label="Selection",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_parameter_1 = mo.ui.text(
+        value=_text_value("parameter_1"),
         label="Parameter 1",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_parameter_1_value = mo.ui.text(
+        value=_text_value("parameter_1_value"),
         label="Parameter 1 value",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_parameter_1_units = mo.ui.text(
+        value=_text_value("parameter_1_units"),
         label="Parameter 1 units",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_parameter_2 = mo.ui.text(
+        value=_text_value("parameter_2"),
         label="Parameter 2",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_parameter_2_value = mo.ui.text(
+        value=_text_value("parameter_2_value"),
         label="Parameter 2 value",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_parameter_2_units = mo.ui.text(
+        value=_text_value("parameter_2_units"),
         label="Parameter 2 units",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_replicate = mo.ui.number(
         start=1,
         stop=1000,
         step=1,
-        value=1,
+        value=_replicate_value,
         label="Replicate",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_control = mo.ui.dropdown(
-        options=list(CONTROL_OPTIONS),
-        value="",
+        options=_dropdown_options(CONTROL_OPTIONS, "control"),
+        value=_text_value("control"),
         label="Control",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_reference = mo.ui.dropdown(
-        options=list(REFERENCE_OPTIONS),
-        value="",
+        options=_dropdown_options(REFERENCE_OPTIONS, "reference"),
+        value=_text_value("reference"),
         label="Reference",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
+    integrated_field_checks = {
+        field: mo.ui.checkbox(
+            label="Apply",
+            disabled=_disabled,
+        )
+        for field in LAYOUT_FIELDS
+    }
+    integrated_field_inputs = {
+        "condition": integrated_condition,
+        "reporter": integrated_reporter,
+        "selection": integrated_selection,
+        "parameter_1": integrated_parameter_1,
+        "parameter_1_value": integrated_parameter_1_value,
+        "parameter_1_units": integrated_parameter_1_units,
+        "parameter_2": integrated_parameter_2,
+        "parameter_2_value": integrated_parameter_2_value,
+        "parameter_2_units": integrated_parameter_2_units,
+        "replicate": integrated_replicate,
+        "control": integrated_control,
+        "reference": integrated_reference,
+    }
     integrated_apply_button = mo.ui.run_button(
         label="Apply to selected wells",
         kind="success",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
     )
     integrated_clear_button = mo.ui.run_button(
         label="Clear selected wells",
         full_width=True,
-        disabled=integrated_setup_draft is None,
+        disabled=_disabled,
+    )
+    integrated_copy_button = mo.ui.run_button(
+        label="Copy selected well(s)",
+        full_width=True,
+        disabled=_disabled,
+    )
+    integrated_paste_button = mo.ui.run_button(
+        label="Paste into selection",
+        full_width=True,
+        disabled=_disabled,
     )
     return (
         integrated_apply_button,
-        integrated_apply_fields,
         integrated_clear_button,
+        integrated_copy_button,
+        integrated_field_checks,
+        integrated_field_inputs,
+        integrated_paste_button,
+        integrated_selected_targets,
         integrated_condition,
         integrated_control,
         integrated_parameter_1,
@@ -662,29 +766,18 @@ def _(
     apply_well_values,
     clear_wells,
     integrated_apply_button,
-    integrated_apply_fields,
     integrated_clear_button,
-    integrated_condition,
-    integrated_control,
-    integrated_parameter_1,
-    integrated_parameter_1_units,
-    integrated_parameter_1_value,
-    integrated_parameter_2,
-    integrated_parameter_2_units,
-    integrated_parameter_2_value,
-    integrated_plate_grid,
+    integrated_field_checks,
+    integrated_field_inputs,
     integrated_plate_selector,
     integrated_plate_type,
     integrated_plate_type_button,
-    integrated_reference,
-    integrated_replicate,
-    integrated_reporter,
-    integrated_selection,
+    integrated_selected_targets,
     integrated_setup_draft,
     integrated_well_preset,
-    selected_cells_to_wells,
     set_plate_type,
     set_setup_draft,
+    set_setup_selection,
 ):
     integrated_layout_error = None
     integrated_layout_message = None
@@ -693,6 +786,9 @@ def _(
             if integrated_setup_draft is None:
                 raise ValueError("Create a setup draft first.")
             _plate = int(integrated_plate_selector.value)
+            set_setup_selection(
+                tuple(well for _, well in integrated_selected_targets)
+            )
             set_setup_draft(
                 set_plate_type(
                     integrated_setup_draft,
@@ -710,11 +806,9 @@ def _(
             if integrated_setup_draft is None:
                 raise ValueError("Create a setup draft first.")
             _plate = int(integrated_plate_selector.value)
-            _wells = selected_cells_to_wells(
-                integrated_plate_grid.value,
-                plate=_plate,
-                plate_format=integrated_setup_draft.plate_format,
-            )
+            _wells = integrated_selected_targets
+            if not _wells:
+                raise ValueError("Select at least one well.")
             if integrated_clear_button.value:
                 _updated = clear_wells(integrated_setup_draft, _wells)
                 _verb = "Cleared"
@@ -722,27 +816,22 @@ def _(
                 if integrated_well_preset.value == "blank":
                     _values = BLANK_PRESET
                 else:
-                    if not integrated_apply_fields.value:
+                    _checked_fields = [
+                        field
+                        for field, checkbox in integrated_field_checks.items()
+                        if checkbox.value
+                    ]
+                    if not _checked_fields:
                         raise ValueError(
-                            "Choose at least one field to apply to the selected wells."
+                            "Check at least one field to apply to the selected wells."
                         )
-                    _all_values = {
-                        "condition": integrated_condition.value,
-                        "reporter": integrated_reporter.value,
-                        "selection": integrated_selection.value,
-                        "parameter_1": integrated_parameter_1.value,
-                        "parameter_1_value": integrated_parameter_1_value.value,
-                        "parameter_1_units": integrated_parameter_1_units.value,
-                        "parameter_2": integrated_parameter_2.value,
-                        "parameter_2_value": integrated_parameter_2_value.value,
-                        "parameter_2_units": integrated_parameter_2_units.value,
-                        "replicate": int(integrated_replicate.value),
-                        "control": integrated_control.value,
-                        "reference": integrated_reference.value,
-                    }
                     _values = {
-                        field: _all_values[field]
-                        for field in integrated_apply_fields.value
+                        field: (
+                            int(integrated_field_inputs[field].value)
+                            if field == "replicate"
+                            else integrated_field_inputs[field].value
+                        )
+                        for field in _checked_fields
                     }
                 _updated = apply_well_values(
                     integrated_setup_draft,
@@ -750,6 +839,7 @@ def _(
                     _values,
                 )
                 _verb = "Applied values to"
+            set_setup_selection(tuple(well for _, well in _wells))
             set_setup_draft(_updated)
             integrated_layout_message = (
                 f"{_verb} {len(_wells)} well(s) on plate {_plate}."
@@ -757,6 +847,77 @@ def _(
         except Exception as exc:
             integrated_layout_error = str(exc)
     return integrated_layout_error, integrated_layout_message
+
+
+@app.cell
+def _(
+    build_layout_clipboard,
+    integrated_copy_button,
+    integrated_selected_targets,
+    integrated_setup_draft,
+    set_setup_clipboard,
+):
+    integrated_copy_error = None
+    integrated_copy_message = None
+    if integrated_copy_button.value:
+        try:
+            if integrated_setup_draft is None:
+                raise ValueError("Create a setup draft first.")
+            if not integrated_selected_targets:
+                raise ValueError("Select at least one well to copy.")
+            _clipboard = build_layout_clipboard(
+                integrated_setup_draft,
+                integrated_selected_targets,
+            )
+            set_setup_clipboard(_clipboard)
+            integrated_copy_message = (
+                f"Copied {len(integrated_selected_targets)} well(s) as "
+                f"{_clipboard['mode']} clipboard data."
+            )
+        except Exception as exc:
+            integrated_copy_error = str(exc)
+    return integrated_copy_error, integrated_copy_message
+
+
+@app.cell
+def _(get_setup_clipboard):
+    integrated_setup_clipboard = get_setup_clipboard()
+    return (integrated_setup_clipboard,)
+
+
+@app.cell
+def _(
+    integrated_paste_button,
+    integrated_selected_targets,
+    integrated_setup_clipboard,
+    integrated_setup_draft,
+    paste_layout_clipboard,
+    set_setup_draft,
+    set_setup_selection,
+):
+    integrated_paste_error = None
+    integrated_paste_message = None
+    if integrated_paste_button.value:
+        try:
+            if integrated_setup_draft is None:
+                raise ValueError("Create a setup draft first.")
+            if integrated_setup_clipboard is None:
+                raise ValueError("Copy one or more wells before pasting.")
+            if not integrated_selected_targets:
+                raise ValueError("Select a paste destination.")
+            _updated, _count = paste_layout_clipboard(
+                integrated_setup_draft,
+                integrated_selected_targets,
+                integrated_setup_clipboard,
+            )
+            set_setup_selection(
+                tuple(well for _, well in integrated_selected_targets)
+            )
+            set_setup_draft(_updated)
+            integrated_paste_message = f"Pasted values into {_count} well(s)."
+        except Exception as exc:
+            integrated_paste_error = str(exc)
+    return integrated_paste_error, integrated_paste_message
 
 
 @app.cell
@@ -1242,23 +1403,22 @@ def _(mo):
 @app.cell
 def _(
     integrated_apply_button,
-    integrated_apply_fields,
     integrated_clear_button,
     integrated_clone_source,
-    integrated_condition,
-    integrated_control,
+    integrated_copy_button,
+    integrated_copy_error,
+    integrated_copy_message,
     integrated_default_plate_type,
+    integrated_field_checks,
+    integrated_field_inputs,
     integrated_initialize_button,
     integrated_initialize_error,
     integrated_initialize_message,
     integrated_layout_error,
     integrated_layout_message,
-    integrated_parameter_1,
-    integrated_parameter_1_units,
-    integrated_parameter_1_value,
-    integrated_parameter_2,
-    integrated_parameter_2_units,
-    integrated_parameter_2_value,
+    integrated_paste_button,
+    integrated_paste_error,
+    integrated_paste_message,
     integrated_plate_count,
     integrated_plate_format,
     integrated_plate_grid,
@@ -1268,14 +1428,12 @@ def _(
     integrated_preview_button,
     integrated_preview_error,
     integrated_proposal_error,
-    integrated_reference,
-    integrated_replicate,
-    integrated_reporter,
     integrated_save_button,
     integrated_save_confirm,
     integrated_save_error,
     integrated_save_result,
-    integrated_selection,
+    integrated_selected_targets,
+    integrated_setup_clipboard,
     integrated_setup_date,
     integrated_setup_draft,
     integrated_setup_family,
@@ -1383,13 +1541,55 @@ def _(
     else:
         _layout_notice = mo.md("")
 
+    if integrated_copy_error:
+        _clipboard_notice = mo.callout(integrated_copy_error, kind="danger")
+    elif integrated_paste_error:
+        _clipboard_notice = mo.callout(integrated_paste_error, kind="danger")
+    elif integrated_copy_message:
+        _clipboard_notice = mo.callout(integrated_copy_message, kind="success")
+    elif integrated_paste_message:
+        _clipboard_notice = mo.callout(integrated_paste_message, kind="success")
+    elif integrated_setup_clipboard is not None:
+        _clipboard_count = (
+            len(integrated_setup_clipboard["cells"])
+            if integrated_setup_clipboard["mode"] == "block"
+            else 1
+        )
+        _clipboard_notice = mo.callout(
+            (
+                f"Clipboard ready: **{integrated_setup_clipboard['mode']}** "
+                f"copy with {_clipboard_count} well(s)."
+            ),
+            kind="info",
+        )
+    else:
+        _clipboard_notice = mo.md("")
+
+    _selected_well_label = (
+        ", ".join(well for _, well in integrated_selected_targets)
+        if integrated_selected_targets
+        else "None"
+    )
+
+    def _field_control(field):
+        return mo.hstack(
+            [
+                integrated_field_checks[field],
+                integrated_field_inputs[field],
+            ],
+            widths=[1, 4],
+            align="end",
+            gap=0.5,
+        )
+
     _layout_editor = mo.vstack(
         [
             mo.md(
                 "### Plate layout\n"
-                "Select cells in the plate table, choose only the fields you "
-                "want to change, and apply them as a batch. Existing values in "
-                "unselected fields are preserved when cloning."
+                "Click a well or drag across a rectangle to select multiple "
+                "wells. Hold Control or Command to add another region. A single "
+                "selected well loads its saved values below; check **Apply** "
+                "beside only the fields you want to change."
             ),
             mo.hstack(
                 [
@@ -1403,14 +1603,15 @@ def _(
                 gap=1,
             ),
             integrated_plate_grid,
+            mo.callout(
+                f"Selected wells: **{_selected_well_label}**",
+                kind="info",
+            ),
             integrated_well_preset,
-            integrated_apply_fields,
             mo.hstack(
                 [
-                    integrated_condition,
-                    integrated_reporter,
-                    integrated_selection,
-                    integrated_replicate,
+                    _field_control("condition"),
+                    _field_control("reporter"),
                 ],
                 widths="equal",
                 align="end",
@@ -1419,9 +1620,8 @@ def _(
             ),
             mo.hstack(
                 [
-                    integrated_parameter_1,
-                    integrated_parameter_1_value,
-                    integrated_parameter_1_units,
+                    _field_control("selection"),
+                    _field_control("replicate"),
                 ],
                 widths="equal",
                 align="end",
@@ -1430,9 +1630,9 @@ def _(
             ),
             mo.hstack(
                 [
-                    integrated_parameter_2,
-                    integrated_parameter_2_value,
-                    integrated_parameter_2_units,
+                    _field_control("parameter_1"),
+                    _field_control("parameter_1_value"),
+                    _field_control("parameter_1_units"),
                 ],
                 widths="equal",
                 align="end",
@@ -1440,7 +1640,18 @@ def _(
                 gap=1,
             ),
             mo.hstack(
-                [integrated_control, integrated_reference],
+                [
+                    _field_control("parameter_2"),
+                    _field_control("parameter_2_value"),
+                    _field_control("parameter_2_units"),
+                ],
+                widths="equal",
+                align="end",
+                wrap=True,
+                gap=1,
+            ),
+            mo.hstack(
+                [_field_control("control"), _field_control("reference")],
                 widths="equal",
                 align="end",
                 wrap=True,
@@ -1453,6 +1664,13 @@ def _(
                 gap=1,
             ),
             _layout_notice,
+            mo.hstack(
+                [integrated_copy_button, integrated_paste_button],
+                widths="equal",
+                wrap=True,
+                gap=1,
+            ),
+            _clipboard_notice,
         ],
         gap=1,
     )
@@ -1466,6 +1684,20 @@ def _(
             kind="info",
         )
     else:
+        def _sheet_cell_style(sheet):
+            def _style(row_id, column_name, _value):
+                try:
+                    color = sheet.fills[int(row_id)].get(column_name)
+                except (IndexError, KeyError, TypeError, ValueError):
+                    color = None
+                return (
+                    {"backgroundColor": color, "color": "#111827"}
+                    if color
+                    else {}
+                )
+
+            return _style
+
         _sheet_tables = {
             sheet.name: mo.ui.table(
                 list(sheet.rows),
@@ -1481,6 +1713,7 @@ def _(
                     if key != "Row"
                 ],
                 freeze_columns_left=["Row"],
+                style_cell=_sheet_cell_style(sheet),
                 label=f"{sheet.name} worksheet preview",
             )
             for sheet in integrated_workbook_preview.sheets
@@ -1490,7 +1723,9 @@ def _(
                 mo.callout(
                     (
                         "Preview generated from the current draft as "
-                        f"`{integrated_workbook_preview.workbook_path.name}`."
+                        f"`{integrated_workbook_preview.workbook_path.name}`. "
+                        "The table colors are read directly from the generated "
+                        "workbook's Selection fills."
                     ),
                     kind="success",
                 ),

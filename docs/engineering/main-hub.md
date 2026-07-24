@@ -16,11 +16,11 @@ The equivalent repository command is:
 conda run --no-capture-output -n DunlopLab marimo run main_hub.py
 ```
 
-The initial scaffold is pinned to Marimo `0.23.14`. If the environment needs to be prepared again, use:
+The main hub is pinned to Marimo `0.23.14` and AnyWidget `0.11.0`. If the environment needs to be prepared again, use:
 
 ```shell
 conda run --no-capture-output -n DunlopLab \
-  python -m pip install marimo==0.23.14
+  python -m pip install -r requirements-main-hub.txt
 ```
 
 The optional legacy `gen_template.py` designer continues to run in `DunlopLab_GUI`, where PySide6 is installed.
@@ -36,9 +36,17 @@ The integrated setup supports two starting points:
 
 Both paths inspect all discovered run names for the selected family and automatically assign the next replicate number, even when the earlier replicates use different dates or suffixes.
 
-After creating a draft, select one or more cells in the plate table and apply only the chosen fields. Condition, reporter, selection, two parameter/value/unit sets, within-plate replicate, control, and reference fields are available. The blank preset matches the desktop designer's standard blank-well values. Plate type can be changed independently for every plate.
+After creating a draft, click one well or drag across a rectangular region in the plate grid. Control-click or Command-click adds another region to the current selection. Selecting one well loads its current values into the editor; selecting multiple wells loads values shared by every selected well and leaves mixed fields blank. Each field has its own **Apply** checkbox, so unchecked fields remain unchanged.
 
-The preview action materializes the current draft using the same reference workbooks as `gen_template.py`, then reads the generated `plate_setup.xlsx` back into worksheet tables. Saving is blocked until that exact draft fingerprint has been previewed and explicitly confirmed. A successful save atomically creates:
+Condition, reporter, selection, two parameter/value/unit sets, within-plate replicate, control, and reference fields are available. The blank preset matches the desktop designer's standard blank-well values. Plate type can be changed independently for every plate. Selection values also color the live grid.
+
+The editor has an internal clipboard modeled on `gen_template.py`:
+
+- Copying one well and selecting several destinations pastes the same complete well record into every destination.
+- Copying several wells preserves their relative row and column offsets. Select one destination anchor to paste the block.
+- A block paste is rejected before changing the draft when it would extend outside the plate.
+
+The preview action materializes the current draft using the same reference workbooks as `gen_template.py`, then reads the generated `plate_setup.xlsx` back into worksheet tables. Preview cell colors are read from the actual generated workbook fills, so the hub mirrors the saved `.xlsx` without needing a PNG or SVG conversion. Saving is blocked until that exact draft fingerprint has been previewed and explicitly confirmed. A successful save atomically creates:
 
 ```text
 experiment_data/<YYMMDD_family_rN>/
@@ -49,7 +57,7 @@ experiment_data/<YYMMDD_family_rN>/
 └── gen_template_info.yaml
 ```
 
-New families begin with the reference master configuration. Cloned families inherit the source configuration, with `data_file` updated to the new run workbook name. The original desktop designer remains under the Set Up panel's legacy accordion for clipboard-oriented editing or behavior comparison.
+New families begin with the reference master configuration. Cloned families inherit the source configuration, with `data_file` updated to the new run workbook name. The original desktop designer remains under the Set Up panel's legacy accordion for behavior comparison and workflows not yet moved into the hub.
 
 The same Set Up panel can build the selected run's `master_config.yaml` without cloning an earlier run. Its module selectors are populated from the canonical YAMLs under:
 
@@ -119,15 +127,15 @@ The workflow tabs are created as a stable navigation control independently from 
 - `main_hub.py` contains Marimo components and reactive presentation state.
 - `functions/main_hub/controller.py` owns filesystem discovery, source copying, command construction, process execution, locks, logs, and local file opening.
 - `functions/main_hub/integrated_setup.py` owns setup naming, replicate selection, immutable well-layout updates, cloning, workbook generation and preview parsing, and atomic run-folder creation.
+- `functions/main_hub/plate_widget.py`, `plate_widget.js`, and `plate_widget.css` implement the color-aware pointer-drag well selector and synchronize its selection with Marimo.
 - `functions/main_hub/config_builder.py` owns step-template discovery, config assembly, validation, rendering, and atomic replacement.
-- `tests/test_integrated_setup.py` tests naming, cloning, well editing, workbook preview contents and styles, and safe folder creation.
+- `tests/test_integrated_setup.py` tests naming, cloning, well editing, single/block clipboard behavior, workbook preview contents and styles, and safe folder creation.
 - `tests/test_main_hub.py` tests the controller, config builder, and stable presence of the integrated UI controls without launching the GUI or processing real experiments.
 
 Commands are constructed as argument vectors rather than shell strings. The controller accepts only explicitly selected run folders and known repository entry points.
 
 ## Current Limits
 
-- The integrated editor supports multi-cell selection and batch field assignment but does not yet include the desktop designer's clipboard copy/paste workflow.
 - The setup YAML editor creates or replaces the original run configuration. Reusing it to modify an existing run, launch a selective plotting rerun, and refresh the result hub remains a later workflow.
 - Field-level schema forms with dedicated boolean, numeric, color, font, and path controls—as well as inline descriptions and permitted values—remain a later layer over the raw YAML editor.
 - Pipeline work runs synchronously in the active Marimo session; the full captured log appears when the command completes.
