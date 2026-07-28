@@ -20,6 +20,15 @@ from typing import Callable, Iterable, Iterator, Sequence
 
 import yaml
 
+from functions.pipeline_stages import (
+    PIPELINE_STAGES,
+    PipelineStageStatus,
+    inspect_pipeline_stages,
+    planned_stages,
+    recommended_stages,
+    validate_execution_plan,
+)
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 EXPERIMENT_ROOT = PROJECT_ROOT / "experiment_data"
@@ -103,6 +112,16 @@ class LaunchResult:
     pid: int
     seed_path: Path
     log_path: Path
+
+
+@dataclass(frozen=True)
+class SelectivePipelinePlan:
+    """A validated stage plan and the readiness evidence behind it."""
+
+    stages: tuple[str, ...]
+    statuses: tuple[PipelineStageStatus, ...]
+    ready: bool
+    reason: str
 
 
 def _visible_xlsx_files(folder: Path) -> tuple[Path, ...]:
@@ -296,15 +315,74 @@ def copy_source_files(
 def build_pipeline_command(
     run: RunRecord | str | Path,
     *,
+    stages: Iterable[str] | None = None,
     python_executable: str | Path = sys.executable,
     project_root: str | Path = PROJECT_ROOT,
 ) -> tuple[str, ...]:
     record = run if isinstance(run, RunRecord) else describe_run(run)
-    return (
+    command = [
         str(python_executable),
         str(Path(project_root).resolve() / "master_main.py"),
         "--folder",
         str(record.path),
+    ]
+    selected = tuple(stages or ())
+    if selected:
+        unknown = set(selected) - set(PIPELINE_STAGES)
+        if unknown:
+            raise ValueError(f"Unknown pipeline stages: {sorted(unknown)}")
+        command.extend(("--stages", *selected))
+    return tuple(command)
+
+
+def inspect_run_pipeline(
+    run: RunRecord | str | Path,
+) -> tuple[PipelineStageStatus, ...]:
+    record = run if isinstance(run, RunRecord) else describe_run(run)
+    config = _load_run_config(record.path)
+    return inspect_pipeline_stages(
+        record.path,
+        config,
+        minimum_raw_files=record.minimum_raw_files,
+    )
+
+
+def build_selective_pipeline_plan(
+    run: RunRecord | str | Path,
+    *,
+    stage: str | None = None,
+    include_downstream: bool = True,
+    use_recommendation: bool = False,
+) -> SelectivePipelinePlan:
+    record = run if isinstance(run, RunRecord) else describe_run(run)
+    config = _load_run_config(record.path)
+    statuses = inspect_run_pipeline(record)
+    try:
+        if use_recommendation:
+            stages = recommended_stages(statuses, config)
+        else:
+            if stage is None:
+                raise ValueError("Choose a pipeline stage.")
+            stages = planned_stages(
+                stage,
+                include_downstream=include_downstream,
+                config=config,
+            )
+        if not stages:
+            raise ValueError("No enabled stages need to run.")
+        validate_execution_plan(stages, statuses)
+    except (FileNotFoundError, ValueError) as exc:
+        return SelectivePipelinePlan(
+            stages=locals().get("stages", ()),
+            statuses=statuses,
+            ready=False,
+            reason=str(exc),
+        )
+    return SelectivePipelinePlan(
+        stages=stages,
+        statuses=statuses,
+        ready=True,
+        reason="All required upstream artifacts are available.",
     )
 
 
@@ -441,6 +519,7 @@ def _write_command_log(run_path: Path, name: str, result: CommandResult) -> Path
 def run_pipeline(
     run: RunRecord | str | Path,
     *,
+    stages: Iterable[str] | None = None,
     stdin_text: str | None = None,
     on_output: Callable[[str], None] | None = None,
     python_executable: str | Path = sys.executable,
@@ -448,19 +527,29 @@ def run_pipeline(
 ) -> CommandResult:
     """Run ``master_main.py`` for one explicitly selected experiment."""
     record = run if isinstance(run, RunRecord) else describe_run(run)
+    selected_stages = tuple(stages or PIPELINE_STAGES)
     if not record.has_config:
         raise FileNotFoundError(f"Missing master_config.yaml in {record.path}")
-    if not record.has_template:
-        raise FileNotFoundError(f"Missing template.xlsx in {record.path}")
-    if len(_visible_xlsx_files(record.path / "raw_data")) < record.minimum_raw_files:
-        raise FileNotFoundError(
-            f"{record.name} needs at least {record.minimum_raw_files} raw workbook(s)."
-        )
+    if stages is not None:
+        statuses = inspect_run_pipeline(record)
+        validate_execution_plan(selected_stages, statuses)
+    if "data_import" in selected_stages:
+        if not record.has_template:
+            raise FileNotFoundError(f"Missing template.xlsx in {record.path}")
+        if (
+            len(_visible_xlsx_files(record.path / "raw_data"))
+            < record.minimum_raw_files
+        ):
+            raise FileNotFoundError(
+                f"{record.name} needs at least "
+                f"{record.minimum_raw_files} raw workbook(s)."
+            )
 
     with _run_lock(record.path, "pipeline"):
         result = run_command(
             build_pipeline_command(
                 record,
+                stages=stages,
                 python_executable=python_executable,
                 project_root=project_root,
             ),

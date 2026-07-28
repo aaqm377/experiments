@@ -55,6 +55,12 @@
         # parameter_2_units:    'h'          # For light exposure, how long or intensity
 
         # # ---------------------------------
+
+        # Normalization method for exported *_norm0 columns.
+        # init: divide each series by its initial/time-zero value.
+        # max:  divide each series by its maximum value.
+        normalization:
+            method:             'init'
         
 
 # ====================================================================================================

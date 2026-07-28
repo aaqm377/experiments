@@ -12,6 +12,7 @@ Main script for data import, analysis, plotting, and run reporting.
 
 ## Loading an experimental folder
 import importlib
+import json
 import yaml
 import os
 import pandas as pd
@@ -19,6 +20,19 @@ import re
 import argparse
 import time
 from datetime import datetime
+from pathlib import Path
+
+from functions.pipeline_stages import (
+    PIPELINE_STAGES,
+    STAGE_LABELS,
+    inspect_pipeline_stages,
+    load_pipeline_state,
+    load_stage_cache,
+    normalize_stages,
+    record_stage_success,
+    save_stage_cache,
+    validate_execution_plan,
+)
 
 import sys
 # print("Python executable:", sys.executable)
@@ -63,6 +77,26 @@ def _warn_for_shadowing(root_dir, names=("numpy", "pandas", "yaml", "tkinter", "
                   "Rename or move it to avoid import errors.")
 
 _warn_for_shadowing(script_dir)
+
+MAIN_HUB_EVENT_PREFIX = "MAIN_HUB_EVENT "
+
+
+def _emit_pipeline_event(event, **payload):
+    """Emit one machine-readable progress line alongside normal console output."""
+    print(
+        MAIN_HUB_EVENT_PREFIX
+        + json.dumps(
+            {
+                "event": event,
+                "timestamp": datetime.now().astimezone().isoformat(
+                    timespec="seconds"
+                ),
+                **payload,
+            },
+            sort_keys=True,
+        ),
+        flush=True,
+    )
 
 
 
@@ -462,7 +496,7 @@ def _resolve_experiment_path(explicit_folder):
     return ""
 
 
-# Run extraction, analysis, and plotting
+# Run extraction, analysis, plotting, and reporting
 def main():
     pipeline_started = time.perf_counter()
     stage_durations = {}
@@ -473,6 +507,15 @@ def main():
     parser.add_argument(
         "--folder",
         help="Explicit experiment folder to process. Accepts an absolute path, a relative path, or a folder name under experiment_data/.",
+    )
+    parser.add_argument(
+        "--stages",
+        nargs="+",
+        choices=PIPELINE_STAGES,
+        help=(
+            "Run only the selected ordered stages. Omit this option to run every "
+            "enabled stage."
+        ),
     )
     args = parser.parse_args()
 
@@ -485,6 +528,14 @@ def main():
 
     # Export configuration parameters from config.yaml
     config = load_config(experiment_path)
+    with open(
+        os.path.join(experiment_path, "master_config.yaml"),
+        "r",
+        encoding="utf-8",
+    ) as config_handle:
+        pipeline_config = yaml.safe_load(config_handle)
+    if not isinstance(pipeline_config, dict):
+        raise TypeError("master_config.yaml must contain one top-level mapping.")
     
     import_type =       f"{config['data_import']['file']}"
     import_module =     f"{config['data_import']['params']['module_type']}"
@@ -504,112 +555,260 @@ def main():
     results_folder = os.path.join(experiment_path, 'results')
     os.makedirs(results_folder, exist_ok=True)
 
-
-    # Import data and create dataframe
-    stage_started = time.perf_counter()
-    import_func = dynamic_import(
-        f"functions.data_import.{import_type}",       # Which .py file
-        f"{import_module}"                 # Which function
-        )
-    import_result = import_func(data_file, config['data_import']['params'])
-    stage_durations["data_import"] = round(time.perf_counter() - stage_started, 3)
-
-
-    
-    # Transform dataframe for analysis and plotting
-    stage_started = time.perf_counter()
-    transform_func = dynamic_import(
-        f"functions.df_transform.{transform_type}",      # Which .py file
-        f"{transform_module}"                           # Which function
-        )
-    if transform_module == 'df_transform_mix_data':
-        grouped, df, norm_string, wavelength_bundle = transform_func(
-            results_folder,
-            import_result,
-            config['df_transform']['params'],
-        )
-
-    else:
-        df, wavelength_list = import_result
-        grouped, df, norm_string = transform_func(
-            results_folder,
-            df,
-            wavelength_list,
-            config['df_transform']['params'],
-        )
-    stage_durations["df_transform"] = round(time.perf_counter() - stage_started, 3)
-
-
-    # Optional analysis stage. Runs configured scripts in order and leaves
-    # plotting inputs unchanged unless a future script explicitly updates them.
-    if transform_module == 'df_transform_mix_data':
-        wavelength_payload = wavelength_bundle
-    else:
-        wavelength_payload = wavelength_list
-
-    stage_started = time.perf_counter()
-    analysis_outputs = run_data_analysis(
-        analysis_config,
-        grouped,
-        df,
-        results_folder,
-        wavelength_payload,
-        norm_string,
-        config['df_transform']['params'],
-    )
-    stage_durations["data_analysis"] = round(time.perf_counter() - stage_started, 3)
-
-
-
-    # Plot dataframe (per type of graph). Plotting functions now emit both PDF and SVG.
-    stage_started = time.perf_counter()
-    plot_func = dynamic_import(
-        f"functions.plotting.{plotting_type}",            # Which .py file
-        f"{plotting_module}")                             # Which function
-    if transform_module == 'df_transform_mix_data':
-        plot_func(
-            grouped,
-            df,
-            experiment_path,
-            wavelength_bundle,
-            norm_string,
-            config['plotting']['params'] | config['df_transform']['params'],
-        )
-    else:
-        plot_func(
-            grouped,
-            df,
-            experiment_path,
-            wavelength_list,
-            norm_string,
-            config['plotting']['params'] | config['df_transform']['params'],
-        )
-    stage_durations["plotting"] = round(time.perf_counter() - stage_started, 3)
-
     reporting_config = config.get("reporting", {})
     if reporting_config is None:
         reporting_config = {}
     if not isinstance(reporting_config, dict):
         raise TypeError("reporting configuration must be a mapping.")
 
-    if reporting_config.get("enabled", True):
+    selected_stages = normalize_stages(args.stages, pipeline_config)
+    if not selected_stages:
+        print("No enabled pipeline stages were selected. Exiting.")
+        return
+    minimum_raw_files = 2 if import_module in {
+        "extract_mix_data",
+        "extract_wavelength_2_source_snap_data",
+        "extract_wavelength_2_source_timeseries_data",
+    } else 1
+    stage_statuses = inspect_pipeline_stages(
+        experiment_path,
+        pipeline_config,
+        minimum_raw_files=minimum_raw_files,
+    )
+    validate_execution_plan(selected_stages, stage_statuses)
+    print(
+        "Selective pipeline plan: "
+        + " → ".join(STAGE_LABELS[stage] for stage in selected_stages)
+    )
+    _emit_pipeline_event(
+        "pipeline_started",
+        stages=list(selected_stages),
+    )
+
+    state = load_pipeline_state(experiment_path)
+    import_result = None
+    grouped = None
+    df = None
+    norm_string = None
+    wavelength_payload = None
+    analysis_outputs = {}
+
+    if "data_import" in selected_stages:
+        _emit_pipeline_event("stage_started", stage="data_import")
+        stage_started = time.perf_counter()
+        import_func = dynamic_import(
+            f"functions.data_import.{import_type}",
+            f"{import_module}",
+        )
+        import_result = import_func(data_file, config['data_import']['params'])
+        import_cache = save_stage_cache(
+            experiment_path,
+            "data_import",
+            import_result,
+        )
+        stage_durations["data_import"] = round(
+            time.perf_counter() - stage_started,
+            3,
+        )
+        state = record_stage_success(
+            experiment_path,
+            pipeline_config,
+            state,
+            "data_import",
+            artifacts=(import_cache,),
+        )
+        _emit_pipeline_event(
+            "stage_completed",
+            stage="data_import",
+            duration_seconds=stage_durations["data_import"],
+        )
+
+    if "df_transform" in selected_stages:
+        _emit_pipeline_event("stage_started", stage="df_transform")
+        if import_result is None:
+            import_result = load_stage_cache(experiment_path, "data_import")
+        stage_started = time.perf_counter()
+        transform_func = dynamic_import(
+            f"functions.df_transform.{transform_type}",
+            f"{transform_module}",
+        )
+        if transform_module == 'df_transform_mix_data':
+            grouped, df, norm_string, wavelength_payload = transform_func(
+                results_folder,
+                import_result,
+                config['df_transform']['params'],
+            )
+        else:
+            imported_df, wavelength_payload = import_result
+            grouped, df, norm_string = transform_func(
+                results_folder,
+                imported_df,
+                wavelength_payload,
+                config['df_transform']['params'],
+            )
+        transform_cache = save_stage_cache(
+            experiment_path,
+            "df_transform",
+            {
+                "grouped": grouped,
+                "df": df,
+                "norm_string": norm_string,
+                "wavelength_payload": wavelength_payload,
+            },
+        )
+        stage_durations["df_transform"] = round(
+            time.perf_counter() - stage_started,
+            3,
+        )
+        state = record_stage_success(
+            experiment_path,
+            pipeline_config,
+            state,
+            "df_transform",
+            artifacts=(
+                transform_cache,
+                os.path.join(results_folder, "final_data.xlsx"),
+            ),
+        )
+        _emit_pipeline_event(
+            "stage_completed",
+            stage="df_transform",
+            duration_seconds=stage_durations["df_transform"],
+        )
+
+    needs_transform_cache = any(
+        stage in selected_stages for stage in ("data_analysis", "plotting")
+    )
+    if needs_transform_cache and grouped is None:
+        transform_payload = load_stage_cache(experiment_path, "df_transform")
+        grouped = transform_payload["grouped"]
+        df = transform_payload["df"]
+        norm_string = transform_payload["norm_string"]
+        wavelength_payload = transform_payload["wavelength_payload"]
+
+    if "data_analysis" in selected_stages:
+        _emit_pipeline_event("stage_started", stage="data_analysis")
+        stage_started = time.perf_counter()
+        analysis_outputs = run_data_analysis(
+            analysis_config,
+            grouped,
+            df,
+            results_folder,
+            wavelength_payload,
+            norm_string,
+            config['df_transform']['params'],
+        )
+        stage_durations["data_analysis"] = round(
+            time.perf_counter() - stage_started,
+            3,
+        )
+        state = record_stage_success(
+            experiment_path,
+            pipeline_config,
+            state,
+            "data_analysis",
+            artifacts=(os.path.join(results_folder, "analysis.xlsx"),),
+        )
+        _emit_pipeline_event(
+            "stage_completed",
+            stage="data_analysis",
+            duration_seconds=stage_durations["data_analysis"],
+        )
+
+    if "plotting" in selected_stages:
+        _emit_pipeline_event("stage_started", stage="plotting")
+        before_plots = {
+            path: (path.stat().st_mtime_ns, path.stat().st_size)
+            for pattern in ("*.pdf", "*.svg", "*.png", "plot_index.json")
+            for path in Path(results_folder).rglob(pattern)
+            if path.is_file() and not any(part.startswith(".") for part in path.parts)
+        }
+        stage_started = time.perf_counter()
+        plot_func = dynamic_import(
+            f"functions.plotting.{plotting_type}",
+            f"{plotting_module}",
+        )
+        plot_func(
+            grouped,
+            df,
+            experiment_path,
+            wavelength_payload,
+            norm_string,
+            config['plotting']['params'] | config['df_transform']['params'],
+        )
+        stage_durations["plotting"] = round(
+            time.perf_counter() - stage_started,
+            3,
+        )
+        plot_artifacts = []
+        for pattern in ("*.pdf", "*.svg", "*.png", "plot_index.json"):
+            for path in Path(results_folder).rglob(pattern):
+                if not path.is_file() or any(
+                    part.startswith(".") for part in path.parts
+                ):
+                    continue
+                signature = (path.stat().st_mtime_ns, path.stat().st_size)
+                if before_plots.get(path) != signature:
+                    plot_artifacts.append(path)
+        state = record_stage_success(
+            experiment_path,
+            pipeline_config,
+            state,
+            "plotting",
+            artifacts=plot_artifacts,
+        )
+        _emit_pipeline_event(
+            "stage_completed",
+            stage="plotting",
+            duration_seconds=stage_durations["plotting"],
+        )
+
+    if "reporting" in selected_stages:
+        _emit_pipeline_event("stage_started", stage="reporting")
         from functions.reporting.html_report import generate_experiment_hub
 
+        stage_started = time.perf_counter()
         runtime_manifest = {
             "completed_at": datetime.now().astimezone().isoformat(timespec="seconds"),
             "duration_seconds": round(time.perf_counter() - pipeline_started, 3),
             "timings_seconds": stage_durations,
-            "runtime_datasets": {
+            "pipeline_execution": {
+                "selected_stages": list(selected_stages),
+            },
+        }
+        if grouped is not None and df is not None:
+            runtime_manifest["runtime_datasets"] = {
                 "grouped": _summarize_dataframe_payload(grouped),
                 "final": _summarize_dataframe_payload(df),
                 "analysis_outputs": sorted(analysis_outputs),
-            },
-        }
-        generate_experiment_hub(
+            }
+        report_path = generate_experiment_hub(
             experiment_path,
             reporting_config=reporting_config,
             run_manifest=runtime_manifest,
         )
+        stage_durations["reporting"] = round(
+            time.perf_counter() - stage_started,
+            3,
+        )
+        state = record_stage_success(
+            experiment_path,
+            pipeline_config,
+            state,
+            "reporting",
+            artifacts=(report_path,),
+        )
+        _emit_pipeline_event(
+            "stage_completed",
+            stage="reporting",
+            duration_seconds=stage_durations["reporting"],
+        )
+
+    _emit_pipeline_event(
+        "pipeline_completed",
+        stages=list(selected_stages),
+        duration_seconds=round(time.perf_counter() - pipeline_started, 3),
+    )
     
     # if config['bar_graph']:
     #     plot_func = dynamic_import(

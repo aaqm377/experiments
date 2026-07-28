@@ -1,0 +1,329 @@
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import yaml
+
+from functions.main_hub.plot_workspace import (
+    build_plot_config_draft,
+    compare_plot_version,
+    generate_plot_svg,
+    list_plot_versions,
+    list_svg_plot_downloads,
+    plotting_params_yaml,
+    prepare_embedded_report,
+    remove_recorded_plot_artifacts,
+    restore_plot_version,
+    snapshot_plot_version,
+)
+
+
+class PlotWorkspaceTests(unittest.TestCase):
+    def _create_run(self, root: Path) -> Path:
+        run = root / "260724_plot_workspace_r1"
+        results = run / "results"
+        plot_folder = results / "svg" / "lum_graphs"
+        plot_folder.mkdir(parents=True)
+        config = {
+            "data_file": f"{run.name}.xlsx",
+            "data_import": {
+                "file": "platereader_timeseries",
+                "params": {
+                    "module_type": "extract_2_wavelengths_timeseries_data"
+                },
+            },
+            "df_transform": {
+                "file": "data_transform",
+                "params": {
+                    "module_type": "df_transform_data",
+                    "plotting_label": {"condition": True},
+                },
+            },
+            "data_analysis": {"enabled": False, "scripts": []},
+            "plotting": {
+                "file": "lum_graph",
+                "params": {
+                    "module_type": "plot_lum_graph",
+                    "line_plot": {"ylim": [0, 1000]},
+                    "output_stem": "lum_graphs",
+                },
+            },
+            "reporting": {"enabled": True},
+        }
+        (run / "master_config.yaml").write_text(
+            yaml.safe_dump(config, sort_keys=False),
+            encoding="utf-8",
+        )
+        (plot_folder / "01_mean_intensity_linear_y.svg").write_text(
+            "<svg>original</svg>",
+            encoding="utf-8",
+        )
+        (results / "lum_graphs.pdf").write_bytes(b"original pdf")
+        (results / "run_manifest.json").write_text(
+            '{"status":"completed"}\n',
+            encoding="utf-8",
+        )
+        (results / "experiment_hub.html").write_text(
+            (
+                '<img src="svg/lum_graphs/01_mean_intensity_linear_y.svg">'
+                '<a href="svg/lum_graphs/01_mean_intensity_linear_y.svg">'
+                "Open</a>"
+                '<a href="../master_config.yaml">Config</a>'
+            ),
+            encoding="utf-8",
+        )
+        return run
+
+    def _write_plot_index(self, run: Path) -> Path:
+        index_path = run / "results" / "svg" / "lum_graphs" / "plot_index.json"
+        index_path.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "output_stem": "lum_graphs",
+                    "pdf_relative_path": "lum_graphs.pdf",
+                    "plots": [
+                        {
+                            "key": "01_mean_intensity_linear_y",
+                            "page": 1,
+                            "title": "Mean Intensity - Linear Y",
+                            "svg_filename": "01_mean_intensity_linear_y.svg",
+                            "svg_relative_path": (
+                                "svg/lum_graphs/01_mean_intensity_linear_y.svg"
+                            ),
+                        }
+                    ],
+                }
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        return index_path
+
+    def test_plotting_draft_changes_only_plotting_section(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            params = yaml.safe_load(plotting_params_yaml(run))
+            params["line_plot"]["ylim"] = [0, 5000]
+
+            draft = build_plot_config_draft(
+                run,
+                yaml.safe_dump(params, sort_keys=False),
+            )
+
+            self.assertTrue(draft.valid)
+            self.assertTrue(draft.changed)
+            self.assertIn("ylim:", draft.diff_text)
+            updated = yaml.safe_load(draft.config_text)
+            current = yaml.safe_load(
+                (run / "master_config.yaml").read_text(encoding="utf-8")
+            )
+            self.assertEqual(updated["data_import"], current["data_import"])
+            self.assertEqual(
+                updated["plotting"]["params"]["line_plot"]["ylim"],
+                [0, 5000],
+            )
+
+    def test_snapshot_compare_and_restore_plot_set(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            run = self._create_run(root)
+            original_config = (run / "master_config.yaml").read_text(
+                encoding="utf-8"
+            )
+            original_plot = (
+                run
+                / "results"
+                / "svg"
+                / "lum_graphs"
+                / "01_mean_intensity_linear_y.svg"
+            )
+            version = snapshot_plot_version(
+                run,
+                "before-test",
+                reason="Before test",
+                experiment_root=root,
+            )
+
+            original_plot.write_text("<svg>changed</svg>", encoding="utf-8")
+            (run / "master_config.yaml").write_text(
+                original_config.replace("[0, 1000]", "[0, 9000]"),
+                encoding="utf-8",
+            )
+            comparison = compare_plot_version(run, version.id)
+
+            self.assertEqual(comparison[0].status, "Changed")
+            restored = restore_plot_version(
+                run,
+                version.id,
+                experiment_root=root,
+            )
+
+            self.assertEqual(restored.id, version.id)
+            self.assertEqual(
+                original_plot.read_text(encoding="utf-8"),
+                "<svg>original</svg>",
+            )
+            self.assertEqual(
+                (run / "master_config.yaml").read_text(encoding="utf-8"),
+                original_config,
+            )
+            self.assertEqual(list_plot_versions(run)[0].id, version.id)
+
+    def test_embedded_report_rewrites_only_supported_image_assets(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+
+            embedded = prepare_embedded_report(
+                run,
+                lambda path: f"/virtual/{path.name}",
+            )
+
+            self.assertEqual(
+                embedded.count(
+                    "/virtual/01_mean_intensity_linear_y.svg"
+                ),
+                2,
+            )
+            self.assertIn('href="../master_config.yaml"', embedded)
+
+    def test_embedded_report_uses_root_relative_marimo_asset_urls(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+
+            embedded = prepare_embedded_report(
+                run,
+                lambda path: f"./@file/{path.name}",
+            )
+
+            filename = "01_mean_intensity_linear_y.svg"
+            self.assertIn(f'src="/@file/{filename}"', embedded)
+            self.assertIn(f'href="/@file/{filename}"', embedded)
+            self.assertNotIn(f'src="./@file/{filename}"', embedded)
+
+    def test_embedded_report_rewrites_indexed_pdf_page_fragments(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            (run / "results" / "experiment_hub.html").write_text(
+                '<object data="lum_graphs.pdf#page=3"></object>',
+                encoding="utf-8",
+            )
+
+            embedded = prepare_embedded_report(
+                run,
+                lambda path: f"./@file/{path.name}",
+            )
+
+            self.assertIn('data="/@file/lum_graphs.pdf#page=3"', embedded)
+
+    def test_indexed_svg_download_generates_only_the_selected_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            self._write_plot_index(run)
+            (
+                run
+                / "results"
+                / "svg"
+                / "lum_graphs"
+                / "01_mean_intensity_linear_y.svg"
+            ).unlink()
+            downloads = list_svg_plot_downloads(run)
+
+            self.assertEqual(len(downloads), 1)
+            self.assertEqual(downloads[0].key, "01_mean_intensity_linear_y")
+
+            def _exporter(*args):
+                plot_key = args[-1]
+                output = (
+                    run
+                    / "results"
+                    / "svg"
+                    / "lum_graphs"
+                    / f"{plot_key}.svg"
+                )
+                output.write_text("<svg>generated</svg>", encoding="utf-8")
+                return output.resolve()
+
+            payload = {
+                "grouped": object(),
+                "df": object(),
+                "wavelength_payload": ["Luminescence"],
+                "norm_string": [],
+            }
+            module = SimpleNamespace(export_plot_svg=_exporter)
+            with (
+                patch(
+                    "functions.main_hub.plot_workspace.load_stage_cache",
+                    return_value=payload,
+                ),
+                patch(
+                    "functions.main_hub.plot_workspace.importlib.import_module",
+                    return_value=module,
+                ),
+            ):
+                generated = generate_plot_svg(run, downloads[0].id)
+
+            self.assertEqual(generated, downloads[0].svg_path)
+            self.assertEqual(
+                generated.read_text(encoding="utf-8"),
+                "<svg>generated</svg>",
+            )
+
+    def test_legacy_svg_downloads_work_without_a_plot_index(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+
+            downloads = list_svg_plot_downloads(run)
+
+            self.assertEqual(len(downloads), 1)
+            self.assertIsNone(downloads[0].index_path)
+            self.assertEqual(downloads[0].page, 1)
+            self.assertEqual(
+                generate_plot_svg(run, downloads[0].id),
+                downloads[0].svg_path,
+            )
+
+    def test_cleanup_removes_only_recorded_plotting_artifacts(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            results = run / "results"
+            owned_svg = (
+                results
+                / "svg"
+                / "lum_graphs"
+                / "01_mean_intensity_linear_y.svg"
+            )
+            owned_pdf = results / "lum_graphs.pdf"
+            analysis_plot = results / "curve_fit_plots.pdf"
+            analysis_plot.write_bytes(b"analysis")
+            (results / ".pipeline_state.json").write_text(
+                (
+                    '{"stages":{"plotting":{"artifacts":['
+                    '"results/lum_graphs.pdf",'
+                    '"results/svg/lum_graphs/plot_index.json",'
+                    '"results/svg/lum_graphs/'
+                    '01_mean_intensity_linear_y.svg"]}}}\n'
+                ),
+                encoding="utf-8",
+            )
+            plot_index = self._write_plot_index(run)
+
+            removed = remove_recorded_plot_artifacts(run)
+
+            self.assertEqual(
+                set(removed),
+                {owned_svg.resolve(), owned_pdf.resolve(), plot_index.resolve()},
+            )
+            self.assertFalse(owned_svg.exists())
+            self.assertFalse(owned_pdf.exists())
+            self.assertFalse(plot_index.exists())
+            self.assertTrue(analysis_plot.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

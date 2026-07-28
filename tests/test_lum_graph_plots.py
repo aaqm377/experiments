@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import sys
 import tempfile
@@ -14,6 +15,8 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 from functions.plotting.lum_graph import (
     _add_temporal_normalization_variants,
     _apply_line_axes,
+    _axis_variants,
+    export_plot_svg,
     plot_lum_graph,
 )
 
@@ -268,6 +271,23 @@ def _single_source_plot_config():
 
 
 class LumGraphPlotTests(unittest.TestCase):
+    def test_axis_variants_honor_each_configured_plot_family(self):
+        config = {
+            "line_plot": {"yaxis": "log"},
+            "bar_plot": {"yaxis": "linear"},
+        }
+
+        self.assertEqual(
+            _axis_variants(config, "line_plot"),
+            (("log", "Log Y"),),
+        )
+        self.assertEqual(
+            _axis_variants(config, "bar_plot"),
+            (("linear", "Linear Y"),),
+        )
+        with self.assertRaisesRegex(ValueError, "linear.*log"):
+            _axis_variants({"line_plot": {"yaxis": "both"}}, "line_plot")
+
     def test_temporal_normalization_builds_initial_and_peak_variants(self):
         final = pd.DataFrame(
             {
@@ -400,16 +420,40 @@ class LumGraphPlotTests(unittest.TestCase):
                 config,
             )
             pdf_path = Path(tmpdir) / "results" / "lum_test.pdf"
-            svg_paths = sorted((Path(tmpdir) / "results" / "svg" / "lum_test").glob("*.svg"))
+            svg_folder = Path(tmpdir) / "results" / "svg" / "lum_test"
+            svg_paths = sorted(svg_folder.glob("*.svg"))
+            plot_index = json.loads(
+                (svg_folder / "plot_index.json").read_text(encoding="utf-8")
+            )
 
             self.assertTrue(pdf_path.exists())
-            self.assertEqual(_pdf_page_count(pdf_path), 24)
-            self.assertEqual(len(svg_paths), 24)
-            self.assertTrue(any("od600_per_condition" in path.name for path in svg_paths))
-            self.assertTrue(any("initial_normalized" in path.name for path in svg_paths))
-            self.assertTrue(any("peak_normalized" in path.name for path in svg_paths))
-            self.assertTrue(any("linear_y" in path.name for path in svg_paths))
-            self.assertTrue(any("log_y" in path.name for path in svg_paths))
+            self.assertEqual(_pdf_page_count(pdf_path), 12)
+            self.assertEqual(len(plot_index["plots"]), 12)
+            self.assertEqual(svg_paths, [])
+            indexed_names = [plot["key"] for plot in plot_index["plots"]]
+            self.assertTrue(any("od600_per_condition" in name for name in indexed_names))
+            self.assertTrue(any("initial_normalized" in name for name in indexed_names))
+            self.assertTrue(any("peak_normalized" in name for name in indexed_names))
+            self.assertTrue(all("linear_y" in name for name in indexed_names))
+            self.assertFalse(any("log_y" in name for name in indexed_names))
+
+            selected = next(
+                plot
+                for plot in plot_index["plots"]
+                if "od600_per_condition" in plot["key"]
+            )
+            svg_path = export_plot_svg(
+                {"time": grouped, "snap": snap_grouped},
+                {"time": final, "snap": snap_final},
+                tmpdir,
+                {"time": ["Luminescence"], "snap": ["OD600"]},
+                {},
+                config,
+                selected["key"],
+            )
+            self.assertEqual(svg_path.parent, svg_folder.resolve())
+            self.assertTrue(svg_path.is_file())
+            self.assertEqual(len(list(svg_folder.glob("*.svg"))), 1)
 
     def test_plot_lum_graph_accepts_standard_input_and_plots_reference_normalized_readouts(self):
         grouped = pd.DataFrame(_single_source_grouped_rows())
@@ -438,16 +482,27 @@ class LumGraphPlotTests(unittest.TestCase):
             svg_paths = sorted(
                 (Path(tmpdir) / "results" / "svg" / "single_source_lum_test").glob("*.svg")
             )
+            plot_index = json.loads(
+                (
+                    Path(tmpdir)
+                    / "results"
+                    / "svg"
+                    / "single_source_lum_test"
+                    / "plot_index.json"
+                ).read_text(encoding="utf-8")
+            )
 
             self.assertTrue(pdf_path.exists())
-            self.assertEqual(_pdf_page_count(pdf_path), 54)
-            self.assertEqual(len(svg_paths), 54)
-            self.assertTrue(any("rfp_od600" in path.name for path in svg_paths))
-            self.assertTrue(any("initial_normalized_rfp" in path.name for path in svg_paths))
-            self.assertTrue(any("peak_normalized_rfp_od600" in path.name for path in svg_paths))
-            self.assertTrue(any("linear_y" in path.name for path in svg_paths))
-            self.assertTrue(any("log_y" in path.name for path in svg_paths))
-            self.assertFalse(any("normalized_od600" in path.name for path in svg_paths))
+            self.assertEqual(_pdf_page_count(pdf_path), 27)
+            self.assertEqual(len(svg_paths), 0)
+            indexed_names = [plot["key"] for plot in plot_index["plots"]]
+            self.assertEqual(len(indexed_names), 27)
+            self.assertTrue(any("rfp_od600" in name for name in indexed_names))
+            self.assertTrue(any("initial_normalized_rfp" in name for name in indexed_names))
+            self.assertTrue(any("peak_normalized_rfp_od600" in name for name in indexed_names))
+            self.assertTrue(all("linear_y" in name for name in indexed_names))
+            self.assertFalse(any("log_y" in name for name in indexed_names))
+            self.assertFalse(any("normalized_od600" in name for name in indexed_names))
             self.assertFalse(stale_svg.exists())
 
 

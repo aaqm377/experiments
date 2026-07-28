@@ -38,7 +38,12 @@ This is a placeholder for a field-by-field configuration reference.
 
 ## Luminescence Plot Parameters
 
-- `plotting.params.line_plot.normalized_ylim`: optional `[ymin, ymax]` pair applied only to the time-zero-normalized luminescence plots in `functions/plotting/lum_graph.py`.
+- `plotting.params.line_plot.normalized_ylim`: optional `[ymin, ymax]` pair applied only to the normalized luminescence plots in `functions/plotting/lum_graph.py`.
+- `plotting.params.line_plot.yaxis`: required `linear` or `log` scale for line plots.
+- `plotting.params.bar_plot.yaxis`: required `linear` or `log` scale for selected-timepoint bars.
+- `plotting.params.od600_bar_plot.yaxis`: required `linear` or `log` scale for mixed snapshot OD600 bars.
+- `plotting.params.export.pdf`: writes the combined multipage PDF; defaults to `true`.
+- `plotting.params.export.svg`: writes every indexed plot as SVG; defaults to `false` because the main hub can generate a selected SVG on demand.
 
 ## Curve Fit Parameters
 

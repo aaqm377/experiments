@@ -171,22 +171,48 @@ def _pipeline_summary(config: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _flatten_for_table(value: Any, prefix: str = "") -> list[dict[str, str]]:
-    """Flatten nested YAML/JSON data into readable path/value rows."""
+def _dot_path(segments: tuple[str, ...]) -> str:
+    path = ""
+    for segment in segments:
+        if segment.startswith("["):
+            path = f"{path}{segment}"
+        else:
+            path = f"{path}.{segment}" if path else segment
+    return path or "(root)"
+
+
+def _flatten_for_table(
+    value: Any,
+    segments: tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
+    """Flatten nested YAML/JSON data while preserving every path component."""
     if isinstance(value, dict):
         if not value:
-            return [{"path": prefix or "(root)", "value": "{}", "type": "mapping"}]
+            return [
+                {
+                    "path": _dot_path(segments),
+                    "segments": list(segments or ("(root)",)),
+                    "value": "{}",
+                    "type": "mapping",
+                }
+            ]
         rows = []
         for key, child in value.items():
-            child_path = f"{prefix}.{key}" if prefix else str(key)
-            rows.extend(_flatten_for_table(child, child_path))
+            rows.extend(_flatten_for_table(child, (*segments, str(key))))
         return rows
     if isinstance(value, list):
         if not value:
-            return [{"path": prefix or "(root)", "value": "[]", "type": "list"}]
+            return [
+                {
+                    "path": _dot_path(segments),
+                    "segments": list(segments or ("(root)",)),
+                    "value": "[]",
+                    "type": "list",
+                }
+            ]
         rows = []
         for index, child in enumerate(value):
-            rows.extend(_flatten_for_table(child, f"{prefix}[{index}]"))
+            rows.extend(_flatten_for_table(child, (*segments, f"[{index}]")))
         return rows
 
     if value is None:
@@ -198,7 +224,39 @@ def _flatten_for_table(value: Any, prefix: str = "") -> list[dict[str, str]]:
     else:
         display_value = str(_json_value(value))
         value_type = type(value).__name__
-    return [{"path": prefix or "(root)", "value": display_value, "type": value_type}]
+    return [
+        {
+            "path": _dot_path(segments),
+            "segments": list(segments or ("(root)",)),
+            "value": display_value,
+            "type": value_type,
+        }
+    ]
+
+
+def _settings_table(value: Any) -> dict[str, Any]:
+    """Build headers and padded hierarchy cells for a nested settings table."""
+    rows = _flatten_for_table(value)
+    depth = max((len(row["segments"]) for row in rows), default=1)
+    named_headers = (
+        "Category",
+        "Group",
+        "Component",
+        "Setting",
+    )
+    headers = []
+    for index in range(depth):
+        headers.append(
+            named_headers[index]
+            if index < len(named_headers)
+            else f"Detail Level {index + 1}"
+        )
+    for row in rows:
+        row["levels"] = [
+            *row["segments"],
+            *([""] * (depth - len(row["segments"]))),
+        ]
+    return {"headers": headers, "rows": rows}
 
 
 def _discover_workbooks(experiment_path: Path) -> list[WorkbookSpec]:
@@ -594,19 +652,6 @@ def _discover_plot_groups(
     condition_scopes: dict[str, str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     condition_scopes = condition_scopes or {}
-    svg_paths = sorted(
-        (
-            path
-            for path in results_folder.rglob("*.svg")
-            if _is_visible_artifact(path)
-        ),
-        key=lambda p: (_natural_key(str(p.parent)), _natural_key(p.name)),
-    )
-    grouped: dict[str, list[Path]] = {}
-    for path in svg_paths:
-        relative_parent = path.parent.relative_to(results_folder)
-        grouped.setdefault(relative_parent.as_posix(), []).append(path)
-
     pdf_paths = sorted(
         (
             path
@@ -615,9 +660,120 @@ def _discover_plot_groups(
         ),
         key=lambda p: _natural_key(str(p.relative_to(results_folder))),
     )
-
     plot_groups = []
     covered_pdf_paths: set[Path] = set()
+    indexed_parents: set[Path] = set()
+
+    for index_path in sorted(
+        results_folder.rglob("plot_index.json"),
+        key=lambda path: _natural_key(str(path.relative_to(results_folder))),
+    ):
+        if not _is_visible_artifact(index_path):
+            continue
+        try:
+            index = json.loads(index_path.read_text(encoding="utf-8"))
+            output_stem = str(index["output_stem"])
+            indexed_plots = index["plots"]
+            pdf_path = (
+                results_folder / str(index["pdf_relative_path"])
+            ).resolve()
+            pdf_path.relative_to(results_folder.resolve())
+        except (
+            OSError,
+            KeyError,
+            TypeError,
+            ValueError,
+            json.JSONDecodeError,
+        ):
+            continue
+        if (
+            not isinstance(indexed_plots, list)
+            or not pdf_path.is_file()
+            or not _is_visible_artifact(pdf_path)
+        ):
+            continue
+
+        relative_parent = index_path.parent.relative_to(results_folder)
+        indexed_parents.add(index_path.parent.resolve())
+        covered_pdf_paths.add(pdf_path)
+        plots = []
+        for value in indexed_plots:
+            if not isinstance(value, dict):
+                continue
+            try:
+                page = int(value["page"])
+                key = str(value["key"])
+                title = str(value["title"])
+                svg_path = (
+                    results_folder / str(value["svg_relative_path"])
+                ).resolve()
+                svg_path.relative_to(results_folder.resolve())
+            except (KeyError, TypeError, ValueError):
+                continue
+            classification = _classify_plot(
+                svg_path,
+                relative_parent,
+                condition_scopes,
+            )
+            svg_available = svg_path.is_file()
+            preview_href = (
+                _relative_href(svg_path, results_folder)
+                if svg_available
+                else f"{_relative_href(pdf_path, results_folder)}#page={page}"
+            )
+            plots.append(
+                {
+                    "key": key,
+                    "title": title,
+                    "href": preview_href,
+                    "preview_kind": "svg" if svg_available else "pdf",
+                    "svg_available": svg_available,
+                    **classification,
+                    "search_text": (
+                        f"{key} {output_stem} {title} "
+                        f"{classification['family']} "
+                        f"{classification['condition_scope']} "
+                        f"{classification['plot_type']} "
+                        f"{classification['axis_scale']} "
+                        f"{classification['normalization_basis']} "
+                        f"{classification['data_display']}"
+                    )
+                    .replace("_", " ")
+                    .casefold(),
+                }
+            )
+        if not plots:
+            continue
+        plot_groups.append(
+            {
+                "id": f"plot-group-{len(plot_groups) + 1}",
+                "label": _group_label(relative_parent),
+                "count": len(plots),
+                "pdfs": [
+                    {
+                        "label": pdf_path.name,
+                        "href": _relative_href(pdf_path, results_folder),
+                        "size": _human_size(pdf_path.stat().st_size),
+                    }
+                ],
+                "plots": plots,
+            }
+        )
+
+    svg_paths = sorted(
+        (
+            path
+            for path in results_folder.rglob("*.svg")
+            if _is_visible_artifact(path)
+            and path.parent.resolve() not in indexed_parents
+        ),
+        key=lambda p: (_natural_key(str(p.parent)), _natural_key(p.name)),
+    )
+    grouped: dict[str, list[Path]] = {}
+    for path in svg_paths:
+        relative_parent = path.parent.relative_to(results_folder)
+        grouped.setdefault(relative_parent.as_posix(), []).append(path)
+
     for parent_string, paths in grouped.items():
         relative_parent = Path(parent_string)
         group_stem = relative_parent.name
@@ -628,8 +784,11 @@ def _discover_plot_groups(
             classification = _classify_plot(path, relative_parent, condition_scopes)
             plots.append(
                 {
+                    "key": path.stem,
                     "title": _title_from_stem(path.stem),
                     "href": _relative_href(path, results_folder),
+                    "preview_kind": "svg",
+                    "svg_available": True,
                     **classification,
                     "search_text": (
                         f"{path.stem} {parent_string} "
@@ -910,8 +1069,8 @@ def generate_experiment_hub(
         plot_filters=plot_filters,
         pdf_fallbacks=pdf_fallbacks,
         file_links=file_links,
-        config_rows=_flatten_for_table(config),
-        manifest_rows=_flatten_for_table(manifest),
+        config_table=_settings_table(config),
+        manifest_table=_settings_table(manifest),
         page_size=page_size,
         page_sizes=sorted({25, 50, 100, 250, page_size}),
         config_href=(

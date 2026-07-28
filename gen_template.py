@@ -229,6 +229,102 @@ REFERENCE_OPTIONS = [
 ]
 
 
+def _well_to_grid_indices(plate_format: int, well: str) -> tuple[int, int]:
+    """Convert a well ID like A1 into zero-based row/column indices."""
+    rows, n_cols = PLATE_GEOMETRIES[plate_format]
+    well = str(well).strip().upper()
+    row_letter = "".join(ch for ch in well if ch.isalpha())
+    col_text = "".join(ch for ch in well if ch.isdigit())
+    if row_letter not in rows or not col_text:
+        raise ValueError(f"Invalid well ID for {plate_format}-well plate: {well}")
+    col_idx = int(col_text) - 1
+    if col_idx < 0 or col_idx >= n_cols:
+        raise ValueError(f"Invalid well ID for {plate_format}-well plate: {well}")
+    return rows.index(row_letter), col_idx
+
+
+def _grid_indices_to_well(plate_format: int, row_idx: int, col_idx: int) -> str:
+    """Convert zero-based row/column indices into a well ID like A1."""
+    rows, n_cols = PLATE_GEOMETRIES[plate_format]
+    if row_idx < 0 or row_idx >= len(rows) or col_idx < 0 or col_idx >= n_cols:
+        raise ValueError("Grid indices are outside the plate bounds.")
+    return f"{rows[row_idx]}{col_idx + 1}"
+
+
+def _row_values_for_well(layout_df: pd.DataFrame, plate: int, well: str) -> dict:
+    """Return template-column values for one well from layout_df."""
+    mask = (layout_df["plate"] == plate) & (layout_df["well"] == well)
+    rows = layout_df[mask]
+    if rows.empty:
+        return {col: None for col in TEMPLATE_COLUMNS}
+    row = rows.iloc[0]
+    return {col: row.get(col, None) for col in TEMPLATE_COLUMNS}
+
+
+def build_well_clipboard(layout_df: pd.DataFrame, plate_format: int, wells: list[tuple[int, str]]) -> dict | None:
+    """Build an internal clipboard from one or more selected wells."""
+    if layout_df is None or layout_df.empty or not wells:
+        return None
+
+    if len(wells) == 1:
+        plate, well = wells[0]
+        return {
+            "mode": "single",
+            "source_plate": plate,
+            "source_well": well,
+            "values": _row_values_for_well(layout_df, plate, well),
+        }
+
+    indexed_wells = []
+    for plate, well in wells:
+        row_idx, col_idx = _well_to_grid_indices(plate_format, well)
+        indexed_wells.append((plate, well, row_idx, col_idx))
+
+    source_plate = indexed_wells[0][0]
+    if any(plate != source_plate for plate, _, _, _ in indexed_wells):
+        raise ValueError("Block copy only supports wells from one plate at a time.")
+
+    min_row = min(row_idx for _, _, row_idx, _ in indexed_wells)
+    min_col = min(col_idx for _, _, _, col_idx in indexed_wells)
+    cells = []
+    for plate, well, row_idx, col_idx in sorted(indexed_wells, key=lambda item: (item[2], item[3])):
+        cells.append(
+            {
+                "row_offset": row_idx - min_row,
+                "col_offset": col_idx - min_col,
+                "source_well": well,
+                "values": _row_values_for_well(layout_df, plate, well),
+            }
+        )
+
+    return {
+        "mode": "block",
+        "source_plate": source_plate,
+        "source_anchor": _grid_indices_to_well(plate_format, min_row, min_col),
+        "cells": cells,
+    }
+
+
+def resolve_block_paste_values(
+    plate_format: int,
+    destination_plate: int,
+    destination_anchor_well: str,
+    clipboard: dict,
+) -> dict[tuple[int, str], dict]:
+    """Map a block clipboard onto destination wells using one selected anchor well."""
+    if clipboard.get("mode") != "block":
+        raise ValueError("Clipboard is not a block clipboard.")
+
+    anchor_row, anchor_col = _well_to_grid_indices(plate_format, destination_anchor_well)
+    paste_values = {}
+    for cell in clipboard.get("cells", []):
+        target_row = anchor_row + int(cell.get("row_offset", 0))
+        target_col = anchor_col + int(cell.get("col_offset", 0))
+        target_well = _grid_indices_to_well(plate_format, target_row, target_col)
+        paste_values[(destination_plate, target_well)] = dict(cell.get("values", {}))
+    return paste_values
+
+
 _LAYOUT_ALIAS_PAIRS = (
     ("parameter_1", "inducer_1"),
     ("parameter_2", "inducer_2"),
@@ -1601,42 +1697,43 @@ class MainWindow(QMainWindow):
     
     def copy_current_well_to_clipboard(self):
         """
-        Copy the configuration of the currently selected well into an internal clipboard.
+        Copy the configuration of the selected well or selected block.
         Triggered by Ctrl+Shift+C (Cmd+Shift+C on macOS).
         """
         if self.model.layout_df is None or self.model.layout_df.empty:
             return
-    
-        single = self.get_single_selected_well()
-        if single is None:
-            # No well or multiple wells selected; we can ignore or show a hint
-            self.status_label.setText("Copy: select exactly one well.")
+
+        wells = self.plate_view.get_selected_wells()
+        if not wells:
+            self.status_label.setText("Copy: select one or more wells.")
             return
-    
-        plate, well_id = single
-        df = self.model.layout_df
-        mask = (df["plate"] == plate) & (df["well"] == well_id)
-        rows = df[mask]
-    
-        if rows.empty:
-            self.status_label.setText(f"Copy: no data for {well_id} on plate {plate}.")
+
+        plate_format = self.model.metadata.get("plate_format", 96)
+        try:
+            clipboard = build_well_clipboard(self.model.layout_df, plate_format, wells)
+        except ValueError as exc:
+            self.status_label.setText(f"Copy: {exc}")
             return
-    
-        row = rows.iloc[0]
-    
-        # Copy only template-relevant columns
-        clip = {}
-        for col in TEMPLATE_COLUMNS:
-            if col in row.index:
-                clip[col] = row[col]
-    
-        self._well_clipboard = clip
-        self.status_label.setText(f"Copied config from P{plate}:{well_id}.")
+
+        if clipboard is None:
+            self.status_label.setText("Copy: selected wells could not be copied.")
+            return
+
+        self._well_clipboard = clipboard
+        if clipboard.get("mode") == "single":
+            self.status_label.setText(f"Copied config from P{clipboard['source_plate']}:{clipboard['source_well']}.")
+        else:
+            self.status_label.setText(
+                f"Copied {len(clipboard.get('cells', []))} wells as a block from "
+                f"P{clipboard['source_plate']}:{clipboard['source_anchor']}."
+            )
 
     def paste_clipboard_to_selected_wells(self):
         """
-        Paste the internal well clipboard into all selected wells.
-        Triggered by Ctrl+Shift+V (Cmd+Shift+V on macOS).
+        Paste the internal well clipboard.
+
+        Single-well clipboards paste into all selected wells. Block clipboards
+        paste from exactly one selected destination anchor well.
         """
         if self._well_clipboard is None:
             self.status_label.setText("Paste: clipboard is empty (use Ctrl+Shift+C first).")
@@ -1647,8 +1744,41 @@ class MainWindow(QMainWindow):
             self.status_label.setText("Paste: select one or more wells in the plate grid.")
             return
 
-        # Apply clipboard values to all selected wells
-        self.model.set_values_for_wells(wells, self._well_clipboard)
+        mode = self._well_clipboard.get("mode") if isinstance(self._well_clipboard, dict) else None
+        if mode == "block":
+            if len(wells) != 1:
+                self.status_label.setText("Paste block: select exactly one destination anchor well.")
+                return
+            destination_plate, destination_anchor = wells[0]
+            plate_format = self.model.metadata.get("plate_format", 96)
+            try:
+                paste_values = resolve_block_paste_values(
+                    plate_format,
+                    destination_plate,
+                    destination_anchor,
+                    self._well_clipboard,
+                )
+            except ValueError as exc:
+                self.status_label.setText(f"Paste block: {exc}")
+                return
+
+            for target, values in paste_values.items():
+                self.model.set_values_for_wells([target], values)
+            self.set_dirty(True)
+            self.plate_view.refresh_cells()
+            self.status_label.setText(
+                f"Pasted {len(paste_values)} wells from block into P{destination_plate}:{destination_anchor}."
+            )
+            return
+
+        if mode == "single":
+            values = self._well_clipboard.get("values", {})
+        else:
+            # Backwards compatibility for clipboards created before block mode.
+            values = self._well_clipboard
+
+        self.model.set_values_for_wells(wells, values)
+        self.set_dirty(True)
         self.plate_view.refresh_cells()
         self.status_label.setText(f"Pasted config into {len(wells)} wells.")
 

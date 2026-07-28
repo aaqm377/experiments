@@ -19,6 +19,20 @@ import datetime
 import os
 from pathlib import Path
 
+
+def _format_plate_column_label(value) -> str:
+    """Return plate-reader column labels without Excel float artifacts."""
+    if pd.isna(value):
+        return ""
+    try:
+        numeric_value = float(value)
+    except (TypeError, ValueError):
+        return str(value).strip()
+    if numeric_value.is_integer():
+        return str(int(numeric_value))
+    return str(value).strip()
+
+
 def extract_2_wavelengths_snap_data(
                                     file_path: str,
                                     config) ->              Tuple[pd.DataFrame,  
@@ -163,7 +177,10 @@ def extract_2_wavelengths_snap_data(
             concatenated_df = wl[wavelength].reset_index()
         
             # Add 'Position', reindex, merge with template, and export
-            concatenated_df['position'] = concatenated_df['row'] + concatenated_df['column'].astype(str)
+            concatenated_df['position'] = (
+                concatenated_df['row'].astype(str)
+                + concatenated_df['column'].map(_format_plate_column_label)
+            )
             concatenated_df = concatenated_df.drop(columns=['row', 'column'])
             concatenated_df = concatenated_df.set_index('position')
             

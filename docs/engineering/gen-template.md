@@ -19,6 +19,8 @@ This document describes the GUI-based folder generation flow in `gen_template.py
 
 The generator uses a GUI-backed workflow to define experiment layouts and write the starter files for a run. The run folder is the anchor for later data processing and should be self-contained once generation is complete.
 
+The plate grid supports block copy/paste with the internal clipboard shortcuts. `Ctrl+Shift+C` copies the selected well or selected block. A single copied well can still be pasted into any selected wells with `Ctrl+Shift+V`. A copied block is pasted by selecting exactly one destination anchor well, which recreates the copied relative pattern from that anchor and refuses pastes that would run outside the plate bounds.
+
 ## Notes
 
 - Keep the generated folder format aligned with `experiment_data/`.

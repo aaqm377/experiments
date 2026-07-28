@@ -15,11 +15,15 @@ from functions.main_hub.integrated_setup import (
     build_plate_setup_preview,
     clear_wells,
     create_setup_draft,
+    load_existing_master_config,
+    load_existing_setup_draft,
     next_replicate_number,
     paste_layout_clipboard,
     plate_grid_rows,
     plate_widget_cells,
     propose_setup,
+    remove_setup_plate,
+    resize_setup_plates,
     save_integrated_setup,
     selected_cells_to_wells,
     selected_well_targets,
@@ -242,6 +246,87 @@ class IntegratedSetupTests(unittest.TestCase):
             self.assertEqual(first["condition"], "source")
             self.assertEqual(first["parameter_1"], "IPTG")
 
+    def test_plate_resize_preserves_retained_plates_and_adds_blank_plate(self):
+        proposal = propose_setup(
+            mode="new",
+            run_date="260724",
+            family="resize_test",
+            existing_runs=[],
+        )
+        draft = create_setup_draft(
+            proposal,
+            plate_format=6,
+            num_plates=2,
+        )
+        draft = apply_well_values(
+            draft,
+            [(1, "A1"), (2, "B3")],
+            {"condition": "retained"},
+        )
+
+        expanded = resize_setup_plates(
+            draft,
+            3,
+            default_plate_type="Readout",
+        )
+
+        self.assertEqual(
+            expanded.plate_types,
+            ("Exposure", "Exposure", "Readout"),
+        )
+        self.assertEqual(len(expanded.records), 18)
+        self.assertEqual(
+            selected_well_values(expanded, [(1, "A1")])["condition"],
+            "retained",
+        )
+        self.assertIsNone(
+            selected_well_values(expanded, [(3, "A1")])["condition"]
+        )
+
+        reduced = resize_setup_plates(expanded, 1)
+        self.assertEqual(reduced.num_plates, 1)
+        self.assertEqual(len(reduced.records), 6)
+        self.assertEqual(
+            selected_well_values(reduced, [(1, "A1")])["condition"],
+            "retained",
+        )
+        self.assertFalse(
+            any(record["plate"] == 2 for record in reduced.records)
+        )
+
+    def test_remove_selected_plate_renumbers_later_plate_records(self):
+        proposal = propose_setup(
+            mode="new",
+            run_date="260724",
+            family="remove_plate_test",
+            existing_runs=[],
+        )
+        draft = create_setup_draft(
+            proposal,
+            plate_format=6,
+            num_plates=3,
+        )
+        draft = set_plate_type(draft, 3, "Readout")
+        draft = apply_well_values(
+            draft,
+            [(3, "B2")],
+            {"condition": "former plate three"},
+        )
+
+        updated = remove_setup_plate(draft, 2)
+
+        self.assertEqual(updated.num_plates, 2)
+        self.assertEqual(updated.plate_types, ("Exposure", "Readout"))
+        self.assertEqual(
+            selected_well_values(updated, [(2, "B2")])["condition"],
+            "former plate three",
+        )
+        with self.assertRaisesRegex(ValueError, "at least one plate"):
+            remove_setup_plate(
+                create_setup_draft(proposal, plate_format=6, num_plates=1),
+                1,
+            )
+
     def test_workbook_preview_is_generated_from_current_layout_before_save(self):
         proposal = propose_setup(
             mode="new",
@@ -324,6 +409,83 @@ class IntegratedSetupTests(unittest.TestCase):
             )
             with self.assertRaises(FileExistsError):
                 save_integrated_setup(draft, experiment_root=root)
+
+    def test_edit_existing_run_overwrites_setup_only_after_confirmation(self):
+        proposal = propose_setup(
+            mode="new",
+            run_date="260724",
+            family="edit_test",
+            existing_runs=[],
+        )
+        draft = create_setup_draft(proposal, plate_format=6, num_plates=1)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir) / "experiment_data"
+            created = save_integrated_setup(draft, experiment_root=root)
+            raw_file = created.run_path / "raw_data" / "reader.xlsx"
+            raw_file.write_bytes(b"raw")
+            result_file = created.run_path / "results" / "analysis.csv"
+            result_file.parent.mkdir()
+            result_file.write_text("preserve me", encoding="utf-8")
+
+            editable = load_existing_setup_draft(
+                created.run_path,
+                experiment_root=root,
+            )
+            original_config = load_existing_master_config(
+                created.run_path,
+                experiment_root=root,
+            )
+            editable = resize_setup_plates(
+                editable,
+                2,
+                default_plate_type="Readout",
+            )
+            edited_config = original_config + "\nedit_marker: true\n"
+
+            with self.assertRaisesRegex(
+                FileExistsError,
+                "explicit overwrite confirmation",
+            ):
+                save_integrated_setup(
+                    editable,
+                    experiment_root=root,
+                    master_config_text=edited_config,
+                )
+
+            result = save_integrated_setup(
+                editable,
+                experiment_root=root,
+                master_config_text=edited_config,
+                overwrite_existing=True,
+            )
+
+            self.assertTrue(result.overwritten)
+            self.assertTrue(result.backup_path.is_dir())
+            self.assertTrue(
+                (result.backup_path / "plate_setup.xlsx").is_file()
+            )
+            self.assertEqual(raw_file.read_bytes(), b"raw")
+            self.assertEqual(
+                result_file.read_text(encoding="utf-8"),
+                "preserve me",
+            )
+            self.assertIn(
+                "edit_marker: true",
+                (created.run_path / "master_config.yaml").read_text(
+                    encoding="utf-8"
+                ),
+            )
+            saved_spec = yaml.safe_load(
+                (created.run_path / "gen_template_info.yaml").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(saved_spec["metadata"]["num_plates"], 2)
+            self.assertEqual(
+                saved_spec["metadata"]["plate_types"][2],
+                "Readout",
+            )
 
 
 if __name__ == "__main__":

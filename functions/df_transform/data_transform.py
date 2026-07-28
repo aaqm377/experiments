@@ -69,15 +69,52 @@ def _canonicalize_parameter_metadata(df: pd.DataFrame) -> pd.DataFrame:
     return canonicalized.drop(columns=drop_columns, errors="ignore")
 
 
-def _time_zero_normalize_columns(df: pd.DataFrame, value_columns: list[str]) -> tuple[pd.DataFrame, list[str]]:
-    """Add per-series time-zero normalized columns for the requested value columns."""
+def _resolve_normalization_method(config) -> str:
+    """Return the configured per-series normalization method."""
+    normalization_config = config.get("normalization", {}) if isinstance(config, dict) else {}
+    if isinstance(normalization_config, str):
+        method = normalization_config
+    elif isinstance(normalization_config, dict):
+        method = normalization_config.get("method", "init")
+    else:
+        method = "init"
+
+    method = str(method or "init").strip().lower()
+    if method in {"time_zero", "time-zero", "t0", "initial"}:
+        method = "init"
+    if method not in {"init", "max"}:
+        raise ValueError("normalization.method must be 'init' or 'max'.")
+    return method
+
+
+def _series_normalization_denominator(series_df: pd.DataFrame, value_col: str, method: str):
+    """Calculate the denominator for one normalized series."""
+    value_series = pd.to_numeric(series_df[value_col], errors="coerce")
+    if method == "max":
+        return value_series.max()
+
+    sorted_df = series_df.assign(__norm_value=value_series).sort_values("time")
+    time_zero_mask = sorted_df["time"].sub(0).abs() < 1e-6
+    if time_zero_mask.any():
+        return sorted_df.loc[time_zero_mask, "__norm_value"].mean()
+    return sorted_df["__norm_value"].iloc[0]
+
+
+def _normalize_columns(
+    df: pd.DataFrame,
+    value_columns: list[str],
+    method: str = "init",
+) -> tuple[pd.DataFrame, list[str]]:
+    """Add per-series normalized columns for the requested value columns."""
     normalized = df.copy()
     created_columns: list[str] = []
 
     if "time" not in normalized.columns:
-        raise ValueError("time-zero normalization requires a 'time' column.")
+        raise ValueError("normalization requires a 'time' column.")
     if "unique_label" not in normalized.columns:
-        raise ValueError("time-zero normalization requires a 'unique_label' column.")
+        raise ValueError("normalization requires a 'unique_label' column.")
+
+    method = _resolve_normalization_method({"normalization": {"method": method}})
 
     series_cols = ["unique_label"]
     if "replicate" in normalized.columns:
@@ -92,16 +129,15 @@ def _time_zero_normalize_columns(df: pd.DataFrame, value_columns: list[str]) -> 
 
         for _, series_df in normalized.groupby(series_cols, dropna=False, sort=False):
             series_df = series_df.sort_values("time")
-            time_zero_mask = series_df["time"].sub(0).abs() < 1e-6
-            if time_zero_mask.any():
-                denom = series_df.loc[time_zero_mask, value_col].mean()
-            else:
-                denom = series_df[value_col].iloc[0]
+            denom = _series_normalization_denominator(series_df, value_col, method)
 
             if pd.isna(denom) or denom == 0:
                 normalized.loc[series_df.index, norm_col] = np.nan
             else:
-                normalized.loc[series_df.index, norm_col] = series_df[value_col] / denom
+                normalized.loc[series_df.index, norm_col] = pd.to_numeric(
+                    series_df[value_col],
+                    errors="coerce",
+                ) / denom
 
         created_columns.append(norm_col)
 
@@ -153,11 +189,60 @@ def _write_excel_atomic(output_path: str, grouped: pd.DataFrame, final_combined_
             os.remove(temp_path)
 
 
+def _remove_stale_mixed_source_exports(results_folder: str) -> None:
+    """Remove old per-source mixed transform exports from earlier pipeline versions."""
+    stale_names = (
+        'final_data.xlsx',
+        'grouped_sample.csv',
+        'final_combined_sample.csv',
+    )
+    for source_kind in ("snap", "time"):
+        source_folder = os.path.join(results_folder, source_kind)
+        for stale_name in stale_names:
+            stale_path = os.path.join(source_folder, stale_name)
+            if os.path.exists(stale_path):
+                os.remove(stale_path)
+
+
+def _write_mixed_excel_atomic(
+    output_path: str,
+    grouped_bundle: dict[str, pd.DataFrame],
+    df_bundle: dict[str, pd.DataFrame],
+) -> None:
+    """
+    Write mixed snap/time transform output into one workbook.
+
+    The dataframes stay separate in memory for plotting, but the exported
+    workbook keeps both sources together so inspection has one canonical file.
+    """
+    output_dir = os.path.dirname(output_path) or "."
+    os.makedirs(output_dir, exist_ok=True)
+
+    temp_handle = tempfile.NamedTemporaryFile(suffix=".xlsx", dir=tempfile.gettempdir(), delete=False)
+    temp_path = temp_handle.name
+    temp_handle.close()
+
+    try:
+        with pd.ExcelWriter(temp_path, engine='openpyxl') as writer:
+            for source_kind in ("snap", "time"):
+                grouped = grouped_bundle.get(source_kind)
+                final_combined_df = df_bundle.get(source_kind)
+                if grouped is not None:
+                    grouped.to_excel(writer, sheet_name=f'{source_kind}_grouped_df', index=True)
+                if final_combined_df is not None:
+                    final_combined_df.to_excel(writer, sheet_name=f'{source_kind}_final_combined_df', index=True)
+        os.replace(temp_path, output_path)
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
 def df_transform_data(
     results_folder: str,
     final_combined_df: pd.DataFrame,
     wavelength_list: list,
     config,
+    write_output: bool = True,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, list]:
 
     # Ensure we're working on our own copy, not a view
@@ -319,9 +404,22 @@ def df_transform_data(
     # norm_string = f'{wavelength_list[1]}/{wavelength_list[0]}'  # wavelength_list[0] = OD600
     norm_string = [f'{val}/{wavelength_list[0]}' for val in wavelength_list[1:]]
 
-    # Add time-zero normalized columns for all raw and OD-normalized values we can export.
+    # Create wavelength/OD columns before generating their per-series
+    # normalized companions. Otherwise _normalize_columns skips these targets
+    # because they do not exist yet.
+    for wavelength, normalized_wavelength in zip(wavelength_list[1:], norm_string):
+        final_combined_df[normalized_wavelength] = (
+            final_combined_df[wavelength] / final_combined_df[wavelength_list[0]]
+        )
+
+    # Add normalized columns for all raw and OD-normalized values we can export.
     normalization_targets = list(dict.fromkeys(wavelength_list + norm_string))
-    final_combined_df, norm0_columns = _time_zero_normalize_columns(final_combined_df, normalization_targets)
+    normalization_method = _resolve_normalization_method(config)
+    final_combined_df, norm0_columns = _normalize_columns(
+        final_combined_df,
+        normalization_targets,
+        method=normalization_method,
+    )
 
     for i, wavelength in enumerate(wavelength_list):
         
@@ -437,19 +535,19 @@ def df_transform_data(
 
    
     
-    # Export 'grouped' and 'final_combined_df' sheets
-    output_path = os.path.join(results_folder, 'final_data.xlsx')
-    
-    
-    # Check if running inside a debugger
-    if sys.gettrace() is not None:
-        # Debug mode: write lighter CSVs to avoid Excel I/O slowdown
-        print("[DEBUG MODE] Writing small CSV samples instead of full Excel to avoid debugger timeout.")
-        grouped.head(100).to_csv(os.path.join(results_folder, 'grouped_sample.csv'))
-        final_combined_df.head(100).to_csv(os.path.join(results_folder, 'final_combined_sample.csv'))
-    else:
-        # Normal mode: write full Excel
-        _write_excel_atomic(output_path, grouped, final_combined_df)
+    if write_output:
+        # Export 'grouped' and 'final_combined_df' sheets
+        output_path = os.path.join(results_folder, 'final_data.xlsx')
+
+        # Check if running inside a debugger
+        if sys.gettrace() is not None:
+            # Debug mode: write lighter CSVs to avoid Excel I/O slowdown
+            print("[DEBUG MODE] Writing small CSV samples instead of full Excel to avoid debugger timeout.")
+            grouped.head(100).to_csv(os.path.join(results_folder, 'grouped_sample.csv'))
+            final_combined_df.head(100).to_csv(os.path.join(results_folder, 'final_combined_sample.csv'))
+        else:
+            # Normal mode: write full Excel
+            _write_excel_atomic(output_path, grouped, final_combined_df)
 
     
 
@@ -467,9 +565,9 @@ def df_transform_mix_data(
     Run the existing single-source transform in parallel for the snap and
     timeseries inputs returned by ``platereader_mix.py``.
 
-    Each source is written to its own subfolder under ``results_folder`` so the
-    outputs remain separate until plotting decides whether and how to combine
-    them.
+    The in-memory outputs remain separate for plotting, while the exported
+    workbook is written once under ``results_folder`` with source-specific
+    sheets.
     """
 
     if not isinstance(import_bundle, dict):
@@ -497,14 +595,12 @@ def df_transform_mix_data(
                 f"import_bundle['{source_kind}'] must contain 'df' and 'wavelength_list' entries."
             )
 
-        source_results_folder = os.path.join(results_folder, source_kind)
-        os.makedirs(source_results_folder, exist_ok=True)
-
         grouped, df, norm_string = df_transform_data(
-            source_results_folder,
+            results_folder,
             source_df,
             source_wavelengths,
             config,
+            write_output=False,
         )
         return source_kind, grouped, df, norm_string
 
@@ -518,9 +614,24 @@ def df_transform_mix_data(
         norm_string_bundle[source_kind] = norm_string
         wavelength_bundle[source_kind] = import_bundle[source_kind].get("wavelength_list", [])
 
+    _remove_stale_mixed_source_exports(results_folder)
+
+    output_path = os.path.join(results_folder, 'final_data.xlsx')
+    if sys.gettrace() is not None:
+        print("[DEBUG MODE] Writing mixed CSV samples instead of full Excel to avoid debugger timeout.")
+        for source_kind in ("snap", "time"):
+            grouped_bundle[source_kind].head(100).to_csv(
+                os.path.join(results_folder, f'{source_kind}_grouped_sample.csv')
+            )
+            df_bundle[source_kind].head(100).to_csv(
+                os.path.join(results_folder, f'{source_kind}_final_combined_sample.csv')
+            )
+    else:
+        _write_mixed_excel_atomic(output_path, grouped_bundle, df_bundle)
+
     print(
         "Prepared mixed transform outputs for snap and timeseries sources "
-        f"under '{results_folder}'."
+        f"in '{output_path}'."
     )
 
     return grouped_bundle, df_bundle, norm_string_bundle, wavelength_bundle

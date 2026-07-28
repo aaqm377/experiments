@@ -11,11 +11,11 @@ After a successful `master_main.py` run, reporting writes:
 
 The hub includes:
 
-- A plate-layout view reconstructed from `plate_setup.xlsx`, including generated worksheet names, well coordinates, multiline well annotations, and selection-color fills.
-- Collapsible full-aspect inline SVG plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/data-display/Y-axis-scale/temporal-normalization/text filters, and PDF fallbacks.
+- A collapsed-by-default plate-layout section reconstructed from `plate_setup.xlsx`, including generated worksheet names, well coordinates, multiline well annotations, and selection-color fills.
+- Collapsible indexed plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/data-display/Y-axis-scale/temporal-normalization/text filters, existing SVG previews, and per-page PDF previews when an SVG has not been exported.
 - Collapsible, searchable, sortable, paginated views of raw, finalized, and analysis workbook sheets.
 - Mouse-drag panning on wide tables, so horizontal navigation works from any visible row.
-- Collapsible path/value tables for `master_config.yaml` and `run_manifest.json`.
+- Collapsible hierarchical tables for `master_config.yaml` and `run_manifest.json` that split each dot-notation path across Category, Group, Component, Setting, and deeper detail columns, retain the complete path beside its value, and provide independent filters for every column.
 - Links to the original workbooks, PDFs, configuration, and other run artifacts.
 
 All table values, styling, and table interaction code are embedded in the HTML. Plot and file links remain relative, so keep the entire experiment folder together when moving or archiving the hub.
@@ -63,7 +63,7 @@ The generator reads artifacts rather than depending on pipeline-only variables:
 - Raw workbooks: `raw_data/*.xlsx`, read without assuming a header row.
 - Finalized data: `results/final_data.xlsx`, with `final_data_legacy.xlsx` as a compatibility fallback.
 - Analysis data: `results/analysis.xlsx`, workbooks under `results/analysis/`, and legacy root-level analysis or fit-result workbooks when no canonical copy exists.
-- Plots: all SVG and PDF files below `results/`.
+- Plots: all SVG and PDF files below `results/`, plus each `plot_index.json` emitted beside an on-demand SVG collection.
 
 Hidden files, Excel lock files such as `~$*.xlsx`, the generated hub, and the run manifest are excluded from discovery. Regeneration is repeatable and replaces both report files atomically.
 
@@ -71,7 +71,7 @@ Hidden files, Excel lock files such as `~$*.xlsx`, the generated hub, and the ru
 
 Plot filters are generated from the artifacts available in each run:
 
-- **Plot set** comes from the SVG output folder, such as `Lum Graphs`, `Bar Plot`, or `Analysis · Curve Fit Plots`.
+- **Plot set** comes from the SVG output folder or plot index, such as `Lum Graphs`, `Bar Plot`, or `Analysis · Curve Fit Plots`.
 - **Condition scope** uses `condition_reporter` and `control` metadata from finalized workbook sheets to separate all-condition, experimental-condition, control, and fallback condition plots.
 - **Plot type** is inferred from the plot filename, with categories for intensity, normalized intensity, wavelength, normalized wavelength, wavelength/OD ratios, normalized wavelength/OD ratios, fold change, curve fitting, and uncategorized plots.
 - **Data display** separates grouped mean plots from filenames tagged `Per Replicate`; curve-fit diagnostics use the `Other` fallback.
@@ -85,3 +85,5 @@ The display-density dropdown changes only the number of plots per row. Plot imag
 ## Design Boundary
 
 `master_main.py` passes only a small runtime manifest into reporting. The visible tables and plots are always rediscovered from disk. This keeps standalone regeneration equivalent to automatic generation and makes historical runs usable without recreating their internal Python objects.
+
+The main hub can also display the generated report internally. It keeps the portable HTML unchanged and rewrites only local plot-image references to Marimo-managed asset URLs for the embedded iframe. Because the report tables, CSS, and filtering JavaScript are already contained in the HTML, both views use the same report behavior without maintaining a second results interface.

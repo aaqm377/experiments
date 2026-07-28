@@ -116,7 +116,7 @@
             xlim:
             ylim:               [0, 10000]
             normalized_ylim:
-            yaxis:              'linear'    # Compatibility value; lum_graph emits both linear and log variants
+            yaxis:              'linear'    # Choose exactly one: linear or log
             marker:             'o'
             style:              '-'
             axes_titlesize:     18
@@ -155,7 +155,7 @@
             xlim:
             ylim:               [0, 10000]
 
-            yaxis:              'linear'    # Compatibility value; lum_graph emits both linear and log variants
+            yaxis:              'linear'    # Choose exactly one: linear or log
 
             axes_titlesize:     18
             axes_labelsize:     12
@@ -193,7 +193,7 @@
             value:              True
             ylabel:             'OD600'
             ylim:               # leave blank for autoscale
-            yaxis:              'linear'    # Compatibility value; lum_graph emits both linear and log variants
+            yaxis:              'linear'    # Choose exactly one: linear or log
             data_label_fmt:     '%.2f'
 
         # ---------------------------------
@@ -205,6 +205,11 @@
 # Output naming for this rerun
 output_stem:        'lum_graphs'
 
+# Routine reruns keep the compact multipage PDF. Individual SVGs can be
+# generated lazily from the Run hub; set svg: true only to export every page.
+export:
+    pdf:             true
+    svg:             false
 
 
 

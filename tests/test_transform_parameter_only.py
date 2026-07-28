@@ -143,6 +143,118 @@ class TransformParameterOnlyTests(unittest.TestCase):
             self.assertNotIn("nan", df["unique_label"].iloc[0].lower())
             self.assertNotIn("nan", df["plotting_label"].iloc[0].lower())
 
+    def test_normalization_method_init_uses_initial_value(self):
+        input_df = pd.DataFrame(
+            [
+                {
+                    "position": "A1",
+                    "time": 0.0,
+                    "condition": "strain",
+                    "reporter": "nluc",
+                    "selection": "none",
+                    "parameter_1": "IPTG",
+                    "parameter_1_value": 10,
+                    "parameter_1_units": "uM",
+                    "parameter_2": "none",
+                    "parameter_2_value": 0,
+                    "parameter_2_units": "",
+                    "replicate": 1,
+                    "control": "experimental",
+                    "reference": "ref",
+                    "OD600": 2.0,
+                },
+                {
+                    "position": "A1",
+                    "time": 1.0,
+                    "condition": "strain",
+                    "reporter": "nluc",
+                    "selection": "none",
+                    "parameter_1": "IPTG",
+                    "parameter_1_value": 10,
+                    "parameter_1_units": "uM",
+                    "parameter_2": "none",
+                    "parameter_2_value": 0,
+                    "parameter_2_units": "",
+                    "replicate": 1,
+                    "control": "experimental",
+                    "reference": "ref",
+                    "OD600": 8.0,
+                },
+            ]
+        )
+        config = {
+            "normalization": {"method": "init"},
+            "plotting_label": {
+                "condition": True,
+                "reporter": False,
+                "condition_reporter": False,
+                "parameter_1": True,
+                "parameter_2": False,
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _, final_df, _ = df_transform_data(tmpdir, input_df, ["OD600"], config, write_output=False)
+
+        values = final_df.sort_values("time")["OD600_norm0"].tolist()
+        self.assertEqual(values, [1.0, 4.0])
+
+    def test_normalization_method_max_uses_series_maximum(self):
+        input_df = pd.DataFrame(
+            [
+                {
+                    "position": "A1",
+                    "time": 0.0,
+                    "condition": "strain",
+                    "reporter": "nluc",
+                    "selection": "none",
+                    "parameter_1": "IPTG",
+                    "parameter_1_value": 10,
+                    "parameter_1_units": "uM",
+                    "parameter_2": "none",
+                    "parameter_2_value": 0,
+                    "parameter_2_units": "",
+                    "replicate": 1,
+                    "control": "experimental",
+                    "reference": "ref",
+                    "OD600": 2.0,
+                },
+                {
+                    "position": "A1",
+                    "time": 1.0,
+                    "condition": "strain",
+                    "reporter": "nluc",
+                    "selection": "none",
+                    "parameter_1": "IPTG",
+                    "parameter_1_value": 10,
+                    "parameter_1_units": "uM",
+                    "parameter_2": "none",
+                    "parameter_2_value": 0,
+                    "parameter_2_units": "",
+                    "replicate": 1,
+                    "control": "experimental",
+                    "reference": "ref",
+                    "OD600": 8.0,
+                },
+            ]
+        )
+        config = {
+            "normalization": {"method": "max"},
+            "plotting_label": {
+                "condition": True,
+                "reporter": False,
+                "condition_reporter": False,
+                "parameter_1": True,
+                "parameter_2": False,
+            },
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _, final_df, _ = df_transform_data(tmpdir, input_df, ["OD600"], config, write_output=False)
+
+        values = final_df.sort_values("time")["OD600_norm0"].tolist()
+        self.assertEqual(values, [0.25, 1.0])
+
 
 if __name__ == "__main__":
     unittest.main()

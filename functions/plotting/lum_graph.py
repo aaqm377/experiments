@@ -5,18 +5,23 @@ Luminescence plotting for standard and mixed workflows.
 
 This module consumes either the standard transform output or the time-series
 side of the mixed transform output and renders:
-  - linear- and log-scale line plots across the full time course
-  - linear- and log-scale condition-specific line plots
+  - configured-scale line plots across the full time course
+  - configured-scale condition-specific line plots
   - initial- and peak-normalized line plots, including per-replicate traces
   - reference-normalized readouts supplied by data_transform.py
-  - linear- and log-scale OD600 bar plots from mixed snapshot data
-  - linear- and log-scale bar plots at selected timepoints
+  - configured-scale OD600 bar plots from mixed snapshot data
+  - configured-scale bar plots at selected timepoints
 """
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import shutil
+import tempfile
+from contextlib import nullcontext
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -267,14 +272,107 @@ def _add_temporal_normalization_variants(
     return grouped, final_combined_df, variants
 
 
-def _axis_variants() -> tuple[tuple[str, str], ...]:
-    return (("linear", "Linear Y"), ("log", "Log Y"))
+def _axis_variants(config: dict, section: str) -> tuple[tuple[str, str], ...]:
+    """Return only the explicitly configured Y-axis scale for one plot family."""
+    section_config = config.get(section, {})
+    configured = (
+        section_config.get("yaxis", "linear")
+        if isinstance(section_config, dict)
+        else "linear"
+    )
+    axis = str(configured).strip().casefold()
+    if axis not in {"linear", "log"}:
+        raise ValueError(
+            f"{section}.yaxis must be either 'linear' or 'log'; got {configured!r}."
+        )
+    return ((axis, "Linear Y" if axis == "linear" else "Log Y"),)
 
 
 def _variant_title(base_title: str, axis_label: str, normalization: str | None = None) -> str:
     if normalization:
         return f"{normalization.title()} Normalized {base_title} - {axis_label}"
     return f"{base_title} - {axis_label}"
+
+
+def _plot_slug(title: str) -> str:
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", title).strip("_").lower()
+    return slug or "plot"
+
+
+def _register_plot(
+    config: dict,
+    svg_stem: str,
+    page_index: int,
+    title: str,
+) -> bool:
+    """Record one stable page identity and decide whether it should be rendered."""
+    key = f"{page_index:02d}_{_plot_slug(title)}"
+    registry = config.setdefault("_plot_registry", [])
+    registry.append(
+        {
+            "key": key,
+            "page": page_index,
+            "title": title,
+            "svg_filename": f"{key}.svg",
+            "svg_relative_path": f"svg/{svg_stem}/{key}.svg",
+        }
+    )
+    target = config.get("_target_plot_key")
+    should_render = target is None or target == key
+    if should_render:
+        config.setdefault("_rendered_plot_keys", set()).add(key)
+    return should_render
+
+
+def _save_registered_figure(
+    pdf,
+    results_folder: str,
+    svg_stem: str,
+    page_index: int,
+    config: dict,
+) -> None:
+    save_figure_pdf_and_svg(
+        pdf,
+        results_folder,
+        svg_stem,
+        page_index,
+        export_pdf=bool(config.get("_export_pdf", True)),
+        export_svg=bool(config.get("_export_svg", False)),
+    )
+
+
+def _write_plot_index(
+    results_folder: str,
+    output_stem: str,
+    registry: list[dict],
+) -> Path:
+    """Persist the PDF-page-to-SVG identity map used by the results hub."""
+    index_folder = Path(results_folder) / "svg" / output_stem
+    index_folder.mkdir(parents=True, exist_ok=True)
+    index_path = index_folder / "plot_index.json"
+    payload = {
+        "version": 1,
+        "output_stem": output_stem,
+        "pdf_relative_path": f"{output_stem}.pdf",
+        "plots": registry,
+    }
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=".plot-index.",
+        suffix=".json",
+        dir=index_folder,
+        text=True,
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=2)
+            handle.write("\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, index_path)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return index_path.resolve()
 
 
 def _add_half_value_line(ax) -> None:
@@ -390,6 +488,8 @@ def _plot_condition_bar(
     label_fmt: str = "%.2f",
 ) -> int:
     """Render one per-condition bar plot with SD and individual points."""
+    if not _register_plot(config, svg_stem, page_index, title):
+        return page_index + 1
     plt.figure(figsize=(16, 8))
     ax = plt.gca()
     jitter_value = bool(max(subset["count"]) > 3) if "count" in subset.columns and not subset.empty else False
@@ -450,7 +550,13 @@ def _plot_condition_bar(
     plt.ylabel(ylabel)
     plt.tight_layout()
 
-    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+    _save_registered_figure(
+        pdf,
+        results_folder,
+        svg_stem,
+        page_index,
+        config,
+    )
     plt.close()
     return page_index + 1
 
@@ -475,6 +581,8 @@ def _plot_mean_line(
     use_configured_ylim: bool = True,
 ) -> int:
     """Render one grouped mean line plot and return the next page index."""
+    if not _register_plot(config, svg_stem, page_index, title):
+        return page_index + 1
     plt.figure(figsize=(16, 8))
     ax = plt.gca()
 
@@ -529,7 +637,13 @@ def _plot_mean_line(
     plt.ylabel(ylabel)
     plt.tight_layout()
 
-    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+    _save_registered_figure(
+        pdf,
+        results_folder,
+        svg_stem,
+        page_index,
+        config,
+    )
     plt.close()
     return page_index + 1
 
@@ -553,6 +667,8 @@ def _plot_replicate_line(
     use_configured_ylim: bool = True,
 ) -> int:
     """Render one per-replicate line plot and return the next page index."""
+    if not _register_plot(config, svg_stem, page_index, title):
+        return page_index + 1
     plt.figure(figsize=(16, 8))
     ax = plt.gca()
 
@@ -604,7 +720,13 @@ def _plot_replicate_line(
     plt.ylabel(ylabel)
     plt.tight_layout()
 
-    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+    _save_registered_figure(
+        pdf,
+        results_folder,
+        svg_stem,
+        page_index,
+        config,
+    )
     plt.close()
     return page_index + 1
 
@@ -621,6 +743,20 @@ def plot_lum_graph(
     Plot luminescence line graphs and first/last timepoint bar graphs from the
     standard or mixed transform outputs.
     """
+    config = dict(config)
+    export_config = config.get("export", {})
+    if export_config is None:
+        export_config = {}
+    if not isinstance(export_config, dict):
+        raise TypeError("plotting.params.export must be a mapping.")
+    config["_export_pdf"] = bool(
+        config.get("_export_pdf", export_config.get("pdf", True))
+    )
+    config["_export_svg"] = bool(
+        config.get("_export_svg", export_config.get("svg", False))
+    )
+    config["_plot_registry"] = []
+    config["_rendered_plot_keys"] = set()
 
     (
         grouped_bundle,
@@ -697,7 +833,7 @@ def plot_lum_graph(
     pdf_file_path = os.path.join(results_folder, f"{output_stem}.pdf")
     svg_stem = output_stem
     svg_output_folder = os.path.join(results_folder, "svg", svg_stem)
-    if os.path.isdir(svg_output_folder):
+    if config.get("_target_plot_key") is None and os.path.isdir(svg_output_folder):
         shutil.rmtree(svg_output_folder)
     page_index = 1
 
@@ -714,7 +850,12 @@ def plot_lum_graph(
     ylabel_list = config["line_plot"].get("ylabel_wl", [])
     snapshot_times = _resolve_snapshot_times(grouped, config)
 
-    with PdfPages(pdf_file_path) as pdf:
+    pdf_context = (
+        PdfPages(pdf_file_path)
+        if config["_export_pdf"]
+        else nullcontext(None)
+    )
+    with pdf_context as pdf:
         # ------------------------------------------------------------------
         # 1) Overall luminescence line plot across all conditions
         # ------------------------------------------------------------------
@@ -726,7 +867,7 @@ def plot_lum_graph(
             if mean_col not in grouped.columns:
                 raise ValueError(f"Expected column '{mean_col}' in mixed transform output.")
 
-            for yscale, axis_label in _axis_variants():
+            for yscale, axis_label in _axis_variants(config, "line_plot"):
                 page_index = _plot_mean_line(
                     pdf,
                     results_folder,
@@ -759,7 +900,7 @@ def plot_lum_graph(
             for normalization, normalized_col in normalization_variants[wavelength].items():
                 mean_normalized_col = f"mean_{normalized_col}"
                 std_normalized_col = f"std_{normalized_col}"
-                for yscale, axis_label in _axis_variants():
+                for yscale, axis_label in _axis_variants(config, "line_plot"):
                     page_index = _plot_mean_line(
                         pdf,
                         results_folder,
@@ -791,7 +932,7 @@ def plot_lum_graph(
                 is_od600 = _is_od600_readout(wavelength)
                 mean_col = f"mean_{wavelength}"
                 std_col = f"std_{wavelength}"
-                for yscale, axis_label in _axis_variants():
+                for yscale, axis_label in _axis_variants(config, "line_plot"):
                     page_index = _plot_mean_line(
                         pdf,
                         results_folder,
@@ -822,7 +963,7 @@ def plot_lum_graph(
                 raw_rep_subset_df = final_combined_df[
                     final_combined_df["condition_reporter"] == cond_rep
                 ].copy()
-                for yscale, axis_label in _axis_variants():
+                for yscale, axis_label in _axis_variants(config, "line_plot"):
                     page_index = _plot_replicate_line(
                         pdf,
                         results_folder,
@@ -856,7 +997,7 @@ def plot_lum_graph(
                 for normalization, normalized_col in normalization_variants[wavelength].items():
                     mean_normalized_col = f"mean_{normalized_col}"
                     std_normalized_col = f"std_{normalized_col}"
-                    for yscale, axis_label in _axis_variants():
+                    for yscale, axis_label in _axis_variants(config, "line_plot"):
                         page_index = _plot_mean_line(
                             pdf,
                             results_folder,
@@ -940,7 +1081,10 @@ def plot_lum_graph(
                 if snap_subset.empty:
                     continue
 
-                for yscale, axis_label in _axis_variants():
+                for yscale, axis_label in _axis_variants(
+                    config,
+                    "od600_bar_plot",
+                ):
                     page_index = _plot_condition_bar(
                         pdf,
                         results_folder,
@@ -983,7 +1127,7 @@ def plot_lum_graph(
                 mean_col = f"mean_{wavelength}"
                 std_col = f"std_{wavelength}"
 
-                for yscale, axis_label in _axis_variants():
+                for yscale, axis_label in _axis_variants(config, "bar_plot"):
                     page_index = _plot_condition_bar(
                         pdf,
                         results_folder,
@@ -1019,4 +1163,51 @@ def plot_lum_graph(
                         label_fmt="%.2f",
                     )
 
-    print(f"✅ Luminescence graphs saved to: {pdf_file_path}")
+    target_plot_key = config.get("_target_plot_key")
+    if target_plot_key is not None:
+        if target_plot_key not in config["_rendered_plot_keys"]:
+            raise ValueError(f"Unknown luminescence plot key: {target_plot_key}")
+    else:
+        _write_plot_index(
+            results_folder,
+            output_stem,
+            config["_plot_registry"],
+        )
+
+    if config["_export_pdf"]:
+        print(f"✅ Luminescence graphs saved to: {pdf_file_path}")
+
+
+def export_plot_svg(
+    grouped_bundle: dict | pd.DataFrame,
+    final_combined_bundle: dict | pd.DataFrame,
+    experiment_path: str,
+    wavelength_bundle: dict | list,
+    norm_string_bundle: dict | list,
+    config: dict,
+    plot_key: str,
+) -> Path:
+    """Render one indexed luminescence graph as SVG and return its saved path."""
+    targeted_config = dict(config)
+    targeted_config["_target_plot_key"] = str(plot_key)
+    targeted_config["_export_pdf"] = False
+    targeted_config["_export_svg"] = True
+    plot_lum_graph(
+        grouped_bundle,
+        final_combined_bundle,
+        experiment_path,
+        wavelength_bundle,
+        norm_string_bundle,
+        targeted_config,
+    )
+    output_stem = targeted_config.get("output_stem", "lum_graphs")
+    svg_path = (
+        Path(experiment_path)
+        / "results"
+        / "svg"
+        / str(output_stem)
+        / f"{plot_key}.svg"
+    ).resolve()
+    if not svg_path.is_file():
+        raise RuntimeError(f"SVG export did not create the expected file: {svg_path}")
+    return svg_path

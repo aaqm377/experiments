@@ -194,6 +194,16 @@ class MainHubControllerTests(unittest.TestCase):
             )
             self.assertEqual(pipeline[2], "--folder")
             self.assertEqual(pipeline[3], str(run.resolve()))
+            selective = build_pipeline_command(
+                run,
+                stages=("plotting", "reporting"),
+                python_executable=python,
+                project_root=project,
+            )
+            self.assertEqual(
+                selective[4:],
+                ("--stages", "plotting", "reporting"),
+            )
             self.assertEqual(
                 report,
                 (
@@ -285,10 +295,12 @@ class MainHubControllerTests(unittest.TestCase):
                 for node in ast.walk(function)
             )
         ]
-        self.assertEqual(len(tab_definition_cells), 1)
-        self.assertEqual(
-            [argument.arg for argument in tab_definition_cells[0].args.args],
-            ["mo"],
+        self.assertEqual(len(tab_definition_cells), 2)
+        self.assertTrue(
+            all(
+                [argument.arg for argument in function.args.args] == ["mo"]
+                for function in tab_definition_cells
+            )
         )
 
         tab_value_consumers = [
@@ -302,7 +314,13 @@ class MainHubControllerTests(unittest.TestCase):
                 for node in ast.walk(function)
             )
         ]
-        self.assertEqual(len(tab_value_consumers), 1)
+        self.assertEqual(len(tab_value_consumers), 2)
+        self.assertTrue(
+            all(
+                function not in tab_definition_cells
+                for function in tab_value_consumers
+            )
+        )
         self.assertIsNot(tab_value_consumers[0], tab_definition_cells[0])
 
     def test_config_catalog_includes_documented_active_and_commented_modules(self):
@@ -591,14 +609,107 @@ class MainHubControllerTests(unittest.TestCase):
 
         self.assertIn("Start a new family", source)
         self.assertIn("Clone a previous family", source)
+        self.assertIn("Edit a current run", source)
+        self.assertIn("load_existing_setup_draft", source)
+        self.assertIn('label="Add plate"', source)
+        self.assertIn('label="Remove selected plate"', source)
+        self.assertIn("remove_setup_plate", source)
+        self.assertIn("resize_setup_plates", source)
+        self.assertIn("Type the run name to authorize overwrite", source)
+        self.assertIn("overwrite_existing=_is_edit", source)
         self.assertIn("PlateLayoutWidget", source)
         self.assertIn("integrated_field_checks", source)
-        self.assertIn("Copy selected well(s)", source)
-        self.assertIn("Paste into selection", source)
+        self.assertIn('label="Check All"', source)
+        self.assertIn("integrated_plate_grid.keyboard_action", source)
+        self.assertIn(
+            "grid-template-columns:minmax(0,1fr)",
+            source,
+        )
+        self.assertIn("clamp(18rem,34vw,24rem)", source)
+        self.assertIn('"min-width": "0"', source)
+        self.assertNotIn("Copy selected well(s)", source)
+        self.assertNotIn("Paste into selection", source)
         self.assertIn("style_cell=_sheet_cell_style(sheet)", source)
         self.assertIn("Generate plate_setup.xlsx preview", source)
         self.assertIn("save_integrated_setup", source)
         self.assertIn("Legacy desktop plate-layout designer", source)
+
+        widget_source = (
+            Path(__file__).resolve().parents[1]
+            / "functions"
+            / "main_hub"
+            / "plate_widget.js"
+        ).read_text(encoding="utf-8")
+        self.assertIn("cell.getBoundingClientRect()", widget_source)
+        self.assertIn(
+            'window.addEventListener("mousemove", continueSelection)',
+            widget_source,
+        )
+        self.assertIn(
+            'grid.addEventListener("mouseover", continueSelection)',
+            widget_source,
+        )
+        self.assertIn(
+            'window.addEventListener("mouseup", finishSelection)',
+            widget_source,
+        )
+        self.assertIn("handleHorizontalWheel", widget_source)
+        self.assertIn('sendKeyboardAction("copy", event)', widget_source)
+        self.assertIn('sendKeyboardAction("paste", event)', widget_source)
+
+    def test_process_panel_contains_dependency_aware_stage_controls(self):
+        source = (
+            Path(__file__).resolve().parents[1] / "main_hub.py"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn("Recommended rerun", source)
+        self.assertIn("Selected stage + downstream", source)
+        self.assertIn("Selected stage only", source)
+        self.assertIn("build_selective_pipeline_plan", source)
+        self.assertIn("Pipeline stage readiness", source)
+        self.assertIn("stages=pipeline_plan.stages", source)
+        self.assertIn(
+            "This plan reuses persisted upstream artifacts",
+            source,
+        )
+        self.assertIn("enqueue_pipeline_job", source)
+        self.assertIn("### Background jobs", source)
+        self.assertIn("Search attempts and logs", source)
+        self.assertIn("Cancel selected job", source)
+        self.assertIn("pipeline_job_rows", source)
+
+        master_source = (
+            Path(__file__).resolve().parents[1] / "master_main.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn("MAIN_HUB_EVENT_PREFIX", master_source)
+        self.assertIn('"stage_started"', master_source)
+        self.assertIn('"stage_completed"', master_source)
+
+    def test_browse_panel_contains_interactive_plot_workspace(self):
+        source = (
+            Path(__file__).resolve().parents[1] / "main_hub.py"
+        ).read_text(encoding="utf-8")
+
+        self.assertIn('"Run hub": ""', source)
+        self.assertIn('"Rerun graphs": ""', source)
+        self.assertIn('"Compare & restore": ""', source)
+        self.assertIn("Editable plotting.params", source)
+        self.assertIn("Queue all graphs → refresh report", source)
+        self.assertIn("prepare_embedded_report", source)
+        self.assertIn("list_svg_plot_downloads", source)
+        self.assertIn("Generate & download selected SVG", source)
+        self.assertIn("generate_plot_svg", source)
+        self.assertIn("compare_plot_version", source)
+        self.assertIn(
+            "_selected_version_id = plot_version_selector.value",
+            source,
+        )
+        self.assertIn(
+            "_selected_plot_key = comparison_plot_selector.value",
+            source,
+        )
+        self.assertNotIn("get_selected_comparison_plot", source)
+        self.assertIn("restore_version_id=selected_plot_version.id", source)
 
 
 if __name__ == "__main__":

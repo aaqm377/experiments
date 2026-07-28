@@ -39,13 +39,13 @@ normalization divides it by that replicate's maximum. The plotter then computes
 the grouped mean and standard deviation for each normalization basis. Raw
 OD600 remains unnormalized.
 
-Every raw line plot, normalized line plot, snapshot-source bar plot, and
-selected-timepoint bar plot is written in both linear- and log-Y variants.
-Normalized lines are the full cross product of initial/peak normalization and
-linear/log scale. The SVG title and filename contain stable `Initial
-Normalized`, `Peak Normalized`, `Linear Y`, and `Log Y` tags so the experiment
-hub can classify and filter each variant. Condition-specific titles keep the
-condition label first so condition-scope classification remains reliable.
+Each plot family uses its configured Y-axis scale instead of automatically
+creating both scales. Line pages read `line_plot.yaxis`, selected-timepoint
+bars read `bar_plot.yaxis`, and mixed snapshot OD600 bars read
+`od600_bar_plot.yaxis`; each value must be `linear` or `log`. Titles and stable
+plot keys retain the corresponding `Linear Y` or `Log Y` tag so the experiment
+hub can classify each page. Condition-specific titles keep the condition label
+first so condition-scope classification remains reliable.
 
 Normalized luminescence plots can accept `line_plot.normalized_ylim` from
 `master_config.yaml` to clamp only normalized pages. On a log page, a
@@ -60,9 +60,15 @@ line pages. Raw non-OD line pages honor `line_plot.ylim`, normalized pages use
 transform bundle includes snapshot data with `mean_OD600`/`std_OD600` columns.
 The page uses the same bar styling and legend machinery as the luminescence
 snapshot bars, with optional `od600_bar_plot` settings for visibility, y-axis
-limits, label text, and value label formatting. The legacy `yaxis` keys in
-`line_plot`, `bar_plot`, and `od600_bar_plot` remain accepted for configuration
-compatibility, but `lum_graph.py` always emits both scales.
+limits, label text, and value label formatting.
+
+Routine `lum_graph.py` runs write the multipage PDF and
+`results/svg/<output_stem>/plot_index.json`. The index maps each stable plot key
+and title to its PDF page and intended SVG filename. Bulk SVG output is disabled
+by default through `export.svg: false`; `export.svg: true` remains available
+when every page is needed. The main hub uses the index to regenerate exactly
+one selected page as SVG on demand, saves it beside the index, and returns that
+same file as a browser download.
 
 Legend generation now stays scoped to the rows actually present in the plotted
 subset, so control-only figures do not inherit legend entries from unrelated

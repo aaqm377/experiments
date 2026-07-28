@@ -63,14 +63,25 @@ def linear_gradient(start_hex: str, end_hex: str, n: int) -> list[str]:
     return out
 
 
-def save_figure_pdf_and_svg(pdf, results_folder: str, svg_stem: str, page_index: int) -> None:
+def save_figure_pdf_and_svg(
+    pdf,
+    results_folder: str,
+    svg_stem: str,
+    page_index: int,
+    *,
+    export_pdf: bool = True,
+    export_svg: bool = True,
+) -> None:
     """
     Save the active Matplotlib figure into the open PDF bundle and a matching SVG file.
 
     svg_stem should be a filename stem without extension, e.g. "bar_graphs".
     """
     fig = plt.gcf()
-    pdf.savefig(fig, bbox_inches="tight")
+    if export_pdf:
+        if pdf is None:
+            raise ValueError("A PDF writer is required when export_pdf is enabled.")
+        pdf.savefig(fig, bbox_inches="tight")
     svg_folder = os.path.join(results_folder, "svg", svg_stem)
     os.makedirs(svg_folder, exist_ok=True)
     title = ""
@@ -86,7 +97,8 @@ def save_figure_pdf_and_svg(pdf, results_folder: str, svg_stem: str, page_index:
 
     svg_file_name = f"{page_index:02d}_{slug}.svg"
     svg_file_path = os.path.join(svg_folder, svg_file_name)
-    fig.savefig(svg_file_path, format="svg", bbox_inches="tight")
+    if export_svg:
+        fig.savefig(svg_file_path, format="svg", bbox_inches="tight")
 
 
 def _value_column_name(df: pd.DataFrame, base_name: str) -> str | None:

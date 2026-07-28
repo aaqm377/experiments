@@ -52,7 +52,10 @@ class HtmlReportTests(unittest.TestCase):
             },
             "plotting": {
                 "file": "line_graph",
-                "params": {"module_type": "plot_line_graph"},
+                "params": {
+                    "module_type": "plot_line_graph",
+                    "bar_plot": {"xlim": None},
+                },
             },
         }
         (run / "master_config.yaml").write_text(
@@ -181,6 +184,15 @@ class HtmlReportTests(unittest.TestCase):
 
             plate_section = soup.select_one("#plate-setup")
             self.assertIsNotNone(plate_section)
+            plate_details = plate_section.select_one(
+                ":scope > details[data-collapsible-section]"
+            )
+            self.assertIsNotNone(plate_details)
+            self.assertFalse(plate_details.has_attr("open"))
+            self.assertEqual(
+                plate_details.select_one(".count-chip").get_text(strip=True),
+                "1 plate",
+            )
             self.assertEqual(
                 [header.get_text(strip=True) for header in plate_section.select("thead th")[1:]],
                 ["1", "2", "3"],
@@ -299,16 +311,73 @@ class HtmlReportTests(unittest.TestCase):
                 self.assertFalse(details.has_attr("open"))
             self.assertTrue(soup.select("[data-explorer] [data-drag-scroll]"))
 
-            config_paths = {
-                cell.get_text(strip=True)
-                for cell in soup.select("#run-details .run-detail:first-of-type tbody td:first-child")
-            }
-            manifest_paths = {
-                cell.get_text(strip=True)
-                for cell in soup.select("#run-details .run-detail:nth-of-type(2) tbody td:first-child")
-            }
-            self.assertIn("plotting.file", config_paths)
-            self.assertIn("artifacts.plots", manifest_paths)
+            config_table = soup.select_one(
+                "#run-details .run-detail:first-of-type table"
+            )
+            manifest_table = soup.select_one(
+                "#run-details .run-detail:nth-of-type(2) table"
+            )
+            self.assertEqual(
+                [
+                    header.get_text(strip=True)
+                    for header in config_table.select("thead th")[:4]
+                ],
+                [
+                    "Category",
+                    "Group",
+                    "Component",
+                    "Setting",
+                ],
+            )
+            xlim_row = config_table.select_one(
+                'tr[data-setting-path="plotting.params.bar_plot.xlim"]'
+            )
+            self.assertIsNotNone(xlim_row)
+            self.assertEqual(
+                [
+                    cell.get_text(strip=True)
+                    for cell in xlim_row.select("td.setting-level")[:4]
+                ],
+                ["plotting", "params", "bar_plot", "xlim"],
+            )
+            self.assertEqual(
+                xlim_row.select_one(".setting-path").get_text(strip=True),
+                "plotting.params.bar_plot.xlim",
+            )
+            config_filters = config_table.select(
+                "thead [data-settings-filter]"
+            )
+            manifest_filters = manifest_table.select(
+                "thead [data-settings-filter]"
+            )
+            self.assertEqual(
+                len(config_filters),
+                len(config_table.select("thead tr:first-of-type th")),
+            )
+            self.assertEqual(
+                len(manifest_filters),
+                len(manifest_table.select("thead tr:first-of-type th")),
+            )
+            self.assertEqual(
+                [field.get("data-column-index") for field in config_filters],
+                [str(index) for index in range(len(config_filters))],
+            )
+            self.assertEqual(
+                config_filters[0].get("aria-label"),
+                "Filter Master configuration Category",
+            )
+            self.assertIsNotNone(
+                config_table.select_one("[data-settings-no-results]")
+            )
+            self.assertIsNotNone(
+                manifest_table.select_one(
+                    'tr[data-setting-path="artifacts.plots"]'
+                )
+            )
+            self.assertIn(
+                "initializeSettingsTable",
+                soup.find_all("script")[-1].get_text(),
+            )
 
             datasets = json.loads(soup.select_one("#experiment-datasets").string)
             sections = [dataset["section"] for dataset in datasets]
@@ -351,6 +420,65 @@ class HtmlReportTests(unittest.TestCase):
                 (run / "results" / "run_manifest.json").read_text(encoding="utf-8")
             )
             self.assertEqual(manifest["artifacts"]["plate_setup_sheets"], 0)
+
+    def test_generate_experiment_hub_uses_plot_index_for_pdf_page_previews(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            svg_folder = run / "results" / "svg" / "line_graphs"
+            for svg_path in svg_folder.glob("*.svg"):
+                svg_path.unlink()
+            (svg_folder / "plot_index.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "output_stem": "line_graphs",
+                        "pdf_relative_path": "line_graphs.pdf",
+                        "plots": [
+                            {
+                                "key": "01_rfp_per_condition_linear_y",
+                                "page": 1,
+                                "title": "RFP per Condition - Linear Y",
+                                "svg_relative_path": (
+                                    "svg/line_graphs/"
+                                    "01_rfp_per_condition_linear_y.svg"
+                                ),
+                            },
+                            {
+                                "key": "02_sample_per_condition_linear_y",
+                                "page": 2,
+                                "title": "Sample per Condition - Linear Y",
+                                "svg_relative_path": (
+                                    "svg/line_graphs/"
+                                    "02_sample_per_condition_linear_y.svg"
+                                ),
+                            },
+                        ],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            output = generate_experiment_hub(run)
+            soup = BeautifulSoup(output.read_text(encoding="utf-8"), "html.parser")
+
+            cards = soup.select("[data-plot-card]")
+            self.assertEqual(len(cards), 2)
+            self.assertEqual(
+                cards[0].get("data-plot-key"),
+                "01_rfp_per_condition_linear_y",
+            )
+            self.assertEqual(
+                cards[0].select_one("object").get("data"),
+                "line_graphs.pdf#page=1",
+            )
+            self.assertEqual(soup.select(".pdf-card"), [])
+            manifest = json.loads(
+                (run / "results" / "run_manifest.json").read_text(
+                    encoding="utf-8"
+                )
+            )
+            self.assertEqual(manifest["artifacts"]["plots"], 2)
 
     def test_generate_experiment_hub_is_repeatable(self):
         with tempfile.TemporaryDirectory() as tmpdir:

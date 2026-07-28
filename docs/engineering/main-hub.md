@@ -29,22 +29,32 @@ The optional legacy `gen_template.py` designer continues to run in `DunlopLab_GU
 
 ### Set Up a New Run
 
-The integrated setup supports two starting points:
+The integrated setup supports three starting points:
 
 - Start a new family by entering a `YYMMDD` run date, family name, plate format, plate count, and default plate type.
 - Clone any discovered run that has `gen_template_info.yaml`; the new draft inherits its plate format, plate types, complete well layout, and `master_config.yaml`.
+- Edit a current run that has both `gen_template_info.yaml` and `master_config.yaml`; the saved layout and configuration are loaded into one in-place editing draft.
 
-Both paths inspect all discovered run names for the selected family and automatically assign the next replicate number, even when the earlier replicates use different dates or suffixes.
+The new-family and clone paths inspect all discovered run names for the selected family and automatically assign the next replicate number, even when the earlier replicates use different dates or suffixes.
 
-After creating a draft, click one well or drag across a rectangular region in the plate grid. Control-click or Command-click adds another region to the current selection. Selecting one well loads its current values into the editor; selecting multiple wells loads values shared by every selected well and leaves mixed fields blank. Each field has its own **Apply** checkbox, so unchecked fields remain unchanged.
+After creating a draft, click one well or hold the mouse button while dragging across a rectangular region in the plate grid. Window-level mouse tracking keeps the selection active while crossing well boundaries. Control-click or Command-click adds another region to the current selection. Selecting one well loads its current values into the editor; selecting multiple wells loads values shared by every selected well and leaves mixed fields blank.
+
+The value editor remains to the right of the horizontally scrollable plate, so the fields stay visible while moving across wells. On narrower screens the editor keeps a protected width while the plate contracts into its own horizontal scrolling region. The plate can be moved with its scrollbar or by using the mouse wheel while hovering over it. Every field has an unlabeled checkbox flush against its input, and the full-width **Check All** control selects every field at once. Unchecked fields remain unchanged.
 
 Condition, reporter, selection, two parameter/value/unit sets, within-plate replicate, control, and reference fields are available. The blank preset matches the desktop designer's standard blank-well values. Plate type can be changed independently for every plate. Selection values also color the live grid.
+
+Plates can be added to or removed from any active draft:
+
+- **Add plate** appends a blank plate using the selected plate type, up to eight total plates.
+- **Remove selected plate** deletes the active plate and its unsaved layout data; later plates are renumbered while their plate types and well records are preserved.
+- The plate selector moves to the newly added plate or the nearest retained plate after removal.
 
 The editor has an internal clipboard modeled on `gen_template.py`:
 
 - Copying one well and selecting several destinations pastes the same complete well record into every destination.
 - Copying several wells preserves their relative row and column offsets. Select one destination anchor to paste the block.
 - A block paste is rejected before changing the draft when it would extend outside the plate.
+- Copy and paste are invoked with Control/Command+C and Control/Command+V while focus is in the plate grid; separate clipboard buttons are not required.
 
 The preview action materializes the current draft using the same reference workbooks as `gen_template.py`, then reads the generated `plate_setup.xlsx` back into worksheet tables. Preview cell colors are read from the actual generated workbook fills, so the hub mirrors the saved `.xlsx` without needing a PNG or SVG conversion. Saving is blocked until that exact draft fingerprint has been previewed and explicitly confirmed. A successful save atomically creates:
 
@@ -58,6 +68,8 @@ experiment_data/<YYMMDD_family_rN>/
 ```
 
 New families begin with the reference master configuration. Cloned families inherit the source configuration, with `data_file` updated to the new run workbook name. The original desktop designer remains under the Set Up panel's legacy accordion for behavior comparison and workflows not yet moved into the hub.
+
+Edit mode loads the current `master_config.yaml` into a YAML editor and validates syntax, stage order, workbook naming, parameter types, and referenced Python modules/functions before saving. An in-place save requires a current workbook preview, the review checkbox, and the exact run name typed into the overwrite field. Only `template.xlsx`, `plate_setup.xlsx`, `master_config.yaml`, and `gen_template_info.yaml` are replaced. The hub preserves `raw_data/`, `results/`, plots, reports, analysis artifacts, and every other run-local file. Previous setup files are copied to a timestamped `setup_backups/` folder before replacement.
 
 The same Set Up panel can build the selected run's `master_config.yaml` without cloning an earlier run. Its module selectors are populated from the canonical YAMLs under:
 
@@ -100,7 +112,7 @@ The selected run is matched to `.xlsx` files in:
 /Users/andres/Library/CloudStorage/GoogleDrive-aaqm@bu.edu/My Drive/Dunlop Lab - aaqm/Data
 ```
 
-The match uses the run's leading `YYMMDD` date. The selected primary file is copied to `raw_data/<run-folder-name>.xlsx`; a selected secondary file keeps its original filename. Existing same-named raw files are replaced only after the confirmation control is checked.
+The match uses the run's leading `YYMMDD` date. The selected primary file is copied to `raw_data/<run-folder-name>.xlsx`; a selected secondary file keeps its original filename. Existing same-named raw files are replaced only after the confirmation control is checked and the queued worker begins its attempt.
 
 For importers that prompt for two source roles, the hub converts the selected primary and secondary files into the numbered terminal responses expected by the importer. It then calls:
 
@@ -108,11 +120,41 @@ For importers that prompt for two source roles, the hub converts the selected pr
 python master_main.py --folder <selected-run>
 ```
 
-Only one pipeline action per run can hold the run-local lock. The captured command output is written to `results/main_hub_pipeline.log`.
+The Process panel also supports dependency-aware selective execution:
+
+- **Recommended rerun** compares the current configuration and raw/template file signatures with the last successful stage state, then selects only stale stages and their real downstream consumers.
+- **Selected stage + downstream** starts at the chosen changed stage. Import changes rerun everything; transform changes rerun transform, analysis, plotting, and reporting; analysis changes rerun analysis and reporting; plotting changes rerun plotting and reporting.
+- **Selected stage only** runs exactly Import, Transform, Analysis, Plotting, or Reporting.
+
+Import and Transform persist their successful in-memory payloads under `results/.pipeline_cache/`. Their stage fingerprints, completion signatures, and artifact lists are stored in `results/.pipeline_state.json`. Both paths are hidden from the results hub. Transform requires a current Import cache; Analysis and Plotting require a current Transform cache. A blocked plan explains the missing or stale prerequisite and disables its run button. Reporting remains artifact-driven and can be run by itself.
+
+The equivalent selective command is:
+
+```shell
+python master_main.py --folder <selected-run> \
+  --stages plotting reporting
+```
+
+Changing only plotting parameters therefore recommends Plotting → Reporting and leaves the successful Import and Transform completion records and caches unchanged.
+
+Submitting a plan creates a persistent background job instead of blocking the Marimo session. Job records and immutable attempt logs live under the ignored repository-local `.main_hub_jobs/` folder. The scheduler:
+
+- Runs up to two different experiment runs concurrently.
+- Keeps extra attempts queued.
+- Serializes attempts for the same run so they cannot compete for one run folder.
+- Defers Drive-source copying until the owning worker starts, preserving each attempt's selected source roles without letting a later queued import overwrite an active attempt's inputs.
+- Restarts automatically when a new job is queued and reconciles workers that exit without writing a terminal state.
+- Keeps the queue, attempt status, stage events, and logs available after the hub closes or restarts.
+
+`master_main.py` writes machine-readable `pipeline_started`, `stage_started`, `stage_completed`, and `pipeline_completed` events alongside normal console output. The worker uses these events to update the queue's current stage, completed stages, and percentage. The Process panel refreshes the queue automatically, can filter by status, and searches attempt metadata plus complete console logs.
+
+Queued jobs can be canceled immediately. Running jobs receive a process-group termination signal so both the worker and active pipeline child stop; the run lock is released during worker cleanup. Every attempt keeps its own log regardless of success, failure, or cancellation. `results/main_hub_pipeline.log` remains the latest per-run pipeline log, while `.main_hub_jobs/<attempt>.log` is the durable attempt history.
+
+When enabled, jobs lasting at least 60 seconds send a macOS notification after success, failure, or cancellation. Notification failure does not change the pipeline result.
 
 ### Browse Results
 
-The hub discovers run status, raw workbook count, importer, plate setup, and report availability across `experiment_data/`. A selected run can:
+The hub discovers run status, raw workbook count, importer, plate setup, and report availability across `experiment_data/`. Browse Results is an interactive workspace with stable sub-tabs for the current run hub, graph reruns, version comparison/restoration, and the experiment list. A selected run can:
 
 - Open `results/experiment_hub.html`.
 - Reveal its experiment folder.
@@ -120,24 +162,45 @@ The hub discovers run status, raw workbook count, importer, plate setup, and rep
 
 Report-only output is written to `results/main_hub_report.log`.
 
+The **Run hub** tab reads the existing `experiment_hub.html` and displays it inside Marimo. Local image and indexed PDF-page references are converted to Marimo-managed asset URLs while the standalone file keeps its original relative links. Embedded asset rewriting accepts both `./@file/...` and `/@file/...` forms so plot URLs are not accidentally prefixed twice and shown as missing. The embedded report is rebuilt only when its file revision changes, so the two-second background-job poll does not reset its filters or scroll position. A successful Reporting stage updates the revision and refreshes the displayed report automatically.
+
+The Run hub lists both stable graph identities recorded in `results/svg/<output_stem>/plot_index.json` and existing SVGs from older runs that predate an index. **Generate & download selected SVG** returns an existing file immediately; for an indexed page that has no SVG yet, it lazily loads the Transform cache, invokes the plotting module's single-plot exporter, saves only the requested file under that SVG folder, and returns it in the same browser click. Routine luminescence plotting therefore does not need to export the complete SVG collection, while legacy runs remain downloadable without a rerun.
+
+The **Rerun graphs** tab exposes only the selected run's `plotting.params` mapping. The draft must preserve `plotting.file` and `plotting.params.module_type`; the resulting full configuration is validated and shown as a diff. A rerun is enabled only when the Transform cache needed by selective Plotting is current. Submitting the draft queues Plotting → Reporting, regenerating the complete graph set while preserving Import and Transform.
+
+Interactive plotting changes are transactional:
+
+1. The worker snapshots the current `master_config.yaml`, complete visible PDF/PNG/SVG set, plot index, report, manifest, and pipeline state under `results/.plot_versions/before-<job-id>/`.
+2. Artifacts recorded as owned by the previous successful Plotting stage are removed, preventing an old output stem or obsolete graph from remaining in the refreshed report.
+3. The worker applies the queued configuration atomically and runs Plotting → Reporting.
+4. Failure or cancellation restores the snapshot automatically. Success retains the snapshot as the previous version.
+
+The **Compare & restore** tab matches current and historical SVGs by filename after removing the numeric page prefix. It labels graphs as Added, Removed, Changed, or Unchanged and displays the selected pair side by side. The saved-version and graph dropdown values are consumed in downstream reactive cells, so changing either selector refreshes the title and both Current/Previous images together. Restoring a version is also a background job: the current state is snapshotted first, the selected configuration and exact graph set are restored, Reporting is regenerated, and the internal run hub refreshes. The restore confirmation and queue button live in separate reactive cells so the button can safely depend on the checkbox value. A failed restore rolls back to the pre-restore snapshot.
+
 The workflow tabs are created as a stable navigation control independently from the reactive panel contents. The selected tab owns its value while Process or Browse panels rebuild beneath it, so changing run selectors, source roles, confirmations, table controls, or other fields does not return the user to Setup.
 
 ## Code Boundary
 
 - `main_hub.py` contains Marimo components and reactive presentation state.
 - `functions/main_hub/controller.py` owns filesystem discovery, source copying, command construction, process execution, locks, logs, and local file opening.
-- `functions/main_hub/integrated_setup.py` owns setup naming, replicate selection, immutable well-layout updates, cloning, workbook generation and preview parsing, and atomic run-folder creation.
+- `functions/main_hub/job_manager.py` owns durable job records, enqueue/search/cancel operations, scheduler launch, and dead-worker reconciliation.
+- `functions/main_hub/job_worker.py` owns the two-worker scheduler, same-run serialization, stage-event consumption, process-group cancellation cleanup, and completion notifications.
+- `functions/main_hub/plot_workspace.py` owns plotting-only drafts, embedded-report asset rewriting, indexed one-graph SVG generation, graph snapshots, comparison matching, and restoration.
+- `functions/pipeline_stages.py` owns stage dependencies, fingerprints, cache/state persistence, readiness inspection, recommended reruns, and execution-plan validation.
+- `functions/main_hub/integrated_setup.py` owns setup naming, replicate selection, immutable well-layout and plate-count updates, cloning/edit loading, workbook generation and preview parsing, atomic run-folder creation, and guarded in-place setup replacement.
 - `functions/main_hub/plate_widget.py`, `plate_widget.js`, and `plate_widget.css` implement the color-aware pointer-drag well selector and synchronize its selection with Marimo.
 - `functions/main_hub/config_builder.py` owns step-template discovery, config assembly, validation, rendering, and atomic replacement.
-- `tests/test_integrated_setup.py` tests naming, cloning, well editing, single/block clipboard behavior, workbook preview contents and styles, and safe folder creation.
-- `tests/test_main_hub.py` tests the controller, config builder, and stable presence of the integrated UI controls without launching the GUI or processing real experiments.
+- `tests/test_integrated_setup.py` tests naming, cloning, edit loading, plate resizing, well editing, single/block clipboard behavior, workbook preview contents and styles, safe folder creation, and artifact-preserving in-place replacement.
+- `tests/test_main_hub.py` tests the controller, config builder, stable presence of the integrated UI controls, and reactive comparison-selector wiring without launching the GUI or processing real experiments.
+- `tests/test_plot_workspace.py` tests plotting-only configuration edits, report embedding and asset-path normalization, stage-owned artifact cleanup, version comparison, and exact restoration.
 
 Commands are constructed as argument vectors rather than shell strings. The controller accepts only explicitly selected run folders and known repository entry points.
 
 ## Current Limits
 
-- The setup YAML editor creates or replaces the original run configuration. Reusing it to modify an existing run, launch a selective plotting rerun, and refresh the result hub remains a later workflow.
+- Edit mode updates an existing run's layout and configuration, but saving does not yet automatically switch to Process, launch the recommended selective rerun, or refresh the result hub.
 - Field-level schema forms with dedicated boolean, numeric, color, font, and path controls—as well as inline descriptions and permitted values—remain a later layer over the raw YAML editor.
-- Pipeline work runs synchronously in the active Marimo session; the full captured log appears when the command completes.
 - The experiment list must be refreshed after an external GUI creates a folder or after a pipeline changes a run.
-- Selective stage reruns, background queues, and cancellation remain later iterations.
+- The queue currently allows two concurrent runs and does not yet expose a user-adjustable worker limit or job priority ordering.
+- Plot versions copy the complete visible graph set for reliable rollback. Large graph collections therefore consume additional run-local disk space on every interactive rerun.
+- The comparison view matches semantic SVG filenames that have actually been exported; PDF-indexed pages without an SVG are not yet rendered side by side or compared at the pixel level.

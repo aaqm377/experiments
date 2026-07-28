@@ -22,5 +22,5 @@ class PlateLayoutWidget(anywidget.AnyWidget):
     columns = traitlets.List(trait=traitlets.Int()).tag(sync=True)
     cells = traitlets.List(trait=traitlets.Dict()).tag(sync=True)
     selected_wells = traitlets.List(trait=traitlets.Unicode()).tag(sync=True)
+    keyboard_action = traitlets.Dict(default_value={}).tag(sync=True)
     disabled = traitlets.Bool(False).tag(sync=True)
-

@@ -11,11 +11,71 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
-## 2026-07-24
+## 2026-07-27
 
 ### Files Changed
 
 - `main_hub.py`
+- `master_main.py`
+- `functions/main_hub/plot_workspace.py`
+- `functions/plotting/lum_graph.py`
+- `functions/plotting/lum_graph.yaml`
+- `functions/plotting/plotting_functions.py`
+- `functions/reporting/html_report.py`
+- `functions/reporting/templates/experiment_hub.html.j2`
+- `tests/test_html_report.py`
+- `tests/test_lum_graph_plots.py`
+- `tests/test_main_hub.py`
+- `tests/test_plot_workspace.py`
+- `docs/engineering/main-hub.md`
+- `docs/engineering/plotting.md`
+- `docs/engineering/reporting.md`
+- `docs/references/yaml-schema.md`
+- `docs/history.md`
+
+### Summary
+
+- Changed luminescence line, selected-timepoint bar, and mixed snapshot OD600 plots to honor their configured `yaxis` value instead of unconditionally generating both linear and log pages.
+- Made bulk SVG output configurable and disabled it by default while retaining the multipage PDF.
+- Added a durable plot index that maps stable graph keys to PDF pages and intended SVG paths.
+- Added a Run-hub graph selector with a lazy one-click download that renders only the selected graph, saves it under `results/svg/<output_stem>/`, and returns that SVG to the browser.
+- Added a legacy fallback that populates the selector directly from existing SVGs when a run predates `plot_index.json`, so historical runs do not require reprocessing before download.
+- Preserved offline plot browsing by rendering indexed PDF pages when their optional SVG has not been generated.
+- Made the run hub's Plate Setup section collapsed by default while preserving its workbook link, plate count, colored well tables, and anchor expansion.
+- Reworked the run hub's Master configuration and Run manifest sources into hierarchical Category, Group, Component, Setting, and deeper detail columns that follow each dot-notation path, with the complete path retained beside the value and independent search filters for every column.
+- Reprofiled `260721_mag_test_r2`: the representative plotting call fell from 30.50 seconds and 138 pages to 8.27 seconds and 69 pages; one indexed SVG took 0.29 seconds to generate.
+- Verified the plotting, reporting, workspace, and main-hub changes with the full 89-test suite and a successful Marimo HTML export.
+
+## 2026-07-25
+
+### Files Changed
+
+- `main_hub.py`
+- `functions/main_hub/plot_workspace.py`
+- `tests/test_main_hub.py`
+- `tests/test_plot_workspace.py`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Corrected embedded run-hub plot URLs so Marimo-managed assets render at their full size instead of resolving to duplicated `/@file/@file/...` paths and appearing missing.
+- Diagnosed the reported `260721_mag_test_r2` plotting-rerun error as a post-run Marimo UI failure; retained job records confirmed that both Plotting → Reporting attempts had completed successfully.
+- Separated the graph-version restore confirmation from its dependent queue button to prevent a UI element from being read in the same cell that creates it.
+- Made the saved-version and graph selectors direct reactive inputs so the comparison title and both Current/Previous images refresh whenever either selection changes.
+- Verified the fixes with 24 automated tests, a full Marimo HTML export, and a live browser click-through of the `260721_mag_test_r2` run hub, rerun editor, comparison workspace, and run list.
+
+## 2026-07-24
+
+### Files Changed
+
+- `.gitignore`
+- `main_hub.py`
+- `master_main.py`
+- `functions/pipeline_stages.py`
+- `functions/main_hub/job_manager.py`
+- `functions/main_hub/job_worker.py`
+- `functions/main_hub/plot_workspace.py`
 - `functions/main_hub/integrated_setup.py`
 - `functions/main_hub/plate_widget.py`
 - `functions/main_hub/plate_widget.js`
@@ -23,7 +83,13 @@ Each session entry should include:
 - `requirements-main-hub.txt`
 - `tests/test_integrated_setup.py`
 - `tests/test_main_hub.py`
+- `tests/test_job_manager.py`
+- `tests/test_pipeline_stages.py`
+- `tests/test_plot_workspace.py`
+- `docs/architecture.md`
+- `docs/engineering/data-flow.md`
 - `docs/engineering/main-hub.md`
+- `docs/engineering/reporting.md`
 - `docs/history.md`
 
 ### Summary
@@ -36,6 +102,27 @@ Each session entry should include:
 - Added single-well-to-many and relative block copy/paste behavior matching the desktop template designer, including plate-boundary validation.
 - Read Selection fill colors back from the generated `plate_setup.xlsx` and applied them directly to the workbook preview tables, avoiding a lossy image conversion.
 - Pinned the Marimo/AnyWidget runtime dependencies and added regression coverage for well-selection adapters, clipboards, generated fill colors, and the new hub controls.
+- Hardened mouse dragging with window-level mouse tracking and cell-bound hit testing so a held click continues selecting across well boundaries.
+- Moved the value editor beside the plate, placed unlabeled field checkboxes flush against their inputs, and added a **Check All** action.
+- Replaced the copy/paste buttons with Control/Command+C and Control/Command+V shortcuts scoped to the focused plate grid.
+- Gave the field editor priority on narrow screens, kept **Check All** on its own full-width row, and added plate-only scrollbar and mouse-wheel horizontal navigation.
+- Added mouseover-based drag continuation and a persistent drag cursor as fallbacks for held selection across the widget boundary.
+- Added plate-count editing to active setup drafts: append a blank typed plate or remove the selected plate while preserving and renumbering all retained plate records.
+- Added an **Edit a current run** starting point that loads both `gen_template_info.yaml` and `master_config.yaml` into the integrated editor.
+- Guarded in-place saves with a fresh workbook preview, explicit review confirmation, exact run-name entry, and YAML validation.
+- Limited existing-run replacement to the four setup files, preserved raw data and generated outputs, and retained the previous setup files in a timestamped `setup_backups/` folder.
+- Verified the edit loader against `260721_mag_test_r2`, exported the Marimo app successfully, and added regression coverage for resizing and artifact-preserving overwrite behavior.
+- Added selective Import, Transform, Analysis, Plotting, and Reporting execution through `master_main.py --stages`.
+- Added persisted Import/Transform runtime caches and stage-state fingerprints so successful upstream work can be reused and configuration/input changes automatically mark only real downstream consumers stale.
+- Added Process-panel modes for the recommended rerun, a selected stage plus downstream stages, or exactly one selected stage; blocked plans now identify missing or stale upstream artifacts and disable execution.
+- Smoke-tested a full run on a temporary copy of `260416_mCherry_rep_test_r1`, changed one plotting parameter, confirmed the recommendation narrowed to Plotting → Reporting, and verified the Import and Transform completion timestamps remained unchanged.
+- Replaced synchronous Process execution with a persistent two-worker background queue that serializes attempts for the same run and survives hub restarts.
+- Deferred source-file preparation to worker startup so queued imports preserve their ordered source selections without overwriting an active same-run attempt.
+- Added stage-level progress events, queue filtering, full-text attempt/log search, selected-attempt inspection, and process-group cancellation.
+- Retained one immutable log and JSON record for every queued attempt, reconciled workers that exit unexpectedly, and added optional macOS notifications for jobs lasting at least 60 seconds.
+- Smoke-tested a detached Reporting job through the real scheduler and verified it reached Succeeded with 100% progress after the enqueue process returned.
+- Added an internal Browse Results workspace that embeds the current run hub, edits and validates `plotting.params`, queues complete Plotting → Reporting reruns, and refreshes the report after success.
+- Added transactional graph versions under `results/.plot_versions/`, including automatic rollback on failure or cancellation, stage-owned artifact cleanup, searchable side-by-side SVG comparison, and guarded background restoration.
 
 ### Follow-Ups
 

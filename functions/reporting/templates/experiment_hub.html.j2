@@ -409,11 +409,20 @@
       display: none;
     }
 
-    .plot-card img {
+    .plot-card img,
+    .plot-card object {
       display: block;
       width: 100%;
-      height: auto;
       background: #ffffff;
+    }
+
+    .plot-card img {
+      height: auto;
+    }
+
+    .plot-card object {
+      min-height: 440px;
+      border: 0;
     }
 
     .plot-card figcaption {
@@ -560,16 +569,56 @@
       border-bottom: 1px solid var(--border);
     }
 
-    .settings-table td:first-child {
-      width: 46%;
+    .settings-table {
+      min-width: max-content;
+    }
+
+    .settings-table .setting-level {
+      min-width: 150px;
       font-family: var(--mono);
       font-size: 0.78rem;
       overflow-wrap: anywhere;
+      white-space: nowrap;
     }
 
-    .settings-table td:nth-child(2) {
-      white-space: pre-wrap;
+    .settings-table .setting-level:first-child {
+      font-weight: 700;
+    }
+
+    .settings-table .setting-value {
+      min-width: 240px;
+      max-width: 520px;
+      white-space: normal;
       overflow-wrap: anywhere;
+    }
+
+    .setting-path {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+    }
+
+    .settings-filter-row th {
+      top: 37px;
+      z-index: 2;
+      padding: 6px;
+    }
+
+    .settings-filter-row input[type="search"] {
+      min-width: 120px;
+      min-height: 32px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 0.76rem;
+      font-weight: 400;
+    }
+
+    .settings-no-results td {
+      padding: 18px;
+      color: var(--muted);
+      text-align: center;
     }
 
     table.data-table,
@@ -861,61 +910,71 @@
       </section>
 
       <section class="section" id="plate-setup">
-        <div class="section-heading">
-          <div>
-            <h2>Plate setup</h2>
+        {% set plate_count = plate_setup.sheets|length if plate_setup else 0 %}
+        <details class="data-section-details" data-collapsible-section>
+          <summary>
+            <span class="collapsible-heading">
+              <span class="collapsible-title">Plate setup</span>
+              <span class="count-chip">{{ plate_count }} plate{% if plate_count != 1 %}s{% endif %}</span>
+            </span>
+          </summary>
+          <div class="data-section-body">
+            <div class="section-heading">
+              <div>
             <p class="section-copy">The generated plate layout, including well annotations and selection colors from <code>plate_setup.xlsx</code>. Drag horizontally to move across wide plates.</p>
-          </div>
-          {% if plate_setup %}
-          <a href="{{ plate_setup.source_href }}">Open plate_setup.xlsx · {{ plate_setup.source_size }}</a>
-          {% endif %}
-        </div>
+              </div>
+              {% if plate_setup %}
+              <a href="{{ plate_setup.source_href }}">Open plate_setup.xlsx · {{ plate_setup.source_size }}</a>
+              {% endif %}
+            </div>
 
-        {% if plate_setup and plate_setup.sheets %}
-        <div class="plate-stack">
-          {% for plate in plate_setup.sheets %}
-          <article class="plate-panel">
-            <div class="group-heading plate-heading">
-              <h3>{{ plate.title }}</h3>
-              <span class="plate-sheet-name">Worksheet: {{ plate.name }}</span>
+            {% if plate_setup and plate_setup.sheets %}
+            <div class="plate-stack">
+              {% for plate in plate_setup.sheets %}
+              <article class="plate-panel">
+                <div class="group-heading plate-heading">
+                  <h3>{{ plate.title }}</h3>
+                  <span class="plate-sheet-name">Worksheet: {{ plate.name }}</span>
+                </div>
+                <div class="table-viewport" data-drag-scroll>
+                  <table class="plate-table">
+                    <thead>
+                      <tr>
+                        <th scope="col" aria-label="Plate row"></th>
+                        {% for column in plate.column_headers %}
+                        <th scope="col">{{ column }}</th>
+                        {% endfor %}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {% for row in plate.rows %}
+                      <tr>
+                        <th scope="row">{{ row.label }}</th>
+                        {% for cell in row.cells %}
+                        <td
+                          data-well="{{ cell.well }}"
+                          aria-label="{{ cell.well }}{% if cell.value %}: {{ cell.value }}{% else %}: empty{% endif %}"
+                          {% if cell.fill_color %}style="background-color: {{ cell.fill_color }}; color: {{ cell.text_color }};"{% endif %}
+                        >
+                          <span class="well-coordinate">{{ cell.well }}</span>
+                          {% if cell.value %}
+                          <span class="well-content">{{ cell.value }}</span>
+                          {% endif %}
+                        </td>
+                        {% endfor %}
+                      </tr>
+                      {% endfor %}
+                    </tbody>
+                  </table>
+                </div>
+              </article>
+              {% endfor %}
             </div>
-            <div class="table-viewport" data-drag-scroll>
-              <table class="plate-table">
-                <thead>
-                  <tr>
-                    <th scope="col" aria-label="Plate row"></th>
-                    {% for column in plate.column_headers %}
-                    <th scope="col">{{ column }}</th>
-                    {% endfor %}
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for row in plate.rows %}
-                  <tr>
-                    <th scope="row">{{ row.label }}</th>
-                    {% for cell in row.cells %}
-                    <td
-                      data-well="{{ cell.well }}"
-                      aria-label="{{ cell.well }}{% if cell.value %}: {{ cell.value }}{% else %}: empty{% endif %}"
-                      {% if cell.fill_color %}style="background-color: {{ cell.fill_color }}; color: {{ cell.text_color }};"{% endif %}
-                    >
-                      <span class="well-coordinate">{{ cell.well }}</span>
-                      {% if cell.value %}
-                      <span class="well-content">{{ cell.value }}</span>
-                      {% endif %}
-                    </td>
-                    {% endfor %}
-                  </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </article>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty-state">No plate setup workbook was found for this run.</div>
-        {% endif %}
+            {% else %}
+            <div class="empty-state">No plate setup workbook was found for this run.</div>
+            {% endif %}
+          </div>
+        </details>
       </section>
 
       <section class="section" id="plots">
@@ -1022,12 +1081,19 @@
                 data-data-display="{{ plot.data_display }}"
                 data-axis-scale="{{ plot.axis_scale }}"
                 data-normalization-basis="{{ plot.normalization_basis }}"
+                data-plot-key="{{ plot.key }}"
               >
+                {% if plot.preview_kind == "svg" %}
                 <img src="{{ plot.href }}" alt="{{ plot.title }}" loading="lazy">
+                {% else %}
+                <object data="{{ plot.href }}" type="application/pdf" aria-label="{{ plot.title }}">
+                  <p>PDF preview is unavailable. <a href="{{ plot.href }}">Open this PDF page.</a></p>
+                </object>
+                {% endif %}
                 <figcaption>
                   <span class="plot-title">{{ plot.title }}</span>
                   <span class="plot-meta">{{ plot.condition_scope }} · {{ plot.plot_type }} · {{ plot.data_display }} · {{ plot.axis_scale }}{% if plot.normalization_basis != "None" %} · {{ plot.normalization_basis }} normalization{% endif %}</span>
-                  <a class="plot-actions" href="{{ plot.href }}" target="_blank" rel="noopener">Open full size</a>
+                  <a class="plot-actions" href="{{ plot.href }}" target="_blank" rel="noopener">{% if plot.preview_kind == "svg" %}Open full size{% else %}Open PDF page{% endif %}</a>
                 </figcaption>
               </figure>
               {% endfor %}
@@ -1036,7 +1102,7 @@
           {% endfor %}
         </div>
         {% else %}
-        <div class="empty-state">No SVG plots were found for this run.</div>
+        <div class="empty-state">No indexed or exported plots were found for this run.</div>
         {% endif %}
 
         {% if pdf_fallbacks %}
@@ -1131,54 +1197,136 @@
         <div class="section-heading">
           <div>
             <h2>Run details</h2>
-            <p class="section-copy">Expand either source to read its nested settings as a clean path/value table.</p>
+            <p class="section-copy">Expand either source to read each dot-notation path across its nested hierarchy columns.</p>
           </div>
         </div>
 
         <div class="run-details-grid">
           <details class="run-detail">
-            <summary>Master configuration · {{ config_rows|length }} settings</summary>
+            <summary>Master configuration · {{ config_table.rows|length }} settings</summary>
             <div class="table-viewport" data-drag-scroll>
-              <table class="settings-table">
+              <table class="settings-table" data-settings-table>
                 <thead>
                   <tr>
-                    <th>Setting path</th>
+                    {% for header in config_table.headers %}
+                    <th>{{ header }}</th>
+                    {% endfor %}
                     <th>Value</th>
                     <th>Type</th>
                   </tr>
+                  <tr class="settings-filter-row">
+                    {% for header in config_table.headers %}
+                    <th>
+                      <input
+                        type="search"
+                        data-settings-filter
+                        data-column-index="{{ loop.index0 }}"
+                        aria-label="Filter Master configuration {{ header }}"
+                        placeholder="Filter {{ header }}…"
+                      >
+                    </th>
+                    {% endfor %}
+                    <th>
+                      <input
+                        type="search"
+                        data-settings-filter
+                        data-column-index="{{ config_table.headers|length }}"
+                        aria-label="Filter Master configuration Value"
+                        placeholder="Filter Value…"
+                      >
+                    </th>
+                    <th>
+                      <input
+                        type="search"
+                        data-settings-filter
+                        data-column-index="{{ (config_table.headers|length) + 1 }}"
+                        aria-label="Filter Master configuration Type"
+                        placeholder="Filter Type…"
+                      >
+                    </th>
+                  </tr>
                 </thead>
                 <tbody>
-                  {% for row in config_rows %}
-                  <tr>
-                    <td>{{ row.path }}</td>
-                    <td>{{ row.value }}</td>
+                  {% for row in config_table.rows %}
+                  <tr data-setting-path="{{ row.path }}">
+                    {% for level in row.levels %}
+                    <td class="setting-level">{{ level }}</td>
+                    {% endfor %}
+                    <td class="setting-value">
+                      {{ row.value }}
+                      <span class="setting-path">{{ row.path }}</span>
+                    </td>
                     <td>{{ row.type }}</td>
                   </tr>
                   {% endfor %}
+                  <tr class="settings-no-results" data-settings-no-results hidden>
+                    <td colspan="{{ (config_table.headers|length) + 2 }}">No settings match the current column filters.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
           </details>
 
           <details class="run-detail">
-            <summary>Run manifest · {{ manifest_rows|length }} fields</summary>
+            <summary>Run manifest · {{ manifest_table.rows|length }} fields</summary>
             <div class="table-viewport" data-drag-scroll>
-              <table class="settings-table">
+              <table class="settings-table" data-settings-table>
                 <thead>
                   <tr>
-                    <th>Field path</th>
+                    {% for header in manifest_table.headers %}
+                    <th>{{ header }}</th>
+                    {% endfor %}
                     <th>Value</th>
                     <th>Type</th>
                   </tr>
+                  <tr class="settings-filter-row">
+                    {% for header in manifest_table.headers %}
+                    <th>
+                      <input
+                        type="search"
+                        data-settings-filter
+                        data-column-index="{{ loop.index0 }}"
+                        aria-label="Filter Run manifest {{ header }}"
+                        placeholder="Filter {{ header }}…"
+                      >
+                    </th>
+                    {% endfor %}
+                    <th>
+                      <input
+                        type="search"
+                        data-settings-filter
+                        data-column-index="{{ manifest_table.headers|length }}"
+                        aria-label="Filter Run manifest Value"
+                        placeholder="Filter Value…"
+                      >
+                    </th>
+                    <th>
+                      <input
+                        type="search"
+                        data-settings-filter
+                        data-column-index="{{ (manifest_table.headers|length) + 1 }}"
+                        aria-label="Filter Run manifest Type"
+                        placeholder="Filter Type…"
+                      >
+                    </th>
+                  </tr>
                 </thead>
                 <tbody>
-                  {% for row in manifest_rows %}
-                  <tr>
-                    <td>{{ row.path }}</td>
-                    <td>{{ row.value }}</td>
+                  {% for row in manifest_table.rows %}
+                  <tr data-setting-path="{{ row.path }}">
+                    {% for level in row.levels %}
+                    <td class="setting-level">{{ level }}</td>
+                    {% endfor %}
+                    <td class="setting-value">
+                      {{ row.value }}
+                      <span class="setting-path">{{ row.path }}</span>
+                    </td>
                     <td>{{ row.type }}</td>
                   </tr>
                   {% endfor %}
+                  <tr class="settings-no-results" data-settings-no-results hidden>
+                    <td colspan="{{ (manifest_table.headers|length) + 2 }}">No fields match the current column filters.</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -1438,6 +1586,39 @@
       };
 
       document.querySelectorAll("[data-explorer]").forEach(initializeExplorer);
+
+      const initializeSettingsTable = (table) => {
+        const filters = Array.from(table.querySelectorAll("[data-settings-filter]"));
+        const rows = Array.from(table.querySelectorAll("tbody [data-setting-path]"));
+        const noResults = table.querySelector("[data-settings-no-results]");
+
+        const applyFilters = () => {
+          const queries = filters.map((input) => ({
+            columnIndex: Number(input.dataset.columnIndex),
+            query: input.value.trim().toLocaleLowerCase()
+          }));
+          let visibleCount = 0;
+
+          for (const row of rows) {
+            const visible = queries.every(({ columnIndex, query }) => {
+              if (!query) return true;
+              return asSearchText(row.cells[columnIndex]?.textContent).includes(query);
+            });
+            row.hidden = !visible;
+            if (visible) visibleCount += 1;
+          }
+
+          if (noResults) {
+            noResults.hidden = visibleCount !== 0;
+          }
+        };
+
+        for (const input of filters) {
+          input.addEventListener("input", applyFilters);
+        }
+      };
+
+      document.querySelectorAll("[data-settings-table]").forEach(initializeSettingsTable);
 
       const plotSearch = document.getElementById("plot-search");
       const plotFamilyFilter = document.getElementById("plot-family-filter");

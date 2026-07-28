@@ -1,5 +1,7 @@
 .experiment-plate-widget {
   display: block;
+  min-width: 0;
+  max-width: 100%;
   width: 100%;
   overflow-x: auto;
 }
@@ -11,6 +13,7 @@
   padding: 0.25rem 0.1rem;
   user-select: none;
   touch-action: none;
+  cursor: cell;
 }
 
 .experiment-plate-header {
@@ -33,11 +36,21 @@
   line-height: 1.25;
   text-align: center;
   white-space: pre-line;
-  cursor: cell;
+  cursor: cell !important;
+  touch-action: none;
 }
 
 .experiment-plate-cell:hover {
   border-color: var(--ring);
+}
+
+.experiment-plate-widget.is-dragging,
+.experiment-plate-widget.is-dragging *,
+.experiment-plate-grid.is-dragging,
+.experiment-plate-grid.is-dragging .experiment-plate-cell,
+.experiment-plate-cell:active,
+.experiment-plate-cell:focus {
+  cursor: cell !important;
 }
 
 .experiment-plate-cell.is-selected {

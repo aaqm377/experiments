@@ -165,6 +165,8 @@ class SetupSaveResult:
     run_path: Path
     files: tuple[Path, ...]
     cloned_from: Path | None
+    overwritten: bool = False
+    backup_path: Path | None = None
 
 
 def parse_run_name(name: str) -> ParsedRunName | None:
@@ -319,10 +321,13 @@ def _canonical_record(record: Mapping[str, object]) -> dict[str, object]:
     return result
 
 
-def clone_setup_draft(proposal: SetupProposal) -> SetupDraft:
-    if proposal.source_path is None:
-        raise ValueError("Clone proposals require a source run.")
-    info_path = proposal.source_path / GEN_TEMPLATE_INFO_NAME
+def _load_setup_draft(
+    source_path: Path,
+    *,
+    experiment_name: str,
+    mode: str,
+) -> SetupDraft:
+    info_path = source_path / GEN_TEMPLATE_INFO_NAME
     if not info_path.is_file():
         raise FileNotFoundError(f"Source run has no {GEN_TEMPLATE_INFO_NAME}: {info_path}")
     loaded = yaml.safe_load(info_path.read_text(encoding="utf-8"))
@@ -350,12 +355,127 @@ def clone_setup_draft(proposal: SetupProposal) -> SetupDraft:
     for blank in _blank_records(plate_format, num_plates):
         completed.append(canonical.get((blank["plate"], blank["well"]), blank))
     return SetupDraft(
-        experiment_name=proposal.experiment_name,
-        mode="clone",
-        source_path=proposal.source_path.resolve(),
+        experiment_name=experiment_name,
+        mode=mode,
+        source_path=source_path.resolve(),
         plate_format=plate_format,
         plate_types=plate_types,
         records=tuple(completed),
+    )
+
+
+def clone_setup_draft(proposal: SetupProposal) -> SetupDraft:
+    if proposal.source_path is None:
+        raise ValueError("Clone proposals require a source run.")
+    return _load_setup_draft(
+        proposal.source_path,
+        experiment_name=proposal.experiment_name,
+        mode="clone",
+    )
+
+
+def load_existing_setup_draft(
+    run: RunRecord | str | Path,
+    *,
+    experiment_root: str | Path = EXPERIMENT_ROOT,
+) -> SetupDraft:
+    """Load a run's persisted plate layout for safe in-place editing."""
+    run_path = (
+        run.path if isinstance(run, RunRecord) else Path(run).expanduser().resolve()
+    )
+    root = Path(experiment_root).expanduser().resolve()
+    if not _is_within(run_path, root):
+        raise ValueError(f"Run folder is outside the experiment root: {run_path}")
+    if not run_path.is_dir():
+        raise FileNotFoundError(f"Run folder not found: {run_path}")
+    config_path = run_path / "master_config.yaml"
+    if not config_path.is_file():
+        raise FileNotFoundError(f"Run has no master_config.yaml: {config_path}")
+    return _load_setup_draft(
+        run_path,
+        experiment_name=run_path.name,
+        mode="edit",
+    )
+
+
+def load_existing_master_config(
+    run: RunRecord | str | Path,
+    *,
+    experiment_root: str | Path = EXPERIMENT_ROOT,
+) -> str:
+    """Read an editable run's configuration after enforcing the run root."""
+    draft = load_existing_setup_draft(run, experiment_root=experiment_root)
+    config_path = draft.source_path / "master_config.yaml"
+    return config_path.read_text(encoding="utf-8")
+
+
+def resize_setup_plates(
+    draft: SetupDraft,
+    num_plates: int,
+    *,
+    default_plate_type: str = "Exposure",
+) -> SetupDraft:
+    """Resize a draft, preserving retained plates and adding blank trailing plates."""
+    requested = int(num_plates)
+    if not 1 <= requested <= 8:
+        raise ValueError("Number of plates must be between 1 and 8.")
+    if default_plate_type not in PLATE_TYPE_OPTIONS:
+        raise ValueError(f"Unsupported plate type: {default_plate_type}")
+    if requested == draft.num_plates:
+        return draft
+
+    plate_types = list(draft.plate_types[:requested])
+    plate_types.extend(
+        default_plate_type for _ in range(requested - len(plate_types))
+    )
+    existing = {
+        (int(record["plate"]), str(record["well"]).upper()): copy.deepcopy(record)
+        for record in draft.records
+        if int(record["plate"]) <= requested
+    }
+    records = tuple(
+        existing.get((blank["plate"], blank["well"]), blank)
+        for blank in _blank_records(draft.plate_format, requested)
+    )
+    return SetupDraft(
+        experiment_name=draft.experiment_name,
+        mode=draft.mode,
+        source_path=draft.source_path,
+        plate_format=draft.plate_format,
+        plate_types=tuple(plate_types),
+        records=records,
+    )
+
+
+def remove_setup_plate(draft: SetupDraft, plate: int) -> SetupDraft:
+    """Remove one plate and renumber later plates without changing their wells."""
+    requested = int(plate)
+    if draft.num_plates <= 1:
+        raise ValueError("A layout must contain at least one plate.")
+    if not 1 <= requested <= draft.num_plates:
+        raise ValueError(f"Plate {requested} is outside this layout.")
+
+    plate_types = tuple(
+        plate_type
+        for index, plate_type in enumerate(draft.plate_types, start=1)
+        if index != requested
+    )
+    records = []
+    for source in draft.records:
+        source_plate = int(source["plate"])
+        if source_plate == requested:
+            continue
+        record = copy.deepcopy(source)
+        if source_plate > requested:
+            record["plate"] = source_plate - 1
+        records.append(record)
+    return SetupDraft(
+        experiment_name=draft.experiment_name,
+        mode=draft.mode,
+        source_path=draft.source_path,
+        plate_format=draft.plate_format,
+        plate_types=plate_types,
+        records=tuple(records),
     )
 
 
@@ -856,7 +976,12 @@ def _write_spec(target: Path, draft: SetupDraft) -> None:
     )
 
 
-def _materialize(target: Path, draft: SetupDraft) -> tuple[Path, ...]:
+def _materialize(
+    target: Path,
+    draft: SetupDraft,
+    *,
+    master_config_text: str | None = None,
+) -> tuple[Path, ...]:
     target.mkdir(parents=True, exist_ok=False)
     (target / "raw_data").mkdir()
     config_source = (
@@ -865,6 +990,11 @@ def _materialize(target: Path, draft: SetupDraft) -> tuple[Path, ...]:
         else None
     )
     _copy_references(target, config_source)
+    if master_config_text is not None:
+        (target / "master_config.yaml").write_text(
+            master_config_text,
+            encoding="utf-8",
+        )
     _write_template(target, draft)
     _write_plate_setup(target, draft)
     _write_spec(target, draft)
@@ -951,17 +1081,45 @@ def save_integrated_setup(
     draft: SetupDraft,
     *,
     experiment_root: str | Path = EXPERIMENT_ROOT,
+    master_config_text: str | None = None,
+    overwrite_existing: bool = False,
 ) -> SetupSaveResult:
     root = Path(experiment_root).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
     target = root / draft.experiment_name
     if not _is_within(target, root):
         raise ValueError(f"Target folder is outside the experiment root: {target}")
-    if target.exists():
+    is_edit = draft.mode == "edit"
+    if target.exists() and not is_edit:
         raise FileExistsError(
             f"Experiment folder already exists: {target}. Choose another family, "
             "date, or replicate."
         )
+    if is_edit:
+        source = draft.source_path.resolve() if draft.source_path else None
+        if source != target:
+            raise ValueError("Edit drafts may only overwrite their original run folder.")
+        if not target.is_dir():
+            raise FileNotFoundError(f"Run folder not found: {target}")
+        if not overwrite_existing:
+            raise FileExistsError(
+                "Editing an existing run requires explicit overwrite confirmation."
+            )
+    elif overwrite_existing:
+        raise ValueError("Only an edit draft may overwrite an existing run.")
+    if master_config_text is not None:
+        try:
+            parsed_config = yaml.safe_load(master_config_text)
+        except yaml.YAMLError as exc:
+            raise ValueError(f"Invalid master_config.yaml: {exc}") from exc
+        if not isinstance(parsed_config, dict):
+            raise ValueError("master_config.yaml must contain one top-level mapping.")
+        expected_data_file = f"{draft.experiment_name}.xlsx"
+        if parsed_config.get("data_file") != expected_data_file:
+            raise ValueError(
+                f"master_config.yaml must use data_file: {expected_data_file}"
+            )
+
     temporary = Path(
         tempfile.mkdtemp(
             prefix=f".{draft.experiment_name}.",
@@ -969,9 +1127,37 @@ def save_integrated_setup(
         )
     )
     staged = temporary / draft.experiment_name
+    backup_path = None
     try:
-        _materialize(staged, draft)
-        os.replace(staged, target)
+        staged_files = _materialize(
+            staged,
+            draft,
+            master_config_text=master_config_text,
+        )
+        if not is_edit:
+            os.replace(staged, target)
+        else:
+            backup_path = target / "setup_backups" / datetime.now().strftime(
+                "%Y%m%d-%H%M%S-%f"
+            )
+            backup_path.mkdir(parents=True)
+            filenames = tuple(path.name for path in staged_files)
+            replaced: list[str] = []
+            try:
+                for name in filenames:
+                    current = target / name
+                    if current.is_file():
+                        shutil.copy2(current, backup_path / name)
+                    os.replace(staged / name, current)
+                    replaced.append(name)
+            except Exception:
+                for name in replaced:
+                    backup = backup_path / name
+                    if backup.is_file():
+                        shutil.copy2(backup, target / name)
+                    else:
+                        (target / name).unlink(missing_ok=True)
+                raise
     finally:
         shutil.rmtree(temporary, ignore_errors=True)
     return SetupSaveResult(
@@ -986,4 +1172,6 @@ def save_integrated_setup(
             )
         ),
         cloned_from=draft.source_path,
+        overwritten=is_edit,
+        backup_path=backup_path.resolve() if backup_path else None,
     )

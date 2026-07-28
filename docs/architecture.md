@@ -13,8 +13,12 @@ The repository is organized around a small set of stable responsibilities.
 - `functions/plotting/` handles figure generation and plot-specific conventions.
 - `functions/reporting/` discovers persisted run artifacts and builds the offline experiment hub.
 - `functions/main_hub/controller.py` contains the filesystem and subprocess controller used by the interactive main hub.
+- `functions/main_hub/job_manager.py` contains persistent queue records, job discovery/search, enqueue/cancel operations, and scheduler startup.
+- `functions/main_hub/job_worker.py` runs the background scheduler and worker lifecycle, consumes stage progress events, and sends completion notifications.
+- `functions/main_hub/plot_workspace.py` builds plotting-only configuration drafts, adapts run hubs for internal display, and manages restorable graph versions.
 - `functions/main_hub/integrated_setup.py` owns experiment-family naming, replicate selection, canonical plate-layout state, workbook preview generation, cloning, and atomic setup-folder creation.
 - `functions/main_hub/config_builder.py` catalogs canonical step YAML modules, assembles and validates the four processing stages, and safely writes run-local master configurations.
+- `functions/pipeline_stages.py` defines selective-stage dependencies, persisted runtime caches, change fingerprints, readiness checks, and recommended rerun plans shared by `master_main.py` and the main hub.
 
 ## Data Layout
 
@@ -23,6 +27,9 @@ The repository is organized around a small set of stable responsibilities.
 - Analysis outputs, when enabled, are written to `results/analysis.xlsx` alongside the plotting artifacts.
 - Reporting writes `results/experiment_hub.html` and `results/run_manifest.json` after plotting.
 - Main-hub pipeline and report actions write their captured console output to `results/main_hub_pipeline.log` and `results/main_hub_report.log`.
+- Selective execution writes hidden `results/.pipeline_state.json` and `results/.pipeline_cache/` files so successful Import and Transform results can be reused without exposing runtime caches in the offline results hub.
+- Background attempts are stored under ignored `.main_hub_jobs/` JSON and log files. The scheduler allows two different run folders concurrently while serializing attempts that target the same run.
+- Interactive graph snapshots are stored inside each run under hidden `results/.plot_versions/`; normal report discovery ignores this folder.
 - General SOPs and repo knowledge should not live inside run folders.
 
 ## Documentation Layout

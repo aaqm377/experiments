@@ -16,9 +16,18 @@ function render({ model, el }) {
   const columns = () => model.get("columns") || [];
 
   function cellAtPoint(clientX, clientY) {
-    const target = document.elementFromPoint(clientX, clientY);
-    const cell = target?.closest?.(".experiment-plate-cell");
-    return cell && grid.contains(cell) ? cell : null;
+    for (const cell of grid.querySelectorAll(".experiment-plate-cell")) {
+      const bounds = cell.getBoundingClientRect();
+      if (
+        clientX >= bounds.left &&
+        clientX <= bounds.right &&
+        clientY >= bounds.top &&
+        clientY <= bounds.bottom
+      ) {
+        return cell;
+      }
+    }
+    return null;
   }
 
   function rectangleSelection(start, end) {
@@ -66,18 +75,25 @@ function render({ model, el }) {
       column: Number(cell.dataset.columnIndex),
     };
     dragging = true;
+    grid.classList.add("is-dragging");
+    el.classList.add("is-dragging");
     localSelection = rectangleSelection(anchor, anchor);
     if (additive && baseSelection.has(cell.dataset.well)) {
       localSelection.delete(cell.dataset.well);
     }
     paintSelection();
+    cell.focus({ preventScroll: true });
   }
 
   function continueSelection(event) {
     if (!dragging || anchor === null) {
       return;
     }
-    const cell = cellAtPoint(event.clientX, event.clientY);
+    const directCell = event.target?.closest?.(".experiment-plate-cell");
+    const cell =
+      directCell && grid.contains(directCell)
+        ? directCell
+        : cellAtPoint(event.clientX, event.clientY);
     if (!cell) {
       return;
     }
@@ -94,7 +110,47 @@ function render({ model, el }) {
     }
     dragging = false;
     anchor = null;
+    grid.classList.remove("is-dragging");
+    el.classList.remove("is-dragging");
     commitSelection();
+  }
+
+  function handleHorizontalWheel(event) {
+    const maximum = el.scrollWidth - el.clientWidth;
+    if (maximum <= 0) {
+      return;
+    }
+    const delta =
+      Math.abs(event.deltaX) > Math.abs(event.deltaY)
+        ? event.deltaX
+        : event.deltaY;
+    const next = Math.min(maximum, Math.max(0, el.scrollLeft + delta));
+    if (next !== el.scrollLeft) {
+      event.preventDefault();
+      el.scrollLeft = next;
+    }
+  }
+
+  function sendKeyboardAction(action, event) {
+    event.preventDefault();
+    model.set("keyboard_action", {
+      action,
+      selected_wells: Array.from(localSelection),
+      nonce: `${Date.now()}-${Math.random()}`,
+    });
+    model.save_changes();
+  }
+
+  function handleKeyboardShortcut(event) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === "c") {
+      sendKeyboardAction("copy", event);
+    } else if (key === "v") {
+      sendKeyboardAction("paste", event);
+    }
   }
 
   function rebuildGrid() {
@@ -150,10 +206,12 @@ function render({ model, el }) {
     paintSelection();
   }
 
-  grid.addEventListener("pointerdown", beginSelection);
-  grid.addEventListener("pointermove", continueSelection);
-  window.addEventListener("pointerup", finishSelection);
-  window.addEventListener("pointercancel", finishSelection);
+  grid.addEventListener("mousedown", beginSelection);
+  grid.addEventListener("mouseover", continueSelection);
+  window.addEventListener("mousemove", continueSelection);
+  window.addEventListener("mouseup", finishSelection);
+  grid.addEventListener("keydown", handleKeyboardShortcut);
+  el.addEventListener("wheel", handleHorizontalWheel, { passive: false });
 
   model.on("change:cells", rebuildGrid);
   model.on("change:rows", rebuildGrid);
@@ -169,10 +227,9 @@ function render({ model, el }) {
   rebuildGrid();
 
   return () => {
-    window.removeEventListener("pointerup", finishSelection);
-    window.removeEventListener("pointercancel", finishSelection);
+    window.removeEventListener("mousemove", continueSelection);
+    window.removeEventListener("mouseup", finishSelection);
   };
 }
 
 export default { render };
-
