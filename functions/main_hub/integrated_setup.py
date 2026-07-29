@@ -169,6 +169,15 @@ class SetupSaveResult:
     backup_path: Path | None = None
 
 
+@dataclass(frozen=True)
+class WellEditorSelection:
+    """Canonical selected-well data supplied to the reactive field editor."""
+
+    available: bool
+    targets: tuple[tuple[int, str], ...]
+    values: Mapping[str, object]
+
+
 def parse_run_name(name: str) -> ParsedRunName | None:
     match = _RUN_NAME_PATTERN.fullmatch(name.strip())
     if match is None:
@@ -671,6 +680,35 @@ def selected_well_values(
         )
         for field in LAYOUT_FIELDS
     }
+
+
+def prepare_well_editor_selection(
+    draft: SetupDraft | None,
+    selected_wells: Sequence[str],
+    *,
+    plate: int,
+) -> WellEditorSelection:
+    """Resolve widget selection into the values shown by the well editor."""
+    if draft is None:
+        return WellEditorSelection(
+            available=False,
+            targets=(),
+            values={},
+        )
+    targets = (
+        selected_well_targets(
+            selected_wells,
+            plate=plate,
+            plate_format=draft.plate_format,
+        )
+        if selected_wells
+        else ()
+    )
+    return WellEditorSelection(
+        available=True,
+        targets=targets,
+        values=selected_well_values(draft, targets) if targets else {},
+    )
 
 
 def build_layout_clipboard(

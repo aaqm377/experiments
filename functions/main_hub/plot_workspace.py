@@ -760,6 +760,30 @@ def embedded_report_revision(
     return (record.name, stat.st_mtime_ns, stat.st_size)
 
 
+def plot_versions_revision(
+    run: RunRecord | str | Path,
+) -> tuple[tuple[str, int, int] | None, tuple[tuple[str, int, int], ...]]:
+    """Return a cheap revision key for a run's report and version metadata."""
+    record = _record(run)
+    version_root = record.path / "results" / VERSION_FOLDER_NAME
+    metadata_revision = (
+        tuple(
+            sorted(
+                (
+                    path.parent.name,
+                    path.stat().st_mtime_ns,
+                    path.stat().st_size,
+                )
+                for path in version_root.glob("*/metadata.json")
+                if path.is_file()
+            )
+        )
+        if version_root.is_dir()
+        else ()
+    )
+    return embedded_report_revision(record), metadata_revision
+
+
 def prepare_embedded_report(
     run: RunRecord | str | Path,
     asset_url: Callable[[Path], str],

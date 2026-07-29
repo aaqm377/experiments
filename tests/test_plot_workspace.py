@@ -16,6 +16,7 @@ from functions.main_hub.plot_workspace import (
     list_plot_versions,
     list_svg_plot_downloads,
     plotting_params_yaml,
+    plot_versions_revision,
     prepare_embedded_report,
     remove_recorded_plot_artifacts,
     restore_plot_version,
@@ -78,6 +79,24 @@ class PlotWorkspaceTests(unittest.TestCase):
             encoding="utf-8",
         )
         return run
+
+    def test_plot_versions_revision_tracks_report_and_metadata(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            run = self._create_run(Path(temp_dir))
+            version_metadata = (
+                run
+                / "results"
+                / ".plot_versions"
+                / "version-1"
+                / "metadata.json"
+            )
+            version_metadata.parent.mkdir(parents=True)
+            version_metadata.write_text("{}", encoding="utf-8")
+
+            report_revision, metadata_revision = plot_versions_revision(run)
+
+            self.assertEqual(report_revision[0], run.name)
+            self.assertEqual(metadata_revision[0][0], "version-1")
 
     def _write_plot_index(self, run: Path) -> Path:
         index_path = run / "results" / "svg" / "lum_graphs" / "plot_index.json"

@@ -323,6 +323,60 @@ class MainHubControllerTests(unittest.TestCase):
         )
         self.assertIsNot(tab_value_consumers[0], tab_definition_cells[0])
 
+    def test_main_page_composition_uses_workflow_panel_boundaries(self):
+        source_path = Path(__file__).resolve().parents[1] / "main_hub.py"
+        module = ast.parse(source_path.read_text(encoding="utf-8"))
+        cell_functions = [
+            node
+            for node in module.body
+            if isinstance(node, ast.FunctionDef)
+            and any(
+                isinstance(decorator, ast.Attribute)
+                and decorator.attr == "cell"
+                for decorator in node.decorator_list
+            )
+        ]
+        page_cells = [
+            function
+            for function in cell_functions
+            if any(
+                isinstance(node, ast.Constant)
+                and isinstance(node.value, str)
+                and node.value.startswith("# Experiment main hub")
+                for node in ast.walk(function)
+            )
+        ]
+        self.assertEqual(len(page_cells), 1)
+        page_cell = page_cells[0]
+        self.assertEqual(
+            {argument.arg for argument in page_cell.args.args},
+            {
+                "browse_panel",
+                "mo",
+                "process_panel",
+                "refresh_runs",
+                "run_selector",
+                "selected_summary",
+                "setup_panel",
+                "workflow_tabs",
+            },
+        )
+        self.assertLessEqual(page_cell.end_lineno - page_cell.lineno + 1, 50)
+
+        for panel_name in ("setup_panel", "process_panel", "browse_panel"):
+            defining_cells = [
+                function
+                for function in cell_functions
+                if any(
+                    isinstance(node, ast.Name)
+                    and isinstance(node.ctx, ast.Store)
+                    and node.id == panel_name
+                    for node in ast.walk(function)
+                )
+            ]
+            self.assertEqual(len(defining_cells), 1)
+            self.assertIsNot(defining_cells[0], page_cell)
+
     def test_config_catalog_includes_documented_active_and_commented_modules(self):
         catalog = discover_config_modules()
         by_key = module_catalog_by_key(catalog)
@@ -596,11 +650,13 @@ class MainHubControllerTests(unittest.TestCase):
             Path(__file__).resolve().parents[1] / "main_hub.py"
         ).read_text(encoding="utf-8")
 
-        self.assertIn("Build `master_config.yaml`", source)
-        self.assertIn("config_analysis_selector = mo.ui.multiselect", source)
+        self.assertIn("config_view.build_config_selection_widgets", source)
         self.assertIn("Editable master_config.yaml draft", source)
         self.assertIn("parse_master_config_draft", source)
         self.assertIn("write_master_config", source)
+        self.assertIn("config_view.ConfigBuilderState", source)
+        self.assertIn("config_view.ConfigBuilderControls", source)
+        self.assertIn("config_view.render_config_builder", source)
 
     def test_setup_panel_contains_integrated_plate_workflow(self):
         source = (
@@ -610,29 +666,30 @@ class MainHubControllerTests(unittest.TestCase):
         self.assertIn("Start a new family", source)
         self.assertIn("Clone a previous family", source)
         self.assertIn("Edit a current run", source)
-        self.assertIn("load_existing_setup_draft", source)
         self.assertIn('label="Add plate"', source)
         self.assertIn('label="Remove selected plate"', source)
-        self.assertIn("remove_setup_plate", source)
-        self.assertIn("resize_setup_plates", source)
-        self.assertIn("Type the run name to authorize overwrite", source)
-        self.assertIn("overwrite_existing=_is_edit", source)
-        self.assertIn("PlateLayoutWidget", source)
+        self.assertIn("setup_session.initialize_setup", source)
+        self.assertIn("setup_session.add_setup_plate", source)
+        self.assertIn("setup_session.remove_selected_setup_plate", source)
+        self.assertIn("setup_session.prepare_setup_save", source)
+        self.assertIn("setup_review_view.build_setup_review_widgets", source)
+        self.assertIn(
+            "overwrite_existing=save_spec.overwrite_existing",
+            source,
+        )
+        self.assertIn("setup_plate_view.build_setup_plate_widgets", source)
         self.assertIn("integrated_field_checks", source)
         self.assertIn('label="Check All"', source)
         self.assertIn("integrated_plate_grid.keyboard_action", source)
-        self.assertIn(
-            "grid-template-columns:minmax(0,1fr)",
-            source,
-        )
-        self.assertIn("clamp(18rem,34vw,24rem)", source)
-        self.assertIn('"min-width": "0"', source)
         self.assertNotIn("Copy selected well(s)", source)
         self.assertNotIn("Paste into selection", source)
-        self.assertIn("style_cell=_sheet_cell_style(sheet)", source)
-        self.assertIn("Generate plate_setup.xlsx preview", source)
+        self.assertIn("setup_review_view.build_setup_review_widgets", source)
         self.assertIn("save_integrated_setup", source)
-        self.assertIn("Legacy desktop plate-layout designer", source)
+        self.assertIn("setup_view.render_integrated_setup", source)
+        self.assertIn("setup_view.SetupIdentityState", source)
+        self.assertIn("setup_view.SetupLayoutState", source)
+        self.assertIn("setup_view.SetupReviewState", source)
+        self.assertIn("setup_view.render_legacy_setup", source)
 
         widget_source = (
             Path(__file__).resolve().parents[1]
@@ -662,20 +719,16 @@ class MainHubControllerTests(unittest.TestCase):
             Path(__file__).resolve().parents[1] / "main_hub.py"
         ).read_text(encoding="utf-8")
 
-        self.assertIn("Recommended rerun", source)
-        self.assertIn("Selected stage + downstream", source)
-        self.assertIn("Selected stage only", source)
+        self.assertIn("process_controls_view.build_process_controls", source)
         self.assertIn("build_selective_pipeline_plan", source)
-        self.assertIn("Pipeline stage readiness", source)
-        self.assertIn("stages=pipeline_plan.stages", source)
         self.assertIn(
-            "This plan reuses persisted upstream artifacts",
+            "pipeline_submission.prepare_pipeline_submission",
             source,
         )
+        self.assertIn("stages=submission.stages", source)
         self.assertIn("enqueue_pipeline_job", source)
-        self.assertIn("### Background jobs", source)
         self.assertIn("Search attempts and logs", source)
-        self.assertIn("Cancel selected job", source)
+        self.assertIn("process_controls_view.build_selected_job_controls", source)
         self.assertIn("pipeline_job_rows", source)
 
         master_source = (

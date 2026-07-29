@@ -21,6 +21,7 @@ from functions.main_hub.integrated_setup import (
     paste_layout_clipboard,
     plate_grid_rows,
     plate_widget_cells,
+    prepare_well_editor_selection,
     propose_setup,
     remove_setup_plate,
     resize_setup_plates,
@@ -135,6 +136,44 @@ class IntegratedSetupTests(unittest.TestCase):
         self.assertEqual(targets, ((1, "A2"), (1, "B3")))
         self.assertEqual(values["condition"], "selected")
         self.assertEqual(values["replicate"], 3)
+
+    def test_well_editor_selection_handles_missing_and_selected_drafts(self):
+        unavailable = prepare_well_editor_selection(
+            None,
+            ["A1"],
+            plate=1,
+        )
+        self.assertFalse(unavailable.available)
+        self.assertEqual(unavailable.targets, ())
+        self.assertEqual(unavailable.values, {})
+
+        proposal = propose_setup(
+            mode="new",
+            run_date="260724",
+            family="editor_test",
+            existing_runs=[],
+        )
+        draft = create_setup_draft(proposal, plate_format=6, num_plates=1)
+        draft = apply_well_values(
+            draft,
+            [(1, "A2")],
+            {
+                "condition": "selected",
+                "selection": "kan",
+                "replicate": 4,
+            },
+        )
+
+        selection = prepare_well_editor_selection(
+            draft,
+            ["A2", "Z9", "A2"],
+            plate=1,
+        )
+
+        self.assertTrue(selection.available)
+        self.assertEqual(selection.targets, ((1, "A2"),))
+        self.assertEqual(selection.values["condition"], "selected")
+        self.assertEqual(selection.values["replicate"], 4)
 
     def test_single_and_block_clipboards_match_gen_template_paste_rules(self):
         proposal = propose_setup(
