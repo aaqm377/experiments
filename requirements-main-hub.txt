@@ -1,2 +1,3 @@
 marimo==0.23.14
 anywidget==0.11.0
+jsonschema==4.19.2

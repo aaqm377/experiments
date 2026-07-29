@@ -1,0 +1,256 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dunlop-lab.local/schemas/experiment-note-v1.json",
+  "title": "Run-local experiment note frontmatter",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "type",
+    "experiment_id",
+    "title",
+    "project",
+    "family_id",
+    "experiment_date",
+    "replicate",
+    "note_role",
+    "local_run",
+    "canonical_run",
+    "run_ids",
+    "plate_setup",
+    "evidence_manifest",
+    "review_status",
+    "tags"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "type": {
+      "const": "experiment"
+    },
+    "experiment_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "project": {
+      "$ref": "#/$defs/identifier"
+    },
+    "family_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "experiment_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "replicate": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "note_role": {
+      "enum": [
+        "canonical",
+        "mirror"
+      ]
+    },
+    "local_run": {
+      "$ref": "#/$defs/runId"
+    },
+    "canonical_run": {
+      "$ref": "#/$defs/runId"
+    },
+    "canonical_note": {
+      "$ref": "#/$defs/relativeMarkdownPath"
+    },
+    "run_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/runId"
+      }
+    },
+    "plate_setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "source_sha256"
+      ],
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/relativeXlsxPath"
+        },
+        "source_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "normalized": {
+          "$ref": "#/$defs/relativeCsvPath"
+        },
+        "normalized_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "normalized"
+            ]
+          },
+          "then": {
+            "required": [
+              "normalized_sha256"
+            ]
+          }
+        }
+      ]
+    },
+    "evidence_manifest": {
+      "$ref": "#/$defs/relativeYamlPath"
+    },
+    "review_status": {
+      "enum": [
+        "needs-review",
+        "reviewed",
+        "superseded"
+      ]
+    },
+    "source_documents": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "kind"
+        ],
+        "properties": {
+          "path": {
+            "$ref": "#/$defs/relativePath"
+          },
+          "kind": {
+            "enum": [
+              "pdf",
+              "docx",
+              "markdown",
+              "other"
+            ]
+          },
+          "pages": {
+            "type": "string",
+            "pattern": "^[0-9]+(?:-[0-9]+)?$"
+          }
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tags": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/identifier"
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "note_role": {
+            "const": "mirror"
+          }
+        },
+        "required": [
+          "note_role"
+        ]
+      },
+      "then": {
+        "required": [
+          "canonical_note"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "canonical_note"
+          ]
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^[0-9]{6}_[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?![A-Za-z]:[\\\\/]).+"
+    },
+    "relativeMarkdownPath": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/relativePath"
+        },
+        {
+          "pattern": "\\.md$"
+        }
+      ]
+    },
+    "relativeXlsxPath": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/relativePath"
+        },
+        {
+          "pattern": "\\.xlsx$"
+        }
+      ]
+    },
+    "relativeCsvPath": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/relativePath"
+        },
+        {
+          "pattern": "\\.csv$"
+        }
+      ]
+    },
+    "relativeYamlPath": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/relativePath"
+        },
+        {
+          "pattern": "\\.ya?ml$"
+        }
+      ]
+    }
+  }
+}

@@ -11,6 +11,103 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-28
+
+### Files Changed
+
+- `main_hub.py`
+- `functions/main_hub/views/__init__.py`
+- `functions/main_hub/views/common.py`
+- `functions/main_hub/views/config.py`
+- `functions/main_hub/views/embedded_report.py`
+- `functions/main_hub/views/process.py`
+- `functions/main_hub/views/process_controls.py`
+- `functions/main_hub/views/results.py`
+- `functions/main_hub/views/setup.py`
+- `functions/main_hub/views/setup_fields.py`
+- `functions/main_hub/views/setup_plate.py`
+- `functions/main_hub/views/setup_review.py`
+- `functions/main_hub/views/setup_start.py`
+- `functions/main_hub/integrated_setup.py`
+- `functions/main_hub/pipeline_submission.py`
+- `functions/main_hub/plot_workspace.py`
+- `functions/main_hub/setup_actions.py`
+- `functions/main_hub/setup_session.py`
+- `tests/test_main_hub.py`
+- `tests/test_main_hub_config_views.py`
+- `tests/test_main_hub_control_factories.py`
+- `tests/test_main_hub_embedded_report.py`
+- `tests/test_main_hub_process_views.py`
+- `tests/test_main_hub_setup_fields.py`
+- `tests/test_main_hub_setup_views.py`
+- `tests/test_integrated_setup.py`
+- `tests/test_setup_actions.py`
+- `tests/test_setup_session.py`
+- `tests/test_pipeline_submission.py`
+- `tests/test_main_hub_views.py`
+- `functions/experiment_records/__init__.py`
+- `functions/experiment_records/__main__.py`
+- `functions/experiment_records/migrate_obsidian.py`
+- `functions/experiment_records/mirror_notes.py`
+- `functions/experiment_records/validation.py`
+- `functions/experiment_records/schemas/experiment-note.schema.json`
+- `functions/experiment_records/schemas/evidence-manifest.schema.json`
+- `tests/test_experiment_record_validation.py`
+- `tests/test_experiment_record_migration.py`
+- `tests/test_experiment_record_mirrors.py`
+- `experiment_data/<40 canonical runs>/<run_id>.md`
+- `experiment_data/<40 canonical runs>/evidence/manifest.yaml`
+- `experiment_data/<7 companion runs>/<run_id>.md`
+- `requirements-main-hub.txt`
+- `docs/engineering/experiment-records.md`
+- `docs/index.md`
+- `docs/architecture.md`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Split the main Marimo page's 741-line, 77-dependency composition cell into explicit setup, pipeline, job-management, results, and final page cells while keeping widget and state ownership visible in the notebook DAG.
+- Added a narrow eight-dependency final page boundary and regression coverage for the three workflow panels.
+- Extracted stateless Run hub, SVG-download, plotting-rerun, version-comparison, run-list, and results-workspace presentation into typed helpers under `functions/main_hub/views/`.
+- Kept report polling, tab values, downloads, job callbacks, plot restoration, and other side effects in `main_hub.py`.
+- Added behavioral renderer tests for success, error, empty, changed-draft, queued-job, and active-tab views.
+- Extracted pipeline readiness, source context, queue feedback, background-job details, and Process-workspace presentation into `views/process.py`.
+- Kept execution-plan inputs, source widgets, enqueue/cancel actions, polling, selected-job state, and log reads explicit in the notebook.
+- Added behavioral process-view tests and moved Process presentation assertions out of the notebook source-coupling test.
+- Extracted the 516-line integrated Plate Setup renderer into typed identity, layout, and review/save presentation boundaries under `views/setup.py`.
+- Replaced the former 46-dependency renderer with small reactive state/control adapter cells and a seven-dependency composition cell while retaining setup mutations, previews, validation, and saves in the notebook/service layer.
+- Added behavioral setup-view coverage and moved layout, workbook-style, clone/edit, and save-feedback assertions away from notebook source text.
+- Replaced the 178-line selected-well editor cell with a canonical selection-preparation function and two small reactive adapter cells.
+- Moved the cohesive twelve-field widget schema into `views/setup_fields.py`, reduced the cell's public outputs from seventeen names to the four objects actually consumed, and retained widget values and action triggers in the notebook DAG.
+- Added domain and widget-factory tests for missing drafts, invalid well IDs, current values, custom dropdown entries, replicate fallback, and disabled controls.
+- Extracted the 118-line Master Configuration presentation cell into `views/config.py`, with separate immutable state and control adapters plus a three-dependency renderer cell.
+- Kept module selectors, YAML editing, draft parsing, confirmation, and atomic writes in the notebook/service layer, and added behavioral view tests for validation and write-result states.
+- Replaced the 86-line mixed plate-layout mutation cell with a typed request-construction cell and a six-dependency execution cell backed by `setup_actions.py`.
+- Centralized plate-type, clear-well, and apply-values validation and immutable draft updates while leaving button values, widget reads, and Marimo state setters visible in the notebook DAG.
+- Added action tests covering validation order, blank/custom values, replicate conversion, selection retention, and result messages.
+- Extracted pipeline-submission validation, setup initialization/resizing/save preparation, and keyboard clipboard operations into typed service modules while leaving state setters, spinners, and enqueue calls in Marimo cells.
+- Moved process-source, selected-job, setup-start, plate-selector/grid, setup-review, and Master Configuration widget groups into focused factories with behavioral tests.
+- Moved embedded-report image virtualization, plot-version revision signatures, one-graph comparison rendering, and the legacy setup launcher out of notebook cells.
+- Reduced `main_hub.py` from 5,264 lines at the start of the staged refactor to 2,339 lines while preserving 99 explicit reactive cells. The remaining highest-pressure cells are the cohesive import registry, typed layout-request adapter, and notebook-owned state synchronization boundaries.
+- Defined version 1 JSON Schemas for run-local experiment-note frontmatter and curated SVG evidence manifests.
+- Added a command-line validator for canonical/mirror relationships, required Markdown structure, plate and evidence hashes, portable embeds, and conclusion-to-evidence links.
+- Documented deterministic run-note naming, generated plate-summary boundaries, immutable evidence snapshots, and the staged migration boundary.
+- Added focused coverage for valid canonical and mirrored bundles plus missing files, stale hashes, PNG evidence, and undefined conclusions.
+- Added a dry-run-first Obsidian migration tool that preflights complete batches, refuses accidental overwrites, and transforms the legacy section layout into the version 1 canonical note contract without inferring missing scientific claims.
+- Copied 40 canonical experiment notes into their primary run folders, representing 47 related run directories, and created 40 empty evidence manifests for later SVG curation.
+- Preserved all 83 former PNG embed filenames as non-embedded migration inventory, linked each note to its plate workbook and original Markdown/PDF provenance, and left the Obsidian sources and image files unchanged.
+- Validated all 40 migrated bundles against the note/evidence schemas, plate hashes, canonical relationships, Markdown structure, and file references.
+- Added a dry-run-first companion-mirror generator that rebases source and evidence links, uses each companion run's plate workbook, keeps evidence owned by the canonical run, and refuses accidental mirror overwrites.
+- Strengthened mirror validation so deterministic canonical paths, shared record metadata, canonical roles, and canonical evidence-manifest ownership are checked directly.
+- Generated seven companion-run mirrors for five multi-run records and updated their canonical provenance statuses, producing one discoverable note in each of the 47 resolved run folders.
+- Validated all 47 canonical and mirrored records, including local plate hashes and rebased source-document links.
+
+### Follow-up
+
+- Generate deterministic `plate_layout.csv` files and plate summaries before mapping legacy PNG inventories to curated SVG evidence.
+- Decide which run-local Markdown, plate-layout, manifest, and evidence files should be selectively tracked before removing any Obsidian rollback sources.
+
 ## 2026-07-27
 
 ### Files Changed

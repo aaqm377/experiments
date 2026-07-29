@@ -1,0 +1,172 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dunlop-lab.local/schemas/evidence-manifest-v1.json",
+  "title": "Curated experiment evidence manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "experiment_id",
+    "figures"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "experiment_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "figures": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/figure"
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^[0-9]{6}_[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "relativePath": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?![A-Za-z]:[\\\\/]).+"
+    },
+    "relativeSvgPath": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/relativePath"
+        },
+        {
+          "pattern": "\\.svg$"
+        }
+      ]
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "conclusionId": {
+      "type": "string",
+      "pattern": "^C[0-9]{2,}$"
+    },
+    "figure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "caption",
+        "snapshot",
+        "sha256",
+        "source",
+        "supports"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^F[0-9]{2,}$"
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1
+        },
+        "snapshot": {
+          "$ref": "#/$defs/relativeSvgPath"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "run_id",
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "run_id": {
+              "$ref": "#/$defs/runId"
+            },
+            "path": {
+              "$ref": "#/$defs/relativeSvgPath"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "plot_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "plot": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "plot_set": {
+              "type": "string",
+              "minLength": 1
+            },
+            "plot_type": {
+              "type": "string",
+              "minLength": 1
+            },
+            "condition_scope": {
+              "type": "string",
+              "minLength": 1
+            },
+            "data_display": {
+              "type": "string",
+              "minLength": 1
+            },
+            "y_axis_scale": {
+              "enum": [
+                "linear",
+                "log",
+                "symlog",
+                "other"
+              ]
+            },
+            "temporal_normalization": {
+              "enum": [
+                "none",
+                "initial",
+                "peak",
+                "other"
+              ]
+            },
+            "x": {
+              "type": "string",
+              "minLength": 1
+            },
+            "y": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "supports": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/conclusionId"
+          }
+        },
+        "selected_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "selected_by": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
