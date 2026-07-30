@@ -20,6 +20,7 @@ from typing import Any, Iterable
 
 import yaml
 
+from .research_records import RESEARCH_SECTION_ORDER, default_section_content
 from .validation import PLATE_END_MARKER, PLATE_START_MARKER
 
 
@@ -333,9 +334,15 @@ def _render_note(
     )
 
     content = {
+        "Study intent": default_section_content("Study intent"),
         "Hypothesis": _placeholder(),
+        "Alternative hypotheses": default_section_content(
+            "Alternative hypotheses"
+        ),
         "Goal": sections["Goal"].strip() or _placeholder(),
         "Rationale": sections["Reasoning"].strip() or _placeholder(),
+        "Sources": default_section_content("Sources"),
+        "Success criteria": default_section_content("Success criteria"),
         "Protocols": sections["Protocols"].strip() or _placeholder(),
         "Protocol deviations": _placeholder(),
         "Plate setup": plate_content,
@@ -344,13 +351,16 @@ def _render_note(
             "The migrated source analysis has not yet been separated into structured claims; see Results."
         ),
         "Limitations": _placeholder(),
+        "Knowledge gaps": default_section_content("Knowledge gaps"),
+        "Decisions": default_section_content("Decisions"),
         "Next experiments": _placeholder(),
+        "Ideas": default_section_content("Ideas"),
         "Notes": sections["Notes"].strip() or _placeholder(),
         "Provenance": provenance,
     }
     blocks = [f"# {title}"]
-    for section_name, section_content in content.items():
-        blocks.extend([f"## {section_name}", section_content])
+    for section_name in RESEARCH_SECTION_ORDER:
+        blocks.extend([f"## {section_name}", content[section_name]])
     return (
         "---\n"
         + yaml.safe_dump(frontmatter, sort_keys=False, allow_unicode=True)

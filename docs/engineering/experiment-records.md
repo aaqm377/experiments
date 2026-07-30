@@ -16,6 +16,7 @@ experiment_data/<run_id>/
 ├── plate_layout.csv
 ├── evidence/
 │   ├── manifest.yaml
+│   ├── legacy-map.yaml
 │   └── F01.svg
 └── results/
     └── svg/
@@ -56,7 +57,10 @@ run_ids:
 plate_setup:
   source: plate_setup.xlsx
   source_sha256: <64 lowercase hexadecimal characters>
+  normalized: plate_layout.csv
+  normalized_sha256: <64 lowercase hexadecimal characters>
 evidence_manifest: evidence/manifest.yaml
+legacy_evidence_map: evidence/legacy-map.yaml
 review_status: needs-review
 tags:
   - experiment
@@ -69,6 +73,11 @@ selects the editable source note. A generated mirror additionally declares
 `note_role: mirror` and a relative `canonical_note` path. Extraction must
 deduplicate mirrors by `experiment_id`.
 
+`legacy_evidence_map` points to the Stage 5 candidate audit owned by the
+canonical run. Mirrors use a rebased relative path to that same file. The map
+is deliberately separate from `evidence_manifest`: a candidate match is not a
+scientific evidence selection.
+
 When a normalized plate file exists, `plate_setup.normalized` and
 `plate_setup.normalized_sha256` are both required. Optional source-document
 records retain migrated PDF page provenance without making the PDF part of the
@@ -79,22 +88,98 @@ experiment identity.
 Every note contains one H1 equal to `frontmatter.title` and these H2 sections
 exactly once in this order:
 
-1. Hypothesis
-2. Goal
-3. Rationale
-4. Protocols
-5. Protocol deviations
-6. Plate setup
-7. Results
-8. Conclusions
-9. Limitations
-10. Next experiments
-11. Notes
-12. Provenance
+1. Study intent
+2. Hypothesis
+3. Alternative hypotheses
+4. Goal
+5. Rationale
+6. Sources
+7. Success criteria
+8. Protocols
+9. Protocol deviations
+10. Plate setup
+11. Results
+12. Conclusions
+13. Limitations
+14. Knowledge gaps
+15. Decisions
+16. Next experiments
+17. Ideas
+18. Notes
+19. Provenance
 
 Unknown content is recorded explicitly, for example `_Not recorded._`, rather
 than omitting a section. Additional H2 sections are allowed as long as they do
 not replace or reorder the required sections.
+
+The run-local note is the durable, user-editable scientific record. It is the
+place to document what the experiment was intended to resolve, hypotheses and
+alternatives, sources, observations, conclusions, uncertainty, decisions, and
+ideas. `evidence/conclusion-review.md` is only a staging surface for reviewing
+migrated prose; it is not the final experiment record.
+
+Sections that can contain more than one item use stable typed headings:
+
+| Prefix | Record type | Section |
+|---|---|---|
+| `HNN` | favored or alternative hypothesis | Hypothesis / Alternative hypotheses |
+| `SNN` | paper, protocol, dataset, or other source | Sources |
+| `ONN` | direct observation | Results |
+| `CNN` | reviewed conclusion | Conclusions |
+| `GNN` | unresolved knowledge gap | Knowledge gaps |
+| `DNN` | scientific or operational decision | Decisions |
+| `XNN` | proposed next experiment | Next experiments |
+| `INN` | idea not yet promoted to a hypothesis or experiment | Ideas |
+
+Each entry uses `### ID — Short name` followed by bold field bullets. For
+example:
+
+```markdown
+### H01 — Higher gain expands usable NanoLuc dynamic range
+
+- **Statement:** Gain 200 produces a wider usable range than gain 135.
+- **Prediction:** The induced-to-uninduced ratio is larger at gain 200.
+- **Weakening result:** The ratios overlap within measurement uncertainty.
+- **Status:** proposed
+```
+
+`functions.experiment_records.research_records.extract_record_entities`
+extracts these entries into typed Python records for future family-level
+synthesis. Freeform narrative remains valid, so the scientist can write
+naturally before promoting an item into a stable entry.
+
+## Automatic Research-Record Generation
+
+Both setup paths—`gen_template.py` and the integrated main-hub setup—create
+`<run_id>.md` and an empty `evidence/manifest.yaml` with the rest of a new run.
+`master_main.py` performs the same check before processing, covering run
+folders created by another route.
+
+Generation is additive:
+
+- a missing record and manifest are created;
+- newly required sections are inserted around existing sections;
+- existing section text and structured entries are never replaced; and
+- rerunning the generator against a current record is a no-op.
+
+Preflight a repository-wide update:
+
+```shell
+python -m functions.experiment_records.research_records \
+  --experiment-root experiment_data
+```
+
+Apply the preflighted additions:
+
+```shell
+python -m functions.experiment_records.research_records \
+  --experiment-root experiment_data \
+  --write
+```
+
+The initial adoption added seven research sections to all 51 canonical and
+mirror notes without changing their existing narrative, conclusions, plate
+summaries, or curated evidence.
 
 The plate section links to the source workbook with portable Markdown:
 
@@ -103,7 +188,11 @@ The plate section links to the source workbook with portable Markdown:
 
 <!-- generated:plate-setup:start -->
 
-Generated collapsed plate table.
+<!-- normalized:plate-layout-sha256:<matching CSV SHA-256> -->
+
+[Open the normalized one-row-per-well plate layout](plate_layout.csv)
+
+Generated collapsed plate tables.
 
 <!-- generated:plate-setup:end -->
 ```
@@ -174,9 +263,13 @@ The validator checks:
 - both JSON Schemas and ISO date/date-time formats;
 - deterministic folder and filename conventions;
 - canonical and mirror relationships;
-- required Markdown sections, order, title, plate markers, and workbook link;
+- required Markdown sections, order, title, plate markers, workbook and CSV links;
 - plate, normalized-layout, source-SVG, and evidence-SVG SHA-256 values;
+- normalized CSV columns, run identity, unique wells, plate geometry, booleans,
+  semantic-source labels, raw-text preservation, and summary hash marker;
 - evidence IDs, source run membership, registered embeds, and conclusion links;
+- exact legacy-inventory coverage, candidate run membership, map summaries, and
+  candidate SVG hashes;
 - portable SVG embeds and the absence of PNG evidence.
 
 ## Stage 2 Migration
@@ -254,6 +347,7 @@ targets unless `--force` is supplied. For each companion run it:
   and scientific content;
 - hashes and links the companion run's own `plate_setup.xlsx`;
 - points `evidence_manifest` to the canonical run instead of copying evidence;
+- rebases `legacy_evidence_map` to the canonical Stage 5 audit when present;
 - rebases source Markdown, source PDF, and curated SVG links relative to the
   companion folder; and
 - updates the canonical provenance status with its generated mirror count.
@@ -265,3 +359,317 @@ canonical identity fields, and uses the canonical evidence manifest.
 
 Stage 3 produced seven mirrors for five multi-run records, bringing the local
 record set to 47 notes: one discoverable note for every resolved run folder.
+
+## Stage 4 Normalized Plate Layouts
+
+`functions.experiment_records.plate_layouts` treats `plate_setup.xlsx` as the
+authoritative plate source and generates a deterministic `plate_layout.csv`
+plus a compact Markdown summary for every run-local note.
+
+Dry-run all records:
+
+```shell
+python -m functions.experiment_records.plate_layouts \
+  --experiment-root experiment_data
+```
+
+Write the CSV files and replace only the generated plate-summary regions:
+
+```shell
+python -m functions.experiment_records.plate_layouts \
+  --experiment-root experiment_data \
+  --write
+```
+
+The command refuses existing CSV targets unless `--force` is supplied. It
+supports both workbook generations found in the repository:
+
+- legacy workbooks with several physical plate blocks arranged side-by-side on
+  one worksheet; and
+- current workbooks with one physical plate per worksheet and optional
+  `gen_template_info.yaml` semantic metadata.
+
+Every CSV row represents one physical well, including empty wells. Version 1
+columns capture:
+
+- run, physical plate, sheet/block, well, row, column, and occupancy identity;
+- condition, reporter, selection, two parameter triplets, replicate, control,
+  and reference when supported by the source;
+- exact workbook cell text and fill color;
+- JSON-encoded lines that cannot be assigned safely to a semantic field; and
+- `semantic_source`, which is `structured`, `reconciled`, or `workbook-text`.
+
+The workbook always wins when structured metadata differs. Matching structured
+fields are retained; differing rendered fields are reparsed from the exact
+workbook text; ambiguous legacy lines remain in `unparsed_lines_json` instead
+of being guessed.
+
+The note frontmatter stores hashes for both `plate_setup.xlsx` and
+`plate_layout.csv`. The generated Markdown region embeds the CSV hash, so the
+validator can detect stale prose even when the CSV itself still exists. Each
+note summarizes only its local run's physical plates. Regenerating a Stage 3
+mirror preserves its local normalized plate metadata and summary while
+refreshing canonical scientific content.
+
+Stage 4 generated 47 CSV files describing 64 physical plates, 4,632 wells, and
+2,311 occupied wells. Of the normalized rows, 2,118 use matching structured
+metadata, 90 reconcile structured metadata to authoritative workbook text, and
+2,424 retain the conservative legacy workbook-text representation.
+
+## Stage 5 Legacy Evidence Mapping
+
+`functions.experiment_records.legacy_evidence` turns each canonical note's
+plain-text PNG inventory into a deterministic SVG candidate audit at
+`evidence/legacy-map.yaml`. This stage does not copy SVG files, embed graphs,
+assign `FNN` identifiers, connect figures to conclusions, or modify the empty
+`evidence/manifest.yaml`.
+
+Dry-run all canonical records:
+
+```shell
+python -m functions.experiment_records.legacy_evidence \
+  --experiment-root experiment_data
+```
+
+Write the maps and add canonical/mirror frontmatter pointers:
+
+```shell
+python -m functions.experiment_records.legacy_evidence \
+  --experiment-root experiment_data \
+  --write
+```
+
+The command refuses existing maps unless `--force` is supplied. Use
+`--write --force` after Stage 6 regenerates missing plot outputs to recompute
+the audit against the new SVG inventory.
+
+The formal map schema is
+`functions/experiment_records/schemas/legacy-evidence-map.schema.json`. Each
+legacy entry records:
+
+- the original PNG filename and normalized plot query;
+- the related run selected from an exact run prefix, acquisition/plate
+  qualifier, Results context, or canonical fallback;
+- the run's configured bar-plot axis scale;
+- up to three ranked SVG candidates, each with a repository-relative path,
+  SHA-256 value, similarity score, and detected axis scale; and
+- one of `matched`, `ambiguous`, `unmatched`, or `needs-regeneration`.
+
+When explicit linear and log SVG variants coexist, ranking retains only the
+configured axis variant. An unmarked historical directory remains eligible
+only when no explicit configured variant exists. Ties and underspecified legacy
+names stay ambiguous; the tool never resolves them by silently choosing the
+first file.
+
+Before Stage 6, Stage 5 mapped all 83 legacy PNG references across 40
+canonical records:
+
+- 25 have deterministic SVG candidates;
+- 19 remain ambiguous across four canonical records and require human review;
+  and
+- 39 references across 28 target runs need Stage 6 plotting regeneration
+  because their target runs contain no SVG output.
+
+All 40 curated manifests remain empty. Stage 7 will copy reviewed SVGs into
+immutable `FNN.svg` snapshots and connect those figures to structured
+conclusions.
+
+## Stage 6 Legacy Re-plotting and Mapping Review
+
+Re-plot the 30 documented runs that currently lack SVG output. Since these
+runs have a different/legacy setup for their run, first verify what needs to
+be updated in their file configuration and setup before changing anything to
+avoid these plots being generated differently than they were before.
+
+`functions.experiment_records.legacy_replot` implements that requirement as a
+static audit followed by a runtime probe. The audit verifies each run-local
+note, `master_config.yaml`, `plate_setup.xlsx`, `template.xlsx`, configured raw
+file, pipeline module/function, configured axis scale, output stem, and existing
+PDF inventory. The runtime probe copies those inputs to a temporary directory
+and executes import, transform, and plotting without writing to the source run.
+
+The audit found that none of the 30 source configurations or plate setups
+needed editing. Shared compatibility handling was required for:
+
+- display-style headers in early template workbooks;
+- missing optional legacy metadata and plot-label settings;
+- old legend locations and missing legend-mode/style defaults; and
+- the 250701 run's intentionally absent reference sample, for which
+  reference-fold pages remain omitted just as they were in the preserved
+  legacy workbook and output.
+
+Dry-run the file/configuration audit:
+
+```shell
+python -m functions.experiment_records.legacy_replot \
+  --experiment-root experiment_data
+```
+
+Execute all targets in disposable workspaces without copying output:
+
+```shell
+python -m functions.experiment_records.legacy_replot \
+  --experiment-root experiment_data \
+  --probe
+```
+
+After every target passes, copy back only the new SVG tree and provenance:
+
+```shell
+python -m functions.experiment_records.legacy_replot \
+  --experiment-root experiment_data \
+  --write
+```
+
+Each completed run receives `results/stage6_replot.yaml` and
+`results/stage6_replot.log`. The YAML record includes input hashes, configured
+axis scale, invoked pipeline stages, preserved PDF names, generated SVG count,
+and explicit false flags for config/setup changes and prior-result overwrite.
+Stage 6 generated 648 SVGs across the 30 runs: 27 used their configured linear
+axis and 3 used their configured log axis.
+
+After copy-back, rerun Stage 5 with `--write --force`. The resulting map has 40
+matched, 37 ambiguous, 6 unmatched, and 0 regeneration-required references.
+
+Generate the human review surfaces:
+
+```shell
+python -m functions.experiment_records.mapping_reviews \
+  --experiment-root experiment_data \
+  --index docs/experiments/evidence-mapping-review-index.md \
+  --write
+```
+
+Every canonical record then owns `evidence/mapping-review.md`. Each review
+embeds the ranked SVG candidates, links the source note/PDF and experiment
+record, and provides a stable manual decision block that survives
+regeneration. Start with
+`docs/experiments/evidence-mapping-review-index.md`: 17 documents require
+adjudication and 23 deterministic matches require confirmation before Stage 7.
+
+### 260515 acquisition split
+
+The `260515_nluc_test_r1` source record contains four independently acquired
+workbooks rather than one combined pipeline input. It is processed as four
+acquisition-specific sibling runs:
+
+- `260515_nluc_test_r1_od600_0h`;
+- `260515_nluc_test_r1_lum_0h_135gain`;
+- `260515_nluc_test_r1_lum_1h_135gain`; and
+- `260515_nluc_test_r1_lum_1h_200gain`.
+
+The three luminescence runs pair their own measurement workbook with the shared
+OD600 workbook for normalization. Deterministic `od_reference_file` and
+`second_source_file` importer settings preserve those identities without an
+interactive file-selection prompt. The OD600-only run uses the same bar-plot
+suite but stops after its single available wavelength instead of attempting
+reporter-normalized pages.
+
+Each sibling owns a `subexperiment.yaml` record containing the parent run,
+measurement/time/gain identity, raw-input roles and hashes, config and plate
+hashes, final-data hash, PDF path, SVG directory, and SVG count. The split
+produced 1 OD600 SVG and 23 SVGs for each luminescence acquisition, for 70 new
+SVGs total. The canonical note links all four processed datasets and graph
+folders, while generated mirrors place the experiment record in every sibling
+folder.
+
+After processing, rerun Stage 5 and regenerate the review surfaces. The five
+260515 legacy references then route to the acquisition-specific run folders.
+The prior rejected review blocks are preserved in
+`evidence/mapping-review.pre-split.md`; the live review starts those five
+decisions at `pending` against the new SVG candidates.
+
+## Stage 7 Reviewed Evidence Curation
+
+`functions.experiment_records.evidence_curation` consumes the durable decision
+blocks in each canonical `evidence/mapping-review.md`. Only entries marked
+`accepted` are curated. Pending and rejected entries remain absent from the
+manifest.
+
+Preflight every review and source SVG without writing:
+
+```shell
+python -m functions.experiment_records.evidence_curation \
+  --experiment-root experiment_data
+```
+
+Copy accepted sources and update the manifests and canonical galleries:
+
+```shell
+python -m functions.experiment_records.evidence_curation \
+  --experiment-root experiment_data \
+  --write
+```
+
+Use `--require-complete` when the batch must refuse any pending or rejected
+decision. Re-running against populated manifests requires `--force`, but even
+forced runs refuse to replace an existing `FNN.svg` whose hash differs. This
+keeps snapshots immutable after selection.
+
+Figure IDs preserve legacy entry identity: `L01` becomes `F01`, `L02` becomes
+`F02`, and so on. Each manifest entry records the snapshot hash, reviewed
+source run and relative path, source hash, source plot stem, and
+`selected_by: mapping-review`. The canonical Results section receives a
+generated `### Curated evidence` gallery, and Stage 3 mirror regeneration
+rebases those embeds to the canonical snapshots.
+
+The migrated Conclusions sections are still placeholders rather than reviewed
+`CNN` claims. Stage 7 therefore writes `supports: []`; it does not infer
+scientific support relationships from Results prose. Populate `supports` only
+after the prose has been separated into explicit, reviewed conclusion
+headings.
+
+The first Stage 7 pass curated 78 accepted figures into 39 canonical manifests.
+After the five acquisition-specific 260515 decisions were accepted, the
+complete pass curated all 83 figures across all 40 canonical manifests. All
+snapshots are byte-identical to their reviewed sources, and all 51 canonical
+and mirror notes pass the evidence validator.
+
+## Stage 8 Structured Conclusion Review
+
+`functions.experiment_records.conclusion_reviews` creates a source-audit
+surface at `evidence/conclusion-review.md` for every canonical experiment. It
+does not edit the Conclusions section or manifest `supports` lists.
+
+The generator:
+
+- removes migrated plot-title and plate-layout noise from Results while
+  retaining the source narrative;
+- splits the narrative into stable `SNN` source statements;
+- labels each draft `[E]` for directly reported evidence, `[I]` for
+  interpretation or causal explanation, or `[U]` for an unknown, plan, or next
+  step;
+- records the proposed disposition as a candidate conclusion, interpretation,
+  or gap/next step; and
+- suggests lexically related `FNN` figures for review without asserting that
+  they support the statement.
+
+Preflight the complete queue:
+
+```shell
+python -m functions.experiment_records.conclusion_reviews \
+  --experiment-root experiment_data \
+  --index docs/experiments/conclusion-review-index.md
+```
+
+Write the reviews and consolidated index:
+
+```shell
+python -m functions.experiment_records.conclusion_reviews \
+  --experiment-root experiment_data \
+  --index docs/experiments/conclusion-review-index.md \
+  --write
+```
+
+Regenerate with `--write --force`; stable decision blocks survive. For every
+statement, set `Disposition` to `promote`, `interpretation`, `limitation`,
+`next-experiment`, or `reject`. A promoted statement also requires exact
+`Final claim` wording and a reviewed list of directly supporting figures.
+Leave unsupported claims with `Evidence figures: —`.
+
+The initial queue contains 130 statements across 40 canonical records: 74
+reported observations, 34 interpretations, and 22 unknowns/actions. The 260609,
+260610, and 260703 records contain curated figures but no narrative
+interpretation, so their review documents explicitly contain no claim drafts.
+No `CNN` claims or figure-support relationships are created until these review
+decisions are complete.

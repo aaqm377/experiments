@@ -62,6 +62,8 @@ from PySide6.QtWidgets import (
     QHeaderView,
 )
 
+from functions.experiment_records.research_records import ensure_research_record
+
 
 # ---------------------------------------------------------------------------
 # Paths & constants
@@ -1989,17 +1991,15 @@ class MainWindow(QMainWindow):
             return
     
         try:
-            # 3) If overwriting, wipe folder first (safest, avoids leftover old files)
-            if exp_path.exists():
-                # If user chose Overwrite, exp_path exists. Remove & recreate.
-                shutil.rmtree(exp_path)
-    
-            exp_path = create_experiment_folder(exp_path.name)  # recreates raw_data/
+            # 3) Update setup artifacts in place. Existing raw data, results,
+            # evidence, and the user-authored research record are preserved.
+            exp_path = create_experiment_folder(exp_path.name)
     
             copy_reference_files(exp_path)
             write_template_from_layout(exp_path, self.model)
             write_plate_setup_from_layout(exp_path, self.model)
             save_experiment_spec(exp_path, self.model)
+            ensure_research_record(exp_path)
     
         except Exception as e:
             QMessageBox.critical(self, "Error", f"Failed to generate files:\n{e}")

@@ -22,6 +22,7 @@ from .validation import _sha256, _split_frontmatter, validate_experiment_note
 
 
 MIGRATION_STATUS = re.compile(r"^- Migration status:.*$", re.MULTILINE)
+H2_HEADING = re.compile(r"^## (.+)$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -66,6 +67,26 @@ def _render(metadata: dict[str, Any], body: str) -> str:
         + body.rstrip()
         + "\n"
     )
+
+
+def _section(body: str, name: str) -> str | None:
+    matches = list(H2_HEADING.finditer(body))
+    for index, match in enumerate(matches):
+        if match.group(1).strip() != name:
+            continue
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
+        return body[match.end() : end].strip()
+    return None
+
+
+def _replace_section(body: str, name: str, content: str) -> str:
+    matches = list(H2_HEADING.finditer(body))
+    for index, match in enumerate(matches):
+        if match.group(1).strip() != name:
+            continue
+        end = matches[index + 1].start() if index + 1 < len(matches) else len(body)
+        return body[: match.end()] + "\n\n" + content.strip() + "\n\n" + body[end:].lstrip()
+    raise MigrationError(f"Cannot preserve missing mirror section '## {name}'")
 
 
 def _rebase_source_documents(
@@ -203,6 +224,40 @@ def plan_mirror(
     if not plate_setup.is_file():
         raise MigrationError(f"Mirror plate setup does not exist: {plate_setup}")
     target_note = target_directory / f"{local_run}.md"
+    preserved_plate_setup: dict[str, Any] | None = None
+    preserved_plate_section: str | None = None
+    if target_note.is_file():
+        existing_metadata, existing_body = _frontmatter(target_note)
+        if (
+            existing_metadata.get("note_role") != "mirror"
+            or existing_metadata.get("local_run") != local_run
+            or existing_metadata.get("canonical_run") != canonical_run
+            or existing_metadata.get("experiment_id") != metadata.get("experiment_id")
+        ):
+            raise MigrationError(
+                f"{target_note}: existing file is not the registered mirror"
+            )
+        existing_issues = validate_experiment_note(target_note)
+        expected_derived_drift = {
+            "mirror-metadata",
+            "missing-evidence-embed",
+            "unregistered-svg-embed",
+        }
+        blocking_issues = [
+            issue
+            for issue in existing_issues
+            if issue.code not in expected_derived_drift
+        ]
+        if blocking_issues:
+            raise MigrationError(
+                f"{target_note}: existing mirror cannot be safely regenerated: "
+                + "; ".join(str(issue) for issue in blocking_issues)
+            )
+        existing_plate_setup = existing_metadata.get("plate_setup")
+        existing_plate_section = _section(existing_body, "Plate setup")
+        if isinstance(existing_plate_setup, dict) and existing_plate_section:
+            preserved_plate_setup = copy.deepcopy(existing_plate_setup)
+            preserved_plate_section = existing_plate_section
 
     mirror_metadata = copy.deepcopy(metadata)
     mirror_metadata["note_role"] = "mirror"
@@ -215,6 +270,8 @@ def plan_mirror(
         "source": "plate_setup.xlsx",
         "source_sha256": _sha256(plate_setup),
     }
+    if preserved_plate_setup is not None:
+        mirror_metadata["plate_setup"] = preserved_plate_setup
     documents, rebased_body = _rebase_source_documents(
         mirror_metadata,
         canonical_directory=canonical_path.parent,
@@ -230,12 +287,29 @@ def plan_mirror(
         body=rebased_body,
     )
     mirror_metadata["evidence_manifest"] = evidence_manifest
+    legacy_map_value = mirror_metadata.get("legacy_evidence_map")
+    if isinstance(legacy_map_value, str):
+        legacy_map_path = (canonical_path.parent / legacy_map_value).resolve()
+        if not legacy_map_path.is_file():
+            raise MigrationError(
+                f"Canonical legacy evidence map does not exist: {legacy_map_path}"
+            )
+        mirror_metadata["legacy_evidence_map"] = _relative_path(
+            legacy_map_path,
+            target_directory,
+        )
     rebased_body = _mirror_body(
         rebased_body,
         canonical_note=canonical_path,
         target_directory=target_directory,
         local_run=local_run,
     )
+    if preserved_plate_section is not None:
+        rebased_body = _replace_section(
+            rebased_body,
+            "Plate setup",
+            preserved_plate_section,
+        )
     experiment_id = metadata.get("experiment_id")
     if not isinstance(experiment_id, str):
         raise MigrationError(f"{canonical_path}: missing experiment_id")

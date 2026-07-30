@@ -115,6 +115,9 @@
     "evidence_manifest": {
       "$ref": "#/$defs/relativeYamlPath"
     },
+    "legacy_evidence_map": {
+      "$ref": "#/$defs/relativeYamlPath"
+    },
     "review_status": {
       "enum": [
         "needs-review",

@@ -21,6 +21,8 @@ import yaml
 from openpyxl import load_workbook
 from openpyxl.styles import PatternFill
 
+from functions.experiment_records.research_records import ensure_research_record
+
 from .controller import EXPERIMENT_ROOT, PROJECT_ROOT, RunRecord, _is_within
 
 
@@ -1198,6 +1200,11 @@ def save_integrated_setup(
                 raise
     finally:
         shutil.rmtree(temporary, ignore_errors=True)
+    record_plan = ensure_research_record(target)
+    record_files = [record_plan.note_path]
+    manifest_path = target / "evidence" / "manifest.yaml"
+    if manifest_path.is_file():
+        record_files.append(manifest_path)
     return SetupSaveResult(
         run_path=target.resolve(),
         files=tuple(
@@ -1208,7 +1215,8 @@ def save_integrated_setup(
                 "master_config.yaml",
                 GEN_TEMPLATE_INFO_NAME,
             )
-        ),
+        )
+        + tuple(path.resolve() for path in record_files),
         cloned_from=draft.source_path,
         overwritten=is_edit,
         backup_path=backup_path.resolve() if backup_path else None,

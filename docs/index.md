@@ -2,6 +2,10 @@
 
 This repository separates code, run artifacts, and durable knowledge.
 
+The repository root is also the active Obsidian vault. Its `.obsidian/`
+configuration makes both reusable documentation under `docs/` and run-local
+records under `experiment_data/` directly navigable in Obsidian.
+
 ## Start Here
 
 - `docs/architecture.md` explains the repo layout and the role of the main code paths.
@@ -11,8 +15,13 @@ This repository separates code, run artifacts, and durable knowledge.
 - `docs/engineering/data-import.md` describes the import layer.
 - `docs/engineering/df-transform.md` describes the dataframe transform layer.
 - `docs/engineering/plotting.md` describes the plotting layer.
+- `docs/engineering/master-main-modularization-audit.md` maps the current
+  `master_main.py` pipeline and proposes a staged, composable plotting and
+  pipeline architecture.
 - `docs/engineering/reporting.md` describes the offline experiment hub and standalone regeneration command.
-- `docs/engineering/experiment-records.md` defines the versioned run-local Markdown and curated-evidence contract.
+- `docs/engineering/experiment-records.md` defines the versioned, user-editable
+  run-local research record, its machine-readable entries, and the
+  curated-evidence contract.
 - `docs/engineering/main-hub.md` describes the local interactive workflow launcher.
 - `docs/engineering/gen-template.md` describes folder generation.
 - `docs/experiments/index.md` tracks experiment-level summaries.

@@ -12,7 +12,10 @@ The repository is organized around a small set of stable responsibilities.
 - `functions/data_analysis/` handles reusable post-transform analysis steps.
 - `functions/plotting/` handles figure generation and plot-specific conventions.
 - `functions/reporting/` discovers persisted run artifacts and builds the offline experiment hub.
-- `functions/experiment_records/` migrates legacy Obsidian breakdowns into versioned run-local scientific notes and validates canonical/mirror relationships, plate provenance, and curated SVG evidence.
+- `functions/experiment_records/` creates and extends run-local scientific
+  records, extracts typed research entries for synthesis, migrates legacy
+  Obsidian breakdowns, and validates canonical/mirror relationships, plate
+  provenance, and curated SVG evidence.
 - `functions/main_hub/controller.py` contains the filesystem and subprocess controller used by the interactive main hub.
 - `functions/main_hub/job_manager.py` contains persistent queue records, job discovery/search, enqueue/cancel operations, and scheduler startup.
 - `functions/main_hub/job_worker.py` runs the background scheduler and worker lifecycle, consumes stage progress events, and sends completion notifications.
@@ -35,10 +38,22 @@ The repository is organized around a small set of stable responsibilities.
 - Interactive graph snapshots are stored inside each run under hidden `results/.plot_versions/`; normal report discovery ignores this folder.
 - General SOPs and repo knowledge should not live inside run folders.
 - Versioned run-specific scientific records may live inside run folders; reusable workflow guidance remains under `docs/`.
+- Every newly generated run receives an Obsidian-visible `<run_id>.md` research
+  record. Record generation is additive and preserves all user-authored
+  sections when setup or processing is rerun.
 - A migrated record is editable only in its canonical run folder. Related run folders contain generated mirrors that point to the canonical evidence manifest and are deduplicated by `experiment_id`.
+- Each run-local record hashes `plate_setup.xlsx` and its generated one-row-per-well `plate_layout.csv`; Markdown plate summaries are derived views tied to the CSV hash.
+- Each canonical record owns `evidence/legacy-map.yaml`, a non-curatorial audit that maps former PNG names to hashed SVG candidates or explicit regeneration gaps; mirrors point to the same map.
+- Each canonical record also owns `evidence/mapping-review.md`, the human review surface generated from the candidate map; `docs/experiments/evidence-mapping-review-index.md` is the cross-experiment review queue.
+- Legacy SVG regeneration executes in temporary run copies and copies back only `results/svg/`, `results/stage6_replot.yaml`, and `results/stage6_replot.log`; run configurations, plate setups, raw inputs, and prior PDFs remain unchanged.
+- A documented run with several independently acquired raw files may be represented by acquisition-specific sibling run folders. Each sibling owns its inputs, configuration, processed data, and SVG tree, and records its parent, acquisition metadata, input hashes, and output inventory in `subexperiment.yaml`.
+- Candidate maps remain separate from `evidence/manifest.yaml`, which contains only reviewed immutable SVG snapshots.
+- Stage 7 curation copies accepted sources to canonical `evidence/FNN.svg` snapshots, records source and snapshot hashes in the manifest, and generates canonical and mirror evidence galleries. Pending decisions remain uncurated, and figure-to-conclusion links remain empty until reviewed `CNN` claims exist.
+- Stage 8 writes `evidence/conclusion-review.md` source-audit surfaces that separate reported observations, interpretations, and unknowns/actions before any Results prose is promoted to a `CNN` claim.
 
 ## Documentation Layout
 
 - `docs/` is the system of record for reusable knowledge.
+- The repository root is an Obsidian vault, so `docs/` and run-local Markdown are available through the same vault without duplicating files.
 - `AGENTS.md` is a short map into the documentation.
 - Markdown is the preferred format for durable instructions.

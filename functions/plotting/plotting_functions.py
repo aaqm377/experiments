@@ -294,6 +294,14 @@ def _isnum(x):
         return False
 
 
+def _optional_text(value) -> str:
+    """Return stripped text, treating pandas missing values as empty."""
+
+    if value is None or pd.isna(value):
+        return ""
+    return str(value).strip()
+
+
 def _format_label_barline(key, row, config):
     """
     Rich label formatter for bar/line graphs.
@@ -317,8 +325,8 @@ def _format_label_barline(key, row, config):
 
     # Units from DataFrame row if available
     if row is not None:
-        ind1_units = (row.get("parameter_1_units") or "").strip()
-        ind2_units = (row.get("parameter_2_units") or "").strip()
+        ind1_units = _optional_text(row.get("parameter_1_units"))
+        ind2_units = _optional_text(row.get("parameter_2_units"))
     else:
         # Fallback to empty strings if no row info
         ind1_units = ""
@@ -425,7 +433,7 @@ def _format_label_mic(key, row, config):
 
     # Units from DataFrame row if available
     if row is not None:
-        units = (row.get("parameter_2_units") or "").strip()
+        units = _optional_text(row.get("parameter_2_units"))
     else:
         units = ""
 
@@ -761,7 +769,9 @@ def build_legend_handles(
     per-condition rows in `grouped`, not from `config`.
     """
 
-    legend_case = config["legend_handles_case"].lower()
+    legend_case = str(
+        config.get("legend_handles_case") or plot_kind
+    ).casefold()
     cm = config["color_mapping"]
     use_gradient = cm.get("use_gradient", True)
 

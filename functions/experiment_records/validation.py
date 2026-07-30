@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import csv
 import hashlib
 import json
 import re
@@ -14,21 +15,19 @@ from typing import Any, Iterable
 import yaml
 from jsonschema import Draft202012Validator, FormatChecker
 
-
-REQUIRED_H2_SECTIONS = (
-    "Hypothesis",
-    "Goal",
-    "Rationale",
-    "Protocols",
-    "Protocol deviations",
-    "Plate setup",
-    "Results",
-    "Conclusions",
-    "Limitations",
-    "Next experiments",
-    "Notes",
-    "Provenance",
+from .plate_contract import (
+    PLATE_LAYOUT_CSV_FIELDS,
+    PLATE_LAYOUT_HASH_MARKER,
+    PLATE_LAYOUT_SCHEMA_VERSION,
 )
+from .research_records import (
+    RESEARCH_SECTION_ORDER,
+    ResearchRecordError,
+    extract_record_entities,
+)
+
+
+REQUIRED_H2_SECTIONS = RESEARCH_SECTION_ORDER
 PLATE_START_MARKER = "<!-- generated:plate-setup:start -->"
 PLATE_END_MARKER = "<!-- generated:plate-setup:end -->"
 CONCLUSION_HEADING = re.compile(r"^### (C[0-9]{2,})\b", re.MULTILINE)
@@ -277,6 +276,36 @@ def _validate_markdown_body(
                     f"The note must link to plate_setup.source ({plate_source}).",
                 )
             )
+    plate_normalized = (
+        plate_setup.get("normalized") if isinstance(plate_setup, dict) else None
+    )
+    if isinstance(plate_normalized, str):
+        plain_link = f"]({plate_normalized})"
+        bracketed_link = f"](<{plate_normalized}>)"
+        if plain_link not in body and bracketed_link not in body:
+            issues.append(
+                ValidationIssue(
+                    location,
+                    "plate-layout-link",
+                    (
+                        "The note must link to plate_setup.normalized "
+                        f"({plate_normalized})."
+                    ),
+                )
+            )
+        expected_hash = plate_setup.get("normalized_sha256")
+        marker_hashes = PLATE_LAYOUT_HASH_MARKER.findall(body)
+        if marker_hashes != [expected_hash]:
+            issues.append(
+                ValidationIssue(
+                    location,
+                    "plate-layout-summary-hash",
+                    (
+                        "The generated plate summary must contain exactly one "
+                        "normalized CSV hash matching frontmatter."
+                    ),
+                )
+            )
 
     if OBSIDIAN_SVG_EMBED.search(body):
         issues.append(
@@ -292,6 +321,188 @@ def _validate_markdown_body(
                 location,
                 "png-evidence",
                 "Final experiment notes must use curated SVG evidence, not PNG embeds.",
+            )
+        )
+    try:
+        extract_record_entities(
+            "---\nplaceholder: true\n---\n\n" + body,
+            path=note_path,
+        )
+    except ResearchRecordError as error:
+        issues.append(
+            ValidationIssue(
+                location,
+                "structured-entry",
+                str(error),
+            )
+        )
+    return issues
+
+
+def _validate_plate_layout_csv(
+    path: Path,
+    metadata: dict[str, Any],
+    *,
+    location: str,
+) -> list[ValidationIssue]:
+    issues: list[ValidationIssue] = []
+    try:
+        with path.open("r", encoding="utf-8", newline="") as handle:
+            reader = csv.DictReader(handle)
+            fieldnames = reader.fieldnames
+            rows = list(reader)
+    except (OSError, UnicodeError, csv.Error) as error:
+        return [
+            ValidationIssue(
+                location,
+                "invalid-plate-layout-csv",
+                f"Could not read normalized plate CSV: {error}",
+            )
+        ]
+
+    if fieldnames != list(PLATE_LAYOUT_CSV_FIELDS):
+        return [
+            ValidationIssue(
+                location,
+                "plate-layout-columns",
+                "Normalized plate CSV columns do not match the version 1 contract.",
+            )
+        ]
+    if not rows:
+        return [
+            ValidationIssue(
+                location,
+                "empty-plate-layout",
+                "Normalized plate CSV must contain at least one well row.",
+            )
+        ]
+
+    local_run = metadata.get("local_run")
+    invalid_run_rows = [
+        str(index)
+        for index, row in enumerate(rows, start=2)
+        if row.get("run_id") != local_run
+    ]
+    if invalid_run_rows:
+        issues.append(
+            ValidationIssue(
+                location,
+                "plate-layout-run-id",
+                "CSV run_id differs from local_run on row(s): "
+                + ", ".join(invalid_run_rows[:10]),
+            )
+        )
+
+    invalid_versions = [
+        str(index)
+        for index, row in enumerate(rows, start=2)
+        if row.get("schema_version") != str(PLATE_LAYOUT_SCHEMA_VERSION)
+    ]
+    if invalid_versions:
+        issues.append(
+            ValidationIssue(
+                location,
+                "plate-layout-schema-version",
+                "Invalid CSV schema_version on row(s): "
+                + ", ".join(invalid_versions[:10]),
+            )
+        )
+
+    keys: list[tuple[int, str]] = []
+    invalid_rows: list[str] = []
+    plate_counts: dict[int, int] = {}
+    for index, row in enumerate(rows, start=2):
+        try:
+            plate = int(row["plate"])
+            column = int(row["column"])
+            source_block = int(row["source_block"])
+        except (TypeError, ValueError):
+            invalid_rows.append(str(index))
+            continue
+        well = row.get("well", "")
+        row_label = row.get("row", "")
+        well_match = re.fullmatch(r"([A-Z]+)([0-9]+)", well)
+        valid = (
+            plate >= 1
+            and column >= 1
+            and source_block >= 1
+            and well_match is not None
+            and well_match.group(1) == row_label
+            and int(well_match.group(2)) == column
+            and row.get("occupied") in {"true", "false"}
+            and (
+                row.get("source_fill_color", "") == ""
+                or re.fullmatch(
+                    r"#[A-F0-9]{6}",
+                    row.get("source_fill_color", ""),
+                )
+                is not None
+            )
+            and row.get("semantic_source")
+            in {"structured", "reconciled", "workbook-text"}
+            and (
+                (row.get("occupied") == "true")
+                == bool(row.get("source_text"))
+            )
+        )
+        try:
+            unparsed = json.loads(row.get("unparsed_lines_json", ""))
+            valid = valid and isinstance(unparsed, list) and all(
+                isinstance(value, str) for value in unparsed
+            )
+        except json.JSONDecodeError:
+            valid = False
+        if not valid:
+            invalid_rows.append(str(index))
+        keys.append((plate, well))
+        plate_counts[plate] = plate_counts.get(plate, 0) + 1
+
+    if invalid_rows:
+        issues.append(
+            ValidationIssue(
+                location,
+                "plate-layout-row",
+                "Invalid normalized well row(s): "
+                + ", ".join(invalid_rows[:10]),
+            )
+        )
+    duplicate_keys = sorted(
+        {
+            f"{plate}:{well}"
+            for plate, well in keys
+            if keys.count((plate, well)) > 1
+        }
+    )
+    if duplicate_keys:
+        issues.append(
+            ValidationIssue(
+                location,
+                "duplicate-plate-well",
+                "Duplicate normalized plate/well keys: "
+                + ", ".join(duplicate_keys[:10]),
+            )
+        )
+    plate_numbers = sorted(plate_counts)
+    if plate_numbers != list(range(1, len(plate_numbers) + 1)):
+        issues.append(
+            ValidationIssue(
+                location,
+                "plate-layout-plate-order",
+                "Normalized plate numbers must be contiguous from 1.",
+            )
+        )
+    invalid_geometries = [
+        f"{plate}:{count}"
+        for plate, count in sorted(plate_counts.items())
+        if count not in {6, 12, 24, 48, 96}
+    ]
+    if invalid_geometries:
+        issues.append(
+            ValidationIssue(
+                location,
+                "plate-layout-geometry",
+                "Unsupported well count for plate(s): "
+                + ", ".join(invalid_geometries),
             )
         )
     return issues
@@ -380,15 +591,25 @@ def _validate_note_relationships(
             )
         normalized_path = _resolved(note_path.parent, plate_setup.get("normalized"))
         if normalized_path is not None:
-            issues.extend(
-                _check_file_hash(
-                    normalized_path,
-                    plate_setup.get("normalized_sha256"),
-                    location=f"{location}:frontmatter.plate_setup.normalized",
-                    missing_code="missing-plate-layout",
-                    hash_code="plate-layout-hash",
-                )
+            normalized_location = (
+                f"{location}:frontmatter.plate_setup.normalized"
             )
+            normalized_issues = _check_file_hash(
+                normalized_path,
+                plate_setup.get("normalized_sha256"),
+                location=normalized_location,
+                missing_code="missing-plate-layout",
+                hash_code="plate-layout-hash",
+            )
+            issues.extend(normalized_issues)
+            if not normalized_issues:
+                issues.extend(
+                    _validate_plate_layout_csv(
+                        normalized_path,
+                        metadata,
+                        location=normalized_location,
+                    )
+                )
 
     if role == "mirror":
         canonical_path = _resolved(note_path.parent, metadata.get("canonical_note"))
@@ -471,6 +692,22 @@ def _validate_note_relationships(
                                 f"{location}:frontmatter.evidence_manifest",
                                 "mirror-evidence-manifest",
                                 "A mirror must reference the canonical evidence manifest.",
+                            )
+                        )
+                    canonical_legacy_map = _resolved(
+                        canonical_path.parent,
+                        canonical_metadata.get("legacy_evidence_map"),
+                    )
+                    mirror_legacy_map = _resolved(
+                        note_path.parent,
+                        metadata.get("legacy_evidence_map"),
+                    )
+                    if canonical_legacy_map != mirror_legacy_map:
+                        issues.append(
+                            ValidationIssue(
+                                f"{location}:frontmatter.legacy_evidence_map",
+                                "mirror-legacy-evidence-map",
+                                "A mirror must reference the canonical legacy evidence map.",
                             )
                         )
     return issues
@@ -634,6 +871,170 @@ def _validate_evidence(
     return issues
 
 
+def _validate_legacy_evidence_map(
+    body: str,
+    metadata: dict[str, Any],
+    *,
+    note_path: Path,
+    check_files: bool,
+) -> list[ValidationIssue]:
+    """Validate the non-curatorial Stage 5 candidate map."""
+
+    location = str(note_path)
+    map_path = _resolved(note_path.parent, metadata.get("legacy_evidence_map"))
+    if map_path is None:
+        return []
+    if not map_path.is_file():
+        if check_files:
+            return [
+                ValidationIssue(
+                    f"{location}:frontmatter.legacy_evidence_map",
+                    "missing-legacy-evidence-map",
+                    f"Legacy evidence map does not exist: {map_path}",
+                )
+            ]
+        return []
+
+    mapping, issues = _yaml_mapping(
+        map_path.read_text(encoding="utf-8"),
+        location=str(map_path),
+    )
+    if issues:
+        return issues
+    issues.extend(
+        _jsonschema_issues(
+            mapping,
+            schema_name="legacy-evidence-map.schema.json",
+            location=str(map_path),
+        )
+    )
+    if mapping.get("experiment_id") != metadata.get("experiment_id"):
+        issues.append(
+            ValidationIssue(
+                f"{map_path}:experiment_id",
+                "legacy-map-experiment-id",
+                "Legacy evidence map experiment_id must match the note.",
+            )
+        )
+    if mapping.get("canonical_run") != metadata.get("canonical_run"):
+        issues.append(
+            ValidationIssue(
+                f"{map_path}:canonical_run",
+                "legacy-map-canonical-run",
+                "Legacy evidence map canonical_run must match the note.",
+            )
+        )
+
+    entries = mapping.get("entries")
+    if not isinstance(entries, list):
+        return issues
+    inventory_section = (
+        body.split("### Legacy evidence inventory", 1)[1].split("\n## ", 1)[0]
+        if "### Legacy evidence inventory" in body
+        else ""
+    )
+    inventory = re.findall(
+        r"^- `([^`]+[.]png)`\s*$",
+        inventory_section,
+        flags=re.MULTILINE,
+    )
+    mapped_inventory = [
+        entry.get("legacy_png")
+        for entry in entries
+        if isinstance(entry, dict)
+    ]
+    if inventory != mapped_inventory:
+        issues.append(
+            ValidationIssue(
+                f"{map_path}:entries",
+                "legacy-map-inventory",
+                "Map entries must exactly match the note's legacy PNG inventory.",
+            )
+        )
+
+    status_counts: dict[str, int] = {}
+    run_ids = set(metadata.get("run_ids") or [])
+    experiment_root = note_path.parent.parent
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            continue
+        entry_location = f"{map_path}:entries.{index}"
+        status = entry.get("status")
+        if isinstance(status, str):
+            status_counts[status] = status_counts.get(status, 0) + 1
+        target_run = entry.get("target_run")
+        if target_run not in run_ids:
+            issues.append(
+                ValidationIssue(
+                    f"{entry_location}.target_run",
+                    "legacy-map-run-id",
+                    "target_run must appear in the note's run_ids.",
+                )
+            )
+        requires_regeneration = entry.get("requires_regeneration")
+        candidates = entry.get("candidates")
+        if (
+            status == "needs-regeneration"
+            and (
+                requires_regeneration is not True
+                or candidates != []
+            )
+        ):
+            issues.append(
+                ValidationIssue(
+                    entry_location,
+                    "legacy-map-regeneration-state",
+                    "needs-regeneration entries require regeneration and have no candidates.",
+                )
+            )
+        if not isinstance(candidates, list):
+            continue
+        for candidate_index, candidate in enumerate(candidates):
+            if not isinstance(candidate, dict):
+                continue
+            candidate_location = (
+                f"{entry_location}.candidates.{candidate_index}"
+            )
+            candidate_run = candidate.get("run_id")
+            if candidate_run != target_run:
+                issues.append(
+                    ValidationIssue(
+                        f"{candidate_location}.run_id",
+                        "legacy-map-candidate-run",
+                        "Candidate run_id must equal the entry target_run.",
+                    )
+                )
+            source_path = _resolved(experiment_root, candidate.get("path"))
+            if source_path is not None and check_files:
+                issues.extend(
+                    _check_file_hash(
+                        source_path,
+                        candidate.get("sha256"),
+                        location=f"{candidate_location}.path",
+                        missing_code="missing-legacy-map-source",
+                        hash_code="legacy-map-source-hash",
+                    )
+                )
+
+    summary = mapping.get("summary")
+    expected_summary = {
+        "total": len(entries),
+        "matched": status_counts.get("matched", 0),
+        "ambiguous": status_counts.get("ambiguous", 0),
+        "unmatched": status_counts.get("unmatched", 0),
+        "needs_regeneration": status_counts.get("needs-regeneration", 0),
+    }
+    if isinstance(summary, dict) and summary != expected_summary:
+        issues.append(
+            ValidationIssue(
+                f"{map_path}:summary",
+                "legacy-map-summary",
+                "Legacy evidence map summary does not match its entries.",
+            )
+        )
+    return issues
+
+
 def validate_experiment_note(
     note_path: Path | str,
     *,
@@ -679,6 +1080,14 @@ def validate_experiment_note(
         )
         issues.extend(
             _validate_evidence(
+                body,
+                metadata,
+                note_path=path,
+                check_files=check_files,
+            )
+        )
+        issues.extend(
+            _validate_legacy_evidence_map(
                 body,
                 metadata,
                 note_path=path,

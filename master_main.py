@@ -526,6 +526,15 @@ def main():
         print("No folder selected. Exiting.")
         return
 
+    from functions.experiment_records.research_records import ensure_research_record
+
+    record_plan = ensure_research_record(experiment_path)
+    if record_plan.action != "unchanged":
+        print(
+            f"Experiment research record {record_plan.action}d: "
+            f"{record_plan.note_path}"
+        )
+
     # Export configuration parameters from config.yaml
     config = load_config(experiment_path)
     with open(
@@ -716,6 +725,8 @@ def main():
         )
 
     if "plotting" in selected_stages:
+        from functions.plotting.config_compat import normalize_plotting_config
+
         _emit_pipeline_event("stage_started", stage="plotting")
         before_plots = {
             path: (path.stat().st_mtime_ns, path.stat().st_size)
@@ -728,13 +739,17 @@ def main():
             f"functions.plotting.{plotting_type}",
             f"{plotting_module}",
         )
+        plotting_params = normalize_plotting_config(
+            config['plotting']['params'] | config['df_transform']['params'],
+            plotting_type=plotting_type,
+        )
         plot_func(
             grouped,
             df,
             experiment_path,
             wavelength_payload,
             norm_string,
-            config['plotting']['params'] | config['df_transform']['params'],
+            plotting_params,
         )
         stage_durations["plotting"] = round(
             time.perf_counter() - stage_started,

@@ -5,7 +5,9 @@ This document describes the GUI-based folder generation flow in `gen_template.py
 ## Scope
 
 - Create the starter folder for a new experiment run.
-- Generate `template.xlsx`, `plate_setup.xlsx`, `master_config.yaml`, and `gen_template_info.yaml`.
+- Generate `template.xlsx`, `plate_setup.xlsx`, `master_config.yaml`,
+  `gen_template_info.yaml`, `<run_id>.md`, and an empty
+  `evidence/manifest.yaml`.
 - Preserve the canonical folder structure for later processing.
 
 ## Main Files
@@ -18,6 +20,20 @@ This document describes the GUI-based folder generation flow in `gen_template.py
 ## Current Shape
 
 The generator uses a GUI-backed workflow to define experiment layouts and write the starter files for a run. The run folder is the anchor for later data processing and should be self-contained once generation is complete.
+
+The generated Markdown is the experiment's durable research record and is
+immediately visible in Obsidian because the repository root is the active
+vault. It includes stable spaces for study intent, hypotheses and alternatives,
+sources, success criteria, results, conclusions, knowledge gaps, decisions,
+next experiments, and ideas. See
+`docs/engineering/experiment-records.md` for its machine-readable entry
+conventions.
+
+Regeneration never replaces an existing research record. The legacy GUI now
+updates setup artifacts in place so existing Markdown, raw data, results, and
+evidence are preserved. The integrated main-hub setup likewise creates the
+record for a new run and only adds missing standard sections when editing an
+existing run.
 
 The plate grid supports block copy/paste with the internal clipboard shortcuts. `Ctrl+Shift+C` copies the selected well or selected block. A single copied well can still be pasted into any selected wells with `Ctrl+Shift+V`. A copied block is pasted by selecting exactly one destination anchor well, which recreates the copied relative pattern from that anchor and refuses pastes that would run outside the plate bounds.
 

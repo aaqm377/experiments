@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://dunlop-lab.local/schemas/legacy-evidence-map-v1.json",
+  "title": "Legacy PNG to pipeline SVG candidate map",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "experiment_id",
+    "canonical_run",
+    "source",
+    "summary",
+    "entries"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "experiment_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "canonical_run": {
+      "$ref": "#/$defs/runId"
+    },
+    "source": {
+      "const": "markdown-legacy-evidence-inventory"
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "matched",
+        "ambiguous",
+        "unmatched",
+        "needs_regeneration"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "matched": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ambiguous": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unmatched": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "needs_regeneration": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "legacy_png",
+          "query",
+          "target_run",
+          "target_run_basis",
+          "configured_axis_scale",
+          "status",
+          "confidence",
+          "requires_regeneration",
+          "candidates"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^L[0-9]{2,}$"
+          },
+          "legacy_png": {
+            "type": "string",
+            "pattern": "\\.png$"
+          },
+          "query": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target_run": {
+            "$ref": "#/$defs/runId"
+          },
+          "target_run_basis": {
+            "enum": [
+              "filename-run-id",
+              "filename-qualifier",
+              "results-context",
+              "only-registered-run",
+              "canonical-fallback"
+            ]
+          },
+          "configured_axis_scale": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "linear",
+              "log",
+              null
+            ]
+          },
+          "status": {
+            "enum": [
+              "matched",
+              "ambiguous",
+              "unmatched",
+              "needs-regeneration"
+            ]
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low",
+              "none"
+            ]
+          },
+          "requires_regeneration": {
+            "type": "boolean"
+          },
+          "candidates": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "run_id",
+                "path",
+                "sha256",
+                "score",
+                "axis_scale"
+              ],
+              "properties": {
+                "run_id": {
+                  "$ref": "#/$defs/runId"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+\\.svg$"
+                },
+                "sha256": {
+                  "$ref": "#/$defs/sha256"
+                },
+                "score": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "axis_scale": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "linear",
+                    "log",
+                    null
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^[0-9]{6}_[A-Za-z0-9][A-Za-z0-9._-]*$"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

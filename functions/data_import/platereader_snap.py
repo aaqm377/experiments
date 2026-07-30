@@ -19,6 +19,8 @@ import datetime
 import os
 from pathlib import Path
 
+from .template_compat import read_template_metadata
+
 
 def _format_plate_column_label(value) -> str:
     """Return plate-reader column labels without Excel float artifacts."""
@@ -200,7 +202,10 @@ def extract_2_wavelengths_snap_data(
             template_sheet_name = f'Sheet{sheet_num+1}'
             if template_sheet_name not in template_workbook.sheet_names:
                 template_sheet_name = template_workbook.sheet_names[0]
-            template_df = pd.read_excel(template_path, sheet_name=template_sheet_name, index_col='position')
+            template_df = read_template_metadata(
+                template_path,
+                sheet_name=template_sheet_name,
+            )
             combined_df = concatenated_df.merge(template_df, left_index=True, right_index=True, how='outer', suffixes=('', '_template'))
             
             
@@ -313,19 +318,47 @@ def extract_wavelength_2_source_snap_data(
     if not raw_data_candidates:
         raise ValueError(f"No .xlsx files found in raw_data directory: {raw_data_dir}")
 
-    print("Select the OD/reference source first.")
-    od_reference_path = _choose_from_terminal(
-        "Choose the OD/reference .xlsx file from raw_data:",
-        raw_data_candidates,
-        allow_multiple=False,
-    )[0]
+    def _configured_source(key: str, candidates: list[Path]) -> Path | None:
+        configured = config.get(key)
+        if configured in (None, ""):
+            return None
+        if not isinstance(configured, str):
+            raise ValueError(f"{key} must be a workbook filename.")
+        resolved = raw_data_dir / configured
+        if resolved not in candidates:
+            available = ", ".join(path.name for path in candidates)
+            raise ValueError(
+                f"Configured {key} '{configured}' is not available in raw_data. "
+                f"Available files: {available}"
+            )
+        return resolved
 
-    second_candidates = _list_xlsx_files(raw_data_dir, exclude={od_reference_path})
-    second_source_path = _choose_from_terminal(
-        "Choose the second wavelength .xlsx file from raw_data:",
+    od_reference_path = _configured_source(
+        "od_reference_file",
+        raw_data_candidates,
+    )
+    if od_reference_path is None:
+        print("Select the OD/reference source first.")
+        od_reference_path = _choose_from_terminal(
+            "Choose the OD/reference .xlsx file from raw_data:",
+            raw_data_candidates,
+            allow_multiple=False,
+        )[0]
+
+    second_candidates = _list_xlsx_files(
+        raw_data_dir,
+        exclude={od_reference_path},
+    )
+    second_source_path = _configured_source(
+        "second_source_file",
         second_candidates,
-        allow_multiple=False,
-    )[0]
+    )
+    if second_source_path is None:
+        second_source_path = _choose_from_terminal(
+            "Choose the second wavelength .xlsx file from raw_data:",
+            second_candidates,
+            allow_multiple=False,
+        )[0]
 
     od_reference_file = str(od_reference_path)
     second_source_file = str(second_source_path)

@@ -66,7 +66,19 @@ def _canonicalize_parameter_metadata(df: pd.DataFrame) -> pd.DataFrame:
             canonicalized.loc[missing_target, target_col] = canonicalized.loc[missing_target, source_col]
 
     drop_columns = [col for col in _LEGACY_TEMPLATE_ALIASES if col in canonicalized.columns]
-    return canonicalized.drop(columns=drop_columns, errors="ignore")
+    canonicalized = canonicalized.drop(columns=drop_columns, errors="ignore")
+    for column in (
+        "condition",
+        "reporter",
+        "selection",
+        *_PARAMETER_METADATA_COLUMNS,
+        "replicate",
+        "control",
+        "reference",
+    ):
+        if column not in canonicalized.columns:
+            canonicalized[column] = pd.NA
+    return canonicalized
 
 
 def _resolve_normalization_method(config) -> str:
@@ -457,12 +469,10 @@ def df_transform_data(
             fold_string = f"{wavelength} - fold/ref"
             
             # TODO: Support per-condition/per-parameter reference normalization when needed.
-            if not (grouped['reference'] == 'ref').any():
-                raise ValueError("'ref' not found in Reference column.")
-    
-            mean_ref_value = grouped.loc[grouped['reference'] == 'ref', f'mean_{wavelength}'].values[0]  # TODO: for loop for wavelength
-            grouped[f'mean_{fold_string}'] = grouped[f'mean_{wavelength}'] / mean_ref_value                        # TODO: for loop for wavelength
-            final_combined_df[f'mean_{fold_string}'] = final_combined_df[wavelength] / mean_ref_value              # TODO: for loop for wavelength
+            if (grouped['reference'] == 'ref').any():
+                mean_ref_value = grouped.loc[grouped['reference'] == 'ref', f'mean_{wavelength}'].values[0]  # TODO: for loop for wavelength
+                grouped[f'mean_{fold_string}'] = grouped[f'mean_{wavelength}'] / mean_ref_value                        # TODO: for loop for wavelength
+                final_combined_df[f'mean_{fold_string}'] = final_combined_df[wavelength] / mean_ref_value              # TODO: for loop for wavelength
             
             
         
@@ -515,12 +525,10 @@ def df_transform_data(
             
             
             # TODO: Support per-condition/per-parameter reference normalization when needed.
-            if not (grouped['reference'] == 'ref').any():
-                raise ValueError("'ref' not found in Reference column.")
-    
-            mean_ref_value = grouped.loc[grouped['reference'] == 'ref', f'mean_{wavelength}'].values[0]  # TODO: for loop for wavelength
-            grouped[f'mean_{fold_string}'] = grouped[f'mean_{wavelength}'] / mean_ref_value                        # TODO: for loop for wavelength
-            final_combined_df[f'mean_{fold_string}'] = final_combined_df[wavelength] / mean_ref_value              # TODO: for loop for wavelength
+            if (grouped['reference'] == 'ref').any():
+                mean_ref_value = grouped.loc[grouped['reference'] == 'ref', f'mean_{wavelength}'].values[0]  # TODO: for loop for wavelength
+                grouped[f'mean_{fold_string}'] = grouped[f'mean_{wavelength}'] / mean_ref_value                        # TODO: for loop for wavelength
+                final_combined_df[f'mean_{fold_string}'] = final_combined_df[wavelength] / mean_ref_value              # TODO: for loop for wavelength
             
             # TODO: CHECK MATH ON THIS
             # std_ref_value = grouped.loc[grouped['Reference'] == 'ref', f'std_{wavelength}'].values[0]  # TODO: for loop for wavelength

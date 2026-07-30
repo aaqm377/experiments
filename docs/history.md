@@ -11,6 +11,199 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-29
+
+### Files Changed
+
+- `functions/experiment_records/legacy_evidence.py`
+- `functions/experiment_records/legacy_replot.py`
+- `functions/experiment_records/mapping_reviews.py`
+- `functions/experiment_records/evidence_curation.py`
+- `functions/experiment_records/conclusion_reviews.py`
+- `functions/experiment_records/research_records.py`
+- `functions/experiment_records/migrate_obsidian.py`
+- `functions/experiment_records/schemas/legacy-evidence-map.schema.json`
+- `functions/experiment_records/schemas/experiment-note.schema.json`
+- `functions/experiment_records/plate_contract.py`
+- `functions/experiment_records/plate_layouts.py`
+- `functions/experiment_records/mirror_notes.py`
+- `functions/experiment_records/validation.py`
+- `functions/data_import/template_compat.py`
+- `functions/data_import/platereader_snap.py`
+- `functions/data_import/platereader_timeseries.py`
+- `functions/df_transform/data_transform.py`
+- `functions/plotting/config_compat.py`
+- `functions/plotting/plotting_functions.py`
+- `functions/plotting/bar_graph.py`
+- `functions/plotting/line_graph.py`
+- `functions/plotting/MIC_graph.py`
+- `functions/main_hub/integrated_setup.py`
+- `gen_template.py`
+- `master_main.py`
+- `tests/test_experiment_record_legacy_evidence.py`
+- `tests/test_experiment_record_legacy_replot.py`
+- `tests/test_experiment_record_plate_layouts.py`
+- `tests/test_experiment_record_evidence_curation.py`
+- `tests/test_experiment_record_conclusion_reviews.py`
+- `tests/test_experiment_record_research_records.py`
+- `tests/test_experiment_record_mirrors.py`
+- `tests/test_experiment_record_validation.py`
+- `tests/test_integrated_setup.py`
+- `tests/test_bar_graph_axes.py`
+- `tests/test_plotting_config_compat.py`
+- `tests/test_template_compat.py`
+- `docs/experiments/evidence-mapping-review-index.md`
+- `docs/experiments/conclusion-review-index.md`
+- `docs/experiments/250701_aqm_optowell_trial.md` (removed)
+- `docs/experiments/250715_aqm_optowell_trial.md` (removed)
+- `docs/experiments/250722_aqm_optowell_trial.md` (removed)
+- `docs/experiments/250805_aqm_BglBrick_replication.md` (removed)
+- `docs/experiments/250812_aqm_BglBrick_replication_reader.md` (removed)
+- `docs/experiments/250812_aqm_BglBrick_replication_shaker.md` (removed)
+- `docs/experiments/250903_aqm_optowell_trial_4e.md` (removed)
+- `docs/index.md`
+- `docs/engineering/experiment-records.md`
+- `docs/engineering/gen-template.md`
+- `docs/engineering/master-main-modularization-audit.md`
+- `docs/architecture.md`
+- `docs/history.md`
+- `experiment_data/<40 canonical runs>/evidence/legacy-map.yaml`
+- `experiment_data/<47 runs>/plate_layout.csv`
+- `experiment_data/<51 runs>/<run_id>.md`
+- `experiment_data/260515_nluc_test_r1/evidence/mapping-review.pre-split.md`
+- `experiment_data/260515_nluc_test_r1_<acquisition>/`
+- `experiment_data/<39 canonical runs>/evidence/FNN.svg`
+- `experiment_data/<39 canonical runs>/evidence/manifest.yaml`
+- `experiment_data/<40 canonical runs>/evidence/conclusion-review.md`
+
+### Summary
+
+- Added a dry-run-first Stage 4 generator for deterministic one-row-per-well
+  plate CSV files and local Markdown plate summaries.
+- Parsed both legacy side-by-side workbook plate blocks and current
+  one-plate-per-sheet workbooks, producing 47 layouts with 64 physical plates,
+  4,632 well rows, and 2,311 occupied wells.
+- Reconciled semantic metadata against the authoritative workbook: 2,118 rows
+  matched structured metadata, 90 rows were corrected from workbook text, and
+  2,424 rows retained conservative workbook-text semantics.
+- Preserved exact cell text, fill colors, and ambiguous legacy lines without
+  inventing condition or reporter assignments.
+- Extended validation to cover the normalized CSV contract, plate geometry,
+  run identity, unique wells, hashes, links, and summary-to-CSV hash markers.
+- Updated mirror regeneration to preserve each companion run's local normalized
+  plate metadata and generated summary.
+- Validated all 47 canonical and mirror notes after Stage 4.
+- Added a dry-run-first Stage 5 mapper that audits every legacy PNG name against
+  existing pipeline SVGs without changing curated evidence manifests.
+- Routed multi-run references using explicit run names, gain/protocol/plate
+  qualifiers, and recorded Results context, and preferred the configured
+  bar-plot axis when historical linear/log variants coexist.
+- Generated 40 schema-validated candidate maps covering all 83 legacy PNG
+  references: 25 deterministic matches, 19 human-review ambiguities, and 39
+  explicit Stage 6 regeneration gaps across 28 target runs.
+- Added canonical and mirror pointers to the shared map, plus validation for
+  inventory coverage, run ownership, summary consistency, candidate paths, and
+  SVG hashes.
+- Confirmed all 40 curated evidence manifests remain empty after Stage 5.
+- Added a static-audit and temporary-copy Stage 6 re-plot workflow for the 30
+  documented runs that lacked SVG output.
+- Verified every historical config, plate setup, configured raw file, and
+  pipeline entry point before writing; no run-local configuration or setup
+  needed editing.
+- Added shared compatibility handling for legacy template headers, optional
+  metadata/style settings, legend aliases, and reference-free plot suites.
+- Generated 648 SVGs using each run's configured axis scale (27 linear and 3
+  log), preserving all prior PDFs and recording per-run input hashes,
+  provenance, and logs.
+- Reran Stage 5 after re-plotting: 40 mappings are deterministic, 37 are
+  ambiguous, 6 are unmatched, and none still require plot regeneration.
+- Generated 40 `evidence/mapping-review.md` documents with candidate previews
+  and durable reviewer-decision blocks, plus a consolidated review index with
+  17 required-review and 23 confirmation-only records.
+- Re-verified the 16 required-review records other than 260515 after manual
+  adjudication: all 40 decision blocks are accepted, correctly formatted, and
+  point to existing SVG files.
+- Split the four independent 260515 acquisitions into OD600 0 h, luminescence
+  0 h/gain 135, luminescence 1 h/gain 135, and luminescence 1 h/gain 200
+  sibling run folders without modifying the preserved source configuration,
+  raw workbooks, or prior result artifacts.
+- Added deterministic two-source workbook selection and single-wavelength bar
+  plotting support, then processed all four configurations into distinct final
+  datasets, four PDFs, and 70 valid SVG files.
+- Added hashed `subexperiment.yaml` provenance records, generated four run-local
+  experiment-note mirrors, linked the processed outputs from the canonical
+  note, and rerouted all five 260515 legacy references to their acquisition
+  folders.
+- Preserved the obsolete 260515 review decisions in
+  `mapping-review.pre-split.md` and reset the live five decisions to pending
+  against the new candidates.
+- Validated all 51 canonical and mirror notes, checked every split input/output
+  hash and SVG document, and passed all 183 repository tests.
+- Re-verified all 40 deterministic matches after the 250903 acceptance: all
+  reviewed SVGs have the correct run, plot identity, axis variant, and hash.
+- Added a dry-run-first Stage 7 curator that consumes accepted decision blocks,
+  enforces registered source runs, validates SVGs, creates stable `FNN`
+  identities, and refuses to overwrite changed immutable snapshots.
+- Curated 78 accepted SVGs into 39 canonical evidence manifests and generated
+  evidence galleries in canonical notes and all companion mirrors. The five
+  pending 260515 entries remain uncurated.
+- Preserved `supports: []` because the migrated Conclusions sections have not
+  yet been separated into reviewed `CNN` claims; no scientific support
+  relationship was inferred from freeform Results prose.
+- Updated mirror regeneration to tolerate only the expected gallery drift that
+  occurs after a canonical manifest gains evidence, while retaining identity
+  and unrelated validation guards.
+- Verified that all 78 snapshots are byte-identical to their recorded sources
+  and that all 51 experiment notes pass full file-integrity validation.
+- Passed all 188 repository tests after adding Stage 7 curation and mirror
+  regeneration coverage.
+- Confirmed from Obsidian's live registry that the repository root is the
+  active vault and documented that `docs/` and `experiment_data/` share that
+  vault.
+- Curated the five accepted acquisition-specific 260515 figures, completing
+  Stage 7 with all 83 reviewed snapshots across all 40 canonical manifests.
+- Added a dry-run-first Stage 8 source-audit generator that removes migrated
+  visual-label noise, separates source statements, classifies reported
+  evidence versus interpretation and unknown/action content, suggests related
+  figures for review, and preserves decision blocks across regeneration.
+- Generated 40 `evidence/conclusion-review.md` documents and a consolidated
+  queue containing 130 statements: 74 reported observations, 34
+  interpretations, and 22 unknowns/actions.
+- Explicitly recorded that 260609, 260610, and 260703 have curated figures but
+  no narrative interpretation; no conclusions were inferred from the figures
+  alone.
+- Re-ran the complete repository suite after the Stage 8 additions; all 192
+  tests pass.
+- Made `<run_id>.md` the generated, durable experiment research record for both
+  setup paths and as a pre-processing safeguard in `master_main.py`.
+- Removed seven obsolete placeholder summaries under `docs/experiments/` after
+  their run-local research records became the canonical experiment documents.
+- Added stable spaces for study intent, alternative hypotheses, sources,
+  success criteria, knowledge gaps, decisions, and ideas to all 51 existing
+  notes without replacing their authored narrative, figures, or conclusions.
+- Defined extractable `HNN`, `SNN`, `ONN`, `CNN`, `GNN`, `DNN`, `XNN`, and
+  `INN` entries so future Codex workflows can synthesize records without
+  guessing entity types from freeform prose.
+- Changed legacy setup regeneration to preserve existing Markdown, raw data,
+  results, and evidence instead of deleting the entire run folder.
+- Passed all 196 repository tests after adding research-record generation,
+  extraction, migration, validation, and setup integration coverage.
+- Audited the complete `master_main.py` execution path, all runtime and dynamic
+  imports, every active plotting function, all 51 run configurations, relevant
+  main-hub callers, and current test seams.
+- Proposed a staged migration to typed pipeline contracts, checked stage
+  adapters, independently callable plot renderers, composable plot recipes,
+  authoritative artifact results, and backward-compatible configuration.
+
+### Follow-up
+
+- Review the 40 Stage 8 conclusion documents, supplying exact claim wording and
+  direct `FNN` support only for statements promoted to `CNN` conclusions.
+- Decide whether 260609, 260610, and 260703 require source-backed narrative
+  additions or should remain figure-only records.
+- Decide which run-local Markdown, CSV, manifest, and evidence artifacts should
+  be selectively tracked before removing any Obsidian rollback sources.
+
 ## 2026-07-28
 
 ### Files Changed
@@ -105,7 +298,6 @@ Each session entry should include:
 
 ### Follow-up
 
-- Generate deterministic `plate_layout.csv` files and plate summaries before mapping legacy PNG inventories to curated SVG evidence.
 - Decide which run-local Markdown, plate-layout, manifest, and evidence files should be selectively tracked before removing any Obsidian rollback sources.
 
 ## 2026-07-27

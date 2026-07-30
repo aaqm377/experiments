@@ -38,6 +38,21 @@ from .plotting_functions import (
 )
 
 
+def _wavelength_ylabel(
+    config: dict,
+    plot_key: str,
+    index: int,
+    wavelength: str,
+) -> str:
+    """Resolve an optional legacy wavelength label with a data-name fallback."""
+
+    plot_config = config.get(plot_key, {})
+    labels = plot_config.get("ylabel_wl", [])
+    if isinstance(labels, list) and index < len(labels) and labels[index]:
+        return str(labels[index])
+    return str(wavelength)
+
+
 def plot_line_graph(
                    grouped: pd.DataFrame,
                    final_combined_df: pd.DataFrame, 
@@ -220,7 +235,14 @@ def plot_line_graph(
 
                 plt.title(f'{wavelength} per Condition', size = config['line_plot']['axes_titlesize'])
                 plt.xlabel(config['line_plot']['xlabel'])
-                plt.ylabel(config['line_plot']['ylabel_wl'][i])
+                plt.ylabel(
+                    _wavelength_ylabel(
+                        config,
+                        "line_plot",
+                        i,
+                        wavelength,
+                    )
+                )
                 plt.tight_layout()
                 
                 save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -308,7 +330,14 @@ def plot_line_graph(
         
                 plt.title(f'{wavelength} per Condition', size = config['line_plot']['axes_titlesize'])
                 plt.xlabel(config['line_plot']['xlabel'])
-                plt.ylabel(config['line_plot']['ylabel_wl'][i])
+                plt.ylabel(
+                    _wavelength_ylabel(
+                        config,
+                        "line_plot",
+                        i,
+                        wavelength,
+                    )
+                )
                 plt.tight_layout()
                 
                 save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -585,7 +614,14 @@ def plot_line_graph(
                 plt.title(f"{wavelength} per Condition ({snapshot_time:.2f}h Timepoint)", 
                           size = config['bar_plot']['axes_titlesize'])
                 plt.xlabel(config['bar_plot']['xlabel'])
-                plt.ylabel(config['bar_plot']['ylabel_wl'][i])
+                plt.ylabel(
+                    _wavelength_ylabel(
+                        config,
+                        "bar_plot",
+                        i,
+                        wavelength,
+                    )
+                )
                 plt.tight_layout()
                 
                 save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -706,7 +742,14 @@ def plot_line_graph(
 
                     plt.title(f'{cond_rep} - Mean {wavelength} per Condition', size = config['line_plot']['axes_titlesize'])
                     plt.xlabel(config['line_plot']['xlabel'])
-                    plt.ylabel(config['line_plot']['ylabel_wl'][i])
+                    plt.ylabel(
+                        _wavelength_ylabel(
+                            config,
+                            "line_plot",
+                            i,
+                            wavelength,
+                        )
+                    )
                     plt.tight_layout()
                     
                     save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -799,7 +842,14 @@ def plot_line_graph(
     
                     plt.title(f'{cond_rep} - {wavelength} per Condition per Replicate', size = config['line_plot']['axes_titlesize'])
                     plt.xlabel(config['line_plot']['xlabel'])
-                    plt.ylabel(config['line_plot']['ylabel_wl'][i])
+                    plt.ylabel(
+                        _wavelength_ylabel(
+                            config,
+                            "line_plot",
+                            i,
+                            wavelength,
+                        )
+                    )
                     plt.tight_layout()
                     
                     save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -886,7 +936,14 @@ def plot_line_graph(
             
                     plt.title(f'{cond_rep} - {wavelength} per Condition', size = config['line_plot']['axes_titlesize'])
                     plt.xlabel(config['line_plot']['xlabel'])
-                    plt.ylabel(config['line_plot']['ylabel_wl'][i])
+                    plt.ylabel(
+                        _wavelength_ylabel(
+                            config,
+                            "line_plot",
+                            i,
+                            wavelength,
+                        )
+                    )
                     plt.tight_layout()
                     
                     save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -978,7 +1035,14 @@ def plot_line_graph(
     
                     plt.title(f'{cond_rep} - {wavelength} per Condition per Replicate', size = config['line_plot']['axes_titlesize'])
                     plt.xlabel(config['line_plot']['xlabel'])
-                    plt.ylabel(config['line_plot']['ylabel_wl'][i])
+                    plt.ylabel(
+                        _wavelength_ylabel(
+                            config,
+                            "line_plot",
+                            i,
+                            wavelength,
+                        )
+                    )
                     plt.tight_layout()
                     
                     save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
@@ -1257,7 +1321,14 @@ def plot_line_graph(
                     plt.title(f"{cond_rep} - {wavelength} per Condition ({snapshot_time:.2f}h Timepoint)", 
                               size = config['bar_plot']['axes_titlesize'])
                     plt.xlabel(config['bar_plot']['xlabel'])
-                    plt.ylabel(config['bar_plot']['ylabel_wl'][i])
+                    plt.ylabel(
+                        _wavelength_ylabel(
+                            config,
+                            "bar_plot",
+                            i,
+                            wavelength,
+                        )
+                    )
                     plt.tight_layout()
                     
                     save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)

@@ -67,6 +67,71 @@ def _grouped_row(unique_label, plotting_label, condition, od, lum):
 
 
 class BarGraphAxesTests(unittest.TestCase):
+    def test_single_wavelength_run_writes_only_applicable_pages(self):
+        grouped = pd.DataFrame(
+            [
+                _grouped_row("series_a", "A", "strain_a", 1.0, 100.0),
+                _grouped_row("series_b", "B", "strain_b", 2.0, 300.0),
+            ]
+        )
+        final = pd.DataFrame(
+            [
+                _row("series_a", "A", "strain_a", 1, 1.0, 100.0),
+                _row("series_a", "A", "strain_a", 2, 1.1, 110.0),
+                _row("series_b", "B", "strain_b", 1, 2.0, 300.0),
+                _row("series_b", "B", "strain_b", 2, 2.1, 330.0),
+            ]
+        )
+        config = {
+            "color_mapping": {"use_gradient": False},
+            "palettes": {
+                "control": {"negative": "#eaeaea", "positive": "#6f6f6f"},
+                "experimental": {"blue": ["#d6eaff", "#1e5b99"]},
+            },
+            "legend_handles_case": "bar",
+            "bar_plot": {
+                "bar_width": 0.7,
+                "ylim": [0, 500],
+                "yaxis": "linear",
+                "axes_titlesize": 12,
+                "axes_labelsize": 10,
+                "legend_fontsize": 8,
+                "xtick_labelsize": 8,
+                "xtick_rotation": 45,
+                "ytick_labelsize": 8,
+                "ytick_rotation": 0,
+                "show_xtick_labels": True,
+                "show_xlabel": False,
+                "data_labels": False,
+                "xlabel": "Conditions",
+                "error_bars": {"label_padding": 2},
+                "ind_data_points": {"size": 4},
+                "legend": {
+                    "value": False,
+                    "title": "Conditions",
+                    "loc": "best",
+                },
+            },
+            "output_stem": "od600_0h",
+        }
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot_bar_graph(
+                grouped,
+                final,
+                tmpdir,
+                ["OD600"],
+                [],
+                config,
+            )
+            svgs = list(
+                (Path(tmpdir) / "results" / "svg" / "od600_0h").glob(
+                    "*.svg"
+                )
+            )
+
+        self.assertEqual(len(svgs), 1)
+
     def test_initial_non_od_all_condition_bar_pages_apply_configured_ylim(self):
         grouped = pd.DataFrame(
             [

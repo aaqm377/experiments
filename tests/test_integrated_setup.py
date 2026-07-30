@@ -437,6 +437,12 @@ class IntegratedSetupTests(unittest.TestCase):
             self.assertEqual(result.run_path.name, "260723_save_test_r1")
             self.assertTrue((result.run_path / "raw_data").is_dir())
             self.assertTrue(all(path.is_file() for path in result.files))
+            self.assertTrue(
+                (result.run_path / "260723_save_test_r1.md").is_file()
+            )
+            self.assertTrue(
+                (result.run_path / "evidence" / "manifest.yaml").is_file()
+            )
             spec = yaml.safe_load(
                 (result.run_path / "gen_template_info.yaml").read_text(
                     encoding="utf-8"

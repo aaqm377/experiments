@@ -19,6 +19,8 @@ import datetime
 import os
 from pathlib import Path
 
+from .template_compat import read_template_metadata
+
 def extract_2_wavelengths_timeseries_data(
                                           file_path: str,
                                           config) ->            Tuple[pd.DataFrame, 
@@ -202,7 +204,7 @@ def extract_2_wavelengths_timeseries_data(
                
                 template_path = os.path.abspath(os.path.join(os.path.dirname(file_path), '..', 'template.xlsx'))
                 #template_df = pd.read_excel('template.xlsx', index_col='Position')
-                template_df = pd.read_excel(template_path, index_col='position')
+                template_df = read_template_metadata(template_path)
                 combined_df = concatenated_df.merge(template_df, left_index=True, right_index=True, how='outer', suffixes=('', '_template'))
                
                 if first_time_0_value is not None:

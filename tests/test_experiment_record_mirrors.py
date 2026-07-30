@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import sys
 import tempfile
 import unittest
@@ -150,6 +151,54 @@ class ExperimentRecordMirrorTests(unittest.TestCase):
 
             self.assertEqual(canonical.read_text(encoding="utf-8"), original_canonical)
             self.assertEqual(mirror.read_text(encoding="utf-8"), "existing")
+
+    def test_existing_mirror_allows_canonical_evidence_gallery_drift(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            canonical, experiment_root = self._canonical(root)
+            initial = plan_mirrors([canonical], experiment_root=experiment_root)
+            write_mirrors(initial)
+            evidence = canonical.parent / "evidence"
+            source_svg = canonical.parent / "results" / "svg" / "source.svg"
+            source_svg.parent.mkdir(parents=True)
+            source_svg.write_text("<svg>source</svg>", encoding="utf-8")
+            snapshot = evidence / "F01.svg"
+            snapshot.write_text("<svg>source</svg>", encoding="utf-8")
+            digest = hashlib.sha256(snapshot.read_bytes()).hexdigest()
+            manifest = yaml.safe_load((evidence / "manifest.yaml").read_text())
+            manifest["figures"] = [
+                {
+                    "id": "F01",
+                    "caption": "Reviewed evidence",
+                    "snapshot": "F01.svg",
+                    "sha256": digest,
+                    "source": {
+                        "run_id": canonical.parent.name,
+                        "path": "../results/svg/source.svg",
+                        "sha256": digest,
+                    },
+                    "supports": [],
+                }
+            ]
+            (evidence / "manifest.yaml").write_text(
+                yaml.safe_dump(manifest, sort_keys=False),
+                encoding="utf-8",
+            )
+            text = canonical.read_text(encoding="utf-8").replace(
+                "\n## Conclusions\n",
+                "\n### F01 — Reviewed evidence\n\n"
+                "![Reviewed evidence](evidence/F01.svg)\n\n"
+                "## Conclusions\n",
+                1,
+            )
+            canonical.write_text(text, encoding="utf-8")
+
+            refreshed = plan_mirrors([canonical], experiment_root=experiment_root)
+            write_mirrors(refreshed, force=True)
+            mirror = refreshed.mirrors[0].target_note
+
+            self.assertEqual(validate_experiment_note(mirror), ())
+            self.assertIn("F01.svg", mirror.read_text(encoding="utf-8"))
 
     def test_discovery_ignores_single_run_canonical_notes(self):
         with tempfile.TemporaryDirectory() as tmpdir:

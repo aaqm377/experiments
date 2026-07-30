@@ -229,15 +229,21 @@ def plot_mic_graph(
                 plt.xticks(size =       config['line_plot']['xtick_labelsize'],
                            rotation =   config['line_plot']['xtick_rotation'])
                 plt.yticks(size =       config['line_plot']['ytick_labelsize'],
-                           rotation =   config['line_plot']['ytick_rotation'])
+                           rotation =   config['line_plot'].get('ytick_rotation', 0))
 
                 plt.title(f'{wavelength} per Condition - {label}', 
                           size =        config['line_plot']['axes_titlesize'])
                 
                 plt.xlabel('Chloramphenicol Concentration (µg/mL)',
-                           size =       config['line_plot']['xlabel_labelsize']) #TODO: make interchangeable
+                           size =       config['line_plot'].get(
+                               'xlabel_labelsize',
+                               config['line_plot'].get('axes_labelsize', 12),
+                           )) #TODO: make interchangeable
                 plt.ylabel(f"{wavelength}",
-                           size =       config['line_plot']['ylabel_labelsize'])
+                           size =       config['line_plot'].get(
+                               'ylabel_labelsize',
+                               config['line_plot'].get('axes_labelsize', 12),
+                           ))
                 
                 plt.tight_layout()
                 
@@ -307,11 +313,11 @@ def plot_mic_graph(
                             ax.plot(
                                                     rep_df[parameter_1_value],
                                                     rep_df[f'{wavelength}'],
-                                    marker =        config['line_plot']['ind_data_points']['marker'],
+                                    marker =        config['line_plot']['ind_data_points'].get('marker', 'o'),
                                     markersize =    config['line_plot']['ind_data_points']['size'],
                                     linestyle =     'none',  # use 'none' for points only, or '-' for connecting lines
                                     color =         color,
-                                    alpha =         config['line_plot']['ind_data_points']['alpha'],  # make individual replicates semi-transparent
+                                    alpha =         config['line_plot']['ind_data_points'].get('alpha', 0.6),  # make individual replicates semi-transparent
                                                             
                             )
        
@@ -333,15 +339,21 @@ def plot_mic_graph(
                     plt.xticks(size =       config['line_plot']['xtick_labelsize'],
                                rotation =   config['line_plot']['xtick_rotation'])
                     plt.yticks(size =       config['line_plot']['ytick_labelsize'],
-                               rotation =   config['line_plot']['ytick_rotation'])
+                               rotation =   config['line_plot'].get('ytick_rotation', 0))
 
                     plt.title(f'{wavelength} per Condition - {label}', 
                               size =        config['line_plot']['axes_titlesize'])
                     
                     plt.xlabel('Chloramphenicol Concentration (µg/mL)',
-                               size =       config['line_plot']['xlabel_labelsize']) #TODO: make interchangeable
+                               size =       config['line_plot'].get(
+                                   'xlabel_labelsize',
+                                   config['line_plot'].get('axes_labelsize', 12),
+                               )) #TODO: make interchangeable
                     plt.ylabel(f"{wavelength}",
-                               size =       config['line_plot']['ylabel_labelsize'])
+                               size =       config['line_plot'].get(
+                                   'ylabel_labelsize',
+                                   config['line_plot'].get('axes_labelsize', 12),
+                               ))
                     
                     plt.tight_layout()
                     

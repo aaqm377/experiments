@@ -121,6 +121,77 @@ def _apply_bar_axes(ax, config, *, apply_ylim: bool = True) -> None:
         ax.set_ylim(ylim)
 
 
+def _plot_fold_reference_page(
+    *,
+    pdf,
+    grouped: pd.DataFrame,
+    individual: pd.DataFrame,
+    config: dict,
+    palette: dict,
+    color_mapping: dict,
+    fold_column: str,
+    title: str,
+    ylabel: str,
+    results_folder: str,
+    svg_stem: str,
+    page_index: int,
+    jitter_value,
+    apply_full_axes: bool,
+) -> int:
+    """Plot one reference-fold page when a reference sample exists."""
+
+    if (
+        fold_column not in grouped.columns
+        or fold_column not in individual.columns
+        or not grouped[fold_column].notna().any()
+    ):
+        return page_index
+
+    plt.figure(figsize=(16, 8))
+    ax = plt.gca()
+    sns.barplot(
+        data=grouped,
+        x="unique_label",
+        y=fold_column,
+        hue="unique_label",
+        width=config["bar_plot"]["bar_width"],
+        errorbar=None,
+        palette=palette,
+        legend=False,
+    )
+    add_bar_data_labels(ax, config, fmt="%.2f")
+    sns.stripplot(
+        data=individual[individual["unique_label"] != "Blank"],
+        x="unique_label",
+        y=fold_column,
+        color="black",
+        size=config["bar_plot"]["ind_data_points"]["size"],
+        jitter=jitter_value,
+        dodge=False,
+        alpha=0.6,
+        ax=ax,
+    )
+    _plot_legend(ax, grouped, config, color_mapping, show_legend=True)
+    _apply_x_axis_labels(ax, grouped["plotting_label"], config)
+    if apply_full_axes:
+        _apply_bar_axes(ax, config)
+    else:
+        ax.set_yscale(config["bar_plot"]["yaxis"])
+    plt.title(title, size=config["bar_plot"]["axes_titlesize"])
+    if config["bar_plot"].get("show_xlabel", True):
+        plt.xlabel(config["bar_plot"].get("xlabel"))
+    plt.ylabel(ylabel)
+    plt.tight_layout()
+    save_figure_pdf_and_svg(
+        pdf,
+        results_folder,
+        svg_stem,
+        page_index,
+    )
+    plt.close()
+    return page_index + 1
+
+
 def plot_bar_graph(
                    grouped: pd.DataFrame,
                    final_combined_df: pd.DataFrame, 
@@ -347,6 +418,13 @@ def plot_bar_graph(
         page_index += 1
         plt.close()
 
+        if len(wavelength_list) == 1:
+            print(
+                "Single-wavelength bar run: skipped reporter-normalized and "
+                "reference-fold pages."
+            )
+            return
+
 
         # ====================================================================================================
         # ====================================================================================================
@@ -532,52 +610,25 @@ def plot_bar_graph(
             page_index += 1
             plt.close()
 
-            # Fold-change control comparison
-            plt.figure(figsize=(16, 8))
-            ax = plt.gca()
-
-            sns.barplot(
-                data=control_grouped,
-                x="unique_label",
-                y=f"mean_{norm_string[0]} - fold/ref",
-                hue="unique_label",
-                width=config["bar_plot"]["bar_width"],
-                errorbar=None,
+            page_index = _plot_fold_reference_page(
+                pdf=pdf,
+                grouped=control_grouped,
+                individual=control_final_combined_df,
+                config=config,
                 palette=control_bar_palette,
-                legend=False,
+                color_mapping=control_color_mapping,
+                fold_column=f"mean_{norm_string[0]} - fold/ref",
+                title=f"{wavelength_list[1]} Fold Change Control Conditions",
+                ylabel=(
+                    f"{wavelength_list[1]} Fold Change "
+                    "(Relative to Negative Control)"
+                ),
+                results_folder=results_folder,
+                svg_stem=svg_stem,
+                page_index=page_index,
+                jitter_value=jitter_value,
+                apply_full_axes=False,
             )
-
-            add_bar_data_labels(ax, config, fmt="%.2f")
-
-            sns.stripplot(
-                data=control_final_combined_df[control_final_combined_df["unique_label"] != "Blank"],
-                x="unique_label",
-                y=f"mean_{norm_string[0]} - fold/ref",
-                color="black",
-                size=config["bar_plot"]["ind_data_points"]["size"],
-                jitter=jitter_value,
-                dodge=False,
-                alpha=0.6,
-                ax=ax,
-            )
-
-            _plot_legend(ax, control_grouped, config, control_color_mapping, show_legend=True)
-
-            _apply_x_axis_labels(ax, control_grouped["plotting_label"], config)
-            ax.set_yscale(config["bar_plot"]["yaxis"])
-            plt.title(
-                f'{wavelength_list[1]} Fold Change Control Conditions',
-                size=config["bar_plot"]["axes_titlesize"],
-            )
-            if config["bar_plot"].get("show_xlabel", True):
-                plt.xlabel(config["bar_plot"].get("xlabel"))
-            plt.ylabel(f'{wavelength_list[1]} Fold Change (Relative to Negative Control)')
-            plt.tight_layout()
-
-            save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-            page_index += 1
-            plt.close()
-
 
         # ====================================================================================================
         # ====================================================================================================
@@ -740,77 +791,25 @@ def plot_bar_graph(
         # ====================================================================================================
         
         
-        # Fold-change Wavelength #2 (WL1 / Negative Control)
-        plt.figure(figsize=(16, 8))  
-        ax = plt.gca()
-        
-        
-        # Bar Plot
-        sns.barplot(
-            data =          grouped,
-            x =             'unique_label',
-            y =             f'mean_{norm_string[0]} - fold/ref',
-            hue =           'unique_label',
-            width =         config['bar_plot']['bar_width'],
-            errorbar =      None, #Do not aggregate
-            palette =       bar_palette,
-            legend =        False #config['bar_plot']['legend']['value']
+        page_index = _plot_fold_reference_page(
+            pdf=pdf,
+            grouped=grouped,
+            individual=final_combined_df,
+            config=config,
+            palette=bar_palette,
+            color_mapping=color_mapping,
+            fold_column=f"mean_{norm_string[0]} - fold/ref",
+            title=f"{wavelength_list[1]} Fold Change per Condition",
+            ylabel=(
+                f"{wavelength_list[1]} Fold Change "
+                "(Relative to Negative Control)"
+            ),
+            results_folder=results_folder,
+            svg_stem=svg_stem,
+            page_index=page_index,
+            jitter_value=jitter_value,
+            apply_full_axes=True,
         )
-      
-
-        # # Error Bars
-        # plt.errorbar(
-        #     x =         range(len(grouped)),
-        #     y =         grouped[f'mean_{norm_string[0]} - fold/ref'],
-        #     yerr =      grouped[f'std_{norm_string[0]} - fold/ref'],
-        #     fmt =       'none',
-        #     capsize =   5,
-        #     color =     'black'
-        #     )
-        
-        # Data Labels
-        add_bar_data_labels(ax, config, fmt="%.2f")
-        
-        # Individual Data Points
-        sns.stripplot(
-            data =      final_combined_df[final_combined_df['unique_label'] != 'Blank'],
-            x =         'unique_label',
-            y =         f'mean_{norm_string[0]} - fold/ref',
-            color =     'black',
-            size =      config['bar_plot']['ind_data_points']['size'],
-            jitter =    jitter_value,
-            dodge =     False,
-            alpha =     0.6,
-            ax =        ax
-        )
-        
-        # Legend
-        legend_handles = build_legend_handles(ax, grouped, config, color_mapping, plot_kind="bar")
-
-        if config['bar_plot']['legend']['value']:
-            plt.legend(
-                handles =   legend_handles,
-                title =     config['bar_plot']['legend'].get('title'), 
-                loc =       config['bar_plot']['legend']['loc'],
-            )
-        else:
-            leg = ax.get_legend()
-            if leg is not None:
-                leg.remove()
-            
-        # Figure Customizations
-        _apply_x_axis_labels(ax, grouped['plotting_label'], config)
-        _apply_bar_axes(ax, config)
-       
-        plt.title(f'{wavelength_list[1]} Fold Change per Condition', size = config['bar_plot']['axes_titlesize'])
-        if config['bar_plot'].get('show_xlabel', True):
-            plt.xlabel(config['bar_plot'].get('xlabel'))
-        plt.ylabel(f'{wavelength_list[1]} Fold Change (Relative to Negative Control)')
-        plt.tight_layout()
-
-        save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-        page_index += 1
-        plt.close()
         
         
         # ====================================================================================================

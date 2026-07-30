@@ -33,9 +33,23 @@ class ExperimentRecordValidationTests(unittest.TestCase):
         png: bool = False,
     ) -> str:
         sections = {
+            "Study intent": (
+                "- **Plain-language objective:** Measure the response.\n"
+                "- **Primary research question:** Does the system respond?\n"
+                "- **Decision this experiment should inform:** Continue development.\n"
+                "- **Expected contribution:** Establish feasibility."
+            ),
             "Hypothesis": "_Not recorded._",
+            "Alternative hypotheses": "_Not recorded._",
             "Goal": "Measure the response.",
             "Rationale": "Resolve the expected system behavior.",
+            "Sources": "_Not recorded._",
+            "Success criteria": (
+                "- **Primary outcome:** Response.\n"
+                "- **Success threshold:** Detectable response.\n"
+                "- **Failure or stop criterion:** No response.\n"
+                "- **Decision after an ambiguous result:** Repeat."
+            ),
             "Protocols": "Internal luminescence protocol.",
             "Protocol deviations": "_None recorded._",
             "Plate setup": (
@@ -61,7 +75,10 @@ class ExperimentRecordValidationTests(unittest.TestCase):
                 "- **Confidence:** moderate"
             ),
             "Limitations": "One plate was measured.",
+            "Knowledge gaps": "_Not recorded._",
+            "Decisions": "_Not recorded._",
             "Next experiments": "Repeat the assay.",
+            "Ideas": "_Not recorded._",
             "Notes": "_None recorded._",
             "Provenance": "Generated from the source experiment breakdown.",
         }
