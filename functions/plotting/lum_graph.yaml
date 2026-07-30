@@ -205,12 +205,11 @@
 # Output naming for this rerun
 output_stem:        'lum_graphs'
 
-# Routine reruns keep the compact multipage PDF. Individual SVGs can be
-# generated lazily from the Run hub; set svg: true only to export every page.
+# Keep the compact multipage PDF and export one SVG per indexed graph so the
+# experiment hub can render each plot independently.
 export:
     pdf:             true
-    svg:             false
-
+    svg:             true
 
 
 

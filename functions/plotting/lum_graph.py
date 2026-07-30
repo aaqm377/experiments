@@ -805,7 +805,7 @@ def plot_lum_graph(
         config.get("_export_pdf", export_config.get("pdf", True))
     )
     config["_export_svg"] = bool(
-        config.get("_export_svg", export_config.get("svg", False))
+        config.get("_export_svg", export_config.get("svg", True))
     )
     config["_plot_registry"] = []
     config["_rendered_plot_keys"] = set()

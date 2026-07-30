@@ -20,6 +20,7 @@ Each session entry should include:
 - `docs/engineering/change-log.md`
 - `docs/history.md`
 - `functions/plotting/lum_graph.py`
+- `functions/plotting/lum_graph.yaml`
 - `tests/test_lum_graph_plots.py`
 - `experiment_data/260721_mag_test_r2/results/` (regenerated locally)
 
@@ -41,6 +42,13 @@ Each session entry should include:
   successfully, and targeted SVG exports for both experimental conditions
   contained their negative controls, positive controls, and experimental
   traces.
+- Restored routine per-plot SVG export for `lum_graph.py` while retaining the
+  combined PDF, and updated the reusable YAML segment so new run configs
+  request both formats.
+- Reran the cached Plotting and Reporting stages for `260721_mag_test_r2`,
+  producing 69 luminescence SVGs. Browser verification confirmed that the
+  “Lum Graphs” filter displays 69 independent SVG cards and no embedded
+  multipage-PDF cards.
 
 ## 2026-07-29
 

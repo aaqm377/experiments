@@ -84,6 +84,9 @@ The older notes in `data_import Changes.docx` describe the direction of the impo
 - Include all available negative and positive controls in every
   `lum_graph.py` experimental-condition line plot, for both grouped means and
   individual replicate traces.
+- Export both the combined luminescence PDF and one SVG per indexed graph by
+  default so `experiment_hub.html` renders independent plot cards instead of
+  embedding the full multipage PDF in every card.
 - Include data points on graphs.
 - Overlay scatter points on top of summary plots.
 - Offset replicate points slightly around the x-axis when needed.
