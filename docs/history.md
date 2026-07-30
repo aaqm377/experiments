@@ -11,6 +11,25 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-30
+
+### Files Changed
+
+- `AGENTS.md`
+- `.gitignore`
+- `docs/engineering/change-log.md`
+- `docs/history.md`
+
+### Summary
+
+- Changed the repository publication workflow so each completed logical code
+  or documentation change is documented when applicable, committed as a
+  focused change, and pushed to GitHub before the next change begins.
+- Replaced the previous end-of-session batching convention with immediate
+  publication after validation.
+- Excluded local `.obsidian/` application and workspace state from version
+  control.
+
 ## 2026-07-29
 
 ### Files Changed

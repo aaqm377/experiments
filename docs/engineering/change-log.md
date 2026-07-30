@@ -9,6 +9,18 @@ This file records notable implementation decisions and why they were made.
 - Plotting behavior changes.
 - Any rule that should be visible to future runs.
 
+## Publication Workflow
+
+- Treat each completed logical code or documentation change as a separate
+  publication unit.
+- Update `docs/history.md` for notable implementation, workflow, and
+  documentation changes.
+- After validating the change, make a focused commit and push it to GitHub
+  before beginning the next change.
+- Do not defer completed commits or pushes until the end of a Codex session.
+- Keep local Obsidian application and workspace metadata under `.obsidian/`
+  out of version control.
+
 ## Current Contents
 
 The older notes in `data_import Changes.docx` describe the direction of the import and plotting refactor.

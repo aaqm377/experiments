@@ -4,6 +4,9 @@ __marimo__/
 .main_hub_jobs/
 *.pyc
 
+# Local Obsidian application and workspace state
+.obsidian/
+
 # Generated experiment data and outputs
 experiment_data/*
 !experiment_data/LOCAL_DATA_NOTE.txt
