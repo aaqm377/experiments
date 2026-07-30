@@ -19,6 +19,9 @@ Each session entry should include:
 - `.gitignore`
 - `docs/engineering/change-log.md`
 - `docs/history.md`
+- `functions/plotting/lum_graph.py`
+- `tests/test_lum_graph_plots.py`
+- `experiment_data/260721_mag_test_r2/results/` (regenerated locally)
 
 ### Summary
 
@@ -29,6 +32,15 @@ Each session entry should include:
   publication after validation.
 - Excluded local `.obsidian/` application and workspace state from version
   control.
+- Updated luminescence condition-specific line plots so every experimental
+  condition includes all available negative and positive controls in the
+  grouped-mean and per-replicate raw and normalized variants.
+- Added regression coverage for control-inclusive experimental subsets while
+  preserving the existing control-specific plot behavior.
+- Reran all five pipeline stages for `260721_mag_test_r2`; the run completed
+  successfully, and targeted SVG exports for both experimental conditions
+  contained their negative controls, positive controls, and experimental
+  traces.
 
 ## 2026-07-29
 

@@ -81,6 +81,9 @@ The older notes in `data_import Changes.docx` describe the direction of the impo
 
 - Let YAML choose the order of conditions when plotting.
 - Support controls such as neutrals or gray.
+- Include all available negative and positive controls in every
+  `lum_graph.py` experimental-condition line plot, for both grouped means and
+  individual replicate traces.
 - Include data points on graphs.
 - Overlay scatter points on top of summary plots.
 - Offset replicate points slightly around the x-axis when needed.

@@ -16,6 +16,7 @@ from functions.plotting.lum_graph import (
     _add_temporal_normalization_variants,
     _apply_line_axes,
     _axis_variants,
+    _condition_plot_subsets,
     export_plot_svg,
     plot_lum_graph,
 )
@@ -271,6 +272,66 @@ def _single_source_plot_config():
 
 
 class LumGraphPlotTests(unittest.TestCase):
+    def test_experimental_condition_subsets_include_all_controls(self):
+        grouped = pd.DataFrame(
+            {
+                "condition_reporter": [
+                    "negative_a",
+                    "positive_a",
+                    "experiment_a",
+                    "experiment_b",
+                ],
+                "control": [
+                    "negative",
+                    "positive",
+                    "experimental",
+                    "experimental",
+                ],
+                "unique_label": ["neg", "pos", "exp_a", "exp_b"],
+                "plotting_label": ["Negative", "Positive", "A", "B"],
+            }
+        )
+        final = grouped.assign(replicate=1)
+
+        condition_grouped, condition_final = _condition_plot_subsets(
+            grouped,
+            final,
+            "experiment_a",
+            {},
+        )
+
+        self.assertEqual(
+            condition_grouped["unique_label"].tolist(),
+            ["neg", "pos", "exp_a"],
+        )
+        self.assertEqual(
+            condition_grouped["control"].tolist(),
+            ["negative", "positive", "experimental"],
+        )
+        self.assertEqual(
+            condition_final["unique_label"].tolist(),
+            ["neg", "pos", "exp_a"],
+        )
+
+    def test_control_condition_subsets_remain_control_specific(self):
+        grouped = pd.DataFrame(
+            {
+                "condition_reporter": ["negative_a", "positive_a"],
+                "control": ["negative", "positive"],
+                "unique_label": ["neg", "pos"],
+            }
+        )
+
+        condition_grouped, condition_final = _condition_plot_subsets(
+            grouped,
+            grouped.copy(),
+            "negative_a",
+            {},
+        )
+
+        self.assertEqual(condition_grouped["unique_label"].tolist(), ["neg"])
+        self.assertEqual(condition_final["unique_label"].tolist(), ["neg"])
+
     def test_axis_variants_honor_each_configured_plot_family(self):
         config = {
             "line_plot": {"yaxis": "log"},

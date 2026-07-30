@@ -34,6 +34,7 @@ from .plotting_functions import (
     build_legend_handles,
     bar_palette_from_styles,
     add_bar_data_labels,
+    resolve_control_subsets,
     save_figure_pdf_and_svg,
     sort_controls_first,
 )
@@ -465,6 +466,57 @@ def _resolve_readout_ylabel(
     if len(configured_labels) == len(wavelength_list) and readout_index < len(wavelength_list):
         return _display_wavelength_label(configured_labels[readout_index])
     return _display_wavelength_label(readout)
+
+
+def _condition_plot_subsets(
+    grouped: pd.DataFrame,
+    final_combined_df: pd.DataFrame,
+    condition_reporter: str,
+    config: dict,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return one condition's grouped/raw rows, adding controls to experiments."""
+    condition_grouped = grouped[
+        grouped["condition_reporter"] == condition_reporter
+    ].copy()
+    condition_final = final_combined_df[
+        final_combined_df["condition_reporter"] == condition_reporter
+    ].copy()
+
+    if "control" not in condition_grouped.columns:
+        return condition_grouped, condition_final
+
+    control_values = (
+        condition_grouped["control"].astype(str).str.strip().str.lower()
+    )
+    if not control_values.eq("experimental").any():
+        return condition_grouped, condition_final
+
+    neg_group, pos_group, neg_final, pos_final = resolve_control_subsets(
+        grouped,
+        final_combined_df,
+        exclude_control_reporters=config.get("exclude_control_reporters"),
+    )
+
+    # A shared condition_reporter label can occasionally contain both a control
+    # and an experimental row. Exclude rows already present in the condition
+    # subset so a control is never plotted twice.
+    neg_group = neg_group.drop(index=condition_grouped.index, errors="ignore")
+    pos_group = pos_group.drop(index=condition_grouped.index, errors="ignore")
+    neg_final = neg_final.drop(index=condition_final.index, errors="ignore")
+    pos_final = pos_final.drop(index=condition_final.index, errors="ignore")
+
+    condition_grouped = pd.concat(
+        [neg_group, pos_group, condition_grouped],
+        ignore_index=True,
+    )
+    condition_final = pd.concat(
+        [neg_final, pos_final, condition_final],
+        ignore_index=True,
+    )
+    return (
+        sort_controls_first(condition_grouped, config),
+        sort_controls_first(condition_final, config),
+    )
 
 
 def _plot_condition_bar(
@@ -927,6 +979,12 @@ def plot_lum_graph(
         # 2) Condition-specific line plots, including controls
         # ------------------------------------------------------------------
         for cond_rep, df_cr in grouped.groupby("condition_reporter"):
+            cond_subset, rep_subset_df = _condition_plot_subsets(
+                grouped,
+                final_combined_df,
+                cond_rep,
+                config,
+            )
             for i, wavelength in enumerate(plot_readout_list):
                 display_wavelength = _display_wavelength_label(wavelength)
                 is_od600 = _is_od600_readout(wavelength)
@@ -938,7 +996,7 @@ def plot_lum_graph(
                         results_folder,
                         svg_stem,
                         page_index,
-                        df_cr,
+                        cond_subset,
                         mean_col,
                         std_col,
                         _variant_title(
@@ -960,16 +1018,13 @@ def plot_lum_graph(
                     )
 
                 # Per-replicate raw line plot
-                raw_rep_subset_df = final_combined_df[
-                    final_combined_df["condition_reporter"] == cond_rep
-                ].copy()
                 for yscale, axis_label in _axis_variants(config, "line_plot"):
                     page_index = _plot_replicate_line(
                         pdf,
                         results_folder,
                         svg_stem,
                         page_index,
-                        raw_rep_subset_df,
+                        rep_subset_df,
                         wavelength,
                         _variant_title(
                             f"{cond_rep} - {display_wavelength} per Condition per Replicate",
@@ -992,8 +1047,6 @@ def plot_lum_graph(
                 if is_od600:
                     continue
 
-                cond_subset = grouped[grouped["condition_reporter"] == cond_rep].copy()
-                rep_subset_df = final_combined_df[final_combined_df["condition_reporter"] == cond_rep].copy()
                 for normalization, normalized_col in normalization_variants[wavelength].items():
                     mean_normalized_col = f"mean_{normalized_col}"
                     std_normalized_col = f"std_{normalized_col}"
