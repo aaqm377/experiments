@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import sys
 import tempfile
 import unittest
@@ -181,6 +182,59 @@ class ExperimentRecordEvidenceCurationTests(unittest.TestCase):
                 "immutable evidence snapshot",
             ):
                 write_evidence_curations([changed], force=True)
+
+    def test_conclusion_review_evidence_survives_stage7_regeneration(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            note, experiment_root, _ = self._record(Path(tmpdir))
+            initial = plan_evidence_curation(note, experiment_root=experiment_root)
+            write_evidence_curations([initial])
+            run = note.parent
+            source = run / "results" / "svg" / "02_context.svg"
+            source.write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg"><text>Context</text></svg>',
+                encoding="utf-8",
+            )
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            snapshot = run / "evidence" / "F02.svg"
+            snapshot.write_bytes(source.read_bytes())
+            manifest = yaml.safe_load(initial.manifest_path.read_text())
+            manifest["figures"].append(
+                {
+                    "id": "F02",
+                    "caption": "Conclusion context",
+                    "snapshot": "F02.svg",
+                    "sha256": digest,
+                    "source": {
+                        "run_id": run.name,
+                        "path": "../results/svg/02_context.svg",
+                        "sha256": digest,
+                        "plot_id": "02_context",
+                    },
+                    "supports": [],
+                    "selected_by": "conclusion-review:S03",
+                }
+            )
+            initial.manifest_path.write_text(
+                yaml.safe_dump(manifest, sort_keys=False),
+                encoding="utf-8",
+            )
+
+            regenerated = plan_evidence_curation(
+                note,
+                experiment_root=experiment_root,
+            )
+
+            self.assertEqual(
+                [figure.figure_id for figure in regenerated.figures],
+                ["F01", "F02"],
+            )
+            self.assertEqual(
+                regenerated.figures[1].selected_by,
+                "conclusion-review:S03",
+            )
+            self.assertIn("### F02 — Conclusion context", regenerated.note_text)
+            write_evidence_curations([regenerated], force=True)
+            self.assertEqual(validate_experiment_note(note), ())
 
     def test_source_outside_declared_run_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmpdir:

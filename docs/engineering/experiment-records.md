@@ -613,6 +613,13 @@ source run and relative path, source hash, source plot stem, and
 generated `### Curated evidence` gallery, and Stage 3 mirror regeneration
 rebases those embeds to the canonical snapshots.
 
+Additional figures may be selected while reviewing a conclusion even when no
+legacy `LNN` entry exists. These use the next available `FNN` identifier and a
+specific selector such as `selected_by: conclusion-review:S03`. Stage 7
+regeneration validates and preserves these supplemental source/snapshot hashes,
+manifest entries, supports lists, and gallery embeds instead of rebuilding the
+manifest solely from legacy mapping decisions.
+
 The migrated Conclusions sections are still placeholders rather than reviewed
 `CNN` claims. Stage 7 therefore writes `supports: []`; it does not infer
 scientific support relationships from Results prose. Populate `supports` only

@@ -19,6 +19,13 @@ Each session entry should include:
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/manifest.yaml`
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/F03.svg`
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/F04.svg`
+- `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/F05.svg`
+- `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/conclusion-review.md`
+- `experiment_data/250812_aqm_BglBrick_replication_r2_reader/250812_aqm_BglBrick_replication_r2_reader.md`
+- `experiment_data/250812_aqm_BglBrick_replication_r2_shaker/250812_aqm_BglBrick_replication_r2_shaker.md`
+- `functions/experiment_records/evidence_curation.py`
+- `tests/test_experiment_record_evidence_curation.py`
+- `docs/engineering/experiment-records.md`
 - `docs/history.md`
 
 ### Summary
@@ -30,6 +37,14 @@ Each session entry should include:
   decision blocks.
 - Confirmed the corrected curation plan reproduces the manifest exactly and
   validated both 250812 run-local experiment notes.
+- Added reader SVG 23 as F05, a pBbS5a-RFP mean OD600 time series selected to
+  support the Stage 8 S03 review, and exposed it in both run-note galleries and
+  the conclusion-review evidence ledger.
+- Extended Stage 7 regeneration to validate and preserve supplemental figures
+  selected during conclusion review, preventing a forced legacy-map curation
+  pass from dropping F05 or similar future evidence.
+- Passed all 199 repository tests after adding supplemental-evidence
+  preservation coverage.
 
 ## 2026-07-30
 

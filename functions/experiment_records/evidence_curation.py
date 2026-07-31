@@ -51,6 +51,8 @@ class CuratedFigure:
     source_path: Path
     source_sha256: str
     snapshot_path: Path
+    supports: tuple[str, ...] = ()
+    selected_by: str = "mapping-review"
 
 
 @dataclass(frozen=True)
@@ -191,15 +193,123 @@ def _manifest(
                     "sha256": figure.source_sha256,
                     "plot_id": figure.source_path.stem,
                 },
-                # Conclusions remain unlinked until the migrated Results prose
-                # is separated into reviewed Cnn claims.
-                "supports": [],
-                "selected_by": "mapping-review",
+                "supports": list(figure.supports),
+                "selected_by": figure.selected_by,
             }
             for figure in figures
         ],
     }
     return yaml.safe_dump(value, sort_keys=False, allow_unicode=True)
+
+
+def _supplemental_figures(
+    manifest_path: Path,
+    *,
+    experiment_root: Path,
+    run_ids: list[str],
+    reserved_ids: set[str],
+) -> tuple[CuratedFigure, ...]:
+    """Preserve validated evidence selected outside legacy mapping review."""
+
+    if not manifest_path.is_file():
+        return ()
+    current = _load_yaml_mapping(manifest_path)
+    entries = current.get("figures")
+    if not isinstance(entries, list):
+        raise MigrationError(f"{manifest_path}: figures must be a list")
+    preserved: list[CuratedFigure] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise MigrationError(f"{manifest_path}: every figure must be a mapping")
+        selected_by = entry.get("selected_by")
+        if selected_by == "mapping-review":
+            continue
+        if not isinstance(selected_by, str) or not selected_by.strip():
+            raise MigrationError(
+                f"{manifest_path}: supplemental evidence requires selected_by"
+            )
+        figure_id = entry.get("id")
+        caption = entry.get("caption")
+        snapshot_value = entry.get("snapshot")
+        expected_hash = entry.get("sha256")
+        source = entry.get("source")
+        supports = entry.get("supports")
+        if (
+            not isinstance(figure_id, str)
+            or not isinstance(caption, str)
+            or not isinstance(snapshot_value, str)
+            or not isinstance(expected_hash, str)
+            or not isinstance(source, dict)
+            or not isinstance(supports, list)
+            or not all(isinstance(value, str) for value in supports)
+        ):
+            raise MigrationError(
+                f"{manifest_path}: malformed supplemental figure {figure_id!r}"
+            )
+        if figure_id in reserved_ids:
+            raise MigrationError(
+                f"{manifest_path}: supplemental figure duplicates {figure_id}"
+            )
+        source_run = source.get("run_id")
+        source_value = source.get("path")
+        source_hash = source.get("sha256")
+        if (
+            not isinstance(source_run, str)
+            or source_run not in run_ids
+            or not isinstance(source_value, str)
+            or source_hash != expected_hash
+        ):
+            raise MigrationError(
+                f"{manifest_path}: invalid supplemental source for {figure_id}"
+            )
+        source_path = (manifest_path.parent / source_value).resolve()
+        run_directory = (experiment_root / source_run).resolve()
+        try:
+            source_path.relative_to(run_directory)
+        except ValueError as error:
+            raise MigrationError(
+                f"{manifest_path}: {figure_id} source is outside {source_run}"
+            ) from error
+        snapshot_path = (manifest_path.parent / snapshot_value).resolve()
+        try:
+            snapshot_path.relative_to(manifest_path.parent)
+        except ValueError as error:
+            raise MigrationError(
+                f"{manifest_path}: {figure_id} snapshot is outside evidence/"
+            ) from error
+        for path, label in (
+            (source_path, "source"),
+            (snapshot_path, "snapshot"),
+        ):
+            if not path.is_file() or path.suffix.lower() != ".svg":
+                raise MigrationError(
+                    f"{manifest_path}: {figure_id} {label} SVG does not exist: {path}"
+                )
+            if _sha256(path) != expected_hash:
+                raise MigrationError(
+                    f"{manifest_path}: {figure_id} {label} hash does not match"
+                )
+            try:
+                ElementTree.parse(path)
+            except ElementTree.ParseError as error:
+                raise MigrationError(
+                    f"{manifest_path}: {figure_id} {label} is invalid SVG: {error}"
+                ) from error
+        preserved.append(
+            CuratedFigure(
+                entry_id=f"supplemental:{figure_id}",
+                figure_id=figure_id,
+                caption=caption,
+                source_run=source_run,
+                source_path=source_path,
+                source_sha256=expected_hash,
+                snapshot_path=snapshot_path,
+                supports=tuple(supports),
+                selected_by=selected_by,
+            )
+        )
+        reserved_ids.add(figure_id)
+    return tuple(preserved)
 
 
 def plan_evidence_curation(
@@ -304,7 +414,12 @@ def plan_evidence_curation(
             )
         )
 
-    figure_batch = tuple(figures)
+    figure_batch = tuple(figures) + _supplemental_figures(
+        manifest_path,
+        experiment_root=root,
+        run_ids=run_ids,
+        reserved_ids={figure.figure_id for figure in figures},
+    )
     return EvidenceCurationPlan(
         canonical_note=note,
         manifest_path=manifest_path,
