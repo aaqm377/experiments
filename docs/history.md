@@ -43,6 +43,14 @@ Each session entry should include:
 - `experiment_data/251204_aqm_redmap_replication_r5/evidence/mapping-review.md`
 - `experiment_data/251204_aqm_redmap_replication_r5/evidence/manifest.yaml`
 - `experiment_data/251204_aqm_redmap_replication_r5/evidence/F01.svg`
+- `experiment_data/260416_mCherry_rep_test_r1/master_config.yaml`
+- `experiment_data/260416_mCherry_rep_test_r1/results/bar_plot.pdf`
+- `experiment_data/260416_mCherry_rep_test_r1/results/svg/bar_plot/`
+- `experiment_data/260416_mCherry_rep_test_r1/results/experiment_hub.html`
+- `experiment_data/260416_mCherry_rep_test_r1/evidence/legacy-map.yaml`
+- `experiment_data/260416_mCherry_rep_test_r1/evidence/mapping-review.md`
+- `experiment_data/260416_mCherry_rep_test_r1/evidence/manifest.yaml`
+- `experiment_data/260416_mCherry_rep_test_r1/evidence/F01.svg`
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_evidence_curation.py`
 - `docs/engineering/experiment-records.md`
@@ -86,6 +94,11 @@ Each session entry should include:
 - Refreshed 251204 F01 from the new SVG 07 and synchronized all regenerated
   candidate hashes across the manifest, legacy candidate map, and
   mapping-review audit surface.
+- Reran 260416 from a clean SVG directory with automatic bar-plot y-limits,
+  visible x tick labels and the `Conditions` x-axis title, and automatic
+  best-position legend placement.
+- Regenerated 20 SVGs, the 20-page combined PDF, and the run hub; refreshed F01
+  from SVG 07 and synchronized all regenerated evidence-candidate hashes.
 
 ## 2026-07-30
 
