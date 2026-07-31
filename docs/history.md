@@ -51,6 +51,17 @@ Each session entry should include:
 - `experiment_data/260416_mCherry_rep_test_r1/evidence/mapping-review.md`
 - `experiment_data/260416_mCherry_rep_test_r1/evidence/manifest.yaml`
 - `experiment_data/260416_mCherry_rep_test_r1/evidence/F01.svg`
+- `experiment_data/251118_aqm_cre_control_e8a_r2/master_config.yaml`
+- `experiment_data/251118_aqm_cre_control_e8a_r2/results/`
+- `experiment_data/251118_aqm_cre_control_e8a_r2/evidence/`
+- `experiment_data/251125_aqm_cre_control_e8a_r3/master_config.yaml`
+- `experiment_data/251125_aqm_cre_control_e8a_r3/results/`
+- `experiment_data/251125_aqm_cre_control_e8a_r3/evidence/`
+- `experiment_data/251210_aqm_cre_control_e8a_r4/master_config.yaml`
+- `experiment_data/251210_aqm_cre_control_e8a_r4/results/`
+- `experiment_data/251210_aqm_cre_control_e8a_r4/evidence/`
+- `experiment_data/251210_aqm_cre_control_e8a_r4_90gain/master_config.yaml`
+- `experiment_data/251210_aqm_cre_control_e8a_r4_90gain/results/`
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_evidence_curation.py`
 - `docs/engineering/experiment-records.md`
@@ -99,6 +110,14 @@ Each session entry should include:
   best-position legend placement.
 - Regenerated 20 SVGs, the 20-page combined PDF, and the run hub; refreshed F01
   from SVG 07 and synchronized all regenerated evidence-candidate hashes.
+- Changed 251118, 251125, and both registered 251210 bar-plot configurations
+  to logarithmic y-axes with automatic limits, then completed four clean full
+  pipeline reruns.
+- Regenerated 23 SVG/PDF pages each for 251118 and 251125 and 29 each for the
+  standard-gain and 90gain 251210 runs, with matching run-hub graph counts.
+- Refreshed all six F01/F02 evidence snapshots and synchronized their manifests,
+  legacy candidate maps, and mapping-review hashes; validated all four notes
+  and all three canonical Stage 7 curation plans.
 
 ## 2026-07-30
 
