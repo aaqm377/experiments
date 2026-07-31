@@ -20,6 +20,7 @@ Each session entry should include:
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/F03.svg`
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/F04.svg`
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/F05.svg`
+- `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/F06.svg`
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/conclusion-review.md`
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/250812_aqm_BglBrick_replication_r2_reader.md`
 - `experiment_data/250812_aqm_BglBrick_replication_r2_shaker/250812_aqm_BglBrick_replication_r2_shaker.md`
@@ -45,6 +46,9 @@ Each session entry should include:
   pass from dropping F05 or similar future evidence.
 - Passed all 199 repository tests after adding supplemental-evidence
   preservation coverage.
+- Added reader SVG 11 as F06, the pBbA5k-RFP mean OD600 time series selected
+  for the Stage 8 S05 review, and exposed it in both run-note galleries and the
+  conclusion-review evidence ledger.
 
 ## 2026-07-30
 
