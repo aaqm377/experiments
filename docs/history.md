@@ -62,6 +62,9 @@ Each session entry should include:
 - `experiment_data/251210_aqm_cre_control_e8a_r4/evidence/`
 - `experiment_data/251210_aqm_cre_control_e8a_r4_90gain/master_config.yaml`
 - `experiment_data/251210_aqm_cre_control_e8a_r4_90gain/results/`
+- `experiment_data/260408_aqm_cre_control_e8a_r12/master_config.yaml`
+- `experiment_data/260408_aqm_cre_control_e8a_r12/results/`
+- `experiment_data/260408_aqm_cre_control_e8a_r12/evidence/`
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_evidence_curation.py`
 - `docs/engineering/experiment-records.md`
@@ -118,6 +121,10 @@ Each session entry should include:
 - Refreshed all six F01/F02 evidence snapshots and synchronized their manifests,
   legacy candidate maps, and mapping-review hashes; validated all four notes
   and all three canonical Stage 7 curation plans.
+- Enabled category tick labels and the `Conditions` x-axis title for 260408,
+  then completed a clean full pipeline rerun from its verified 80-gain source.
+- Regenerated 20 SVGs, the 20-page combined PDF, and the run hub; refreshed F01
+  from SVG 07 and synchronized all three evidence-candidate hashes.
 
 ## 2026-07-30
 
