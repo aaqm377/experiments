@@ -24,6 +24,10 @@ Each session entry should include:
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/conclusion-review.md`
 - `experiment_data/250812_aqm_BglBrick_replication_r2_reader/250812_aqm_BglBrick_replication_r2_reader.md`
 - `experiment_data/250812_aqm_BglBrick_replication_r2_shaker/250812_aqm_BglBrick_replication_r2_shaker.md`
+- `experiment_data/250903_aqm_optowell_trial_4e_r1/evidence/manifest.yaml`
+- `experiment_data/250903_aqm_optowell_trial_4e_r1/evidence/F02.svg`
+- `experiment_data/250903_aqm_optowell_trial_4e_r1/evidence/conclusion-review.md`
+- `experiment_data/250903_aqm_optowell_trial_4e_r1/250903_aqm_optowell_trial_4e_r1.md`
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_evidence_curation.py`
 - `docs/engineering/experiment-records.md`
@@ -48,6 +52,9 @@ Each session entry should include:
   preservation coverage.
 - Added reader SVG 11 as F06, the pBbA5k-RFP mean OD600 time series selected
   for the Stage 8 S05 review, and exposed it in both run-note galleries and the
+  conclusion-review evidence ledger.
+- Added 250903 SVG 02 as F02, the 14.41-hour OD600 endpoint selected for the
+  Stage 8 S01 review, and exposed it in the run-note gallery and
   conclusion-review evidence ledger.
 
 ## 2026-07-30
