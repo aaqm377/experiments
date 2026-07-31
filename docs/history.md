@@ -28,6 +28,13 @@ Each session entry should include:
 - `experiment_data/250903_aqm_optowell_trial_4e_r1/evidence/F02.svg`
 - `experiment_data/250903_aqm_optowell_trial_4e_r1/evidence/conclusion-review.md`
 - `experiment_data/250903_aqm_optowell_trial_4e_r1/250903_aqm_optowell_trial_4e_r1.md`
+- `experiment_data/251113_aqm_redmap_replication_r4/master_config.yaml`
+- `experiment_data/251113_aqm_redmap_replication_r4/results/bar_plot.pdf`
+- `experiment_data/251113_aqm_redmap_replication_r4/results/svg/bar_plot/`
+- `experiment_data/251113_aqm_redmap_replication_r4/evidence/legacy-map.yaml`
+- `experiment_data/251113_aqm_redmap_replication_r4/evidence/mapping-review.md`
+- `experiment_data/251113_aqm_redmap_replication_r4/evidence/manifest.yaml`
+- `experiment_data/251113_aqm_redmap_replication_r4/evidence/F01.svg`
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_evidence_curation.py`
 - `docs/engineering/experiment-records.md`
@@ -56,6 +63,12 @@ Each session entry should include:
 - Added 250903 SVG 02 as F02, the 14.41-hour OD600 endpoint selected for the
   Stage 8 S01 review, and exposed it in the run-note gallery and
   conclusion-review evidence ledger.
+- Removed the configured 10,000 y-axis ceiling from 251113 and reran its full
+  pipeline, regenerating 17 bar-plot SVGs, the combined PDF, and the run hub
+  with independently autoscaled y-axes.
+- Refreshed 251113 F01 from regenerated SVG 07 and synchronized its new
+  SHA-256 across the curated snapshot, manifest, legacy candidate map, and
+  mapping-review audit surface.
 
 ## 2026-07-30
 
