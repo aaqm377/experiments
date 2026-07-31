@@ -35,6 +35,14 @@ Each session entry should include:
 - `experiment_data/251113_aqm_redmap_replication_r4/evidence/mapping-review.md`
 - `experiment_data/251113_aqm_redmap_replication_r4/evidence/manifest.yaml`
 - `experiment_data/251113_aqm_redmap_replication_r4/evidence/F01.svg`
+- `experiment_data/251204_aqm_redmap_replication_r5/master_config.yaml`
+- `experiment_data/251204_aqm_redmap_replication_r5/results/bar_plot.pdf`
+- `experiment_data/251204_aqm_redmap_replication_r5/results/svg/bar_plot/`
+- `experiment_data/251204_aqm_redmap_replication_r5/results/experiment_hub.html`
+- `experiment_data/251204_aqm_redmap_replication_r5/evidence/legacy-map.yaml`
+- `experiment_data/251204_aqm_redmap_replication_r5/evidence/mapping-review.md`
+- `experiment_data/251204_aqm_redmap_replication_r5/evidence/manifest.yaml`
+- `experiment_data/251204_aqm_redmap_replication_r5/evidence/F01.svg`
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_evidence_curation.py`
 - `docs/engineering/experiment-records.md`
@@ -72,6 +80,12 @@ Each session entry should include:
 - Moved nine stale SVGs left by the previous numbering scheme to a recoverable
   temporary backup, updated the affected mapping candidates to current SVGs 15
   and 17, and rebuilt the run hub from the clean 20-SVG output set.
+- Removed the configured 10,000 bar-plot y-axis ceiling from 251204 and reran
+  its full pipeline from a clean SVG directory, regenerating 20 autoscaled
+  SVGs, the 20-page combined PDF, and the run hub.
+- Refreshed 251204 F01 from the new SVG 07 and synchronized all regenerated
+  candidate hashes across the manifest, legacy candidate map, and
+  mapping-review audit surface.
 
 ## 2026-07-30
 
