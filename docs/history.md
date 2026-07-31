@@ -63,12 +63,15 @@ Each session entry should include:
 - Added 250903 SVG 02 as F02, the 14.41-hour OD600 endpoint selected for the
   Stage 8 S01 review, and exposed it in the run-note gallery and
   conclusion-review evidence ledger.
-- Removed the configured 10,000 y-axis ceiling from 251113 and reran its full
-  pipeline, regenerating 17 bar-plot SVGs, the combined PDF, and the run hub
-  with independently autoscaled y-axes.
-- Refreshed 251113 F01 from regenerated SVG 07 and synchronized its new
-  SHA-256 across the curated snapshot, manifest, legacy candidate map, and
-  mapping-review audit surface.
+- Removed the configured 10,000 y-axis ceiling from 251113 and completed two
+  full verification reruns, regenerating 20 bar-plot SVGs, the combined PDF,
+  and the run hub with independently autoscaled y-axes.
+- Refreshed 251113 F01 from SVG 07 after the latest rerun and synchronized its
+  current SHA-256 across the curated snapshot, manifest, legacy candidate map,
+  and mapping-review audit surface.
+- Moved nine stale SVGs left by the previous numbering scheme to a recoverable
+  temporary backup, updated the affected mapping candidates to current SVGs 15
+  and 17, and rebuilt the run hub from the clean 20-SVG output set.
 
 ## 2026-07-30
 
