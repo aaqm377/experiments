@@ -11,6 +11,26 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-07-31
+
+### Files Changed
+
+- `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/mapping-review.md`
+- `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/manifest.yaml`
+- `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/F03.svg`
+- `experiment_data/250812_aqm_BglBrick_replication_r2_reader/evidence/F04.svg`
+- `docs/history.md`
+
+### Summary
+
+- Corrected the user-reviewed 250812 evidence mapping so F03 uses shaker SVG
+  22 and F04 uses shaker SVG 34, both at the 0.00-hour endpoint.
+- Replaced the two curated snapshots, updated their source paths, plot IDs, and
+  SHA-256 values, and recorded the correction in the durable mapping-review
+  decision blocks.
+- Confirmed the corrected curation plan reproduces the manifest exactly and
+  validated both 250812 run-local experiment notes.
+
 ## 2026-07-30
 
 ### Files Changed
