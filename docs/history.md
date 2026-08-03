@@ -106,6 +106,12 @@ Each session entry should include:
 - Regenerated both runs' Stage 5 candidate maps after active SVG renumbering,
   preserved all reviewer decisions, and verified deterministic Stage 7 output,
   source/snapshot hash equality, and experiment-record validation.
+- Parsed the user-authored 260703 Cleaned Results into five accepted
+  conclusions, two interpretations, and one limitation, then linked F01-F08
+  to the conclusions they directly support.
+- Corrected the 2 AU NanoBiT_106 fitted half-life to 0.922 hours, separated the
+  promoter-specific 1 AU fit results, and retained the claimed 25°C slowdown
+  as interpretation because no matched-temperature comparison is curated.
 
 ### Follow-up
 
