@@ -37,6 +37,10 @@ ACCEPTED_VALUE = re.compile(
     r"^- \*\*Accepted candidate:\*\* (.+)$",
     re.MULTILINE,
 )
+CAPTION_VALUE = re.compile(
+    r"^- \*\*Accepted caption:\*\* (.+)$",
+    re.MULTILINE,
+)
 RUN_VALUE = re.compile(r"^- \*\*Run:\*\* `([^`]+)`$", re.MULTILINE)
 
 
@@ -85,26 +89,40 @@ def _load_yaml_mapping(path: Path) -> dict[str, Any]:
     return value
 
 
-def _review_decisions(path: Path) -> dict[str, tuple[str, str, str | None]]:
+def _review_value(value: str) -> str:
+    normalized = value.strip()
+    if normalized.startswith("`") and normalized.endswith("`"):
+        normalized = normalized[1:-1]
+    if normalized.startswith("<") and normalized.endswith(">"):
+        normalized = normalized[1:-1]
+    return normalized
+
+
+def _review_decisions(
+    path: Path,
+) -> dict[str, tuple[str, str, str | None, str | None]]:
     if not path.is_file():
         raise MigrationError(f"Mapping review does not exist: {path}")
-    decisions: dict[str, tuple[str, str, str | None]] = {}
+    decisions: dict[str, tuple[str, str, str | None, str | None]] = {}
     for match in DECISION_BLOCK.finditer(path.read_text(encoding="utf-8")):
         entry_id, block = match.groups()
         decision_match = DECISION_VALUE.search(block)
         accepted_match = ACCEPTED_VALUE.search(block)
+        caption_match = CAPTION_VALUE.search(block)
         run_match = RUN_VALUE.search(block)
         if decision_match is None or accepted_match is None:
             raise MigrationError(f"{path}: malformed decision block {entry_id}")
-        accepted = accepted_match.group(1).strip()
-        if accepted.startswith("`") and accepted.endswith("`"):
-            accepted = accepted[1:-1]
-        if accepted.startswith("<") and accepted.endswith(">"):
-            accepted = accepted[1:-1]
+        accepted = _review_value(accepted_match.group(1))
+        accepted_caption = (
+            _review_value(caption_match.group(1)) if caption_match else None
+        )
+        if accepted_caption == "—":
+            accepted_caption = None
         decisions[entry_id] = (
             decision_match.group(1),
             accepted,
             run_match.group(1) if run_match else None,
+            accepted_caption,
         )
     return decisions
 
@@ -121,6 +139,26 @@ def _caption(entry: dict[str, Any]) -> str:
     if isinstance(legacy, str) and legacy.strip():
         return Path(legacy).stem
     return str(entry.get("id") or "Reviewed evidence")
+
+
+def _validated_caption(
+    entry: dict[str, Any],
+    override: str | None,
+    *,
+    review_path: Path,
+    entry_id: str,
+) -> str:
+    caption = (override or _caption(entry)).strip()
+    delimiter_pairs = (("(", ")"), ("[", "]"), ("{", "}"))
+    if not caption or any(
+        caption.count(opening) != caption.count(closing)
+        for opening, closing in delimiter_pairs
+    ):
+        raise MigrationError(
+            f"{review_path}: {entry_id} caption appears truncated; "
+            "set a complete Accepted caption in its reviewer decision"
+        )
+    return caption
 
 
 def _gallery(figures: Iterable[CuratedFigure], *, note_directory: Path) -> str:
@@ -366,7 +404,7 @@ def plan_evidence_curation(
         if not isinstance(entry, dict):
             raise MigrationError(f"{map_path}: every entry must be a mapping")
         entry_id = str(entry.get("id"))
-        decision, accepted_value, run_override = decisions[entry_id]
+        decision, accepted_value, run_override, caption_override = decisions[entry_id]
         if decision in {"pending", "rejected"}:
             unresolved.append(entry_id)
             continue
@@ -406,7 +444,12 @@ def plan_evidence_curation(
             CuratedFigure(
                 entry_id=entry_id,
                 figure_id=figure_id,
-                caption=_caption(entry),
+                caption=_validated_caption(
+                    entry,
+                    caption_override,
+                    review_path=review_path,
+                    entry_id=entry_id,
+                ),
                 source_run=source_run,
                 source_path=source_path,
                 source_sha256=_sha256(source_path),

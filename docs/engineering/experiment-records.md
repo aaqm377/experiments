@@ -613,6 +613,15 @@ source run and relative path, source hash, source plot stem, and
 generated `### Curated evidence` gallery, and Stage 3 mirror regeneration
 rebases those embeds to the canonical snapshots.
 
+The reviewer decision block also supports an explicit **Accepted caption**.
+Use it whenever a legacy attachment filename was truncated or sanitized, or
+when the source SVG needs a clearer human-facing label. Caption text is stored
+independently from the source filename and survives mapping-review
+regeneration. If no override is supplied, Stage 7 falls back to the normalized
+legacy query, but refuses an accepted caption with unbalanced parentheses,
+brackets, or braces so decimal-containing labels cannot be silently shortened.
+The malformed legacy filename remains unchanged in the inventory as provenance.
+
 Additional figures may be selected while reviewing a conclusion even when no
 legacy `LNN` entry exists. These use the next available `FNN` identifier and a
 specific selector such as `selected_by: conclusion-review:S03`. Stage 7

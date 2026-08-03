@@ -115,6 +115,7 @@ def _decision_block(entry_id: str) -> str:
             f"<!-- mapping-review:{entry_id}:start -->",
             "- **Decision:** `pending`",
             "- **Accepted candidate:** `—`",
+            "- **Accepted caption:** `—`",
             "- **Reviewer notes:** _Add notes here._",
             f"<!-- mapping-review:{entry_id}:end -->",
         ]

@@ -27,6 +27,13 @@ Each session entry should include:
 - `experiment_data/260528_nluc_test_r2/master_config.yaml`
 - `experiment_data/260528_nluc_test_r2/results/`
 - `experiment_data/260528_nluc_test_r2/evidence/`
+- `experiment_data/260528_nluc_test_r2/260528_nluc_test_r2.md`
+- `experiment_data/260602_nluc_test_r3/evidence/`
+- `experiment_data/260602_nluc_test_r3/260602_nluc_test_r3.md`
+- `functions/experiment_records/evidence_curation.py`
+- `functions/experiment_records/mapping_reviews.py`
+- `tests/test_experiment_record_evidence_curation.py`
+- `docs/engineering/experiment-records.md`
 - `docs/history.md`
 
 ### Summary
@@ -42,20 +49,25 @@ Each session entry should include:
 - Validated the canonical record and all four mirror notes; the deterministic
   Stage 7 curation plan reproduces the current manifest and canonical note with
   no unresolved evidence decisions.
-- Removed the fixed 10,000 y-limit from the 260528 line plots while preserving
-  its configured linear scale and the separate fixed bar-plot limit.
+- Removed the fixed 10,000 y-limits from both the 260528 line and bar plots
+  while preserving their configured linear scales.
 - Reran the complete 260528 pipeline from the two source-verified workbooks,
-  regenerating 18 line/bar SVGs, the matching 18-page PDF, analysis artifacts,
-  and the experiment hub.
+  then regenerated plotting and reporting after the bar change; the final set
+  contains 18 SVGs, a matching 18-page PDF, and a synchronized experiment hub.
 - Refreshed 260528 evidence F01-F04 and its legacy mapping review against the
   current SVG paths and hashes; the experiment-note validator and deterministic
   Stage 7 curation check both pass with no unresolved decisions.
+- Added explicit accepted captions to mapping-review decisions and made Stage 7
+  reject silently truncated captions with unbalanced delimiters.
+- Restored the complete eight captions across 260528 and 260602, refreshed both
+  evidence galleries and Stage 8 ledgers, and corrected 260602 F04 to the
+  condition-specific 0.4 OD600 source SVG.
+- Passed all 201 repository tests and verified that the repository-wide curated
+  evidence inventory contains no unbalanced captions.
 
 ### Follow-up
 
 - Continue Stage 8 conclusion review against the refreshed 260515 evidence.
-- Repair the eight previously identified truncated captions across 260528 and
-  260602 separately, including a renewed check of the 260602 F04 mapping.
 
 ## 2026-07-31
 

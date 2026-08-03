@@ -160,6 +160,57 @@ class ExperimentRecordEvidenceCurationTests(unittest.TestCase):
             self.assertEqual(plan.figures, ())
             self.assertEqual(plan.unresolved_entries, ("L01",))
 
+    def test_accepted_caption_overrides_legacy_filename_caption(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            note, experiment_root, _ = self._record(Path(tmpdir))
+            review = note.parent / "evidence" / "mapping-review.md"
+            review.write_text(
+                review.read_text().replace(
+                    "- **Accepted caption:** `—`",
+                    "- **Accepted caption:** `Signal per Condition (0.00h Timepoint)`",
+                ),
+                encoding="utf-8",
+            )
+
+            plan = plan_evidence_curation(note, experiment_root=experiment_root)
+
+            self.assertEqual(
+                plan.figures[0].caption,
+                "Signal per Condition (0.00h Timepoint)",
+            )
+            self.assertIn(
+                "### F01 — Signal per Condition (0.00h Timepoint)",
+                plan.note_text,
+            )
+
+    def test_truncated_caption_requires_an_explicit_complete_caption(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            note, experiment_root, _ = self._record(Path(tmpdir))
+            map_path = note.parent / "evidence" / "legacy-map.yaml"
+            mapping = yaml.safe_load(map_path.read_text(encoding="utf-8"))
+            mapping["entries"][0]["query"] = "Signal per Condition (0"
+            map_path.write_text(
+                yaml.safe_dump(mapping, sort_keys=False),
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(MigrationError, "caption appears truncated"):
+                plan_evidence_curation(note, experiment_root=experiment_root)
+
+            review = note.parent / "evidence" / "mapping-review.md"
+            review.write_text(
+                review.read_text().replace(
+                    "- **Accepted caption:** `—`",
+                    "- **Accepted caption:** `Signal per Condition (0.00h Timepoint)`",
+                ),
+                encoding="utf-8",
+            )
+            plan = plan_evidence_curation(note, experiment_root=experiment_root)
+            self.assertEqual(
+                plan.figures[0].caption,
+                "Signal per Condition (0.00h Timepoint)",
+            )
+
     def test_populated_manifest_requires_force_but_snapshot_remains_immutable(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             note, experiment_root, source_svg = self._record(Path(tmpdir))
