@@ -673,6 +673,11 @@ class MainHubControllerTests(unittest.TestCase):
         self.assertIn("setup_session.remove_selected_setup_plate", source)
         self.assertIn("setup_session.prepare_setup_save", source)
         self.assertIn("setup_review_view.build_setup_review_widgets", source)
+        self.assertIn("experimental_condition_plan_editor", source)
+        self.assertIn("condition_plan_markdown", source)
+        self.assertIn("condition_plan_csv", source)
+        self.assertIn("condition_plan_rows=(", source)
+        self.assertIn("experimental_condition_plan_editor.value", source)
         self.assertIn(
             "overwrite_existing=save_spec.overwrite_existing",
             source,

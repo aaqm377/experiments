@@ -112,6 +112,14 @@ Unknown content is recorded explicitly, for example `_Not recorded._`, rather
 than omitting a section. Additional H2 sections are allowed as long as they do
 not replace or reorder the required sections.
 
+New-run setup may add an optional `## Condition plan` immediately before
+`## Plate setup`. It is an editable planning aid with the columns Condition,
+Reporter, Selection, Inducer 1, Inducer 1 Concentration, Inducer 2, Inducer 2
+Concentration, and Note. The main hub maintains the generated table between
+`<!-- condition-plan:start -->` and `<!-- condition-plan:end -->` markers.
+This plan documents intended conditions for a person or later extractor; it is
+not a source for `plate_setup.xlsx`, `plate_layout.csv`, or pipeline execution.
+
 The run-local note is the durable, user-editable scientific record. It is the
 place to document what the experiment was intended to resolve, hypotheses and
 alternatives, sources, observations, conclusions, uncertainty, decisions, and

@@ -60,6 +60,9 @@ class SetupLayoutState:
 
 @dataclass(frozen=True)
 class SetupLayoutControls:
+    condition_plan_editor: Any
+    condition_plan_downloads: Any
+    condition_plan_preview: Any
     plate_grid: Any
     plate_selector: Any
     plate_type: Any
@@ -324,6 +327,24 @@ def _layout_editor(
 ) -> Any:
     return mo.vstack(
         [
+            mo.md(
+                "### Experimental condition plan\n"
+                "Brainstorm the distinct conditions first, then use this "
+                "table as a visual reference while assigning wells below. "
+                "Add or remove rows directly in the editor."
+            ),
+            mo.callout(
+                "Planning only: this table is saved in the experiment note "
+                "and can be exported, but it never populates or replaces the "
+                "Plate layout, `plate_setup.xlsx`, or downstream plate table.",
+                kind="info",
+            ),
+            controls.condition_plan_editor,
+            controls.condition_plan_downloads,
+            mo.accordion(
+                {"Markdown preview": controls.condition_plan_preview},
+                lazy=False,
+            ),
             mo.md(
                 "### Plate layout\n"
                 "Click a well or drag across a rectangle to select multiple "

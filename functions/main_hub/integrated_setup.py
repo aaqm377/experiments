@@ -23,6 +23,7 @@ from openpyxl.styles import PatternFill
 
 from functions.experiment_records.research_records import ensure_research_record
 
+from .condition_planning import write_condition_plan_to_note
 from .controller import EXPERIMENT_ROOT, PROJECT_ROOT, RunRecord, _is_within
 
 
@@ -1122,6 +1123,7 @@ def save_integrated_setup(
     *,
     experiment_root: str | Path = EXPERIMENT_ROOT,
     master_config_text: str | None = None,
+    condition_plan_rows: object | None = None,
     overwrite_existing: bool = False,
 ) -> SetupSaveResult:
     root = Path(experiment_root).expanduser().resolve()
@@ -1201,6 +1203,11 @@ def save_integrated_setup(
     finally:
         shutil.rmtree(temporary, ignore_errors=True)
     record_plan = ensure_research_record(target)
+    if condition_plan_rows is not None:
+        write_condition_plan_to_note(
+            record_plan.note_path,
+            condition_plan_rows,
+        )
     record_files = [record_plan.note_path]
     manifest_path = target / "evidence" / "manifest.yaml"
     if manifest_path.is_file():

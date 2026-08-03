@@ -8,6 +8,7 @@ from pathlib import Path
 import yaml
 from openpyxl import load_workbook
 
+from functions.experiment_records.validation import validate_experiment_note
 from functions.main_hub.integrated_setup import (
     BLANK_PRESET,
     apply_well_values,
@@ -432,7 +433,22 @@ class IntegratedSetupTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir) / "experiment_data"
-            result = save_integrated_setup(draft, experiment_root=root)
+            result = save_integrated_setup(
+                draft,
+                experiment_root=root,
+                condition_plan_rows=[
+                    {
+                        "Condition": "induced",
+                        "Reporter": "RFP",
+                        "Selection": "kan",
+                        "Inducer 1": "IPTG",
+                        "Inducer 1 Concentration": "20 µM",
+                        "Inducer 2": "",
+                        "Inducer 2 Concentration": "",
+                        "Note": "planning reference",
+                    }
+                ],
+            )
 
             self.assertEqual(result.run_path.name, "260723_save_test_r1")
             self.assertTrue((result.run_path / "raw_data").is_dir())
@@ -442,6 +458,21 @@ class IntegratedSetupTests(unittest.TestCase):
             )
             self.assertTrue(
                 (result.run_path / "evidence" / "manifest.yaml").is_file()
+            )
+            note_text = (
+                result.run_path / "260723_save_test_r1.md"
+            ).read_text(encoding="utf-8")
+            self.assertIn("## Condition plan", note_text)
+            self.assertIn("| induced | RFP | kan | IPTG | 20 µM |", note_text)
+            self.assertLess(
+                note_text.index("## Condition plan"),
+                note_text.index("## Plate setup"),
+            )
+            self.assertEqual(
+                validate_experiment_note(
+                    result.run_path / "260723_save_test_r1.md"
+                ),
+                (),
             )
             spec = yaml.safe_load(
                 (result.run_path / "gen_template_info.yaml").read_text(

@@ -55,6 +55,9 @@ def _start_controls() -> SetupStartControls:
 
 def _layout_controls() -> SetupLayoutControls:
     return SetupLayoutControls(
+        condition_plan_editor=_marker("CONDITION-PLAN-EDITOR"),
+        condition_plan_downloads=_marker("CONDITION-PLAN-DOWNLOADS"),
+        condition_plan_preview=_marker("CONDITION-PLAN-PREVIEW"),
         plate_grid=_marker("PLATE-GRID"),
         plate_selector=_marker("PLATE-SELECTOR"),
         plate_type=_marker("PLATE-TYPE"),
@@ -156,6 +159,8 @@ class MainHubSetupViewTests(unittest.TestCase):
         self.assertIn("PLATE-FORMAT", panel.text)
         self.assertIn("Choose a valid family.", panel.text)
         self.assertIn("create a draft to unlock", panel.text)
+        self.assertIn("CONDITION-PLAN-EDITOR", panel.text)
+        self.assertIn("Planning only", panel.text)
         self.assertNotIn("OVERWRITE-NAME", panel.text)
 
     def test_clone_setup_renders_source_and_proposal(self):

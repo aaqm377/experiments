@@ -27,6 +27,12 @@ def _():
         parse_master_config_draft,
         write_master_config,
     )
+    from functions.main_hub.condition_planning import (
+        condition_plan_csv,
+        condition_plan_markdown,
+        condition_plan_table_markdown,
+        empty_condition_plan,
+    )
     from functions.main_hub.integrated_setup import (
         CONTROL_OPTIONS,
         LAYOUT_FIELDS,
@@ -88,6 +94,9 @@ def _():
         build_selective_pipeline_plan,
         cancel_pipeline_job,
         compare_plot_version,
+        condition_plan_csv,
+        condition_plan_markdown,
+        condition_plan_table_markdown,
         config_view,
         datetime,
         discover_config_modules,
@@ -95,6 +104,7 @@ def _():
         enqueue_pipeline_job,
         embedded_report_view,
         embedded_report_revision,
+        empty_condition_plan,
         generate_plot_svg,
         launch_template_designer,
         list_plot_versions,
@@ -572,6 +582,16 @@ def _(mo):
 
 
 @app.cell
+def _(empty_condition_plan, mo):
+    experimental_condition_plan_editor = mo.ui.data_editor(
+        data=empty_condition_plan(6),
+        label="Editable experimental conditions",
+        editable_columns="all",
+    )
+    return (experimental_condition_plan_editor,)
+
+
+@app.cell
 def _(datetime, mo):
     integrated_setup_mode = mo.ui.radio(
         options={
@@ -647,6 +667,60 @@ def _(
         except Exception as exc:
             integrated_proposal_error = str(exc)
     return integrated_proposal_error, integrated_setup_proposal
+
+
+@app.cell
+def _(
+    condition_plan_csv,
+    condition_plan_markdown,
+    condition_plan_table_markdown,
+    experimental_condition_plan_editor,
+    integrated_setup_draft,
+    integrated_setup_proposal,
+    mo,
+):
+    condition_plan_name = (
+        integrated_setup_draft.experiment_name
+        if integrated_setup_draft is not None
+        else (
+            integrated_setup_proposal.experiment_name
+            if integrated_setup_proposal is not None
+            else "experiment"
+        )
+    )
+
+    def _condition_plan_markdown_export():
+        return condition_plan_markdown(
+            experimental_condition_plan_editor.value,
+            title=condition_plan_name,
+        ).encode("utf-8")
+
+    def _condition_plan_csv_export():
+        return condition_plan_csv(experimental_condition_plan_editor.value)
+
+    condition_plan_markdown_download = mo.download(
+        data=_condition_plan_markdown_export,
+        filename=f"{condition_plan_name}_condition_plan.md",
+        mimetype="text/markdown",
+        label="Download Markdown",
+    )
+    condition_plan_csv_download = mo.download(
+        data=_condition_plan_csv_export,
+        filename=f"{condition_plan_name}_condition_plan.csv",
+        mimetype="text/csv",
+        label="Download CSV",
+    )
+    condition_plan_downloads = mo.hstack(
+        [condition_plan_markdown_download, condition_plan_csv_download],
+        widths="equal",
+        gap=1,
+    )
+    condition_plan_preview = mo.md(
+        condition_plan_table_markdown(
+            experimental_condition_plan_editor.value
+        )
+    )
+    return condition_plan_downloads, condition_plan_preview
 
 
 @app.cell
@@ -1150,6 +1224,7 @@ def _(
 
 @app.cell
 def _(
+    experimental_condition_plan_editor,
     integrated_edit_config_draft,
     integrated_edit_config_editor,
     integrated_overwrite_name,
@@ -1185,6 +1260,9 @@ def _(
                 integrated_save_result = save_integrated_setup(
                     integrated_setup_draft,
                     master_config_text=save_spec.master_config_text,
+                    condition_plan_rows=(
+                        experimental_condition_plan_editor.value
+                    ),
                     overwrite_existing=save_spec.overwrite_existing,
                 )
         except Exception as exc:
@@ -1851,6 +1929,9 @@ def _(
 
 @app.cell
 def _(
+    condition_plan_downloads,
+    condition_plan_preview,
+    experimental_condition_plan_editor,
     integrated_add_plate_button,
     integrated_apply_button,
     integrated_check_all_button,
@@ -1867,6 +1948,9 @@ def _(
     setup_view,
 ):
     setup_layout_controls = setup_view.SetupLayoutControls(
+        condition_plan_editor=experimental_condition_plan_editor,
+        condition_plan_downloads=condition_plan_downloads,
+        condition_plan_preview=condition_plan_preview,
         plate_grid=integrated_plate_grid,
         plate_selector=integrated_plate_selector,
         plate_type=integrated_plate_type,

@@ -37,6 +37,10 @@ The integrated setup supports three starting points:
 
 The new-family and clone paths inspect all discovered run names for the selected family and automatically assign the next replicate number, even when the earlier replicates use different dates or suffixes.
 
+Before assigning wells, the setup workspace provides an editable **Experimental condition plan** with these columns: Condition, Reporter, Selection, Inducer 1, Inducer 1 Concentration, Inducer 2, Inducer 2 Concentration, and Note. This table is a brainstorming surface and visual reference only. It does not populate or replace the well-level Plate layout, `plate_setup.xlsx`, `plate_layout.csv`, or any downstream processing input.
+
+The draft can be downloaded as Markdown or CSV at any time. When a non-empty plan is present at save time, the hub also records it in the run's canonical Obsidian note under `## Condition plan`, immediately before `## Plate setup`. The generated block can be updated by saving the setup again without disturbing user-authored text outside its markers. An empty plan leaves the note unchanged.
+
 After creating a draft, click one well or hold the mouse button while dragging across a rectangular region in the plate grid. Window-level mouse tracking keeps the selection active while crossing well boundaries. Control-click or Command-click adds another region to the current selection. Selecting one well loads its current values into the editor; selecting multiple wells loads values shared by every selected well and leaves mixed fields blank.
 
 The value editor remains to the right of the horizontally scrollable plate, so the fields stay visible while moving across wells. On narrower screens the editor keeps a protected width while the plate contracts into its own horizontal scrolling region. The plate can be moved with its scrollbar or by using the mouse wheel while hovering over it. Every field has an unlabeled checkbox flush against its input, and the full-width **Check All** control selects every field at once. Unchecked fields remain unchanged.

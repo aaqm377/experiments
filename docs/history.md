@@ -15,6 +15,15 @@ Each session entry should include:
 
 ### Files Changed
 
+- `main_hub.py`
+- `functions/main_hub/condition_planning.py`
+- `functions/main_hub/integrated_setup.py`
+- `functions/main_hub/views/setup.py`
+- `tests/test_main_hub_condition_planning.py`
+- `tests/test_integrated_setup.py`
+- `tests/test_main_hub.py`
+- `tests/test_main_hub_setup_views.py`
+- `docs/engineering/main-hub.md`
 - `experiment_data/260515_nluc_test_r1_od600_0h/master_config.yaml`
 - `experiment_data/260515_nluc_test_r1_od600_0h/results/`
 - `experiment_data/260515_nluc_test_r1_lum_0h_135gain/master_config.yaml`
@@ -55,6 +64,14 @@ Each session entry should include:
 
 ### Summary
 
+- Added an editable eight-column experimental-condition brainstorming table to
+  the main hub's new-run setup, with Markdown and CSV downloads.
+- Kept the condition plan explicitly separate from the well-level Plate layout
+  and every generated/downstream plate artifact.
+- Persisted non-empty plans into the canonical Obsidian experiment note under
+  an optional, marker-managed `Condition plan` section before `Plate setup`.
+- Verified the complete workflow with the experiment-note validator, a
+  successful headless Marimo export, and all 205 repository tests.
 - Preserved `260515_nluc_test_r1` as the canonical documentation container and
   reran its four acquisition-specific subexperiments independently.
 - Removed the fixed 40,000 bar-plot y-limit from every subexperiment while
