@@ -24,6 +24,9 @@ Each session entry should include:
 - `experiment_data/260515_nluc_test_r1_lum_1h_200gain/master_config.yaml`
 - `experiment_data/260515_nluc_test_r1_lum_1h_200gain/results/`
 - `experiment_data/260515_nluc_test_r1/evidence/`
+- `experiment_data/260528_nluc_test_r2/master_config.yaml`
+- `experiment_data/260528_nluc_test_r2/results/`
+- `experiment_data/260528_nluc_test_r2/evidence/`
 - `docs/history.md`
 
 ### Summary
@@ -39,10 +42,20 @@ Each session entry should include:
 - Validated the canonical record and all four mirror notes; the deterministic
   Stage 7 curation plan reproduces the current manifest and canonical note with
   no unresolved evidence decisions.
+- Removed the fixed 10,000 y-limit from the 260528 line plots while preserving
+  its configured linear scale and the separate fixed bar-plot limit.
+- Reran the complete 260528 pipeline from the two source-verified workbooks,
+  regenerating 18 line/bar SVGs, the matching 18-page PDF, analysis artifacts,
+  and the experiment hub.
+- Refreshed 260528 evidence F01-F04 and its legacy mapping review against the
+  current SVG paths and hashes; the experiment-note validator and deterministic
+  Stage 7 curation check both pass with no unresolved decisions.
 
 ### Follow-up
 
 - Continue Stage 8 conclusion review against the refreshed 260515 evidence.
+- Repair the eight previously identified truncated captions across 260528 and
+  260602 separately, including a renewed check of the 260602 F04 mapping.
 
 ## 2026-07-31
 
