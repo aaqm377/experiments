@@ -11,6 +11,39 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-08-03
+
+### Files Changed
+
+- `experiment_data/260515_nluc_test_r1_od600_0h/master_config.yaml`
+- `experiment_data/260515_nluc_test_r1_od600_0h/results/`
+- `experiment_data/260515_nluc_test_r1_lum_0h_135gain/master_config.yaml`
+- `experiment_data/260515_nluc_test_r1_lum_0h_135gain/results/`
+- `experiment_data/260515_nluc_test_r1_lum_1h_135gain/master_config.yaml`
+- `experiment_data/260515_nluc_test_r1_lum_1h_135gain/results/`
+- `experiment_data/260515_nluc_test_r1_lum_1h_200gain/master_config.yaml`
+- `experiment_data/260515_nluc_test_r1_lum_1h_200gain/results/`
+- `experiment_data/260515_nluc_test_r1/evidence/`
+- `docs/history.md`
+
+### Summary
+
+- Preserved `260515_nluc_test_r1` as the canonical documentation container and
+  reran its four acquisition-specific subexperiments independently.
+- Removed the fixed 40,000 bar-plot y-limit from every subexperiment while
+  retaining the configured linear y-axis.
+- Regenerated 70 SVGs across the four runs (1, 23, 23, and 23), with matching
+  PDF page counts and complete experiment-hub references.
+- Refreshed canonical evidence F01-F05 plus the legacy candidate hashes and
+  confirmed that each curated snapshot exactly matches its regenerated source.
+- Validated the canonical record and all four mirror notes; the deterministic
+  Stage 7 curation plan reproduces the current manifest and canonical note with
+  no unresolved evidence decisions.
+
+### Follow-up
+
+- Continue Stage 8 conclusion review against the refreshed 260515 evidence.
+
 ## 2026-07-31
 
 ### Files Changed
