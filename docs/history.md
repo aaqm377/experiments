@@ -34,6 +34,8 @@ Each session entry should include:
 - `experiment_data/260602_nluc_test_r3/results/`
 - `experiment_data/260609_nbit_test_r1/260609_nbit_test_r1.md`
 - `experiment_data/260609_nbit_test_r1/evidence/`
+- `experiment_data/260610_nbit_test_r2/260610_nbit_test_r2.md`
+- `experiment_data/260610_nbit_test_r2/evidence/`
 - `docs/experiments/conclusion-review-index.md`
 - `functions/experiment_records/evidence_curation.py`
 - `functions/experiment_records/mapping_reviews.py`
@@ -84,6 +86,12 @@ Each session entry should include:
   manifest support relationships, and verified all source/snapshot hashes.
 - Documented the repeatable workflow for turning user-authored Cleaned Results
   in no-narrative records into stable Stage 8 decisions and canonical entries.
+- Corrected the 260609 OD600 limitation to record the 2:1 dilution, approximate
+  final OD600 of 1.3, and lack of condition standardization; withdrew its
+  30-minute-delay next step and retained that proposal under the 260610 follow-up.
+- Promoted three evidence-backed 260610 conclusions covering non-monotonic
+  NanoLuc trajectories, concentration-dependent NanoBiT persistence, and LgBiT
+  decay under substrate, with figure support links and time-series values.
 
 ### Follow-up
 
