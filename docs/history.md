@@ -36,6 +36,12 @@ Each session entry should include:
 - `experiment_data/260609_nbit_test_r1/evidence/`
 - `experiment_data/260610_nbit_test_r2/260610_nbit_test_r2.md`
 - `experiment_data/260610_nbit_test_r2/evidence/`
+- `experiment_data/260617_nbit_test_r3/master_config.yaml`
+- `experiment_data/260617_nbit_test_r3/results/`
+- `experiment_data/260617_nbit_test_r3/evidence/`
+- `experiment_data/260703_nbit_test_r5/results/`
+- `experiment_data/260703_nbit_test_r5/evidence/`
+- `experiment_data/260703_nbit_test_r5/260703_nbit_test_r5.md`
 - `docs/experiments/conclusion-review-index.md`
 - `functions/experiment_records/evidence_curation.py`
 - `functions/experiment_records/mapping_reviews.py`
@@ -92,6 +98,14 @@ Each session entry should include:
 - Promoted three evidence-backed 260610 conclusions covering non-monotonic
   NanoLuc trajectories, concentration-dependent NanoBiT persistence, and LgBiT
   decay under substrate, with figure support links and time-series values.
+- Removed the fixed 10,000 line-plot y-limit from 260617, reran its complete
+  pipeline, and refreshed F01-F03 against the active configured log-axis SVGs;
+  F01 now autoscales through the observed range instead of clipping at 10,000.
+- Reran the complete 260703 pipeline and replaced the truncated F01, F02, F05,
+  and F06 captions with explicit `NanoBiT_* (OD600 1/2 AU)` labels.
+- Regenerated both runs' Stage 5 candidate maps after active SVG renumbering,
+  preserved all reviewer decisions, and verified deterministic Stage 7 output,
+  source/snapshot hash equality, and experiment-record validation.
 
 ### Follow-up
 
