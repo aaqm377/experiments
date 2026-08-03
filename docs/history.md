@@ -42,9 +42,13 @@ Each session entry should include:
 - `experiment_data/260703_nbit_test_r5/results/`
 - `experiment_data/260703_nbit_test_r5/evidence/`
 - `experiment_data/260703_nbit_test_r5/260703_nbit_test_r5.md`
+- `experiment_data/260715_mag_test_r1_opaque/evidence/`
+- `experiment_data/260721_mag_test_r2/evidence/`
 - `docs/experiments/conclusion-review-index.md`
+- `functions/experiment_records/conclusion_reviews.py`
 - `functions/experiment_records/evidence_curation.py`
 - `functions/experiment_records/mapping_reviews.py`
+- `tests/test_experiment_record_conclusion_reviews.py`
 - `tests/test_experiment_record_evidence_curation.py`
 - `docs/engineering/experiment-records.md`
 - `docs/history.md`
@@ -112,10 +116,16 @@ Each session entry should include:
 - Corrected the 2 AU NanoBiT_106 fitted half-life to 0.922 hours, separated the
   promoter-specific 1 AU fit results, and retained the claimed 25°C slowdown
   as interpretation because no matched-temperature comparison is curated.
-
-### Follow-up
-
-- Continue Stage 8 conclusion review against the refreshed 260515 evidence.
+- Completed the Stage 8 conclusion audit for all 40 canonical records and all
+  153 statements; finalized 260721 S01 as an interpretation and rejected S02
+  as a duplicate, leaving no pending dispositions in the review index.
+- Fixed forced conclusion-review regeneration so scientist-authored Cleaned
+  Results and statements for 260609, 260610, and 260703 are preserved, and made
+  the index derive each `Done?` status from the recorded dispositions.
+- Refreshed the current SVG paths, hashes, and curated snapshots for 260715 and
+  260721 after plot regeneration and renumbering; all 51 experiment notes pass
+  the repository evidence validator, and all 202 tests pass in the DunlopLab
+  environment.
 
 ## 2026-07-31
 

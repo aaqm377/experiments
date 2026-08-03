@@ -27,6 +27,14 @@ REVIEW_BLOCK = re.compile(
     r"<!-- conclusion-review:\1:end -->",
     re.DOTALL,
 )
+REVIEW_HEADING = re.compile(
+    r"^### (S[0-9]{2,}) — `\[([EIU])\]` ([^\n]+)$",
+    re.MULTILINE,
+)
+REVIEW_DISPOSITION = re.compile(
+    r"^- \*\*Disposition:\*\* `([^`]+)`$",
+    re.MULTILINE,
+)
 DATE_FIGURE_LABEL = re.compile(
     r"(?<![A-Za-z0-9_])"
     r"\d{6}(?:_[A-Za-z0-9_]+)?\s+-\s+.*?"
@@ -144,6 +152,7 @@ class ConclusionReviewPlan:
     evidence_count: int
     inference_count: int
     unknown_count: int
+    review_complete: bool
 
 
 def _portable_path(source: Path, base: Path) -> str:
@@ -274,6 +283,69 @@ def _existing_decisions(path: Path) -> dict[str, str]:
     }
 
 
+def _markdown_section(text: str, heading: str, next_heading: str | None) -> str:
+    """Return one level-two Markdown section body without its heading."""
+
+    marker = f"## {heading}"
+    if marker not in text:
+        return ""
+    value = text.split(marker, 1)[1]
+    if next_heading is not None:
+        next_marker = f"## {next_heading}"
+        if next_marker in value:
+            value = value.split(next_marker, 1)[0]
+    return value.strip()
+
+
+def _existing_manual_review(
+    path: Path,
+    *,
+    generated_ids: set[str],
+) -> tuple[str, str, tuple[StatementDraft, ...]] | None:
+    """Preserve review statements added outside the Results-derived queue."""
+
+    if not path.is_file():
+        return None
+    text = path.read_text(encoding="utf-8")
+    statement_review = _markdown_section(text, "Statement review", None)
+    headings = tuple(REVIEW_HEADING.finditer(statement_review))
+    existing_ids = {match.group(1) for match in headings}
+    if not headings or existing_ids <= generated_ids:
+        return None
+
+    drafts: list[StatementDraft] = []
+    for index, match in enumerate(headings):
+        end = headings[index + 1].start() if index + 1 < len(headings) else None
+        block = statement_review[match.end() : end]
+        quoted = re.search(r"^>\s*(.+)$", block, re.MULTILINE)
+        drafts.append(
+            StatementDraft(
+                statement_id=match.group(1),
+                text=quoted.group(1).strip() if quoted else "",
+                evidence_class=match.group(2),
+                proposed_disposition=match.group(3).strip(),
+                suggested_figures=(),
+            )
+        )
+    cleaned_source = _markdown_section(
+        text,
+        "Cleaned Results source",
+        "Evidence ledger",
+    )
+    return cleaned_source, statement_review, tuple(drafts)
+
+
+def _review_is_complete(review_text: str, statement_count: int) -> bool:
+    """Return whether every statement has a non-pending disposition."""
+
+    dispositions = REVIEW_DISPOSITION.findall(review_text)
+    return (
+        statement_count > 0
+        and len(dispositions) >= statement_count
+        and all(value != "pending" for value in dispositions)
+    )
+
+
 def _decision_block(statement: StatementDraft) -> str:
     figures = (
         ", ".join(f"`{figure_id}`" for figure_id in statement.suggested_figures)
@@ -339,6 +411,15 @@ def plan_conclusion_review(
 
     review_path = note.parent / "evidence" / "conclusion-review.md"
     existing = _existing_decisions(review_path)
+    manual_review = _existing_manual_review(
+        review_path,
+        generated_ids={draft.statement_id for draft in drafts},
+    )
+    review_narrative = narrative
+    manual_statement_review: str | None = None
+    if manual_review is not None:
+        review_narrative, manual_statement_review, manual_drafts = manual_review
+        drafts = list(manual_drafts)
     review_directory = review_path.parent
     note_relative = _portable_path(note, review_directory)
     manifest_relative = _portable_path(manifest_path, review_directory)
@@ -377,7 +458,8 @@ def plan_conclusion_review(
         "",
         "## Cleaned Results source",
         "",
-        narrative or "_No narrative interpretation was recorded in Results._",
+        review_narrative
+        or "_No narrative interpretation was recorded in Results._",
         "",
         "## Evidence ledger",
         "",
@@ -402,7 +484,9 @@ def plan_conclusion_review(
             f"[Open]({_markdown_destination(relative)}) |"
         )
     blocks.extend(["", "## Statement review"])
-    if not drafts:
+    if manual_statement_review is not None:
+        blocks.extend(["", manual_statement_review])
+    elif not drafts:
         blocks.extend(
             [
                 "",
@@ -412,7 +496,7 @@ def plan_conclusion_review(
                 ),
             ]
         )
-    for statement in drafts:
+    for statement in (() if manual_statement_review is not None else drafts):
         blocks.extend(
             [
                 "",
@@ -433,14 +517,16 @@ def plan_conclusion_review(
     evidence_count = sum(draft.evidence_class == "E" for draft in drafts)
     inference_count = sum(draft.evidence_class == "I" for draft in drafts)
     unknown_count = sum(draft.evidence_class == "U" for draft in drafts)
+    review_text = "\n".join(blocks).rstrip() + "\n"
     return ConclusionReviewPlan(
         canonical_note=note,
         review_path=review_path,
-        review_text="\n".join(blocks).rstrip() + "\n",
+        review_text=review_text,
         statements=tuple(drafts),
         evidence_count=evidence_count,
         inference_count=inference_count,
         unknown_count=unknown_count,
+        review_complete=_review_is_complete(review_text, len(drafts)),
     )
 
 
@@ -467,8 +553,8 @@ def render_review_index(
     batch = tuple(plans)
     index = Path(index_path).resolve()
     rows = [
-        "| Experiment | Statements | Evidence | Inference | Unknown/action | Review |",
-        "|---|---:|---:|---:|---:|---|",
+        "| Experiment | Statements | Evidence | Inference | Unknown/action | Review | Done? |",
+        "|---|---:|---:|---:|---:|---|---|",
     ]
     for plan in batch:
         relative = _portable_path(plan.review_path, index.parent)
@@ -476,7 +562,8 @@ def render_review_index(
             f"| `{plan.canonical_note.parent.name}` | {len(plan.statements)} | "
             f"{plan.evidence_count} | {plan.inference_count} | "
             f"{plan.unknown_count} | "
-            f"[Open]({_markdown_destination(relative)}) |"
+            f"[Open]({_markdown_destination(relative)}) | "
+            f"{'Done' if plan.review_complete else ''} |"
         )
     return (
         "\n".join(

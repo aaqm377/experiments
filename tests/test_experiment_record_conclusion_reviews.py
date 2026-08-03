@@ -173,6 +173,42 @@ class ExperimentRecordConclusionReviewTests(unittest.TestCase):
                 "- **Disposition:** `promote`",
                 regenerated.review_text,
             )
+            self.assertTrue(regenerated.review_complete)
+
+    def test_manual_statements_survive_empty_results_regeneration(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            note, experiment_root = self._record(root, results="")
+            first = plan_conclusion_review(note, experiment_root=experiment_root)
+            index = root / "review-index.md"
+            write_conclusion_reviews([first], index_path=index)
+            edited = first.review_path.read_text(encoding="utf-8").replace(
+                "_No narrative interpretation was recorded in Results._",
+                "A scientist-authored observation.",
+            ).replace(
+                "_No claim draft was generated because the source contains "
+                "figures without narrative interpretation._",
+                "### S01 — `[E]` candidate conclusion\n\n"
+                "> Signal increased.\n\n"
+                "<!-- conclusion-review:S01:start -->\n"
+                "- **Disposition:** `promote`\n"
+                "- **Final claim:** Signal increased.\n"
+                "- **Evidence figures:** `F01`\n"
+                "- **Reviewer notes:** Reviewed.\n"
+                "<!-- conclusion-review:S01:end -->",
+            )
+            first.review_path.write_text(edited, encoding="utf-8")
+
+            regenerated = plan_conclusion_review(
+                note,
+                experiment_root=experiment_root,
+            )
+
+            self.assertEqual(len(regenerated.statements), 1)
+            self.assertEqual(regenerated.evidence_count, 1)
+            self.assertIn("A scientist-authored observation.", regenerated.review_text)
+            self.assertIn("- **Disposition:** `promote`", regenerated.review_text)
+            self.assertTrue(regenerated.review_complete)
 
     def test_empty_narrative_is_explicit_in_review_and_index(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -190,6 +226,7 @@ class ExperimentRecordConclusionReviewTests(unittest.TestCase):
                 index_path=root / "index.md",
             )
             self.assertIn("| 0 | 0 | 0 | 0 |", index)
+            self.assertIn("| Done? |", index)
 
 
 if __name__ == "__main__":

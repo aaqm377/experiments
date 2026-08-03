@@ -677,11 +677,15 @@ python -m functions.experiment_records.conclusion_reviews \
   --write
 ```
 
-Regenerate with `--write --force`; stable decision blocks survive. For every
-statement, set `Disposition` to `promote`, `interpretation`, `limitation`,
-`next-experiment`, or `reject`. A promoted statement also requires exact
-`Final claim` wording and a reviewed list of directly supporting figures.
-Leave unsupported claims with `Evidence figures: —`.
+Regenerate with `--write --force`; stable decision blocks survive. Review
+documents that were manually expanded from an empty Results narrative also
+retain their scientist-authored Cleaned Results source and statement-review
+audit trail. For every statement, set `Disposition` to `promote`,
+`interpretation`, `limitation`, `next-experiment`, or `reject`. A promoted
+statement also requires exact `Final claim` wording and a reviewed list of
+directly supporting figures. Leave unsupported claims with
+`Evidence figures: —`. The consolidated index derives its `Done?` value from
+the dispositions instead of relying on a manually maintained status cell.
 
 The initial queue contains 130 statements across 40 canonical records: 74
 reported observations, 34 interpretations, and 22 unknowns/actions. The 260609,
@@ -689,6 +693,12 @@ reported observations, 34 interpretations, and 22 unknowns/actions. The 260609,
 interpretation, so their review documents explicitly contain no claim drafts.
 No `CNN` claims or figure-support relationships are created until these review
 decisions are complete.
+
+The completed Stage 8 queue contains 153 statements across all 40 canonical
+records: 86 directly reported observations, 36 interpretations, and 31
+unknowns/actions. Every statement has a reviewed disposition. The additional
+23 statements came from scientist-authored Cleaned Results for 260609, 260610,
+and 260703 and remain preserved during forced regeneration.
 
 For these no-narrative records, the scientist can write observations,
 interpretations, limitations, and next steps directly under **Cleaned Results
