@@ -30,6 +30,8 @@ Each session entry should include:
 - `experiment_data/260528_nluc_test_r2/260528_nluc_test_r2.md`
 - `experiment_data/260602_nluc_test_r3/evidence/`
 - `experiment_data/260602_nluc_test_r3/260602_nluc_test_r3.md`
+- `experiment_data/260602_nluc_test_r3/master_config.yaml`
+- `experiment_data/260602_nluc_test_r3/results/`
 - `functions/experiment_records/evidence_curation.py`
 - `functions/experiment_records/mapping_reviews.py`
 - `tests/test_experiment_record_evidence_curation.py`
@@ -64,6 +66,14 @@ Each session entry should include:
   condition-specific 0.4 OD600 source SVG.
 - Passed all 201 repository tests and verified that the repository-wide curated
   evidence inventory contains no unbalanced captions.
+- Cleared every active 260602 y-limit control (curve-fit, ordinary line,
+  normalized line, and bar) while preserving the configured linear axes.
+- Reran the full 260602 pipeline from source-verified workbooks, regenerating
+  36 active plot SVGs and 44 curve-fit SVGs; the preserved 24-plot legacy set,
+  three matching PDFs, and the 104-plot experiment hub were all verified.
+- Refreshed 260602 evidence F01-F06 plus the mapping and conclusion review
+  surfaces; the note validator and deterministic curation plan pass with no
+  unresolved decisions.
 
 ### Follow-up
 
