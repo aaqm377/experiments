@@ -32,6 +32,9 @@ Each session entry should include:
 - `experiment_data/260602_nluc_test_r3/260602_nluc_test_r3.md`
 - `experiment_data/260602_nluc_test_r3/master_config.yaml`
 - `experiment_data/260602_nluc_test_r3/results/`
+- `experiment_data/260609_nbit_test_r1/260609_nbit_test_r1.md`
+- `experiment_data/260609_nbit_test_r1/evidence/`
+- `docs/experiments/conclusion-review-index.md`
 - `functions/experiment_records/evidence_curation.py`
 - `functions/experiment_records/mapping_reviews.py`
 - `tests/test_experiment_record_evidence_curation.py`
@@ -74,6 +77,13 @@ Each session entry should include:
 - Refreshed 260602 evidence F01-F06 plus the mapping and conclusion review
   surfaces; the note validator and deterministic curation plan pass with no
   unresolved decisions.
+- Parsed the user-authored 260609 Cleaned Results into four accepted `CNN`
+  conclusions, four limitations, and three proposed `XNN` next experiments,
+  and marked the canonical record reviewed.
+- Added SVG 019 as 260609 F04, linked the four curated conclusions through
+  manifest support relationships, and verified all source/snapshot hashes.
+- Documented the repeatable workflow for turning user-authored Cleaned Results
+  in no-narrative records into stable Stage 8 decisions and canonical entries.
 
 ### Follow-up
 

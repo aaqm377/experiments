@@ -689,3 +689,12 @@ reported observations, 34 interpretations, and 22 unknowns/actions. The 260609,
 interpretation, so their review documents explicitly contain no claim drafts.
 No `CNN` claims or figure-support relationships are created until these review
 decisions are complete.
+
+For these no-narrative records, the scientist can write observations,
+interpretations, limitations, and next steps directly under **Cleaned Results
+source**. Preserve that text as the review audit trail, convert each item into a
+stable `SNN` decision block, and then promote accepted material into `CNN`,
+Limitations, or `XNN` entries in the canonical note. Evidence added during this
+review uses the next `FNN` identifier with a selector such as
+`selected_by: conclusion-review:S04`, and every promoted conclusion is listed
+in the supporting figures' manifest `supports` fields.
