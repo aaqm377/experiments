@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import tempfile
 import unittest
 from io import BytesIO
@@ -464,10 +465,20 @@ class IntegratedSetupTests(unittest.TestCase):
             ).read_text(encoding="utf-8")
             self.assertIn("## Condition plan", note_text)
             self.assertIn("| induced | RFP | kan | IPTG | 20 µM |", note_text)
+            self.assertNotIn("Plate summary has not been generated", note_text)
+            self.assertIn("### Plate 1 —", note_text)
+            self.assertIn(
+                "[Open the normalized one-row-per-well plate layout]",
+                note_text,
+            )
             self.assertLess(
                 note_text.index("## Condition plan"),
                 note_text.index("## Plate setup"),
             )
+            plate_layout_path = result.run_path / "plate_layout.csv"
+            self.assertTrue(plate_layout_path.is_file())
+            with plate_layout_path.open(encoding="utf-8", newline="") as handle:
+                self.assertEqual(len(list(csv.DictReader(handle))), 6)
             self.assertEqual(
                 validate_experiment_note(
                     result.run_path / "260723_save_test_r1.md"
@@ -562,6 +573,17 @@ class IntegratedSetupTests(unittest.TestCase):
                 saved_spec["metadata"]["plate_types"][2],
                 "Readout",
             )
+            plate_layout_path = created.run_path / "plate_layout.csv"
+            with plate_layout_path.open(encoding="utf-8", newline="") as handle:
+                rows = list(csv.DictReader(handle))
+            self.assertEqual(len(rows), 12)
+            self.assertEqual({row["plate"] for row in rows}, {"1", "2"})
+            edited_note = created.run_path / "260724_edit_test_r1.md"
+            self.assertIn(
+                "### Plate 2 — Readout Plate #1",
+                edited_note.read_text(encoding="utf-8"),
+            )
+            self.assertEqual(validate_experiment_note(edited_note), ())
 
 
 if __name__ == "__main__":

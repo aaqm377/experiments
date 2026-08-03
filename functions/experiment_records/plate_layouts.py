@@ -54,6 +54,13 @@ SEMANTIC_FIELDS = (
     "control",
     "reference",
 )
+PLATE_GEOMETRIES = {
+    6: (("A", "B"), 3),
+    12: (("A", "B", "C"), 4),
+    24: (("A", "B", "C", "D"), 6),
+    48: (("A", "B", "C", "D", "E", "F"), 8),
+    96: (("A", "B", "C", "D", "E", "F", "G", "H"), 12),
+}
 CONTROL_VALUES = {"negative", "positive", "experimental", "blank"}
 PARAMETER_LINE = re.compile(r"^(?P<name>.+?) \((?P<value_units>.*)\)$")
 PLATE_TYPE = re.compile(r"\b(Exposure|Readout)\b", re.IGNORECASE)
@@ -292,6 +299,40 @@ def _structured_records(run_directory: Path) -> dict[tuple[int, str], dict[str, 
     return output
 
 
+def _configured_well_keys(
+    run_directory: Path,
+) -> set[tuple[int, str]] | None:
+    """Return wells declared by current setup metadata, when available."""
+
+    path = run_directory / "gen_template_info.yaml"
+    if not path.is_file():
+        return None
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as error:
+        raise MigrationError(f"Invalid setup metadata in {path}: {error}") from error
+    metadata = loaded.get("metadata") if isinstance(loaded, dict) else None
+    if not isinstance(metadata, dict):
+        return None
+    plate_format = _clean(metadata.get("plate_format"))
+    plate_count = _clean(metadata.get("num_plates"))
+    if plate_format is None or plate_count is None:
+        return None
+    try:
+        rows, columns = PLATE_GEOMETRIES[int(plate_format)]
+        count = int(plate_count)
+    except (KeyError, TypeError, ValueError) as error:
+        raise MigrationError(f"Invalid plate geometry in {path}") from error
+    if count < 1:
+        raise MigrationError(f"Invalid plate count in {path}: {count}")
+    return {
+        (plate, f"{row}{column}")
+        for plate in range(1, count + 1)
+        for row in rows
+        for column in range(1, columns + 1)
+    }
+
+
 def _structured_text(record: Mapping[str, Any]) -> str:
     lines: list[str] = []
     for field in ("condition",):
@@ -401,6 +442,20 @@ def normalized_rows(
 
     run_path = Path(run_directory).resolve()
     cells = read_plate_workbook(run_path / "plate_setup.xlsx")
+    configured_keys = _configured_well_keys(run_path)
+    if configured_keys is not None:
+        workbook_keys = {(cell.plate, cell.well) for cell in cells}
+        missing = sorted(configured_keys - workbook_keys)
+        if missing:
+            raise MigrationError(
+                f"{run_path}: configured wells are absent from plate_setup.xlsx: "
+                + ", ".join(f"{plate}:{well}" for plate, well in missing)
+            )
+        cells = tuple(
+            cell
+            for cell in cells
+            if (cell.plate, cell.well) in configured_keys
+        )
     structured = _structured_records(run_path)
     workbook_keys = {(cell.plate, cell.well) for cell in cells}
     extra_structured = sorted(set(structured) - workbook_keys)
@@ -637,11 +692,21 @@ def _render_note(metadata: Mapping[str, Any], body: str) -> str:
     )
 
 
-def plan_plate_layout(note_path: Path | str) -> PlateLayoutPlan:
-    """Render one CSV and note update without writing either file."""
+def plan_plate_layout(
+    note_path: Path | str,
+    *,
+    check_files: bool = True,
+) -> PlateLayoutPlan:
+    """Render one CSV and note update without writing either file.
+
+    Set ``check_files`` to false when deliberately refreshing a layout after
+    its authoritative workbook has changed. Structural note validation still
+    runs, while stale workbook and normalized-layout hashes are replaced by
+    this plan.
+    """
 
     note = Path(note_path).resolve()
-    issues = validate_experiment_note(note)
+    issues = validate_experiment_note(note, check_files=check_files)
     if issues:
         raise MigrationError(
             f"{note}: record validation failed: "

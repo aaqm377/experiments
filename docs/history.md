@@ -19,6 +19,9 @@ Each session entry should include:
 - `functions/main_hub/condition_planning.py`
 - `functions/main_hub/integrated_setup.py`
 - `functions/main_hub/views/setup.py`
+- `functions/experiment_records/plate_layouts.py`
+- `experiment_data/260804_mag_test_r3/260804_mag_test_r3.md`
+- `experiment_data/260804_mag_test_r3/plate_layout.csv`
 - `tests/test_main_hub_condition_planning.py`
 - `tests/test_integrated_setup.py`
 - `tests/test_main_hub.py`
@@ -72,6 +75,12 @@ Each session entry should include:
   an optional, marker-managed `Condition plan` section before `Plate setup`.
 - Verified the complete workflow with the experiment-note validator, a
   successful headless Marimo export, and all 205 repository tests.
+- Connected integrated setup saves to normalized plate-layout generation so
+  new and edited runs immediately receive `plate_layout.csv`, synchronized
+  hashes, and a generated Plate setup summary in their Obsidian note.
+- Made normalization respect the configured plate geometry rather than unused
+  cells retained in the 96-well reference sheet, and generated the missing
+  260804 summary locally from its authoritative workbook and setup metadata.
 - Preserved `260515_nluc_test_r1` as the canonical documentation container and
   reran its four acquisition-specific subexperiments independently.
 - Removed the fixed 40,000 bar-plot y-limit from every subexperiment while

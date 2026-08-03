@@ -21,6 +21,10 @@ import yaml
 from openpyxl import load_workbook
 from openpyxl.styles import PatternFill
 
+from functions.experiment_records.plate_layouts import (
+    plan_plate_layout,
+    write_plate_layouts,
+)
 from functions.experiment_records.research_records import ensure_research_record
 
 from .condition_planning import write_condition_plan_to_note
@@ -1208,7 +1212,15 @@ def save_integrated_setup(
             record_plan.note_path,
             condition_plan_rows,
         )
-    record_files = [record_plan.note_path]
+    plate_plan = plan_plate_layout(
+        record_plan.note_path,
+        check_files=not is_edit,
+    )
+    write_plate_layouts(
+        [plate_plan],
+        force=plate_plan.csv_path.exists(),
+    )
+    record_files = [record_plan.note_path, plate_plan.csv_path]
     manifest_path = target / "evidence" / "manifest.yaml"
     if manifest_path.is_file():
         record_files.append(manifest_path)

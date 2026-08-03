@@ -163,6 +163,14 @@ Both setup paths—`gen_template.py` and the integrated main-hub setup—create
 `master_main.py` performs the same check before processing, covering run
 folders created by another route.
 
+The integrated main-hub setup additionally generates `plate_layout.csv` and
+the Markdown Plate setup summary before reporting a successful save. Editing a
+setup refreshes the normalized layout, source and normalized hashes, and
+generated summary from the newly saved workbook while preserving content
+outside the generated markers. The desktop designer and `master_main.py` still
+perform only additive record initialization; their layouts can be normalized
+with the `plate_layouts` command below.
+
 Generation is additive:
 
 - a missing record and manifest are created;
