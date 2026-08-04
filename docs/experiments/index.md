@@ -26,6 +26,15 @@ The content from `Experiment Breakdown.docx` belongs here, either as one index p
 - `250812_aqm_BglBrick_replication_shaker`
 - `250903_aqm_optowell_trial_4e`
 
+## Review Queues
+
+- [Hypothesis Review Index](hypothesis-review-index.md) — one pending H01
+  proposal per canonical experiment before Stage 9.
+- [Stage 8 Conclusion Review Index](conclusion-review-index.md) — completed
+  source-statement dispositions and conclusion promotions.
+- [Evidence Mapping Review Index](evidence-mapping-review-index.md) — legacy
+  figure-to-SVG mapping decisions.
+
 ## Suggested Page Format
 
 Each experiment page should follow the same structure so it stays easy to scan and compare.

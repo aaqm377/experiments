@@ -11,6 +11,37 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-08-04
+
+### Files Changed
+
+- `functions/experiment_records/hypothesis_reviews.py`
+- `functions/experiment_records/hypothesis_catalog.py`
+- `tests/test_experiment_record_hypothesis_reviews.py`
+- `experiment_data/<41 canonical runs>/evidence/hypothesis-review.md`
+- `docs/experiments/hypothesis-review-index.md`
+- `docs/experiments/index.md`
+- `docs/architecture.md`
+- `docs/engineering/experiment-records.md`
+- `docs/history.md`
+
+### Summary
+
+- Added a pre-Stage 9 H01 review workflow that uses each canonical record's
+  family-level Goal and experiment-specific Rationale while excluding Results
+  and Conclusions to avoid hindsight bias.
+- Generated one falsifiable proposal for all 41 canonical experiments, with a
+  prediction, weakening result, interpretation risk, editable Final fields,
+  and an explicit pending reviewer disposition.
+- Added an Obsidian-accessible consolidated queue and made forced regeneration
+  preserve reviewer-authored decisions and revisions.
+
+### Follow-up
+
+- Review every row in `docs/experiments/hypothesis-review-index.md`; set each
+  disposition to `accept` or revise its Final fields and use
+  `accept-revised` before promoting H01 entries into canonical notes.
+
 ## 2026-08-03
 
 ### Files Changed

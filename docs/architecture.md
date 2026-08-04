@@ -50,6 +50,10 @@ The repository is organized around a small set of stable responsibilities.
 - Candidate maps remain separate from `evidence/manifest.yaml`, which contains only reviewed immutable SVG snapshots.
 - Stage 7 curation copies accepted sources to canonical `evidence/FNN.svg` snapshots, records source and snapshot hashes in the manifest, and generates canonical and mirror evidence galleries. Pending decisions remain uncurated, and figure-to-conclusion links remain empty until reviewed `CNN` claims exist.
 - Stage 8 writes `evidence/conclusion-review.md` source-audit surfaces that separate reported observations, interpretations, and unknowns/actions before any Results prose is promoted to a `CNN` claim.
+- Before Stage 9, `evidence/hypothesis-review.md` pairs each canonical record's
+  family-level Goal with its experiment-specific Rationale and proposes one
+  falsifiable H01 for explicit human approval; canonical Hypothesis sections
+  remain unchanged until those reviews are accepted.
 
 ## Documentation Layout
 

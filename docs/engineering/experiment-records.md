@@ -724,3 +724,39 @@ Limitations, or `XNN` entries in the canonical note. Evidence added during this
 review uses the next `FNN` identifier with a selector such as
 `selected_by: conclusion-review:S04`, and every promoted conclusion is listed
 in the supporting figures' manifest `supports` fields.
+
+## Pre-Stage 9 H01 Review
+
+`functions.experiment_records.hypothesis_reviews` creates one
+`evidence/hypothesis-review.md` surface for every canonical experiment and a
+consolidated `docs/experiments/hypothesis-review-index.md`. It does not edit the
+canonical Hypothesis section.
+
+Each proposal is inferred only from the canonical note's Goal and Rationale:
+
+- Goal supplies the experiment-family objective;
+- Rationale supplies the run-specific comparison or reason for repeating the
+  family;
+- Results and Conclusions are excluded to avoid hindsight bias; and
+- every H01 includes a falsifiable statement, prediction, weakening result,
+  and interpretation risk.
+
+Generate the complete review queue with:
+
+```shell
+python -m functions.experiment_records.hypothesis_reviews \
+  --experiment-root experiment_data \
+  --index docs/experiments/hypothesis-review-index.md \
+  --write
+```
+
+For each experiment, set **Disposition** to `accept` when the proposal is
+correct, or edit the Final title, statement, prediction, and weakening result
+and set it to `accept-revised`. A `reject` disposition means a replacement H01
+is still required and does not mark the record approved. Regeneration with
+`--write --force` preserves the complete reviewer decision block.
+
+The initial queue contains 41 pending H01 proposals across all current
+canonical records, including `260804_mag_test_r3`. After every row is approved,
+the reviewed Final fields can be promoted into stable `### H01 — ...` entries
+without reinterpreting Results or Conclusions.
