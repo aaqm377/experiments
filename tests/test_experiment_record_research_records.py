@@ -8,6 +8,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from functions.experiment_records.research_records import (
+    ENTITY_TEMPLATES,
     RESEARCH_SECTION_ORDER,
     ResearchRecordError,
     default_section_content,
@@ -37,6 +38,14 @@ class ExperimentResearchRecordTests(unittest.TestCase):
             self.assertEqual(plan.added_sections, RESEARCH_SECTION_ORDER)
             for section in RESEARCH_SECTION_ORDER:
                 self.assertIn(f"## {section}", plan.note_text)
+            for section, (entity_id, _, fields) in ENTITY_TEMPLATES.items():
+                section_text = default_section_content(section)
+                self.assertIn(f"### {entity_id} —", section_text)
+                for field in (*fields, "Status"):
+                    self.assertIn(f"- **{field}:**", section_text)
+                self.assertIn("- **Status:** template", section_text)
+            self.assertEqual(extract_record_entities(plan.note_text), ())
+            self.assertIn("- Record format version: 2", plan.note_text)
 
             written = ensure_research_record(run)
             self.assertEqual(written.action, "create")
@@ -89,7 +98,7 @@ class ExperimentResearchRecordTests(unittest.TestCase):
             run = self._run(Path(tmpdir))
             plan = plan_research_record(run)
             text = plan.note_text.replace(
-                "_No conclusions recorded yet._",
+                default_section_content("Conclusions"),
                 "\n".join(
                     [
                         "### C01 — Signal increased",

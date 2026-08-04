@@ -40,7 +40,9 @@ The repository is organized around a small set of stable responsibilities.
 - Versioned run-specific scientific records may live inside run folders; reusable workflow guidance remains under `docs/`.
 - Every newly generated run receives an Obsidian-visible `<run_id>.md` research
   record. Record generation is additive and preserves all user-authored
-  sections when setup or processing is rerun.
+  sections when setup or processing is rerun. New records seed visible,
+  copy-ready `Status: template` entries for every structured entity section;
+  template entries are excluded from entity extraction until activated.
 - A migrated record is editable only in its canonical run folder. Related run folders contain generated mirrors that point to the canonical evidence manifest and are deduplicated by `experiment_id`.
 - Each run-local record hashes `plate_setup.xlsx` and its generated one-row-per-well `plate_layout.csv`; Markdown plate summaries are derived views tied to the CSV hash.
 - Each canonical record owns `evidence/legacy-map.yaml`, a non-curatorial audit that maps former PNG names to hashed SVG candidates or explicit regeneration gaps; mirrors point to the same map.

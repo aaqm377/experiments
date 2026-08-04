@@ -17,7 +17,9 @@ Each session entry should include:
 
 - `functions/experiment_records/hypothesis_reviews.py`
 - `functions/experiment_records/hypothesis_catalog.py`
+- `functions/experiment_records/research_records.py`
 - `tests/test_experiment_record_hypothesis_reviews.py`
+- `tests/test_experiment_record_research_records.py`
 - `experiment_data/<41 canonical runs>/evidence/hypothesis-review.md`
 - `docs/experiments/hypothesis-review-index.md`
 - `docs/experiments/index.md`
@@ -35,6 +37,11 @@ Each session entry should include:
   and an explicit pending reviewer disposition.
 - Added an Obsidian-accessible consolidated queue and made forced regeneration
   preserve reviewer-authored decisions and revisions.
+- Updated new experiment Markdown generation to seed copy-ready H01, H02, S01,
+  O01, C01, G01, D01, X01, and I01 blocks with every type-specific field.
+- Marked empty scaffolds with `Status: template` and excluded them from entity
+  extraction while retaining duplicate-ID validation, preventing placeholders
+  from entering machine synthesis.
 
 ### Follow-up
 

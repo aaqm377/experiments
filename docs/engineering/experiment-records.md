@@ -156,6 +156,29 @@ extracts these entries into typed Python records for future family-level
 synthesis. Freeform narrative remains valid, so the scientist can write
 naturally before promoting an item into a stable entry.
 
+New format-version 2 records contain one visible, copy-ready entry in every
+structured section:
+
+| Section | Seed entry |
+|---|---|
+| Hypothesis | `H01` |
+| Alternative hypotheses | `H02` |
+| Sources | `S01` |
+| Results | `O01` |
+| Conclusions | `C01` |
+| Knowledge gaps | `G01` |
+| Decisions | `D01` |
+| Next experiments | `X01` |
+| Ideas | `I01` |
+
+Each seed includes all fields expected for that record type and ends with
+`Status: template`. Copy the complete block, advance its identifier, replace
+the placeholders, and change the status when activating it. Entity extraction
+ignores `template` entries, so blank scaffolds cannot enter later synthesis;
+duplicate identifiers are still rejected. Existing populated sections are not
+rewritten or backfilled; normal additive extension still creates any missing
+required section using the current template.
+
 ## Automatic Research-Record Generation
 
 Both setup paths—`gen_template.py` and the integrated main-hub setup—create

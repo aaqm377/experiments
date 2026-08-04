@@ -20,7 +20,7 @@ import yaml
 
 PLATE_START_MARKER = "<!-- generated:plate-setup:start -->"
 PLATE_END_MARKER = "<!-- generated:plate-setup:end -->"
-RESEARCH_RECORD_FORMAT_VERSION = 1
+RESEARCH_RECORD_FORMAT_VERSION = 2
 RESEARCH_SECTION_ORDER = (
     "Study intent",
     "Hypothesis",
@@ -103,6 +103,55 @@ class ResearchRecordPlan:
     added_sections: tuple[str, ...]
 
 
+ENTITY_TEMPLATES = {
+    "Hypothesis": (
+        "H01",
+        "_Short hypothesis name_",
+        ("Statement", "Prediction", "Weakening result"),
+    ),
+    "Alternative hypotheses": (
+        "H02",
+        "_Short alternative name_",
+        ("Statement", "Prediction", "Weakening result"),
+    ),
+    "Sources": (
+        "S01",
+        "_Short citation_",
+        ("Type", "Reference", "Supports", "Limits"),
+    ),
+    "Results": (
+        "O01",
+        "_Short observation name_",
+        ("Observation", "Source", "Context"),
+    ),
+    "Conclusions": (
+        "C01",
+        "_Short claim_",
+        ("Claim", "Evidence", "Confidence"),
+    ),
+    "Knowledge gaps": (
+        "G01",
+        "_Short knowledge gap_",
+        ("Unknown", "Blocked decision", "Resolution method", "Priority"),
+    ),
+    "Decisions": (
+        "D01",
+        "_Short decision_",
+        ("Decision", "Basis", "Date"),
+    ),
+    "Next experiments": (
+        "X01",
+        "_Short experiment_",
+        ("Question", "Comparison", "Measurement", "Decision criterion"),
+    ),
+    "Ideas": (
+        "I01",
+        "_Short idea_",
+        ("Idea", "Rationale", "Connection"),
+    ),
+}
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -158,6 +207,25 @@ def _record_metadata(run_path: Path) -> dict[str, Any]:
     return metadata if isinstance(metadata, dict) else {}
 
 
+def _entity_template(section: str) -> str:
+    """Render one visible copy-and-edit entry ignored by entity extraction."""
+
+    entity_id, title, fields = ENTITY_TEMPLATES[section]
+    return "\n".join(
+        [
+            (
+                "<!-- Copy this complete entry, advance the ID, replace every "
+                "placeholder, and change Status from template. -->"
+            ),
+            "",
+            f"### {entity_id} — {title}",
+            "",
+            *(f"- **{field}:** _Not recorded._" for field in fields),
+            "- **Status:** template",
+        ]
+    )
+
+
 def default_section_content(name: str) -> str:
     """Return the visible placeholder and edit guidance for one section."""
 
@@ -170,21 +238,11 @@ def default_section_content(name: str) -> str:
                 "- **Expected contribution:** _Not recorded._",
             ]
         ),
-        "Hypothesis": (
-            "<!-- Add entries as `### H01 — Short name` with Statement, "
-            "Prediction, Weakening result, and Status fields. -->\n\n"
-            "_Not recorded._"
-        ),
-        "Alternative hypotheses": (
-            "<!-- Use HNN identifiers here too; state an observation that would "
-            "favor each alternative. -->\n\n_Not recorded._"
-        ),
+        "Hypothesis": _entity_template("Hypothesis"),
+        "Alternative hypotheses": _entity_template("Alternative hypotheses"),
         "Goal": "_Not recorded._",
         "Rationale": "_Not recorded._",
-        "Sources": (
-            "<!-- Add entries as `### S01 — Short citation` with Type, Reference, "
-            "Supports, and Limits fields. -->\n\n_Not recorded._"
-        ),
+        "Sources": _entity_template("Sources"),
         "Success criteria": "\n".join(
             [
                 "- **Primary outcome:** _Not recorded._",
@@ -206,35 +264,13 @@ def default_section_content(name: str) -> str:
                 PLATE_END_MARKER,
             ]
         ),
-        "Results": (
-            "<!-- Record direct observations as `### O01 — Short name` with "
-            "Observation, Source, Context, and Status fields. Keep interpretation "
-            "in Conclusions. -->\n\n_No observations recorded yet._"
-        ),
-        "Conclusions": (
-            "<!-- Add entries as `### C01 — Short claim` with Claim, Evidence, "
-            "Confidence, and Status fields. Evidence should cite FNN, ONN, a data "
-            "path, or an SNN source. -->\n\n_No conclusions recorded yet._"
-        ),
+        "Results": _entity_template("Results"),
+        "Conclusions": _entity_template("Conclusions"),
         "Limitations": "_Not recorded._",
-        "Knowledge gaps": (
-            "<!-- Add entries as `### G01 — Short gap` with Unknown, Blocked "
-            "decision, Resolution method, Priority, and Status fields. -->\n\n"
-            "_Not recorded._"
-        ),
-        "Decisions": (
-            "<!-- Add entries as `### D01 — Short decision` with Decision, Basis, "
-            "Date, and Status fields. -->\n\n_Not recorded._"
-        ),
-        "Next experiments": (
-            "<!-- Add entries as `### X01 — Short experiment` with Question, "
-            "Comparison, Measurement, Decision criterion, and Status fields. -->\n\n"
-            "_Not recorded._"
-        ),
-        "Ideas": (
-            "<!-- Add entries as `### I01 — Short idea` with Idea, Rationale, "
-            "Connection, and Status fields. -->\n\n_Not recorded._"
-        ),
+        "Knowledge gaps": _entity_template("Knowledge gaps"),
+        "Decisions": _entity_template("Decisions"),
+        "Next experiments": _entity_template("Next experiments"),
+        "Ideas": _entity_template("Ideas"),
         "Notes": "_None recorded._",
         "Provenance": (
             "- Record created with the run-local research-record template.\n"
@@ -450,6 +486,8 @@ def extract_record_entities(
                 field = FIELD_LINE.match(line.strip())
                 if field:
                     fields[field.group("name").strip()] = field.group("value").strip()
+            if fields.get("Status", "").casefold() == "template":
+                continue
             entities.append(
                 RecordEntity(
                     id=entity_id,
