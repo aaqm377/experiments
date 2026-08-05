@@ -70,6 +70,11 @@ when every page is needed. The main hub uses the index to regenerate exactly
 one selected page as SVG on demand, saves it beside the index, and returns that
 same file as a browser download.
 
+Human-facing luminescence titles start with their matching page number in
+`(n)` form in the PDF, SVG, Run Hub card, and SVG-export selector. Stable SVG
+filenames retain the existing `NN_<slug>.svg` convention, so adding the visible
+number does not rename artifacts or invalidate evidence provenance.
+
 Legend generation now stays scoped to the rows actually present in the plotted
 subset, so control-only figures do not inherit legend entries from unrelated
 conditions elsewhere in the run.

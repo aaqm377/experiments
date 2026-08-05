@@ -11,6 +11,28 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-08-05
+
+### Files Changed
+
+- `functions/plotting/lum_graph.py`
+- `functions/plotting/plotting_functions.py`
+- `functions/main_hub/plot_workspace.py`
+- `functions/reporting/html_report.py`
+- `tests/test_lum_graph_plots.py`
+- `tests/test_plot_workspace.py`
+- `tests/test_html_report.py`
+- `docs/engineering/main-hub.md`
+- `docs/engineering/plotting.md`
+- `docs/history.md`
+
+### Summary
+
+- Prefixed Run Hub plot cards, SVG export choices, and newly rendered
+  luminescence graph titles with their matching `(n)` plot number.
+- Preserved stable `NN_<slug>.svg` filenames and assigned deterministic browse
+  numbers to older SVGs that do not have a numeric filename prefix.
+
 ## 2026-08-04
 
 ### Files Changed

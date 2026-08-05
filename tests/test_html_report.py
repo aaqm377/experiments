@@ -265,11 +265,13 @@ class HtmlReportTests(unittest.TestCase):
                 for card in soup.select("[data-plot-card]")
             }
             self.assertEqual(
-                classified_plots["RFP Per Condition Linear Y"],
+                classified_plots["(1) RFP Per Condition Linear Y"],
                 ("All conditions", "Wavelength", "Mean", "Linear Y", "None"),
             )
             self.assertEqual(
-                classified_plots["Sample Initial Normalized Intensity Per Condition Log Y"],
+                classified_plots[
+                    "(2) Sample Initial Normalized Intensity Per Condition Log Y"
+                ],
                 (
                     "Experimental conditions",
                     "Normalized intensity",
@@ -279,11 +281,13 @@ class HtmlReportTests(unittest.TestCase):
                 ),
             )
             self.assertEqual(
-                classified_plots["RFP Control Conditions Linear Y"],
+                classified_plots["(3) RFP Control Conditions Linear Y"],
                 ("Controls", "Wavelength", "Mean", "Linear Y", "None"),
             )
             self.assertEqual(
-                classified_plots["Sample Peak Normalized Intensity Per Condition Linear Y"],
+                classified_plots[
+                    "(4) Sample Peak Normalized Intensity Per Condition Linear Y"
+                ],
                 (
                     "Experimental conditions",
                     "Normalized intensity",
@@ -294,7 +298,7 @@ class HtmlReportTests(unittest.TestCase):
             )
             self.assertEqual(
                 classified_plots[
-                    "Sample Peak Normalized Intensity Per Condition Per Replicate Log Y"
+                    "(5) Sample Peak Normalized Intensity Per Condition Per Replicate Log Y"
                 ],
                 (
                     "Experimental conditions",
@@ -471,6 +475,16 @@ class HtmlReportTests(unittest.TestCase):
             self.assertEqual(
                 cards[0].select_one("object").get("data"),
                 "line_graphs.pdf#page=1",
+            )
+            self.assertEqual(
+                [
+                    card.select_one(".plot-title").get_text(strip=True)
+                    for card in cards
+                ],
+                [
+                    "(1) RFP per Condition - Linear Y",
+                    "(2) Sample per Condition - Linear Y",
+                ],
             )
             self.assertEqual(soup.select(".pdf-card"), [])
             manifest = json.loads(

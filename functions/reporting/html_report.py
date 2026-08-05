@@ -73,6 +73,13 @@ def _title_from_stem(stem: str) -> str:
     return " ".join(formatted) or stem
 
 
+def _numbered_plot_title(title: str, number: int) -> str:
+    """Prefix a Run Hub plot title with its stable page/file number."""
+    if re.match(r"^\(\d+\)\s+", title):
+        return title
+    return f"({number}) {title}"
+
+
 def _group_label(relative_parent: Path) -> str:
     parts = [part for part in relative_parent.parts if part.casefold() != "svg"]
     if not parts:
@@ -724,7 +731,7 @@ def _discover_plot_groups(
             plots.append(
                 {
                     "key": key,
-                    "title": title,
+                    "title": _numbered_plot_title(title, page),
                     "href": preview_href,
                     "preview_kind": "svg" if svg_available else "pdf",
                     "svg_available": svg_available,
@@ -780,12 +787,19 @@ def _discover_plot_groups(
         matching_pdfs = [path for path in pdf_paths if path.stem == group_stem]
         covered_pdf_paths.update(matching_pdfs)
         plots = []
-        for path in paths:
+        for plot_position, path in enumerate(paths, start=1):
             classification = _classify_plot(path, relative_parent, condition_scopes)
+            number_match = re.match(r"^(\d+)[_-]+", path.stem)
+            plot_number = (
+                int(number_match.group(1)) if number_match else plot_position
+            )
             plots.append(
                 {
                     "key": path.stem,
-                    "title": _title_from_stem(path.stem),
+                    "title": _numbered_plot_title(
+                        _title_from_stem(path.stem),
+                        plot_number,
+                    ),
                     "href": _relative_href(path, results_folder),
                     "preview_kind": "svg",
                     "svg_available": True,

@@ -124,7 +124,17 @@ class SvgPlotDownload:
 
     @property
     def label(self) -> str:
-        return f"{self.title} · {self.output_stem} page {self.page}"
+        return (
+            f"{_numbered_plot_title(self.title, self.page)} · "
+            f"{self.output_stem} page {self.page}"
+        )
+
+
+def _numbered_plot_title(title: str, number: int) -> str:
+    """Prefix a human-facing plot title without duplicating indexed titles."""
+    if re.match(r"^\(\d+\)\s+", title):
+        return title
+    return f"({number}) {title}"
 
 
 def _record(run: RunRecord | str | Path) -> RunRecord:
@@ -342,6 +352,7 @@ def list_svg_plot_downloads(
     results = (record.path / "results").resolve()
     downloads = []
     known_svg_paths: set[Path] = set()
+    used_plot_numbers: dict[str, set[int]] = {}
     for index_path in sorted(
         results.rglob(PLOT_INDEX_NAME),
         key=lambda path: str(path).casefold(),
@@ -386,6 +397,7 @@ def list_svg_plot_downloads(
                 )
             )
             known_svg_paths.add(svg_path)
+            used_plot_numbers.setdefault(output_stem, set()).add(page)
 
     svg_root = results / "svg"
     if svg_root.is_dir():
@@ -399,9 +411,16 @@ def list_svg_plot_downloads(
                 for part in svg_path.relative_to(results).parts
             ):
                 continue
-            page_match = re.match(r"^(?P<page>\d+)[_-]+", svg_path.stem)
-            page = int(page_match.group("page")) if page_match else 0
             output_stem = svg_path.parent.name
+            page_match = re.match(r"^(?P<page>\d+)[_-]+", svg_path.stem)
+            if page_match:
+                page = int(page_match.group("page"))
+            else:
+                page = 1
+                used = used_plot_numbers.setdefault(output_stem, set())
+                while page in used:
+                    page += 1
+            used_plot_numbers.setdefault(output_stem, set()).add(page)
             downloads.append(
                 SvgPlotDownload(
                     id=f"{output_stem}:{svg_path.stem}",

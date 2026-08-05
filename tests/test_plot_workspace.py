@@ -255,6 +255,9 @@ class PlotWorkspaceTests(unittest.TestCase):
 
             self.assertEqual(len(downloads), 1)
             self.assertEqual(downloads[0].key, "01_mean_intensity_linear_y")
+            self.assertTrue(
+                downloads[0].label.startswith("(1) Mean Intensity - Linear Y")
+            )
 
             def _exporter(*args):
                 plot_key = args[-1]
@@ -306,6 +309,20 @@ class PlotWorkspaceTests(unittest.TestCase):
                 generate_plot_svg(run, downloads[0].id),
                 downloads[0].svg_path,
             )
+            self.assertTrue(downloads[0].label.startswith("(1) "))
+
+    def test_unnumbered_legacy_svg_receives_next_browse_number(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            unnumbered = (
+                run / "results" / "svg" / "lum_graphs" / "quality_control.svg"
+            )
+            unnumbered.write_text("<svg>quality</svg>", encoding="utf-8")
+
+            downloads = list_svg_plot_downloads(run)
+
+            self.assertEqual([download.page for download in downloads], [1, 2])
+            self.assertTrue(downloads[1].label.startswith("(2) Quality Control"))
 
     def test_cleanup_removes_only_recorded_plotting_artifacts(self):
         with tempfile.TemporaryDirectory() as tmpdir:
