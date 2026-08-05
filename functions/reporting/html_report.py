@@ -8,6 +8,8 @@ import json
 import math
 import os
 import re
+import shutil
+import subprocess
 import tempfile
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -27,6 +29,9 @@ EXPERIMENT_ROOT = PROJECT_ROOT / "experiment_data"
 TEMPLATE_ROOT = Path(__file__).resolve().parent / "templates"
 DEFAULT_OUTPUT_FILE = "experiment_hub.html"
 DEFAULT_PAGE_SIZE = 50
+PLOT_PREVIEW_DIRNAME = ".plot_previews"
+PLOT_PREVIEW_DPI = 120
+PLOT_PREVIEW_QUALITY = 88
 
 
 @dataclass(frozen=True)
@@ -47,6 +52,97 @@ def _is_visible_artifact(path: Path) -> bool:
 def _relative_href(path: Path, output_dir: Path) -> str:
     relative = Path(os.path.relpath(path, output_dir)).as_posix()
     return quote(relative, safe="/._-()")
+
+
+def _render_pdf_page_previews(
+    pdf_path: Path,
+    preview_folder: Path,
+    pages: Iterable[int],
+) -> dict[int, Path]:
+    """Render indexed PDF pages into a reusable, low-resolution JPEG cache."""
+    requested_page_set = set()
+    for value in pages:
+        try:
+            page = int(value)
+        except (TypeError, ValueError):
+            continue
+        if page > 0:
+            requested_page_set.add(page)
+    requested_pages = sorted(requested_page_set)
+    if not requested_pages:
+        return {}
+
+    source_stat = pdf_path.stat()
+    signature = {
+        "source": str(pdf_path.resolve()),
+        "mtime_ns": source_stat.st_mtime_ns,
+        "size": source_stat.st_size,
+        "last_page": requested_pages[-1],
+        "dpi": PLOT_PREVIEW_DPI,
+        "quality": PLOT_PREVIEW_QUALITY,
+    }
+    metadata_path = preview_folder / "source.json"
+    expected = {
+        page: preview_folder / f"{page:04d}.jpg"
+        for page in requested_pages
+    }
+    try:
+        cached_signature = json.loads(metadata_path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, OSError, json.JSONDecodeError):
+        cached_signature = None
+    if cached_signature == signature and all(path.is_file() for path in expected.values()):
+        return expected
+
+    ghostscript = shutil.which("gs")
+    if ghostscript is None:
+        return {}
+
+    preview_folder.parent.mkdir(parents=True, exist_ok=True)
+    temporary_folder = Path(
+        tempfile.mkdtemp(prefix="plot-previews-", dir=preview_folder.parent)
+    )
+    try:
+        subprocess.run(
+            [
+                ghostscript,
+                "-q",
+                "-dSAFER",
+                "-dBATCH",
+                "-dNOPAUSE",
+                "-dUseCropBox",
+                "-sDEVICE=jpeg",
+                f"-dJPEGQ={PLOT_PREVIEW_QUALITY}",
+                "-dTextAlphaBits=4",
+                "-dGraphicsAlphaBits=4",
+                f"-r{PLOT_PREVIEW_DPI}",
+                "-dFirstPage=1",
+                f"-dLastPage={requested_pages[-1]}",
+                f"-sOutputFile={temporary_folder / '%04d.jpg'}",
+                str(pdf_path),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=120,
+        )
+        rendered = {
+            page: temporary_folder / f"{page:04d}.jpg"
+            for page in requested_pages
+        }
+        if not all(path.is_file() for path in rendered.values()):
+            return {}
+
+        preview_folder.mkdir(parents=True, exist_ok=True)
+        for page, source in rendered.items():
+            os.replace(source, expected[page])
+        for stale_path in preview_folder.glob("*.jpg"):
+            if stale_path not in expected.values():
+                stale_path.unlink()
+        _write_json_atomic(metadata_path, signature)
+        return expected
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    finally:
+        shutil.rmtree(temporary_folder, ignore_errors=True)
 
 
 def _human_size(size: int) -> str:
@@ -704,6 +800,7 @@ def _discover_plot_groups(
         indexed_parents.add(index_path.parent.resolve())
         covered_pdf_paths.add(pdf_path)
         plots = []
+        preview_paths: dict[int, Path] | None = None
         for value in indexed_plots:
             if not isinstance(value, dict):
                 continue
@@ -726,13 +823,37 @@ def _discover_plot_groups(
             if svg_available:
                 preview_href = _relative_href(svg_path, results_folder)
                 open_href = preview_href
+                preview_kind = "svg"
             else:
                 pdf_href = _relative_href(pdf_path, results_folder)
-                preview_href = (
-                    f"{pdf_href}#page={page}&zoom=page-fit&toolbar=0&"
-                    "navpanes=0&scrollbar=0"
-                )
-                open_href = f"{pdf_href}#page={page}"
+                if preview_paths is None:
+                    preview_pages = [
+                        indexed_value.get("page")
+                        for indexed_value in indexed_plots
+                        if isinstance(indexed_value, dict)
+                    ]
+                    preview_folder = (
+                        index_path.parent
+                        / PLOT_PREVIEW_DIRNAME
+                        / re.sub(r"[^A-Za-z0-9_.-]+", "_", output_stem)
+                    )
+                    try:
+                        preview_paths = _render_pdf_page_previews(
+                            pdf_path,
+                            preview_folder,
+                            preview_pages,
+                        )
+                    except (OSError, TypeError, ValueError):
+                        preview_paths = {}
+                preview_path = preview_paths.get(page)
+                if preview_path is not None:
+                    preview_href = _relative_href(preview_path, results_folder)
+                    open_href = preview_href
+                    preview_kind = "image"
+                else:
+                    preview_href = f"{pdf_href}#page={page}"
+                    open_href = preview_href
+                    preview_kind = "pdf"
             plots.append(
                 {
                     "key": key,
@@ -740,7 +861,7 @@ def _discover_plot_groups(
                     "title": _numbered_plot_title(title, page),
                     "href": preview_href,
                     "open_href": open_href,
-                    "preview_kind": "svg" if svg_available else "pdf",
+                    "preview_kind": preview_kind,
                     "svg_available": svg_available,
                     **classification,
                     "search_text": (

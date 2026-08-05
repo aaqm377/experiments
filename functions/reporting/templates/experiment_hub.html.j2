@@ -420,20 +420,14 @@
       height: auto;
     }
 
-    .pdf-page-frame {
-      position: relative;
-      overflow: hidden;
-      aspect-ratio: 2 / 1;
+    .plot-preview-unavailable {
+      display: grid;
       min-height: 260px;
+      place-items: center;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
       background: #ffffff;
-    }
-
-    .plot-card .pdf-page-frame object {
-      width: calc(100% + 18px);
-      height: calc(100% + 18px);
-      min-height: 0;
-      border: 0;
-      pointer-events: none;
     }
 
     .plot-card figcaption {
@@ -1095,13 +1089,11 @@
                 data-plot-key="{{ plot.key }}"
                 data-svg-download-id="{{ plot.svg_download_id }}"
               >
-                {% if plot.preview_kind == "svg" %}
+                {% if plot.preview_kind in ("svg", "image") %}
                 <img src="{{ plot.href }}" alt="{{ plot.title }}" loading="lazy">
                 {% else %}
-                <div class="pdf-page-frame">
-                  <object data="{{ plot.href }}" type="application/pdf" aria-label="{{ plot.title }}" tabindex="-1">
-                    <p>PDF preview is unavailable. <a href="{{ plot.open_href }}">Open this PDF page.</a></p>
-                  </object>
+                <div class="plot-preview-unavailable">
+                  <p>Single-page preview is unavailable. <a href="{{ plot.open_href }}">Open this PDF page.</a></p>
                 </div>
                 {% endif %}
                 <figcaption>

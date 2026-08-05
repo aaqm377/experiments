@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 import yaml
@@ -463,7 +464,20 @@ class HtmlReportTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            output = generate_experiment_hub(run)
+            preview_folder = svg_folder / ".plot_previews" / "line_graphs"
+            preview_folder.mkdir(parents=True)
+            previews = {
+                page: (preview_folder / f"{page:04d}.jpg").resolve()
+                for page in (1, 2)
+            }
+            for path in previews.values():
+                path.write_bytes(b"preview")
+
+            with patch(
+                "functions.reporting.html_report._render_pdf_page_previews",
+                return_value=previews,
+            ):
+                output = generate_experiment_hub(run)
             soup = BeautifulSoup(output.read_text(encoding="utf-8"), "html.parser")
 
             cards = soup.select("[data-plot-card]")
@@ -477,16 +491,14 @@ class HtmlReportTests(unittest.TestCase):
                 "line_graphs:01_rfp_per_condition_linear_y",
             )
             self.assertEqual(
-                cards[0].select_one("object").get("data"),
-                (
-                    "line_graphs.pdf#page=1&zoom=page-fit&toolbar=0&"
-                    "navpanes=0&scrollbar=0"
-                ),
+                cards[0].select_one("img").get("src"),
+                "svg/line_graphs/.plot_previews/line_graphs/0001.jpg",
             )
             self.assertEqual(
                 cards[0].select_one(".plot-actions").get("href"),
-                "line_graphs.pdf#page=1",
+                "svg/line_graphs/.plot_previews/line_graphs/0001.jpg",
             )
+            self.assertIsNone(cards[0].select_one("object"))
             self.assertEqual(
                 cards[0].select_one(".plot-actions").get_text(strip=True),
                 "Open full size",
@@ -508,6 +520,25 @@ class HtmlReportTests(unittest.TestCase):
                 )
             )
             self.assertEqual(manifest["artifacts"]["plots"], 2)
+
+            with patch(
+                "functions.reporting.html_report._render_pdf_page_previews",
+                return_value={},
+            ):
+                fallback_output = generate_experiment_hub(run)
+            fallback_soup = BeautifulSoup(
+                fallback_output.read_text(encoding="utf-8"),
+                "html.parser",
+            )
+            fallback_card = fallback_soup.select_one("[data-plot-card]")
+            self.assertIsNotNone(
+                fallback_card.select_one(".plot-preview-unavailable")
+            )
+            self.assertIsNone(fallback_card.select_one("object"))
+            self.assertEqual(
+                fallback_card.select_one(".plot-actions").get("href"),
+                "line_graphs.pdf#page=1",
+            )
 
     def test_generate_experiment_hub_is_repeatable(self):
         with tempfile.TemporaryDirectory() as tmpdir:

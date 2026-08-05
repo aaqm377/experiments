@@ -12,7 +12,7 @@ After a successful `master_main.py` run, reporting writes:
 The hub includes:
 
 - A collapsed-by-default plate-layout section reconstructed from `plate_setup.xlsx`, including generated worksheet names, well coordinates, multiline well annotations, and selection-color fills.
-- Collapsible indexed plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/data-display/Y-axis-scale/temporal-normalization/text filters, existing SVG previews, and locked single-page PDF previews when an SVG has not been exported.
+- Collapsible indexed plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/data-display/Y-axis-scale/temporal-normalization/text filters, existing SVG previews, and cached single-page image previews when an SVG has not been exported.
 - Collapsible, searchable, sortable, paginated views of raw, finalized, and analysis workbook sheets.
 - Mouse-drag panning on wide tables, so horizontal navigation works from any visible row.
 - Collapsible hierarchical tables for `master_config.yaml` and `run_manifest.json` that split each dot-notation path across Category, Group, Component, Setting, and deeper detail columns, retain the complete path beside its value, and provide independent filters for every column.
@@ -82,7 +82,7 @@ The dropdowns combine with one another and with the text search. Leaving a dropd
 
 The display-density dropdown changes only the number of plots per row. Plot images retain their natural aspect ratio at every density, and narrow screens always fall back to one plot per row.
 
-An indexed plot without an SVG is shown through a page-fitted, non-interactive viewport that is clipped to the plot's recorded PDF page. This prevents a card from exposing the complete multipage PDF or its viewer controls. **Open full size** remains available and opens the source PDF at that indexed page; **Download SVG** creates only the selected graph.
+An indexed plot without an SVG is rendered from its recorded PDF page into a low-resolution JPEG under the plot index's hidden `.plot_previews/` cache. Both the card and **Open full size** use that single-page image; the plot-group PDF link remains available for opening the complete source document. **Download SVG** remains the only action that creates an analysis-quality SVG. Reporting reuses previews while the source PDF is unchanged, so the first generation performs the page extraction and later regenerations read the cache. Preview extraction uses the local Ghostscript `gs` command; if it is unavailable or a PDF cannot be rendered, the card shows an explicit unavailable message rather than an empty PDF viewer.
 
 ## Design Boundary
 

@@ -43,7 +43,7 @@ PLOT_CARD_TITLE_PATTERN = re.compile(
     r'(?P<suffix></span>)',
     re.DOTALL,
 )
-EMBEDDED_REPORT_FORMAT_VERSION = 3
+EMBEDDED_REPORT_FORMAT_VERSION = 4
 
 
 @dataclass(frozen=True)

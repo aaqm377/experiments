@@ -80,9 +80,12 @@ Each session entry should include:
 - Reran 260804 Analysis, Plotting, and Reporting with explicit PDF-only export;
   its 99 Run Hub cards now use two multipage PDFs and indexes with zero initial
   SVG files.
-- Fixed PDF-backed plot cards so each shows only its indexed page in a fitted,
-  non-interactive viewport instead of exposing the full multipage document;
-  **Open full size** retains source-PDF access at the corresponding page.
+- Replaced embedded PDF viewers with hidden, cached JPEG renditions of each
+  indexed page, so both the plot card and **Open full size** show only one graph;
+  the gallery-level PDF link retains access to the complete source document.
+- Regenerated 260804 with 99 image-backed cards and no PDF objects. Its first
+  preview build took about 14 seconds and a cache-backed regeneration about two
+  seconds; reporting did not create any additional SVGs.
 - Updated new experiment records to format version 3 and seeded Results with an
   empty, curation-owned `### Curated evidence` gallery without inventing an
   `F01` before its SVG snapshot and manifest provenance exist.
