@@ -8,6 +8,8 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from functions.experiment_records.research_records import (
+    CURATED_END_MARKER,
+    CURATED_START_MARKER,
     ENTITY_TEMPLATES,
     RESEARCH_SECTION_ORDER,
     ResearchRecordError,
@@ -44,8 +46,13 @@ class ExperimentResearchRecordTests(unittest.TestCase):
                 for field in (*fields, "Status"):
                     self.assertIn(f"- **{field}:**", section_text)
                 self.assertIn("- **Status:** template", section_text)
+            results = default_section_content("Results")
+            self.assertIn("### Curated evidence", results)
+            self.assertIn(CURATED_START_MARKER, results)
+            self.assertIn(CURATED_END_MARKER, results)
+            self.assertNotIn("### F01", results)
             self.assertEqual(extract_record_entities(plan.note_text), ())
-            self.assertIn("- Record format version: 2", plan.note_text)
+            self.assertIn("- Record format version: 3", plan.note_text)
 
             written = ensure_research_record(run)
             self.assertEqual(written.action, "create")

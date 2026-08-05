@@ -156,8 +156,8 @@ extracts these entries into typed Python records for future family-level
 synthesis. Freeform narrative remains valid, so the scientist can write
 naturally before promoting an item into a stable entry.
 
-New format-version 2 records contain one visible, copy-ready entry in every
-structured section:
+Format-version 2 introduced one visible, copy-ready entry in every structured
+section:
 
 | Section | Seed entry |
 |---|---|
@@ -178,6 +178,15 @@ ignores `template` entries, so blank scaffolds cannot enter later synthesis;
 duplicate identifiers are still rejected. Existing populated sections are not
 rewritten or backfilled; normal additive extension still creates any missing
 required section using the current template.
+
+New format-version 3 records additionally seed an empty `### Curated evidence`
+gallery at the end of Results using the same
+`generated:curated-evidence:start/end` boundaries as reviewed records such as
+260721. The gallery does not invent an `F01`: a figure appears only after its
+SVG snapshot and `evidence/manifest.yaml` entry have been registered. Evidence
+curation can replace the bounded empty region without modifying `ONN`
+observations or any scientist-authored content outside the markers. Existing
+Results sections are not backfilled automatically.
 
 ## Automatic Research-Record Generation
 

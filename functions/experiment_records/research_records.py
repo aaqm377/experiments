@@ -20,7 +20,9 @@ import yaml
 
 PLATE_START_MARKER = "<!-- generated:plate-setup:start -->"
 PLATE_END_MARKER = "<!-- generated:plate-setup:end -->"
-RESEARCH_RECORD_FORMAT_VERSION = 2
+CURATED_START_MARKER = "<!-- generated:curated-evidence:start -->"
+CURATED_END_MARKER = "<!-- generated:curated-evidence:end -->"
+RESEARCH_RECORD_FORMAT_VERSION = 3
 RESEARCH_SECTION_ORDER = (
     "Study intent",
     "Hypothesis",
@@ -226,6 +228,27 @@ def _entity_template(section: str) -> str:
     )
 
 
+def _results_template() -> str:
+    """Seed observations plus an empty curation-owned evidence gallery."""
+
+    return "\n".join(
+        [
+            _entity_template("Results"),
+            "",
+            "### Curated evidence",
+            "",
+            CURATED_START_MARKER,
+            "",
+            (
+                "<!-- Add reviewed FNN figures through evidence curation so "
+                "the SVG snapshot and manifest stay synchronized. -->"
+            ),
+            "",
+            CURATED_END_MARKER,
+        ]
+    )
+
+
 def default_section_content(name: str) -> str:
     """Return the visible placeholder and edit guidance for one section."""
 
@@ -264,7 +287,7 @@ def default_section_content(name: str) -> str:
                 PLATE_END_MARKER,
             ]
         ),
-        "Results": _entity_template("Results"),
+        "Results": _results_template(),
         "Conclusions": _entity_template("Conclusions"),
         "Limitations": "_Not recorded._",
         "Knowledge gaps": _entity_template("Knowledge gaps"),

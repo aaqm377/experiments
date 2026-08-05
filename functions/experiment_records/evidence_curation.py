@@ -22,11 +22,10 @@ import yaml
 
 from .legacy_evidence import discover_canonical_notes
 from .migrate_obsidian import MigrationError
+from .research_records import CURATED_END_MARKER, CURATED_START_MARKER
 from .validation import _split_frontmatter
 
 
-CURATED_START_MARKER = "<!-- generated:curated-evidence:start -->"
-CURATED_END_MARKER = "<!-- generated:curated-evidence:end -->"
 DECISION_BLOCK = re.compile(
     r"<!-- mapping-review:(L[0-9]{2,}):start -->\n(.*?)\n"
     r"<!-- mapping-review:\1:end -->",

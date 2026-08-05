@@ -22,8 +22,12 @@ Each session entry should include:
 - `tests/test_lum_graph_plots.py`
 - `tests/test_plot_workspace.py`
 - `tests/test_html_report.py`
+- `functions/experiment_records/research_records.py`
+- `functions/experiment_records/evidence_curation.py`
+- `tests/test_experiment_record_research_records.py`
 - `docs/engineering/main-hub.md`
 - `docs/engineering/plotting.md`
+- `docs/engineering/experiment-records.md`
 - `docs/history.md`
 
 ### Summary
@@ -32,6 +36,9 @@ Each session entry should include:
   luminescence graph titles with their matching `(n)` plot number.
 - Preserved stable `NN_<slug>.svg` filenames and assigned deterministic browse
   numbers to older SVGs that do not have a numeric filename prefix.
+- Updated new experiment records to format version 3 and seeded Results with an
+  empty, curation-owned `### Curated evidence` gallery without inventing an
+  `F01` before its SVG snapshot and manifest provenance exist.
 
 ## 2026-08-04
 
