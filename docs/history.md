@@ -30,6 +30,7 @@ Each session entry should include:
 - `tests/test_main_hub.py`
 - `tests/test_main_hub_views.py`
 - `tests/test_run_hub_widget.py`
+- `experiment_data/260804_mag_test_r3/260804_mag_test_r3.md`
 - `functions/experiment_records/research_records.py`
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_research_records.py`
@@ -53,6 +54,8 @@ Each session entry should include:
 - Kept plot search, filters, density, collapsed sections, and scroll position
   intact after downloads by returning the requested SVG through a widget trait
   without rebuilding the embedded report iframe.
+- Added the current empty, curation-bounded FNN evidence template to the 260804
+  Results section without changing its existing experimental record content.
 - Updated new experiment records to format version 3 and seeded Results with an
   empty, curation-owned `### Curated evidence` gallery without inventing an
   `F01` before its SVG snapshot and manifest provenance exist.
