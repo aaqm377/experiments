@@ -22,6 +22,8 @@ from functions.main_hub.plot_workspace import (
     restore_plot_version,
     snapshot_plot_version,
 )
+# Preload the lazy helper before tests mock ``importlib.import_module``.
+from functions.plotting.plotting_functions import targeted_svg_export as _targeted_svg_export
 
 
 class PlotWorkspaceTests(unittest.TestCase):

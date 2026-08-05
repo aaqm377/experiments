@@ -723,17 +723,23 @@ def _discover_plot_groups(
                 condition_scopes,
             )
             svg_available = svg_path.is_file()
-            preview_href = (
-                _relative_href(svg_path, results_folder)
-                if svg_available
-                else f"{_relative_href(pdf_path, results_folder)}#page={page}"
-            )
+            if svg_available:
+                preview_href = _relative_href(svg_path, results_folder)
+                open_href = preview_href
+            else:
+                pdf_href = _relative_href(pdf_path, results_folder)
+                preview_href = (
+                    f"{pdf_href}#page={page}&zoom=page-fit&toolbar=0&"
+                    "navpanes=0&scrollbar=0"
+                )
+                open_href = f"{pdf_href}#page={page}"
             plots.append(
                 {
                     "key": key,
                     "svg_download_id": f"{output_stem}:{key}",
                     "title": _numbered_plot_title(title, page),
                     "href": preview_href,
+                    "open_href": open_href,
                     "preview_kind": "svg" if svg_available else "pdf",
                     "svg_available": svg_available,
                     **classification,
@@ -803,6 +809,7 @@ def _discover_plot_groups(
                         plot_number,
                     ),
                     "href": _relative_href(path, results_folder),
+                    "open_href": _relative_href(path, results_folder),
                     "preview_kind": "svg",
                     "svg_available": True,
                     **classification,

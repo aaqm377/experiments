@@ -46,6 +46,7 @@ Each session entry should include:
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_research_records.py`
 - `docs/engineering/main-hub.md`
+- `docs/engineering/reporting.md`
 - `docs/engineering/plotting.md`
 - `docs/engineering/data-analysis.md`
 - `docs/engineering/experiment-records.md`
@@ -79,6 +80,9 @@ Each session entry should include:
 - Reran 260804 Analysis, Plotting, and Reporting with explicit PDF-only export;
   its 99 Run Hub cards now use two multipage PDFs and indexes with zero initial
   SVG files.
+- Fixed PDF-backed plot cards so each shows only its indexed page in a fitted,
+  non-interactive viewport instead of exposing the full multipage document;
+  **Open full size** retains source-PDF access at the corresponding page.
 - Updated new experiment records to format version 3 and seeded Results with an
   empty, curation-owned `### Curated evidence` gallery without inventing an
   `F01` before its SVG snapshot and manifest provenance exist.

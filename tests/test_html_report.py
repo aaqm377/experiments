@@ -478,7 +478,18 @@ class HtmlReportTests(unittest.TestCase):
             )
             self.assertEqual(
                 cards[0].select_one("object").get("data"),
+                (
+                    "line_graphs.pdf#page=1&zoom=page-fit&toolbar=0&"
+                    "navpanes=0&scrollbar=0"
+                ),
+            )
+            self.assertEqual(
+                cards[0].select_one(".plot-actions").get("href"),
                 "line_graphs.pdf#page=1",
+            )
+            self.assertEqual(
+                cards[0].select_one(".plot-actions").get_text(strip=True),
+                "Open full size",
             )
             self.assertEqual(
                 [

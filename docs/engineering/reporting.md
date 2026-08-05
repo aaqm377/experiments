@@ -12,7 +12,7 @@ After a successful `master_main.py` run, reporting writes:
 The hub includes:
 
 - A collapsed-by-default plate-layout section reconstructed from `plate_setup.xlsx`, including generated worksheet names, well coordinates, multiline well annotations, and selection-color fills.
-- Collapsible indexed plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/data-display/Y-axis-scale/temporal-normalization/text filters, existing SVG previews, and per-page PDF previews when an SVG has not been exported.
+- Collapsible indexed plot galleries with one-, two-, or three-column display density, combined plot-set/condition-scope/plot-type/data-display/Y-axis-scale/temporal-normalization/text filters, existing SVG previews, and locked single-page PDF previews when an SVG has not been exported.
 - Collapsible, searchable, sortable, paginated views of raw, finalized, and analysis workbook sheets.
 - Mouse-drag panning on wide tables, so horizontal navigation works from any visible row.
 - Collapsible hierarchical tables for `master_config.yaml` and `run_manifest.json` that split each dot-notation path across Category, Group, Component, Setting, and deeper detail columns, retain the complete path beside its value, and provide independent filters for every column.
@@ -81,6 +81,8 @@ Plot filters are generated from the artifacts available in each run:
 The dropdowns combine with one another and with the text search. Leaving a dropdown on its `All …` option means that dimension does not restrict the results.
 
 The display-density dropdown changes only the number of plots per row. Plot images retain their natural aspect ratio at every density, and narrow screens always fall back to one plot per row.
+
+An indexed plot without an SVG is shown through a page-fitted, non-interactive viewport that is clipped to the plot's recorded PDF page. This prevents a card from exposing the complete multipage PDF or its viewer controls. **Open full size** remains available and opens the source PDF at that indexed page; **Download SVG** creates only the selected graph.
 
 ## Design Boundary
 
