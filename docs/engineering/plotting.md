@@ -70,6 +70,17 @@ when every page is needed. The main hub uses the index to regenerate exactly
 one selected page as SVG on demand, saves it beside the index, and returns that
 same file as a browser download.
 
+Plot indexes also identify their producing stage and module. This lets Main Hub
+route a missing luminescence SVG to `lum_graph.py` while routing an indexed
+analysis graph to its analysis exporter. Indexed PDF pages remain visible in
+the Run Hub before any SVG has been generated.
+
+The shared `save_figure_pdf_and_svg` path used by bar, line, MIC, and CFU
+plotters follows the same PDF-first policy. It writes or refreshes the plot
+index as each PDF page is saved but does not save routine SVGs. When Main Hub
+requests one of those indexed pages, it reruns the configured plotter with PDF
+writing disabled and the shared helper saves only the matching stable plot key.
+
 Run Hub card captions start with their matching page number in `(n)` form, and
 each eligible card exposes its own **Download SVG** action beside **Open full
 size**. The number is interface metadata: it is not added to the title drawn

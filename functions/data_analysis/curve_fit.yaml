@@ -65,7 +65,9 @@
         # Generated files are written under results/analysis/:
         #   curve_fit_results.xlsx
         #   curve_fit_plots.pdf
-        #   svg/curve_fit_plots/*.svg
+        #   svg/curve_fit_plots/plot_index.json
+        # Individual SVGs appear in that folder only after a Main Hub download
+        # unless fit_plot.export.svg is explicitly enabled.
         # fit_plot:
         #   output_stem:        'curve_fit_plots'
         #   points:             200
@@ -79,6 +81,9 @@
         #   ytick_labelsize:    12
         #   xlabel:             'Time (h)'
         #   ylabel:
+        #   export:
+        #     pdf:              true
+        #     svg:              false
         #
         #   input:
         #     label:            'Fit input'

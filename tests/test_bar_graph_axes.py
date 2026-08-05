@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sys
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from functions.plotting.bar_graph import plot_bar_graph
+from functions.plotting.plotting_functions import targeted_svg_export
 
 
 def _row(unique_label, plotting_label, condition, replicate, od, lum):
@@ -129,8 +131,42 @@ class BarGraphAxesTests(unittest.TestCase):
                     "*.svg"
                 )
             )
+            plot_index = json.loads(
+                (
+                    Path(tmpdir)
+                    / "results"
+                    / "svg"
+                    / "od600_0h"
+                    / "plot_index.json"
+                ).read_text(encoding="utf-8")
+            )
+            pdf_path = Path(tmpdir) / "results" / "od600_0h.pdf"
+            pdf_mtime = pdf_path.stat().st_mtime_ns
+            selected_key = plot_index["plots"][0]["key"]
+            with targeted_svg_export(selected_key):
+                plot_bar_graph(
+                    grouped,
+                    final,
+                    tmpdir,
+                    ["OD600"],
+                    [],
+                    config | {"_export_pdf": False},
+                )
+            generated_svgs = list(
+                (Path(tmpdir) / "results" / "svg" / "od600_0h").glob(
+                    "*.svg"
+                )
+            )
+            pdf_mtime_after_export = pdf_path.stat().st_mtime_ns
 
-        self.assertEqual(len(svgs), 1)
+        self.assertEqual(len(svgs), 0)
+        self.assertEqual(len(plot_index["plots"]), 1)
+        self.assertEqual(
+            plot_index["producer"],
+            {"stage": "plotting", "module": "shared_pdf_bundle"},
+        )
+        self.assertEqual(len(generated_svgs), 1)
+        self.assertEqual(pdf_mtime_after_export, pdf_mtime)
 
     def test_initial_non_od_all_condition_bar_pages_apply_configured_ylim(self):
         grouped = pd.DataFrame(

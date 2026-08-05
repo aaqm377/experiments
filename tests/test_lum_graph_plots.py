@@ -490,7 +490,7 @@ class LumGraphPlotTests(unittest.TestCase):
             self.assertTrue(pdf_path.exists())
             self.assertEqual(_pdf_page_count(pdf_path), 12)
             self.assertEqual(len(plot_index["plots"]), 12)
-            self.assertEqual(len(svg_paths), 12)
+            self.assertEqual(len(svg_paths), 0)
             self.assertTrue(
                 all(not plot["title"].startswith("(") for plot in plot_index["plots"])
             )
@@ -521,7 +521,7 @@ class LumGraphPlotTests(unittest.TestCase):
                 f"({selected['page']}) ",
                 svg_path.read_text(encoding="utf-8"),
             )
-            self.assertEqual(len(list(svg_folder.glob("*.svg"))), 12)
+            self.assertEqual(len(list(svg_folder.glob("*.svg"))), 1)
 
     def test_plot_lum_graph_accepts_standard_input_and_plots_reference_normalized_readouts(self):
         grouped = pd.DataFrame(_single_source_grouped_rows())
@@ -562,7 +562,7 @@ class LumGraphPlotTests(unittest.TestCase):
 
             self.assertTrue(pdf_path.exists())
             self.assertEqual(_pdf_page_count(pdf_path), 27)
-            self.assertEqual(len(svg_paths), 27)
+            self.assertEqual(len(svg_paths), 0)
             indexed_names = [plot["key"] for plot in plot_index["plots"]]
             self.assertEqual(len(indexed_names), 27)
             self.assertTrue(any("rfp_od600" in name for name in indexed_names))

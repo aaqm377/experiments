@@ -10,8 +10,14 @@ List of all the functions necessary for all graph.py.
 """
 
 from __future__ import annotations
+from contextlib import contextmanager
+from contextvars import ContextVar
+import json
 import os
+from pathlib import Path
 import re
+import shutil
+import tempfile
 import math
 from collections import OrderedDict
 import matplotlib.patches as mpatches
@@ -20,6 +26,77 @@ import matplotlib.pyplot as plt
 from collections import OrderedDict
 from matplotlib.patches import Patch
 from matplotlib.lines import Line2D
+
+
+_TARGET_SVG_PLOT_KEY: ContextVar[str | None] = ContextVar(
+    "target_svg_plot_key",
+    default=None,
+)
+
+
+@contextmanager
+def targeted_svg_export(plot_key: str):
+    """Save only one shared-helper plot while a plotting module reruns."""
+    token = _TARGET_SVG_PLOT_KEY.set(str(plot_key))
+    try:
+        yield
+    finally:
+        _TARGET_SVG_PLOT_KEY.reset(token)
+
+
+def _write_shared_plot_index(
+    results_folder: str,
+    svg_stem: str,
+    page_index: int,
+    plot_key: str,
+    title: str,
+) -> None:
+    """Update the generic PDF-page index used by legacy plotting modules."""
+    index_folder = Path(results_folder) / "svg" / svg_stem
+    if page_index == 1 and index_folder.is_dir():
+        shutil.rmtree(index_folder)
+    index_folder.mkdir(parents=True, exist_ok=True)
+    index_path = index_folder / "plot_index.json"
+    payload = {
+        "version": 1,
+        "output_stem": svg_stem,
+        "pdf_relative_path": f"{svg_stem}.pdf",
+        "producer": {
+            "stage": "plotting",
+            "module": "shared_pdf_bundle",
+        },
+        "plots": [],
+    }
+    if page_index > 1 and index_path.is_file():
+        try:
+            existing = json.loads(index_path.read_text(encoding="utf-8"))
+            if isinstance(existing, dict) and isinstance(existing.get("plots"), list):
+                payload = existing
+        except (OSError, TypeError, ValueError, json.JSONDecodeError):
+            pass
+    payload["plots"].append(
+        {
+            "key": plot_key,
+            "page": page_index,
+            "title": title,
+            "svg_filename": f"{plot_key}.svg",
+            "svg_relative_path": f"svg/{svg_stem}/{plot_key}.svg",
+        }
+    )
+    descriptor, temporary_name = tempfile.mkstemp(
+        prefix=".plot-index.",
+        suffix=".json",
+        dir=index_folder,
+        text=True,
+    )
+    temporary = Path(temporary_name)
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            json.dump(payload, handle, indent=2)
+            handle.write("\n")
+        temporary.replace(index_path)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 # ==============================
@@ -70,20 +147,18 @@ def save_figure_pdf_and_svg(
     page_index: int,
     *,
     export_pdf: bool = True,
-    export_svg: bool = True,
+    export_svg: bool = False,
+    write_plot_index: bool = True,
 ) -> None:
     """
-    Save the active Matplotlib figure into the open PDF bundle and a matching SVG file.
+    Save the active figure to the PDF, index it, and optionally write its SVG.
 
-    svg_stem should be a filename stem without extension, e.g. "bar_graphs".
+    Shared plotting modules default to PDF plus index. During a targeted Main
+    Hub export, only the matching stable plot key is written as SVG.
     """
     fig = plt.gcf()
-    if export_pdf:
-        if pdf is None:
-            raise ValueError("A PDF writer is required when export_pdf is enabled.")
+    if export_pdf and pdf is not None:
         pdf.savefig(fig, bbox_inches="tight")
-    svg_folder = os.path.join(results_folder, "svg", svg_stem)
-    os.makedirs(svg_folder, exist_ok=True)
     title = ""
     if getattr(fig, "_suptitle", None) is not None:
         title = fig._suptitle.get_text() or ""
@@ -95,9 +170,21 @@ def save_figure_pdf_and_svg(
     if not slug:
         slug = svg_stem
 
-    svg_file_name = f"{page_index:02d}_{slug}.svg"
-    svg_file_path = os.path.join(svg_folder, svg_file_name)
-    if export_svg:
+    plot_key = f"{page_index:02d}_{slug}"
+    target_plot_key = _TARGET_SVG_PLOT_KEY.get()
+    if write_plot_index and target_plot_key is None:
+        _write_shared_plot_index(
+            results_folder,
+            svg_stem,
+            page_index,
+            plot_key,
+            title or svg_stem,
+        )
+
+    svg_folder = os.path.join(results_folder, "svg", svg_stem)
+    os.makedirs(svg_folder, exist_ok=True)
+    svg_file_path = os.path.join(svg_folder, f"{plot_key}.svg")
+    if export_svg or target_plot_key == plot_key:
         fig.savefig(svg_file_path, format="svg", bbox_inches="tight")
 
 

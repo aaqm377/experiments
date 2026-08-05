@@ -470,6 +470,68 @@ def generate_plot_svg(
         return selected.svg_path
 
     config = _load_mapping(record.path / "master_config.yaml")
+    producer = {}
+    if selected.index_path is not None:
+        try:
+            index_payload = json.loads(
+                selected.index_path.read_text(encoding="utf-8")
+            )
+            producer_value = index_payload.get("producer", {})
+            if isinstance(producer_value, dict):
+                producer = producer_value
+        except (OSError, TypeError, ValueError, json.JSONDecodeError):
+            producer = {}
+
+    if producer.get("stage") == "data_analysis":
+        analysis = config.get("data_analysis")
+        scripts = analysis.get("scripts", []) if isinstance(analysis, dict) else []
+        producer_module = str(producer.get("module") or "")
+        script = next(
+            (
+                value
+                for value in scripts
+                if isinstance(value, dict)
+                and str(value.get("file") or "") == producer_module
+            ),
+            None,
+        )
+        analysis_params = script.get("params") if isinstance(script, dict) else None
+        if not isinstance(analysis_params, dict):
+            raise ValueError(
+                "The indexed analysis graph no longer matches an active analysis script."
+            )
+        fit_plot = analysis_params.get("fit_plot")
+        configured_stem = (
+            fit_plot.get("output_stem", "curve_fit_plots")
+            if isinstance(fit_plot, dict)
+            else analysis_params.get("fit_plot_output_stem", "curve_fit_plots")
+        )
+        if str(configured_stem) != selected.output_stem:
+            raise ValueError(
+                "The analysis plot index does not match the configured output_stem. "
+                "Rerun Analysis first."
+            )
+        module = importlib.import_module(
+            f"functions.data_analysis.{producer_module}"
+        )
+        exporter = getattr(module, "export_plot_svg", None)
+        if not callable(exporter):
+            raise ValueError(
+                f"Analysis module {producer_module!r} does not support on-demand SVG export."
+            )
+        svg_path = Path(
+            exporter(
+                record.path / "results",
+                analysis_params,
+                selected.key,
+            )
+        ).resolve()
+        if svg_path != selected.svg_path:
+            raise RuntimeError(
+                f"SVG exporter returned an unexpected path: {svg_path}"
+            )
+        return svg_path
+
     plotting = config.get("plotting")
     transform = config.get("df_transform")
     if not isinstance(plotting, dict) or not isinstance(transform, dict):
@@ -483,6 +545,43 @@ def generate_plot_svg(
         or not isinstance(transform_params, dict)
     ):
         raise ValueError("The run configuration has invalid plotting settings.")
+    if producer.get("module") == "shared_pdf_bundle":
+        configured_stem = plotting_params.get("output_stem")
+        if configured_stem is not None and str(configured_stem) != selected.output_stem:
+            raise ValueError(
+                "The plot index does not match the current output_stem. "
+                "Rerun Plotting first."
+            )
+        module = importlib.import_module(f"functions.plotting.{plotting_file}")
+        plotter_name = plotting_params.get("module_type")
+        plotter = getattr(module, str(plotter_name or ""), None)
+        if not callable(plotter):
+            raise ValueError(
+                f"Plotting module {plotting_file!r} has no active plot function."
+            )
+        payload = load_stage_cache(record.path, "df_transform")
+        if not isinstance(payload, dict):
+            raise TypeError("The Transform cache has an invalid payload.")
+        from functions.plotting.plotting_functions import targeted_svg_export
+
+        targeted_params = plotting_params | transform_params | {
+            "_export_pdf": False,
+        }
+        with targeted_svg_export(selected.key):
+            plotter(
+                payload["grouped"],
+                payload["df"],
+                str(record.path),
+                payload["wavelength_payload"],
+                payload["norm_string"],
+                targeted_params,
+            )
+        if not selected.svg_path.is_file():
+            raise RuntimeError(
+                "The plotting module completed without generating the selected SVG."
+            )
+        return selected.svg_path
+
     if str(plotting_params.get("output_stem", "lum_graphs")) != selected.output_stem:
         raise ValueError(
             "The plot index does not match the current output_stem. Rerun Plotting first."

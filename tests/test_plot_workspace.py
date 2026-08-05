@@ -317,6 +317,148 @@ class PlotWorkspaceTests(unittest.TestCase):
                 "<svg>generated</svg>",
             )
 
+    def test_indexed_analysis_svg_uses_its_on_demand_exporter(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            config_path = run / "master_config.yaml"
+            config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+            config["data_analysis"] = {
+                "enabled": True,
+                "scripts": [
+                    {
+                        "file": "curve_fit",
+                        "params": {
+                            "module_type": "analyze_curve_fit",
+                            "fit_plot": {"output_stem": "curve_fit_plots"},
+                        },
+                    }
+                ],
+            }
+            config_path.write_text(
+                yaml.safe_dump(config, sort_keys=False),
+                encoding="utf-8",
+            )
+            index_path = (
+                run
+                / "results"
+                / "analysis"
+                / "svg"
+                / "curve_fit_plots"
+                / "plot_index.json"
+            )
+            index_path.parent.mkdir(parents=True)
+            index_path.write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "output_stem": "curve_fit_plots",
+                        "pdf_relative_path": "analysis/curve_fit_plots.pdf",
+                        "producer": {
+                            "stage": "data_analysis",
+                            "module": "curve_fit",
+                        },
+                        "plots": [
+                            {
+                                "key": "01_sample_curve_fit",
+                                "page": 1,
+                                "title": "Sample Curve Fit",
+                                "svg_filename": "01_sample_curve_fit.svg",
+                                "svg_relative_path": (
+                                    "analysis/svg/curve_fit_plots/"
+                                    "01_sample_curve_fit.svg"
+                                ),
+                            }
+                        ],
+                    }
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            (run / "results" / "analysis" / "curve_fit_plots.pdf").write_bytes(
+                b"indexed pdf"
+            )
+            selected = next(
+                download
+                for download in list_svg_plot_downloads(run)
+                if download.output_stem == "curve_fit_plots"
+            )
+
+            def _exporter(results_folder, params, plot_key):
+                self.assertEqual(params["module_type"], "analyze_curve_fit")
+                self.assertEqual(Path(results_folder).resolve(), (run / "results").resolve())
+                output = selected.svg_path
+                output.write_text(f"<svg>{plot_key}</svg>", encoding="utf-8")
+                return output.resolve()
+
+            module = SimpleNamespace(export_plot_svg=_exporter)
+            with patch(
+                "functions.main_hub.plot_workspace.importlib.import_module",
+                return_value=module,
+            ) as import_module:
+                generated = generate_plot_svg(run, selected.id)
+
+            self.assertEqual(generated, selected.svg_path)
+            import_module.assert_called_once_with(
+                "functions.data_analysis.curve_fit"
+            )
+
+    def test_shared_index_reruns_without_pdf_and_saves_only_selected_svg(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            index_path = self._write_plot_index(run)
+            index_payload = json.loads(index_path.read_text(encoding="utf-8"))
+            index_payload["producer"] = {
+                "stage": "plotting",
+                "module": "shared_pdf_bundle",
+            }
+            index_path.write_text(
+                json.dumps(index_payload) + "\n",
+                encoding="utf-8",
+            )
+            expected_svg = (
+                run
+                / "results"
+                / "svg"
+                / "lum_graphs"
+                / "01_mean_intensity_linear_y.svg"
+            )
+            expected_svg.unlink()
+            pdf_path = run / "results" / "lum_graphs.pdf"
+            pdf_mtime = pdf_path.stat().st_mtime_ns
+
+            def _plotter(grouped, df, experiment_path, wavelengths, norms, params):
+                self.assertFalse(params["_export_pdf"])
+                expected_svg.write_text("<svg>selected</svg>", encoding="utf-8")
+
+            payload = {
+                "grouped": object(),
+                "df": object(),
+                "wavelength_payload": ["Luminescence"],
+                "norm_string": [],
+            }
+            module = SimpleNamespace(plot_lum_graph=_plotter)
+            with (
+                patch(
+                    "functions.main_hub.plot_workspace.load_stage_cache",
+                    return_value=payload,
+                ),
+                patch(
+                    "functions.main_hub.plot_workspace.importlib.import_module",
+                    return_value=module,
+                ),
+            ):
+                generated = generate_plot_svg(
+                    run,
+                    "lum_graphs:01_mean_intensity_linear_y",
+                )
+
+            self.assertEqual(generated, expected_svg.resolve())
+            self.assertEqual(pdf_path.stat().st_mtime_ns, pdf_mtime)
+            self.assertEqual(
+                len(list(expected_svg.parent.glob("*.svg"))),
+                1,
+            )
+
     def test_legacy_svg_downloads_work_without_a_plot_index(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))

@@ -14,8 +14,14 @@ added without changing the analysis hook that ``master_main.py`` imports.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from contextlib import nullcontext
 from dataclasses import dataclass
+import json
 import os
+from pathlib import Path
+import re
+import shutil
+import tempfile
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -688,13 +694,25 @@ def _plot_fit_diagnostics(
     fit_family: str,
     config: dict,
 ) -> str | None:
-    """Write one diagnostics PDF page per fitted series."""
+    """Write indexed diagnostics pages and optional SVGs per fitted series."""
     if not _config_bool(config, "plot_fits", True):
         return None
 
     os.makedirs(analysis_folder, exist_ok=True)
     output_stem = str(_plot_config_value(config, "output_stem", "curve_fit_plots")).strip() or "curve_fit_plots"
     output_path = os.path.join(analysis_folder, f"{output_stem}.pdf")
+    export_config = _fit_plot_config(config).get("export", {})
+    if export_config is None:
+        export_config = {}
+    if not isinstance(export_config, dict):
+        raise TypeError("fit_plot.export must be a mapping.")
+    export_pdf = bool(config.get("_export_pdf", export_config.get("pdf", True)))
+    export_svg = bool(config.get("_export_svg", export_config.get("svg", False)))
+    target_plot_key = config.get("_target_plot_key")
+    svg_folder = Path(analysis_folder) / "svg" / output_stem
+    if target_plot_key is None and svg_folder.is_dir():
+        shutil.rmtree(svg_folder)
+    svg_folder.mkdir(parents=True, exist_ok=True)
     fit_plot_points = int(_plot_config_value(config, "points", _DEFAULT_FIT_PLOT_POINTS))
     figsize = _as_figsize(_plot_config_value(config, "figsize", None))
     input_color = _nested_plot_config_value(config, "input", "color", "black")
@@ -715,12 +733,37 @@ def _plot_fit_diagnostics(
     plt.close("all")
     sns.set(style="whitegrid")
 
-    with PdfPages(output_path) as pdf:
+    plot_registry = []
+    rendered_plot_keys = set()
+    pdf_context = PdfPages(output_path) if export_pdf else nullcontext(None)
+    with pdf_context as pdf:
         page_index = 1
         for _, fit_result in fit_results.iterrows():
             subset = _fit_rows_for_result(fit_frame, fit_result, group_columns).sort_values(x_column)
             if subset.empty:
                 continue
+
+            title = (
+                f"{fit_result['group_key']} - {fit_result['y_column']} - "
+                f"{fit_result['fit_family']}"
+            )
+            slug = re.sub(r"[^a-zA-Z0-9]+", "_", title).strip("_").lower()
+            plot_key = f"{page_index:02d}_{slug or output_stem}"
+            plot_registry.append(
+                {
+                    "key": plot_key,
+                    "page": page_index,
+                    "title": title,
+                    "svg_filename": f"{plot_key}.svg",
+                    "svg_relative_path": (
+                        f"analysis/svg/{output_stem}/{plot_key}.svg"
+                    ),
+                }
+            )
+            if target_plot_key is not None and target_plot_key != plot_key:
+                page_index += 1
+                continue
+            rendered_plot_keys.add(plot_key)
 
             fig, ax = plt.subplots(figsize=figsize)
             sns.scatterplot(
@@ -783,11 +826,106 @@ def _plot_fit_diagnostics(
             elif ax.get_legend() is not None:
                 ax.get_legend().remove()
             fig.tight_layout()
-            save_figure_pdf_and_svg(pdf, analysis_folder, output_stem, page_index)
+            save_figure_pdf_and_svg(
+                pdf,
+                analysis_folder,
+                output_stem,
+                page_index,
+                export_pdf=export_pdf,
+                export_svg=export_svg,
+                write_plot_index=False,
+            )
             page_index += 1
             plt.close(fig)
 
+    if target_plot_key is not None:
+        if target_plot_key not in rendered_plot_keys:
+            raise ValueError(f"Unknown curve-fit plot key: {target_plot_key}")
+    else:
+        index_payload = {
+            "version": 1,
+            "output_stem": output_stem,
+            "pdf_relative_path": f"analysis/{output_stem}.pdf",
+            "producer": {
+                "stage": "data_analysis",
+                "module": "curve_fit",
+            },
+            "plots": plot_registry,
+        }
+        descriptor, temporary_name = tempfile.mkstemp(
+            prefix=".plot-index.",
+            suffix=".json",
+            dir=svg_folder,
+            text=True,
+        )
+        temporary = Path(temporary_name)
+        index_path = svg_folder / "plot_index.json"
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+                json.dump(index_payload, handle, indent=2)
+                handle.write("\n")
+            temporary.replace(index_path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
     return output_path
+
+
+def export_plot_svg(
+    results_folder: str | Path,
+    config: dict,
+    plot_key: str,
+) -> Path:
+    """Render one indexed curve-fit diagnostic as an SVG."""
+    results_path = Path(results_folder).resolve()
+    analysis_folder = results_path / "analysis"
+    workbook_path = analysis_folder / "curve_fit_results.xlsx"
+    if not workbook_path.is_file():
+        raise FileNotFoundError(
+            "Curve-fit results are missing. Rerun Analysis before exporting this SVG."
+        )
+    plot_input = pd.read_excel(workbook_path, sheet_name="plot_input")
+    fit_results = pd.read_excel(workbook_path, sheet_name="fit_results")
+    if fit_results.empty:
+        raise ValueError("Curve-fit results contain no diagnostic plots.")
+
+    x_columns = fit_results.get("x_column", pd.Series(dtype=str)).dropna().unique()
+    if len(x_columns) != 1:
+        raise ValueError("Curve-fit diagnostics require exactly one x column.")
+    x_column = str(x_columns[0])
+    configured_groups = _normalise_scalar_or_list(config.get("group_by"))
+    candidate_groups = configured_groups or list(_DEFAULT_GROUP_COLUMNS)
+    group_columns = [
+        column
+        for column in candidate_groups
+        if column in plot_input.columns and column in fit_results.columns
+    ]
+    fit_family = _resolve_fit_family(config)
+    targeted_config = dict(config)
+    targeted_config["_target_plot_key"] = str(plot_key)
+    targeted_config["_export_pdf"] = False
+    targeted_config["_export_svg"] = True
+    _plot_fit_diagnostics(
+        plot_input,
+        fit_results,
+        analysis_folder=str(analysis_folder),
+        x_column=x_column,
+        y_column="fit_y",
+        group_columns=group_columns,
+        fit_family=fit_family,
+        config=targeted_config,
+    )
+    output_stem = str(
+        _plot_config_value(targeted_config, "output_stem", "curve_fit_plots")
+    ).strip() or "curve_fit_plots"
+    svg_path = (
+        analysis_folder / "svg" / output_stem / f"{plot_key}.svg"
+    ).resolve()
+    if not svg_path.is_file():
+        raise RuntimeError(
+            f"SVG export did not create the expected file: {svg_path}"
+        )
+    return svg_path
 
 
 def analyze_curve_fit(grouped_df, final_df, results_folder, wavelength_list, norm_string, config):
@@ -856,6 +994,7 @@ def analyze_curve_fit(grouped_df, final_df, results_folder, wavelength_list, nor
     output_path = os.path.join(analysis_folder, "curve_fit_results.xlsx")
     with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
         fit_input.to_excel(writer, sheet_name="fit_input", index=False)
+        plot_input.to_excel(writer, sheet_name="plot_input", index=False)
         fit_results.to_excel(writer, sheet_name="fit_results", index=False)
 
     print(f"Saved curve-fit results to '{output_path}'.")

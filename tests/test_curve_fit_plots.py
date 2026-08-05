@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ from functions.data_analysis.curve_fit import (
     _build_fit_curve,
     _format_fit_annotation,
     analyze_curve_fit,
+    export_plot_svg,
     hill,
     linear,
     logarithmic,
@@ -93,12 +95,23 @@ class CurveFitPlotTests(unittest.TestCase):
             analysis_path = Path(tmpdir) / "analysis"
             pdf_path = analysis_path / "curve_fit_plots.pdf"
             svg_paths = sorted((analysis_path / "svg" / "curve_fit_plots").glob("*.svg"))
+            index_path = analysis_path / "svg" / "curve_fit_plots" / "plot_index.json"
 
             self.assertTrue(analysis_path.exists())
             self.assertTrue(pdf_path.exists())
             self.assertGreater(pdf_path.stat().st_size, 0)
             self.assertEqual(_pdf_page_count(pdf_path), 2)
-            self.assertEqual(len(svg_paths), 2)
+            self.assertEqual(len(svg_paths), 0)
+            plot_index = json.loads(index_path.read_text(encoding="utf-8"))
+            self.assertEqual(len(plot_index["plots"]), 2)
+            self.assertEqual(
+                plot_index["producer"],
+                {"stage": "data_analysis", "module": "curve_fit"},
+            )
+            selected = plot_index["plots"][0]
+            generated = export_plot_svg(tmpdir, config, selected["key"])
+            self.assertEqual(generated.name, selected["svg_filename"])
+            self.assertEqual(len(list(generated.parent.glob("*.svg"))), 1)
 
         self.assertEqual(results["status"].tolist(), ["success", "success"])
         self.assertTrue((results["r_squared"] > 0.999).all())
@@ -215,10 +228,12 @@ class CurveFitPlotTests(unittest.TestCase):
             analysis_path = Path(tmpdir) / "analysis"
             pdf_path = analysis_path / "custom_curve_fit.pdf"
             svg_paths = sorted((analysis_path / "svg" / "custom_curve_fit").glob("*.svg"))
+            index_path = analysis_path / "svg" / "custom_curve_fit" / "plot_index.json"
 
             self.assertTrue(pdf_path.exists())
             self.assertEqual(_pdf_page_count(pdf_path), 1)
-            self.assertEqual(len(svg_paths), 1)
+            self.assertEqual(len(svg_paths), 0)
+            self.assertTrue(index_path.is_file())
 
     def test_mase_scales_fit_error_against_naive_step_error(self):
         times = np.arange(4, dtype=float)

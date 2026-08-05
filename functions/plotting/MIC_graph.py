@@ -16,6 +16,7 @@ Plotting dataframe into MIC graphs, including:
 
 # ====================================================================================================
 
+from contextlib import nullcontext
 import os
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -147,7 +148,12 @@ def plot_mic_graph(
 
 
     # Start saving plots
-    with PdfPages(pdf_file_path) as pdf:
+    pdf_context = (
+        PdfPages(pdf_file_path)
+        if config.get("_export_pdf", True)
+        else nullcontext(None)
+    )
+    with pdf_context as pdf:
 
         # ====================================================================================================
 

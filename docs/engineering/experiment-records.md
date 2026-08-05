@@ -23,9 +23,10 @@ experiment_data/<run_id>/
 ```
 
 `plate_setup.xlsx` remains the editable plate source. `plate_layout.csv` and the
-plate table inside the note are generated views. `results/svg/` may contain every
-pipeline plot; `evidence/` contains only immutable SVG snapshots selected to
-support recorded conclusions.
+plate table inside the note are generated views. Plot result folders contain
+multipage PDFs and indexes, plus only SVGs explicitly exported in Main Hub or by
+an enabled bulk-export setting. `evidence/` contains immutable SVG snapshots
+selected to support recorded conclusions.
 
 Stage 1 defines and validates this contract. Stage 2 copies the current
 Obsidian notes into their canonical run folders and creates empty evidence

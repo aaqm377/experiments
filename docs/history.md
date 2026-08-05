@@ -17,7 +17,14 @@ Each session entry should include:
 
 - `functions/plotting/lum_graph.py`
 - `functions/plotting/plotting_functions.py`
+- `functions/plotting/bar_graph.py`
+- `functions/plotting/line_graph.py`
+- `functions/plotting/MIC_graph.py`
+- `functions/plotting/CFU_graph.py`
 - `functions/main_hub/plot_workspace.py`
+- `functions/data_analysis/curve_fit.py`
+- `functions/data_analysis/curve_fit.yaml`
+- `functions/plotting/lum_graph.yaml`
 - `functions/main_hub/run_hub_widget.py`
 - `functions/main_hub/run_hub_widget.js`
 - `functions/main_hub/views/results.py`
@@ -25,17 +32,22 @@ Each session entry should include:
 - `functions/reporting/templates/experiment_hub.html.j2`
 - `main_hub.py`
 - `tests/test_lum_graph_plots.py`
+- `tests/test_bar_graph_axes.py`
 - `tests/test_plot_workspace.py`
+- `tests/test_curve_fit_plots.py`
 - `tests/test_html_report.py`
 - `tests/test_main_hub.py`
 - `tests/test_main_hub_views.py`
 - `tests/test_run_hub_widget.py`
 - `experiment_data/260804_mag_test_r3/260804_mag_test_r3.md`
+- `experiment_data/260804_mag_test_r3/master_config.yaml`
+- `experiment_data/260804_mag_test_r3/results/`
 - `functions/experiment_records/research_records.py`
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_research_records.py`
 - `docs/engineering/main-hub.md`
 - `docs/engineering/plotting.md`
+- `docs/engineering/data-analysis.md`
 - `docs/engineering/experiment-records.md`
 - `docs/history.md`
 
@@ -56,6 +68,17 @@ Each session entry should include:
   without rebuilding the embedded report iframe.
 - Added the current empty, curation-bounded FNN evidence template to the 260804
   Results section without changing its existing experimental record content.
+- Disabled routine bulk SVG output for luminescence and curve-fit diagnostics,
+  while retaining explicit opt-in bulk export through their YAML settings.
+- Added producer-aware curve-fit plot indexes and a persisted `plot_input`
+  sheet so Main Hub can render PDF-backed cards and generate only the selected
+  analysis SVG on demand.
+- Generalized the PDF-first index to bar, line, MIC, and CFU plotters through
+  the shared figure helper; their Main Hub downloads rerun without rewriting
+  the PDF and save only the requested stable SVG key.
+- Reran 260804 Analysis, Plotting, and Reporting with explicit PDF-only export;
+  its 99 Run Hub cards now use two multipage PDFs and indexes with zero initial
+  SVG files.
 - Updated new experiment records to format version 3 and seeded Results with an
   empty, curation-owned `### Curated evidence` gallery without inventing an
   `F01` before its SVG snapshot and manifest provenance exist.

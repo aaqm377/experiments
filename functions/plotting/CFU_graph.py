@@ -15,6 +15,7 @@ Plotting dataframe into CFU-oriented graphs, including:
 
 # ====================================================================================================
 
+from contextlib import nullcontext
 import os
 import numpy as np
 import pandas as pd
@@ -313,7 +314,12 @@ def plot_CFU_graph(
 
 
     # Start saving plots
-    with PdfPages(pdf_file_path) as pdf:
+    pdf_context = (
+        PdfPages(pdf_file_path)
+        if config.get("_export_pdf", True)
+        else nullcontext(None)
+    )
+    with pdf_context as pdf:
 
         # ====================================================================================================
 

@@ -339,6 +339,7 @@ def _save_registered_figure(
         page_index,
         export_pdf=bool(config.get("_export_pdf", True)),
         export_svg=bool(config.get("_export_svg", False)),
+        write_plot_index=False,
     )
 
 
@@ -355,6 +356,10 @@ def _write_plot_index(
         "version": 1,
         "output_stem": output_stem,
         "pdf_relative_path": f"{output_stem}.pdf",
+        "producer": {
+            "stage": "plotting",
+            "module": "lum_graph",
+        },
         "plots": registry,
     }
     descriptor, temporary_name = tempfile.mkstemp(
@@ -805,7 +810,7 @@ def plot_lum_graph(
         config.get("_export_pdf", export_config.get("pdf", True))
     )
     config["_export_svg"] = bool(
-        config.get("_export_svg", export_config.get("svg", True))
+        config.get("_export_svg", export_config.get("svg", False))
     )
     config["_plot_registry"] = []
     config["_rendered_plot_keys"] = set()
