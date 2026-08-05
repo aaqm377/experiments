@@ -345,6 +345,30 @@ class PlotWorkspaceTests(unittest.TestCase):
             self.assertEqual([download.page for download in downloads], [1, 2])
             self.assertTrue(downloads[1].label.startswith("(2) Quality Control"))
 
+    def test_analysis_svg_outside_plotting_svg_root_is_downloadable(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            analysis_svg = (
+                run
+                / "results"
+                / "analysis"
+                / "svg"
+                / "curve_fit_plots"
+                / "01_sample_curve_fit.svg"
+            )
+            analysis_svg.parent.mkdir(parents=True)
+            analysis_svg.write_text("<svg>fit</svg>", encoding="utf-8")
+
+            downloads = list_svg_plot_downloads(run)
+            selected = next(
+                download
+                for download in downloads
+                if download.svg_path == analysis_svg.resolve()
+            )
+
+            self.assertEqual(selected.id, "curve_fit_plots:01_sample_curve_fit")
+            self.assertEqual(generate_plot_svg(run, selected.id), analysis_svg.resolve())
+
     def test_cleanup_removes_only_recorded_plotting_artifacts(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))

@@ -755,7 +755,9 @@ class MainHubControllerTests(unittest.TestCase):
         self.assertIn("Queue all graphs → refresh report", source)
         self.assertIn("prepare_embedded_report", source)
         self.assertIn("list_svg_plot_downloads", source)
-        self.assertIn("Generate & download selected SVG", source)
+        self.assertIn("RunHubWidget", source)
+        self.assertIn("download_response", source)
+        self.assertNotIn("Graph to export", source)
         self.assertIn("generate_plot_svg", source)
         self.assertIn("compare_plot_version", source)
         self.assertIn(

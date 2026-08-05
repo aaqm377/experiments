@@ -14,7 +14,6 @@ from functions.main_hub.views.results import (
     ResultsPanels,
     ResultsWorkspaceControls,
     ResultsWorkspaceState,
-    RunHubControls,
     RunHubState,
     RunListState,
     render_plot_compare,
@@ -49,11 +48,7 @@ class MainHubResultsViewTests(unittest.TestCase):
                 error=None,
                 report=_marker("REPORT-CONTENT"),
                 svg_error="SVG generation failed.",
-            ),
-            RunHubControls(
-                svg_selector=_marker("SVG-SELECTOR"),
-                svg_download=_marker("SVG-DOWNLOAD"),
-            ),
+            )
         )
 
         self.assertIn("Current run hub", panel.text)

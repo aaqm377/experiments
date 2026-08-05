@@ -18,10 +18,18 @@ Each session entry should include:
 - `functions/plotting/lum_graph.py`
 - `functions/plotting/plotting_functions.py`
 - `functions/main_hub/plot_workspace.py`
+- `functions/main_hub/run_hub_widget.py`
+- `functions/main_hub/run_hub_widget.js`
+- `functions/main_hub/views/results.py`
 - `functions/reporting/html_report.py`
+- `functions/reporting/templates/experiment_hub.html.j2`
+- `main_hub.py`
 - `tests/test_lum_graph_plots.py`
 - `tests/test_plot_workspace.py`
 - `tests/test_html_report.py`
+- `tests/test_main_hub.py`
+- `tests/test_main_hub_views.py`
+- `tests/test_run_hub_widget.py`
 - `functions/experiment_records/research_records.py`
 - `functions/experiment_records/evidence_curation.py`
 - `tests/test_experiment_record_research_records.py`
@@ -39,6 +47,12 @@ Each session entry should include:
   numbers to older SVGs that do not have a numeric filename prefix.
 - Versioned embedded-report rendering and normalized older unnumbered card
   captions at embed time so running Main Hub sessions discard stale card HTML.
+- Replaced the Run Hub's graph-download dropdown with a **Download SVG** action
+  across from **Open full size** on every eligible plot card, including
+  persisted analysis SVGs outside the standard indexed plotting folders.
+- Kept plot search, filters, density, collapsed sections, and scroll position
+  intact after downloads by returning the requested SVG through a widget trait
+  without rebuilding the embedded report iframe.
 - Updated new experiment records to format version 3 and seeded Results with an
   empty, curation-owned `### Curated evidence` gallery without inventing an
   `F01` before its SVG snapshot and manifest provenance exist.

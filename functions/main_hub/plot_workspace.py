@@ -408,10 +408,9 @@ def list_svg_plot_downloads(
             known_svg_paths.add(svg_path)
             used_plot_numbers.setdefault(output_stem, set()).add(page)
 
-    svg_root = results / "svg"
-    if svg_root.is_dir():
+    if results.is_dir():
         for svg_path in sorted(
-            svg_root.rglob("*.svg"),
+            results.rglob("*.svg"),
             key=lambda path: str(path).casefold(),
         ):
             svg_path = svg_path.resolve()

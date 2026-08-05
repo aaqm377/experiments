@@ -731,6 +731,7 @@ def _discover_plot_groups(
             plots.append(
                 {
                     "key": key,
+                    "svg_download_id": f"{output_stem}:{key}",
                     "title": _numbered_plot_title(title, page),
                     "href": preview_href,
                     "preview_kind": "svg" if svg_available else "pdf",
@@ -796,6 +797,7 @@ def _discover_plot_groups(
             plots.append(
                 {
                     "key": path.stem,
+                    "svg_download_id": f"{group_stem}:{path.stem}",
                     "title": _numbered_plot_title(
                         _title_from_stem(path.stem),
                         plot_number,

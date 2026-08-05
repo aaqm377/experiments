@@ -70,11 +70,14 @@ when every page is needed. The main hub uses the index to regenerate exactly
 one selected page as SVG on demand, saves it beside the index, and returns that
 same file as a browser download.
 
-Run Hub card captions and SVG-export selector labels start with their matching
-page number in `(n)` form. The number is interface metadata: it is not added to
-the title drawn inside the PDF or SVG. Stable SVG filenames retain the existing
+Run Hub card captions start with their matching page number in `(n)` form, and
+each eligible card exposes its own **Download SVG** action beside **Open full
+size**. The number is interface metadata: it is not added to the title drawn
+inside the PDF or SVG. Stable SVG filenames retain the existing
 `NN_<slug>.svg` convention, so the interface label does not rename artifacts or
-invalidate evidence provenance.
+invalidate evidence provenance. An on-demand download updates only the card's
+download state; it does not recreate the report or clear the active plot search
+and filters.
 
 Legend generation now stays scoped to the rows actually present in the plotted
 subset, so control-only figures do not inherit legend entries from unrelated

@@ -9,6 +9,7 @@ app = marimo.App(width="full")
 
 @app.cell
 def _():
+    import base64
     from datetime import datetime
     from pathlib import Path
 
@@ -69,6 +70,7 @@ def _():
         plotting_params_yaml,
         prepare_embedded_report,
     )
+    from functions.main_hub.run_hub_widget import RunHubWidget
     from functions.main_hub.views import config as config_view
     from functions.main_hub.views import embedded_report as embedded_report_view
     from functions.main_hub.views import process as process_view
@@ -88,6 +90,8 @@ def _():
         PLATE_TYPE_OPTIONS,
         REFERENCE_OPTIONS,
         SELECTION_OPTIONS,
+        RunHubWidget,
+        base64,
         build_plot_config_draft,
         build_master_config_preview,
         build_plate_setup_preview,
@@ -242,8 +246,8 @@ def _(matching_source_files, run_records, run_selector):
 
 
 @app.cell
-def _(list_svg_plot_downloads, mo, selected_run):
-    svg_download_error = None
+def _(list_svg_plot_downloads, selected_run):
+    svg_listing_error = None
     try:
         svg_plot_downloads = (
             list_svg_plot_downloads(selected_run)
@@ -251,62 +255,9 @@ def _(list_svg_plot_downloads, mo, selected_run):
             else ()
         )
     except Exception as exc:
-        svg_download_error = str(exc)
+        svg_listing_error = str(exc)
         svg_plot_downloads = ()
-    _svg_options = {
-        download.label: download.id
-        for download in svg_plot_downloads
-    }
-    svg_plot_selector = mo.ui.dropdown(
-        options=_svg_options,
-        value=next(iter(_svg_options), None),
-        allow_select_none=not bool(_svg_options),
-        searchable=True,
-        label="Graph to export",
-        full_width=True,
-        disabled=not _svg_options,
-    )
-    return svg_download_error, svg_plot_downloads, svg_plot_selector
-
-
-@app.cell
-def _(
-    generate_plot_svg,
-    mo,
-    selected_run,
-    svg_plot_downloads,
-    svg_plot_selector,
-):
-    _selected_svg_plot = next(
-        (
-            download
-            for download in svg_plot_downloads
-            if download.id == svg_plot_selector.value
-        ),
-        None,
-    )
-
-    def _generate_selected_svg():
-        if selected_run is None or _selected_svg_plot is None:
-            raise ValueError("Select an indexed graph to export.")
-        svg_path = generate_plot_svg(
-            selected_run,
-            _selected_svg_plot.id,
-        )
-        return svg_path.read_bytes()
-
-    svg_download_button = mo.download(
-        data=_generate_selected_svg,
-        filename=(
-            _selected_svg_plot.svg_path.name
-            if _selected_svg_plot is not None
-            else "plot.svg"
-        ),
-        mimetype="image/svg+xml",
-        disabled=selected_run is None or _selected_svg_plot is None,
-        label="Generate & download selected SVG",
-    )
-    return (svg_download_button,)
+    return svg_listing_error, svg_plot_downloads
 
 
 @app.cell
@@ -1558,23 +1509,80 @@ def _(
 
 
 @app.cell
-def _(get_embedded_report, mo):
+def _(RunHubWidget, get_embedded_report, mo, svg_plot_downloads):
     embedded_report_state = get_embedded_report()
     embedded_report_error = embedded_report_state[2]
-    embedded_run_hub = (
-        mo.iframe(
-            embedded_report_state[1],
-            width="100%",
-            height="1200px",
+    _download_key_counts = {}
+    for _download in svg_plot_downloads:
+        _download_key_counts[_download.key] = (
+            _download_key_counts.get(_download.key, 0) + 1
+        )
+    _card_downloads = {}
+    for _download in svg_plot_downloads:
+        _entry = {
+            "id": _download.id,
+            "filename": _download.svg_path.name,
+        }
+        _card_downloads[_download.id] = _entry
+        if _download_key_counts[_download.key] == 1:
+            _card_downloads[_download.key] = _entry
+
+    run_hub_widget = (
+        mo.ui.anywidget(
+            RunHubWidget(
+                report_html=embedded_report_state[1],
+                downloads=_card_downloads,
+                height=1200,
+            )
         )
         if embedded_report_state[1]
+        else None
+    )
+    embedded_run_hub = (
+        run_hub_widget
+        if run_hub_widget is not None
         else mo.callout(
             "This run has no experiment_hub.html yet. Queue Reporting or "
             "regenerate the report to display it here.",
             kind="info",
         )
     )
-    return embedded_report_error, embedded_report_state, embedded_run_hub
+    return (
+        embedded_report_error,
+        embedded_report_state,
+        embedded_run_hub,
+        run_hub_widget,
+    )
+
+
+@app.cell
+def _(base64, generate_plot_svg, run_hub_widget, selected_run):
+    svg_download_error = None
+    if run_hub_widget is not None and selected_run is not None:
+        _request = dict(run_hub_widget.download_request or {})
+        _response = dict(run_hub_widget.download_response or {})
+        _nonce = _request.get("nonce")
+        if _nonce and _response.get("nonce") != _nonce:
+            try:
+                _svg_path = generate_plot_svg(
+                    selected_run,
+                    str(_request.get("download_id") or ""),
+                )
+                _response = {
+                    "nonce": _nonce,
+                    "filename": _svg_path.name,
+                    "base64": base64.b64encode(_svg_path.read_bytes()).decode(
+                        "ascii"
+                    ),
+                }
+            except Exception as exc:
+                _response = {
+                    "nonce": _nonce,
+                    "error": str(exc),
+                }
+            run_hub_widget.widget.download_response = _response
+        svg_download_error = _response.get("error")
+    return (svg_download_error,)
 
 
 @app.cell
@@ -2255,20 +2263,15 @@ def _(
     embedded_report_error,
     embedded_run_hub,
     results_view,
-    svg_download_button,
     svg_download_error,
-    svg_plot_selector,
+    svg_listing_error,
 ):
     embedded_report_panel = results_view.render_run_hub(
         results_view.RunHubState(
             error=embedded_report_error,
             report=embedded_run_hub,
-            svg_error=svg_download_error,
-        ),
-        results_view.RunHubControls(
-            svg_selector=svg_plot_selector,
-            svg_download=svg_download_button,
-        ),
+            svg_error=svg_listing_error or svg_download_error,
+        )
     )
     return (embedded_report_panel,)
 

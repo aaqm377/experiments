@@ -25,12 +25,6 @@ class RunHubState:
 
 
 @dataclass(frozen=True)
-class RunHubControls:
-    svg_selector: Any
-    svg_download: Any
-
-
-@dataclass(frozen=True)
 class PlotRerunState:
     config_draft: Any
     config_draft_error: str | None
@@ -120,7 +114,6 @@ def render_run_list(state: RunListState) -> tuple[Any, Any]:
 
 def render_run_hub(
     state: RunHubState,
-    controls: RunHubControls,
 ) -> Any:
     """Render the embedded run report and graph-specific SVG download controls."""
     report_notice = (
@@ -130,10 +123,9 @@ def render_run_hub(
         mo.callout(state.svg_error, kind="danger")
         if state.svg_error
         else mo.md(
-            "Choose an existing SVG or one indexed PDF page. Existing SVGs "
-            "download immediately; indexed pages render only that graph, save "
-            "it in the run's `results/svg/` plot folder, and download the same "
-            "file."
+            "Use **Download SVG** on any plot card. Existing SVGs download "
+            "immediately; indexed pages render only that graph, save it in the "
+            "run's `results/svg/` plot folder, and download the same file."
         )
     )
     return mo.vstack(
@@ -145,13 +137,6 @@ def render_run_hub(
                 "a queued Reporting stage succeeds."
             ),
             report_notice,
-            mo.hstack(
-                [controls.svg_selector, controls.svg_download],
-                widths=[3, 1],
-                align="end",
-                wrap=True,
-                gap=1,
-            ),
             svg_notice,
             state.report,
         ],

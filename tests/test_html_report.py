@@ -473,6 +473,10 @@ class HtmlReportTests(unittest.TestCase):
                 "01_rfp_per_condition_linear_y",
             )
             self.assertEqual(
+                cards[0].get("data-svg-download-id"),
+                "line_graphs:01_rfp_per_condition_linear_y",
+            )
+            self.assertEqual(
                 cards[0].select_one("object").get("data"),
                 "line_graphs.pdf#page=1",
             )
