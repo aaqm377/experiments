@@ -300,13 +300,6 @@ def _plot_slug(title: str) -> str:
     return slug or "plot"
 
 
-def _numbered_plot_title(page_index: int, title: str) -> str:
-    """Return the human-facing title shared by the plot and Run Hub."""
-    if re.match(r"^\(\d+\)\s+", title):
-        return title
-    return f"({page_index}) {title}"
-
-
 def _register_plot(
     config: dict,
     svg_stem: str,
@@ -320,7 +313,7 @@ def _register_plot(
         {
             "key": key,
             "page": page_index,
-            "title": _numbered_plot_title(page_index, title),
+            "title": title,
             "svg_filename": f"{key}.svg",
             "svg_relative_path": f"svg/{svg_stem}/{key}.svg",
         }
@@ -604,10 +597,7 @@ def _plot_condition_bar(
     ax.set_xticklabels(subset["plotting_label"], rotation=config["bar_plot"]["xtick_rotation"])
     _apply_bar_axes(ax, config, ylim=ylim, yaxis=yaxis)
 
-    plt.title(
-        _numbered_plot_title(page_index, title),
-        size=config["bar_plot"]["axes_titlesize"],
-    )
+    plt.title(title, size=config["bar_plot"]["axes_titlesize"])
     plt.xlabel(config["bar_plot"]["xlabel"])
     plt.ylabel(ylabel)
     plt.tight_layout()
@@ -694,10 +684,7 @@ def _plot_mean_line(
         use_configured_ylim=use_configured_ylim,
         yscale=yscale,
     )
-    plt.title(
-        _numbered_plot_title(page_index, title),
-        size=config["line_plot"]["axes_titlesize"],
-    )
+    plt.title(title, size=config["line_plot"]["axes_titlesize"])
     plt.xlabel(config["line_plot"]["xlabel"])
     plt.ylabel(ylabel)
     plt.tight_layout()
@@ -780,10 +767,7 @@ def _plot_replicate_line(
         use_configured_ylim=use_configured_ylim,
         yscale=yscale,
     )
-    plt.title(
-        _numbered_plot_title(page_index, title),
-        size=config["line_plot"]["axes_titlesize"],
-    )
+    plt.title(title, size=config["line_plot"]["axes_titlesize"])
     plt.xlabel(config["line_plot"]["xlabel"])
     plt.ylabel(ylabel)
     plt.tight_layout()

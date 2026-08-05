@@ -35,6 +35,15 @@ LOCAL_ASSET_PATTERN = re.compile(
     r"(?P<value>[^\"']+)"
     r"(?P=quote)"
 )
+PLOT_CARD_TITLE_PATTERN = re.compile(
+    r'(?P<prefix><figure\s+class="plot-card".*?'
+    r'data-plot-key="(?P<key>[^"]+)".*?'
+    r'<span\s+class="plot-title">)'
+    r'(?P<title>.*?)'
+    r'(?P<suffix></span>)',
+    re.DOTALL,
+)
+EMBEDDED_REPORT_FORMAT_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -769,19 +778,24 @@ def compare_plot_version(
 
 def embedded_report_revision(
     run: RunRecord | str | Path,
-) -> tuple[str, int, int] | None:
+) -> tuple[str, int, int, int] | None:
     """Return a cheap report revision key for reactive refresh."""
     record = _record(run)
     path = record.path / "results" / "experiment_hub.html"
     if not path.is_file():
         return None
     stat = path.stat()
-    return (record.name, stat.st_mtime_ns, stat.st_size)
+    return (
+        record.name,
+        EMBEDDED_REPORT_FORMAT_VERSION,
+        stat.st_mtime_ns,
+        stat.st_size,
+    )
 
 
 def plot_versions_revision(
     run: RunRecord | str | Path,
-) -> tuple[tuple[str, int, int] | None, tuple[tuple[str, int, int], ...]]:
+) -> tuple[tuple[str, int, int, int] | None, tuple[tuple[str, int, int], ...]]:
     """Return a cheap revision key for a run's report and version metadata."""
     record = _record(run)
     version_root = record.path / "results" / VERSION_FOLDER_NAME
@@ -844,4 +858,20 @@ def prepare_embedded_report(
         quote = match.group("quote")
         return f"{match.group('prefix')}{replacement}{quote}"
 
-    return LOCAL_ASSET_PATTERN.sub(_replace, html)
+    embedded = LOCAL_ASSET_PATTERN.sub(_replace, html)
+    fallback_number = 0
+
+    def _number_card_title(match: re.Match) -> str:
+        nonlocal fallback_number
+        fallback_number += 1
+        title = match.group("title")
+        if re.match(r"^\(\d+\)\s+", title):
+            return match.group(0)
+        key_number = re.match(r"^(\d+)[_-]+", match.group("key"))
+        number = int(key_number.group(1)) if key_number else fallback_number
+        return (
+            f"{match.group('prefix')}({number}) {title}"
+            f"{match.group('suffix')}"
+        )
+
+    return PLOT_CARD_TITLE_PATTERN.sub(_number_card_title, embedded)

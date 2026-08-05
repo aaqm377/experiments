@@ -492,10 +492,7 @@ class LumGraphPlotTests(unittest.TestCase):
             self.assertEqual(len(plot_index["plots"]), 12)
             self.assertEqual(len(svg_paths), 12)
             self.assertTrue(
-                all(
-                    plot["title"].startswith(f"({plot['page']}) ")
-                    for plot in plot_index["plots"]
-                )
+                all(not plot["title"].startswith("(") for plot in plot_index["plots"])
             )
             indexed_names = [plot["key"] for plot in plot_index["plots"]]
             self.assertTrue(any("od600_per_condition" in name for name in indexed_names))
@@ -520,7 +517,7 @@ class LumGraphPlotTests(unittest.TestCase):
             )
             self.assertEqual(svg_path.parent, svg_folder.resolve())
             self.assertTrue(svg_path.is_file())
-            self.assertIn(
+            self.assertNotIn(
                 f"({selected['page']}) ",
                 svg_path.read_text(encoding="utf-8"),
             )

@@ -240,6 +240,27 @@ class PlotWorkspaceTests(unittest.TestCase):
 
             self.assertIn('data="/@file/lum_graphs.pdf#page=3"', embedded)
 
+    def test_embedded_report_numbers_an_older_unnumbered_plot_card(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            (run / "results" / "experiment_hub.html").write_text(
+                (
+                    '<figure class="plot-card" data-plot-card '
+                    'data-plot-key="01_od600_per_condition_linear_y">'
+                    '<span class="plot-title">'
+                    'OD600 per Condition - Linear Y</span></figure>'
+                ),
+                encoding="utf-8",
+            )
+
+            embedded = prepare_embedded_report(run, lambda path: str(path))
+
+            self.assertIn(
+                '<span class="plot-title">'
+                '(1) OD600 per Condition - Linear Y</span>',
+                embedded,
+            )
+
     def test_indexed_svg_download_generates_only_the_selected_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))

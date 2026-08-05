@@ -90,9 +90,7 @@ def save_figure_pdf_and_svg(
     if not title and fig.axes:
         title = fig.axes[0].get_title() or ""
 
-    # Plot titles may include the human-facing PDF/SVG page number. Keep that
-    # number out of the slug because the stable filename already starts with it.
-    slug_source = re.sub(r"^\(\d+\)\s*", "", title) or svg_stem
+    slug_source = title or svg_stem
     slug = re.sub(r"[^a-zA-Z0-9]+", "_", slug_source).strip("_").lower()
     if not slug:
         slug = svg_stem

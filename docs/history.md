@@ -32,10 +32,13 @@ Each session entry should include:
 
 ### Summary
 
-- Prefixed Run Hub plot cards, SVG export choices, and newly rendered
-  luminescence graph titles with their matching `(n)` plot number.
+- Prefixed Run Hub plot-card captions and SVG export choices with their
+  matching `(n)` plot number while leaving the title drawn inside each plot
+  unchanged.
 - Preserved stable `NN_<slug>.svg` filenames and assigned deterministic browse
   numbers to older SVGs that do not have a numeric filename prefix.
+- Versioned embedded-report rendering and normalized older unnumbered card
+  captions at embed time so running Main Hub sessions discard stale card HTML.
 - Updated new experiment records to format version 3 and seeded Results with an
   empty, curation-owned `### Curated evidence` gallery without inventing an
   `F01` before its SVG snapshot and manifest provenance exist.
