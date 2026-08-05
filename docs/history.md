@@ -93,6 +93,9 @@ Each session entry should include:
 - Promoted 260804's approved, reviewer-revised H01 into its canonical note and
   generated its one-plate summary from `plate_setup.xlsx`: 96 normalized wells,
   45 occupied wells, and fully structured semantic reconciliation.
+- Cleaned 260804's scientist-authored formatting without changing its scientific
+  content: O01-O04, C01, and I01 now use machine-readable entry fields, requested
+  F01-F03 mappings are visibly grouped, and no Results or Conclusions were added.
 
 ## 2026-08-04
 
