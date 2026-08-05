@@ -41,6 +41,10 @@ Each session entry should include:
 - `tests/test_run_hub_widget.py`
 - `experiment_data/260804_mag_test_r3/260804_mag_test_r3.md`
 - `experiment_data/260804_mag_test_r3/plate_layout.csv`
+- `experiment_data/260804_mag_test_r3/evidence/F01.svg`
+- `experiment_data/260804_mag_test_r3/evidence/F02.svg`
+- `experiment_data/260804_mag_test_r3/evidence/F03.svg`
+- `experiment_data/260804_mag_test_r3/evidence/manifest.yaml`
 - `experiment_data/260804_mag_test_r3/master_config.yaml`
 - `experiment_data/260804_mag_test_r3/results/`
 - `functions/experiment_records/research_records.py`
@@ -96,6 +100,9 @@ Each session entry should include:
 - Cleaned 260804's scientist-authored formatting without changing its scientific
   content: O01-O04, C01, and I01 now use machine-readable entry fields, requested
   F01-F03 mappings are visibly grouped, and no Results or Conclusions were added.
+- Curated 260804 F01, F02, and F03 from luminescence SVGs 01, 16, and 30,
+  respectively, with immutable evidence snapshots, provenance hashes, and the
+  standard embedded-SVG gallery; F02 records the pre-existing C01 support.
 
 ## 2026-08-04
 
