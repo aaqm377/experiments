@@ -40,6 +40,7 @@ Each session entry should include:
 - `tests/test_main_hub_views.py`
 - `tests/test_run_hub_widget.py`
 - `experiment_data/260804_mag_test_r3/260804_mag_test_r3.md`
+- `experiment_data/260804_mag_test_r3/plate_layout.csv`
 - `experiment_data/260804_mag_test_r3/master_config.yaml`
 - `experiment_data/260804_mag_test_r3/results/`
 - `functions/experiment_records/research_records.py`
@@ -89,6 +90,9 @@ Each session entry should include:
 - Updated new experiment records to format version 3 and seeded Results with an
   empty, curation-owned `### Curated evidence` gallery without inventing an
   `F01` before its SVG snapshot and manifest provenance exist.
+- Promoted 260804's approved, reviewer-revised H01 into its canonical note and
+  generated its one-plate summary from `plate_setup.xlsx`: 96 normalized wells,
+  45 occupied wells, and fully structured semantic reconciliation.
 
 ## 2026-08-04
 
