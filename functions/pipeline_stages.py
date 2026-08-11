@@ -362,6 +362,7 @@ def inspect_pipeline_stages(
     config: Mapping,
     *,
     minimum_raw_files: int = 1,
+    pending_raw_file_count: int = 0,
 ) -> tuple[PipelineStageStatus, ...]:
     run_path = Path(experiment_path).expanduser().resolve()
     state = load_pipeline_state(run_path)
@@ -373,11 +374,15 @@ def inspect_pipeline_stages(
             if path.is_file() and not path.name.startswith(("~$", "."))
         ]
     )
+    # The main hub copies selected Drive workbooks into raw_data immediately
+    # before it starts Import. Count those queued files for preflight only;
+    # master_main.py still validates the copied workbooks at execution time.
+    available_raw_count = max(raw_count, max(0, int(pending_raw_file_count)))
     prerequisite_ok = {
         "data_import": (
             (run_path / "master_config.yaml").is_file()
             and (run_path / "template.xlsx").is_file()
-            and raw_count >= minimum_raw_files
+            and available_raw_count >= minimum_raw_files
         ),
         "df_transform": cache_path(run_path, "data_import").is_file(),
         "data_analysis": cache_path(run_path, "df_transform").is_file(),

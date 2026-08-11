@@ -120,6 +120,8 @@ The selected run is matched to `.xlsx` files in:
 
 The match uses the run's leading `YYMMDD` date. The selected primary file is copied to `raw_data/<run-folder-name>.xlsx`; a selected secondary file keeps its original filename. Existing same-named raw files are replaced only after the confirmation control is checked and the queued worker begins its attempt.
 
+When Import is in the selected plan, a selected date-matched Drive workbook counts as a pending raw input during Main Hub preflight. This lets a run such as `260811_mag_test_r4` queue Import without a workbook already present in `raw_data/`; the worker copies the selected Drive workbook immediately before `master_main.py` starts and the pipeline then performs its normal on-disk validation.
+
 For importers that prompt for two source roles, the hub converts the selected primary and secondary files into the numbered terminal responses expected by the importer. It then calls:
 
 ```shell

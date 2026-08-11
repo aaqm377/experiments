@@ -337,6 +337,8 @@ def build_pipeline_command(
 
 def inspect_run_pipeline(
     run: RunRecord | str | Path,
+    *,
+    pending_raw_file_count: int = 0,
 ) -> tuple[PipelineStageStatus, ...]:
     record = run if isinstance(run, RunRecord) else describe_run(run)
     config = _load_run_config(record.path)
@@ -344,6 +346,7 @@ def inspect_run_pipeline(
         record.path,
         config,
         minimum_raw_files=record.minimum_raw_files,
+        pending_raw_file_count=pending_raw_file_count,
     )
 
 
@@ -353,10 +356,14 @@ def build_selective_pipeline_plan(
     stage: str | None = None,
     include_downstream: bool = True,
     use_recommendation: bool = False,
+    pending_import_file_count: int = 0,
 ) -> SelectivePipelinePlan:
     record = run if isinstance(run, RunRecord) else describe_run(run)
     config = _load_run_config(record.path)
-    statuses = inspect_run_pipeline(record)
+    statuses = inspect_run_pipeline(
+        record,
+        pending_raw_file_count=pending_import_file_count,
+    )
     try:
         if use_recommendation:
             stages = recommended_stages(statuses, config)

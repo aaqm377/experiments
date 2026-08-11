@@ -207,6 +207,37 @@ class SelectivePipelineStageTests(unittest.TestCase):
             )
             self.assertFalse(plotting_plan.ready)
 
+    def test_selected_drive_workbook_unblocks_import_preflight(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run, _config = self._create_current_run(Path(tmpdir))
+            (run / "raw_data" / f"{run.name}.xlsx").unlink()
+
+            blocked = build_selective_pipeline_plan(
+                describe_run(run),
+                stage="data_import",
+                include_downstream=True,
+            )
+            queued_drive_source = build_selective_pipeline_plan(
+                describe_run(run),
+                stage="data_import",
+                include_downstream=True,
+                pending_import_file_count=1,
+            )
+
+            self.assertFalse(blocked.ready)
+            self.assertIn("raw workbook", blocked.reason)
+            self.assertTrue(queued_drive_source.ready)
+            self.assertEqual(
+                queued_drive_source.stages,
+                (
+                    "data_import",
+                    "df_transform",
+                    "data_analysis",
+                    "plotting",
+                    "reporting",
+                ),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

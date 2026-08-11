@@ -437,10 +437,23 @@ def _(
     cancel_job_error,
     cancel_job_result,
     build_selective_pipeline_plan,
+    drive_source_files,
     pipeline_execution_mode,
     pipeline_stage_selector,
+    primary_source,
+    secondary_source,
     selected_run,
 ):
+    drive_source_paths = {
+        str(Path(source).expanduser().resolve())
+        for source in drive_source_files
+    }
+    selected_source_paths = {
+        str(Path(source).expanduser().resolve())
+        for source in (primary_source.value, secondary_source.value)
+        if source
+    }
+    pending_drive_file_count = len(drive_source_paths & selected_source_paths)
     pipeline_plan = (
         build_selective_pipeline_plan(
             selected_run,
@@ -451,6 +464,7 @@ def _(
             use_recommendation=(
                 pipeline_execution_mode.value == "recommended"
             ),
+            pending_import_file_count=pending_drive_file_count,
         )
         if selected_run is not None
         else None
