@@ -339,7 +339,8 @@ def _(build_plot_config_draft, plot_params_editor, selected_run):
 
 
 @app.cell
-def _(build_selective_pipeline_plan, selected_run):
+def _(build_selective_pipeline_plan, job_refresh, selected_run):
+    _plot_rerun_refresh_tick = job_refresh.value
     plot_rerun_plan = (
         build_selective_pipeline_plan(
             selected_run,
@@ -438,12 +439,14 @@ def _(
     cancel_job_result,
     build_selective_pipeline_plan,
     drive_source_files,
+    job_refresh,
     pipeline_execution_mode,
     pipeline_stage_selector,
     primary_source,
     secondary_source,
     selected_run,
 ):
+    _pipeline_plan_refresh_tick = job_refresh.value
     drive_source_paths = {
         str(Path(source).expanduser().resolve())
         for source in drive_source_files
