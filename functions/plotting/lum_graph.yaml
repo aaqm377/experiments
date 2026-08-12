@@ -119,6 +119,7 @@
             yaxis:              'linear'    # Choose exactly one: linear or log
             marker:             'o'
             style:              '-'
+            border_color:                     # Leave blank to keep the default axes border
             axes_titlesize:     18
             axes_labelsize:     12
             legend_fontsize:    12
@@ -210,5 +211,4 @@ output_stem:        'lum_graphs'
 export:
     pdf:             true
     svg:             false
-
 

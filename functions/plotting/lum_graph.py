@@ -423,6 +423,11 @@ def _apply_line_axes(
     if xlim is not None:
         ax.set_xlim(xlim)
 
+    border_color = line_plot_config.get("border_color")
+    if border_color:
+        for spine in ax.spines.values():
+            spine.set_edgecolor(border_color)
+
     if normalized:
         _apply_normalized_ylim(ax, config, yscale)
         return
