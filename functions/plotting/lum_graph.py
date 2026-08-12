@@ -38,6 +38,7 @@ from .plotting_functions import (
     save_figure_pdf_and_svg,
     sort_controls_first,
 )
+from .light_overlay import apply_light_overlay
 
 
 def _slice_subset_to_range(subset: pd.DataFrame, line_graph_range) -> pd.DataFrame:
@@ -699,6 +700,7 @@ def _plot_mean_line(
     plt.title(title, size=config["line_plot"]["axes_titlesize"])
     plt.xlabel(config["line_plot"]["xlabel"])
     plt.ylabel(ylabel)
+    apply_light_overlay(ax, config["line_plot"])
     plt.tight_layout()
 
     _save_registered_figure(
@@ -783,6 +785,7 @@ def _plot_replicate_line(
     plt.title(title, size=config["line_plot"]["axes_titlesize"])
     plt.xlabel(config["line_plot"]["xlabel"])
     plt.ylabel(ylabel)
+    apply_light_overlay(ax, config["line_plot"])
     plt.tight_layout()
 
     _save_registered_figure(

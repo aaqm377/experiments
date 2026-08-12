@@ -37,6 +37,7 @@ from .plotting_functions import (
     save_figure_pdf_and_svg,
     sort_controls_first,
 )
+from .light_overlay import apply_light_overlay
 
 
 def _wavelength_ylabel(
@@ -52,6 +53,12 @@ def _wavelength_ylabel(
     if isinstance(labels, list) and index < len(labels) and labels[index]:
         return str(labels[index])
     return str(wavelength)
+
+
+def _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config) -> None:
+    """Add any configured light schedule before saving a time-series figure."""
+    apply_light_overlay(ax, config["line_plot"])
+    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
 
 
 def plot_line_graph(
@@ -251,7 +258,7 @@ def plot_line_graph(
                 )
                 plt.tight_layout()
                 
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                 page_index += 1
                 plt.close()
         
@@ -346,7 +353,7 @@ def plot_line_graph(
                 )
                 plt.tight_layout()
                 
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                 page_index += 1
                 plt.close()
                 
@@ -427,7 +434,7 @@ def plot_line_graph(
                 plt.ylabel(f'{norm_string[i-1]}')
                 plt.tight_layout()
                 
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                 page_index += 1
                 plt.close()
                 
@@ -511,7 +518,7 @@ def plot_line_graph(
                 plt.ylabel(f'{wavelength} Fold Change (Relative to Negative Control)')
                 plt.tight_layout()
                 
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                 page_index += 1
                 plt.close()
             
@@ -758,7 +765,7 @@ def plot_line_graph(
                     )
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                     page_index += 1
                     plt.close()
                     
@@ -858,7 +865,7 @@ def plot_line_graph(
                     )
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                     page_index += 1
                     plt.close()
             
@@ -952,7 +959,7 @@ def plot_line_graph(
                     )
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                     page_index += 1
                     plt.close()
                     
@@ -1051,7 +1058,7 @@ def plot_line_graph(
                     )
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                     page_index += 1
                     plt.close()
                     
@@ -1134,7 +1141,7 @@ def plot_line_graph(
                     plt.ylabel(f'{norm_string[i-1]}')
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                     page_index += 1
                     plt.close()
                     
@@ -1218,7 +1225,7 @@ def plot_line_graph(
                     plt.ylabel(f'{wavelength} Fold Change (Relative to Negative Control)')
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config)
                     page_index += 1
                     plt.close()
                 

@@ -217,6 +217,27 @@
             fill:
                 color:              
                 alpha:              0.2
+
+            # Parameters (Light Overlay)
+            light_overlay:
+                enabled:        false
+                style:          'timeline'  # 'timeline' strip or full-height 'span'
+                position:       'top'       # 'top' or 'bottom'; used by timeline
+                height:         0.045       # Fraction of axes height used by timeline
+                color:          '#3B82F6'
+                alpha:          0.45
+                zorder:         1.5
+                schedule:
+                    type:       'duty_cycle' # 'duty_cycle' or explicit 'intervals'
+                    unit:       'minutes'    # 'minutes' or 'hours'
+                    start:                       # First scheduled time
+                    end:                         # End of repeating schedule
+                    phases:                     # Repeats in listed order
+                      - state: 'light'
+                        duration:
+                      - state: 'dark'
+                        duration:
+                    intervals: []               # [start, end] pairs when type is 'intervals'
             
             
             # Parameters (Individual Data Points)
@@ -235,7 +256,6 @@
 
 # ====================================================================================================
 # ====================================================================================================
-
 
 
 

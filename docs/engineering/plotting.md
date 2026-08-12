@@ -59,6 +59,15 @@ Set `line_plot.border_color` to a Matplotlib color to apply that color to the
 edge of each line-plot data marker; leave it blank to retain the existing
 marker styling.
 
+Time-series plotters share `line_plot.light_overlay`, which is disabled by
+default. When enabled, it renders colored intervals behind the data either as
+a narrow `timeline` strip at the top or bottom of the axes, or as a full-height
+`span`. Its schedule accepts either a repeating `duty_cycle` with ordered
+light/dark phases, or explicit `[start, end]` `intervals`. Schedule times use
+the configured `minutes` or `hours` unit and are converted to the plots'
+hour-based x-axis before rendering; intervals outside the displayed x-range
+are clipped.
+
 `lum_graph.py` also renders an OD600 per-condition bar plot when the mixed
 transform bundle includes snapshot data with `mean_OD600`/`std_OD600` columns.
 The page uses the same bar styling and legend machinery as the luminescence
