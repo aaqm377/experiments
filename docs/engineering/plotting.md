@@ -55,9 +55,9 @@ bound is retained.
 The mixed luminescence plotter applies `line_plot.xlim` on raw and normalized
 line pages. Raw non-OD line pages honor `line_plot.ylim`, normalized pages use
 `line_plot.normalized_ylim` when set, and raw OD600 line pages autoscale.
-Set `line_plot.border_color` to a Matplotlib color to apply that color to all
-four line-plot axes spines; leave it blank to retain the existing default
-border styling.
+Set `line_plot.border_color` to a Matplotlib color to apply that color to the
+edge of each line-plot data marker; leave it blank to retain the existing
+marker styling.
 
 `lum_graph.py` also renders an OD600 per-condition bar plot when the mixed
 transform bundle includes snapshot data with `mean_OD600`/`std_OD600` columns.

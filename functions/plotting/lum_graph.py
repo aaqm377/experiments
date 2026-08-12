@@ -423,11 +423,6 @@ def _apply_line_axes(
     if xlim is not None:
         ax.set_xlim(xlim)
 
-    border_color = line_plot_config.get("border_color")
-    if border_color:
-        for spine in ax.spines.values():
-            spine.set_edgecolor(border_color)
-
     if normalized:
         _apply_normalized_ylim(ax, config, yscale)
         return
@@ -437,6 +432,12 @@ def _apply_line_axes(
 
     ylim = line_plot_config.get("ylim")
     _set_ylim_for_scale(ax, ylim, yscale)
+
+
+def _line_marker_style(config: dict) -> dict:
+    """Return optional marker-edge styling without changing the default style."""
+    border_color = config["line_plot"].get("border_color")
+    return {"markeredgecolor": border_color} if border_color else {}
 
 
 def _apply_bar_axes(ax, config, *, ylim=None, yaxis=None) -> None:
@@ -663,6 +664,7 @@ def _plot_mean_line(
             hue="unique_label",
             palette=palette,
             legend=config["line_plot"]["legend"]["value"],
+            **_line_marker_style(config),
         )
         if std_col in subset.columns:
             plt.fill_between(
@@ -753,6 +755,7 @@ def _plot_replicate_line(
             hue="unique_label",
             palette=palette,
             legend=config["line_plot"]["legend"]["value"],
+            **_line_marker_style(config),
         )
 
     legend_handles = build_legend_handles(ax, data, config, color_mapping, plot_kind="line")

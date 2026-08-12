@@ -9,7 +9,6 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
-from matplotlib.colors import to_rgba
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
@@ -19,6 +18,7 @@ from functions.plotting.lum_graph import (
     _axis_variants,
     _condition_plot_subsets,
     export_plot_svg,
+    _line_marker_style,
     plot_lum_graph,
 )
 
@@ -415,28 +415,15 @@ class LumGraphPlotTests(unittest.TestCase):
         finally:
             plt.close(fig)
 
-    def test_line_axes_apply_configured_border_color(self):
+    def test_line_marker_style_applies_configured_border_color(self):
         config = {
             "line_plot": {
-                "xlim": None,
-                "ylim": None,
-                "normalized_ylim": None,
                 "border_color": "black",
             }
         }
-        for normalized in (False, True):
-            fig, ax = plt.subplots()
-            try:
-                _apply_line_axes(ax, config, normalized=normalized)
 
-                self.assertTrue(
-                    all(
-                        spine.get_edgecolor() == to_rgba("black")
-                        for spine in ax.spines.values()
-                    )
-                )
-            finally:
-                plt.close(fig)
+        self.assertEqual(_line_marker_style(config), {"markeredgecolor": "black"})
+        self.assertEqual(_line_marker_style({"line_plot": {}}), {})
 
     def test_plot_lum_graph_adds_od600_bar_page_from_snap_data(self):
         labels = [("series_a", "0.5 AU", 0.5), ("series_b", "1.0 AU", 1.0)]
