@@ -1,0 +1,46 @@
+[workspace]
+channels = ["conda-forge"]
+name = "dunlop-lab-experiments"
+platforms = ["osx-arm64"]
+description = "Experiment-processing pipeline, Main Hub, and legacy plate designer."
+
+[feature.core.dependencies]
+python = "3.10.*"
+numpy = "1.26.*"
+pandas = "2.2.*"
+scipy = "1.13.*"
+matplotlib = "3.7.*"
+openpyxl = "3.1.*"
+pyyaml = "6.0.*"
+jsonschema = "4.19.*"
+pyqt = "5.15.*"
+qtpy = "2.4.*"
+
+[feature.core.tasks]
+pipeline = "python master_main.py"
+report = "python -m functions.reporting.html_report"
+
+[feature.hub.pypi-dependencies]
+marimo = "==0.23.14"
+anywidget = "==0.11.0"
+
+[feature.hub.tasks]
+main-hub = "marimo run main_hub.py"
+test = "python -m unittest discover -s tests"
+
+[feature.gui.dependencies]
+python = "3.11.*"
+pandas = "2.2.*"
+openpyxl = "3.1.*"
+pyyaml = "6.0.*"
+
+[feature.gui.pypi-dependencies]
+pyside6 = "==6.10.1"
+
+[feature.gui.tasks]
+genplate = "python gen_template.py"
+
+[environments]
+core = ["core"]
+hub = ["core", "hub"]
+gui = ["gui"]

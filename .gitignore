@@ -1,6 +1,7 @@
 .DS_Store
 __pycache__/
 __marimo__/
+.pixi/
 .main_hub_jobs/
 *.pyc
 

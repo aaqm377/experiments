@@ -1,0 +1,73 @@
+# Pixi Workflow
+
+Status: staged migration. The Pixi manifest and lockfile are committed, but
+the established Conda shell helpers remain available until the runtime
+acceptance checks in `pixi-migration-inventory.md` pass.
+
+## Repository Contract
+
+`pixi.toml` defines this repository's direct dependencies, named environments,
+and task entry points. `pixi.lock` records the exact macOS Apple Silicon
+resolution and must be committed whenever the manifest changes. `.pixi/`
+contains installed environments and is intentionally ignored.
+
+This initial manifest supports only `osx-arm64`, the platform that has been
+resolved and will be validated. Additional platforms must be added and
+validated deliberately before they are claimed as supported.
+
+## Environments and Tasks
+
+| Environment | Purpose | Tasks |
+| --- | --- | --- |
+| `core` | Python 3.10 scientific pipeline, reports, and Qt5-compatible Matplotlib runner | `pipeline`, `report` |
+| `hub` | `core` plus the pinned Marimo/AnyWidget UI runtime | `main-hub`, `test` |
+| `gui` | Python 3.11 legacy PySide6 template designer | `genplate` |
+
+During validation, run the tasks explicitly in their intended environment:
+
+```shell
+pixi run -e core pipeline -- --folder <run_id>
+pixi run -e core report -- --folder <run_id>
+pixi run -e hub main-hub
+pixi run -e hub test
+pixi run -e gui genplate
+```
+
+`pixi run` creates or updates the selected local environment as needed. Use
+`--locked` for a reproducible run that must refuse an out-of-date lockfile.
+Do not update the existing `data-run`, `experiment-hub`, `main-hub`, or
+`genplate` shell helpers until the acceptance checks pass.
+
+## Updating Dependencies
+
+1. Change only direct requirements in `pixi.toml` (or use `pixi add`).
+2. Regenerate and inspect the lockfile with `pixi lock`.
+3. Run the appropriate locked task, beginning with `pixi run -e hub --locked test`.
+4. Re-run the representative-run and GUI checks when a relevant dependency
+   changes.
+5. Commit the manifest and lockfile together in a focused change.
+
+Prefer conda-forge for the numerical and Qt5 runtime. The Main Hub and
+PySide6 are currently declared as PyPI dependencies because their existing
+runtime versions are already pinned from PyPI. Avoid declaring a direct
+package in both ecosystems unless a documented compatibility need requires it.
+
+## Applying This to a New Repository
+
+The Pixi workflow is reusable, but this manifest and lockfile are not. A new
+repository must repeat the project-specific parts:
+
+1. Inventory its direct imports, command-line tools, required Python version,
+   native libraries, and operating systems.
+2. Decide whether it needs one environment or distinct runtime, UI, test, and
+   GUI environments.
+3. Create that repository's `pixi.toml`, tasks, and supported-platform list.
+4. Generate and commit its own `pixi.lock`.
+5. Validate its own representative workload before replacing its existing
+   environment manager.
+
+The reusable template is the discipline: declare direct requirements, keep the
+lockfile under version control, ignore installed environments, expose stable
+tasks, and test before switching users. Dependency versions, package sources,
+tasks, Python versions, and acceptance criteria are necessarily repository
+specific.

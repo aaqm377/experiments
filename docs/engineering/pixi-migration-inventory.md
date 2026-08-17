@@ -1,6 +1,6 @@
 # Pixi Migration Inventory
 
-Status: Stage 1 complete (inventory only).
+Status: Stages 1 and 2 complete; runtime validation pending.
 Date: 2026-08-17
 
 This document records the reproducibility baseline for replacing the two
@@ -15,9 +15,11 @@ remain data and configuration artifacts, not separate Python projects. The
 Pixi manifest and lockfile will live at the repository root and version the
 framework runtime only.
 
-The target is a committed `pixi.toml` and `pixi.lock`, with installed
-environments left under ignored `.pixi/`. Run-local output and experiment data
-remain outside dependency management.
+The repository now contains committed `pixi.toml` and `pixi.lock` files, with
+installed environments left under ignored `.pixi/`. Run-local output and
+experiment data remain outside dependency management. See
+`docs/engineering/pixi.md` for the staged user workflow and reusable
+new-repository checklist.
 
 ## Current Conda Baseline
 
@@ -87,9 +89,10 @@ an interactive `pixi shell` should be exceptional rather than required.
 
 ## Stage 2 Inputs and Acceptance Criteria
 
-Stage 2 may add the manifest, lockfile, ignored `.pixi/`, tasks, and workflow
-documentation. It must preserve both existing Conda environments while the
-following checks run against Pixi:
+Stage 2 added the manifest, lockfile, ignored `.pixi/`, and named tasks while
+preserving both existing Conda environments. The manifest resolves on macOS
+arm64 and its task commands have been dry-run checked. The following runtime
+checks remain before shell helpers and SOPs switch to Pixi:
 
 1. Import every direct dependency in its designated environment.
 2. Run the existing `unittest` suite in the `hub` environment.
