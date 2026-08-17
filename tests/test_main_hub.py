@@ -244,8 +244,8 @@ class MainHubControllerTests(unittest.TestCase):
             command = build_template_command(
                 seed_path,
                 project_root=root / "project",
-                gui_environment="DunlopLab_GUI",
-                conda_executable="/opt/conda",
+                gui_environment="gui",
+                pixi_executable="/opt/pixi",
             )
 
             self.assertEqual(
@@ -258,18 +258,20 @@ class MainHubControllerTests(unittest.TestCase):
                 },
             )
             self.assertEqual(
-                command[:7],
+                command[:6],
                 (
-                    "/opt/conda",
+                    "/opt/pixi",
                     "run",
-                    "--no-capture-output",
-                    "-n",
-                    "DunlopLab_GUI",
-                    "python",
-                    str((root / "project" / "gen_template.py").resolve()),
+                    "--locked",
+                    "-e",
+                    "gui",
+                    "genplate",
                 ),
             )
-            self.assertEqual(command[-2:], ("--load-info", str(seed_path.resolve())))
+            self.assertEqual(
+                command[-3:],
+                ("--", "--load-info", str(seed_path.resolve())),
+            )
 
     def test_workflow_tabs_are_defined_in_a_stable_cell(self):
         source_path = Path(__file__).resolve().parents[1] / "main_hub.py"

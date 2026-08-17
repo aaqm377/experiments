@@ -36,7 +36,7 @@ SOURCE_ROOT = Path(
     "/Users/andres/Library/CloudStorage/GoogleDrive-aaqm@bu.edu/"
     "My Drive/Dunlop Lab - aaqm/Data"
 )
-DEFAULT_GUI_ENV = "DunlopLab_GUI"
+DEFAULT_GUI_ENV = "gui"
 TWO_SOURCE_IMPORT_MODULES = {
     "extract_mix_data",
     "extract_wavelength_2_source_snap_data",
@@ -641,18 +641,23 @@ def build_template_command(
     *,
     project_root: str | Path = PROJECT_ROOT,
     gui_environment: str = DEFAULT_GUI_ENV,
-    conda_executable: str | Path | None = None,
+    pixi_executable: str | Path | None = None,
 ) -> tuple[str, ...]:
-    """Build the detached GUI command used by the main hub."""
-    conda = str(conda_executable or shutil.which("conda") or "conda")
+    """Build the detached locked Pixi GUI command used by the main hub."""
+    default_pixi = Path.home() / ".pixi" / "bin" / "pixi"
+    pixi = str(
+        pixi_executable
+        or shutil.which("pixi")
+        or (default_pixi if default_pixi.is_file() else "pixi")
+    )
     return (
-        conda,
+        pixi,
         "run",
-        "--no-capture-output",
-        "-n",
+        "--locked",
+        "-e",
         gui_environment,
-        "python",
-        str(Path(project_root).resolve() / "gen_template.py"),
+        "genplate",
+        "--",
         "--load-info",
         str(Path(seed_path).resolve()),
     )
@@ -665,7 +670,7 @@ def launch_template_designer(
     project_root: str | Path = PROJECT_ROOT,
     gui_environment: str = DEFAULT_GUI_ENV,
 ) -> LaunchResult:
-    """Launch ``gen_template.py`` in the GUI conda environment."""
+    """Launch ``gen_template.py`` in the locked Pixi GUI environment."""
     seed_path = write_template_seed(experiment_name, plate_format=plate_format)
     command = build_template_command(
         seed_path,

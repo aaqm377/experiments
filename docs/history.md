@@ -16,6 +16,15 @@ Each session entry should include:
 ### Files Changed
 
 - `docs/engineering/pixi-migration-inventory.md`
+- `docs/engineering/pixi.md`
+- `docs/engineering/main-hub.md`
+- `docs/engineering/reporting.md`
+- `docs/engineering/experiment-records.md`
+- `docs/sops/data-processing.md`
+- `pixi.toml`
+- `functions/main_hub/controller.py`
+- `tests/test_main_hub.py`
+- `~/.zshrc` (user-level helper definitions)
 - `docs/history.md`
 
 ### Summary
@@ -35,6 +44,10 @@ Each session entry should include:
   exported the Main Hub to HTML, and passed GUI CLI/offscreen-Qt smoke checks.
   The only remaining pre-cutover item is a visible template-generation check
   in the legacy GUI.
+- Began Stage 4 cutover: default shell helpers and the Main Hub desktop
+  designer now invoke locked Pixi tasks; explicit `*-conda` helpers retain the
+  legacy path during the GUI acceptance period. Added a `records` task and
+  updated processing, reporting, and record-validation instructions.
 
 ## 2026-08-05
 

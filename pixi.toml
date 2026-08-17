@@ -21,6 +21,7 @@ qtpy = "2.4.*"
 [feature.core.tasks]
 pipeline = "python master_main.py"
 report = "python -m functions.reporting.html_report"
+records = "python -m functions.experiment_records"
 
 [feature.hub.pypi-dependencies]
 marimo = "==0.23.14"

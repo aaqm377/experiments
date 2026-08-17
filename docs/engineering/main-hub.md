@@ -4,7 +4,7 @@
 
 ## Launch
 
-The shell helper starts Marimo in the `DunlopLab` environment:
+The shell helper starts Marimo through the locked Pixi `hub` environment:
 
 ```shell
 main-hub
@@ -13,17 +13,19 @@ main-hub
 The equivalent repository command is:
 
 ```shell
-conda run --no-capture-output -n DunlopLab marimo run main_hub.py
+pixi run -e hub --locked main-hub
 ```
 
-The main hub is pinned to Marimo `0.23.14` and AnyWidget `0.11.0`. If the environment needs to be prepared again, use:
+The main hub is pinned to Marimo `0.23.14` and AnyWidget `0.11.0`. Pixi
+creates or refreshes its repository-local environment as needed; `--locked`
+ensures it agrees with the committed lockfile. The optional legacy
+`gen_template.py` designer is launched by the hub through the locked Pixi
+`gui` environment.
 
 ```shell
-conda run --no-capture-output -n DunlopLab \
-  python -m pip install -r requirements-main-hub.txt
+pixi run -e gui --locked genplate
 ```
 
-The optional legacy `gen_template.py` designer continues to run in `DunlopLab_GUI`, where PySide6 is installed.
 
 ## Initial Workflows
 

@@ -1,8 +1,8 @@
 # Pixi Workflow
 
-Status: automated runtime validation is complete. The established Conda shell
-helpers remain available until the visible GUI acceptance check in
-`pixi-migration-inventory.md` passes.
+Status: Stage 4 cutover in progress. Pixi is the default repository runtime;
+explicit Conda fallback helpers remain available until the visible GUI
+acceptance check in `pixi-migration-inventory.md` passes.
 
 ## Repository Contract
 
@@ -19,7 +19,7 @@ validated deliberately before they are claimed as supported.
 
 | Environment | Purpose | Tasks |
 | --- | --- | --- |
-| `core` | Python 3.10 scientific pipeline, reports, and Qt5-compatible Matplotlib runner | `pipeline`, `report` |
+| `core` | Python 3.10 scientific pipeline, reports, and Qt5-compatible Matplotlib runner | `pipeline`, `report`, `records` |
 | `hub` | `core` plus the pinned Marimo/AnyWidget UI runtime | `main-hub` |
 | `test` | `hub` plus test-only BeautifulSoup dependency | `test` |
 | `gui` | Python 3.11 legacy PySide6 template designer | `genplate` |
@@ -36,8 +36,16 @@ pixi run -e gui genplate
 
 `pixi run` creates or updates the selected local environment as needed. Use
 `--locked` for a reproducible run that must refuse an out-of-date lockfile.
-Do not update the existing `data-run`, `experiment-hub`, `main-hub`, or
-`genplate` shell helpers until the acceptance checks pass.
+The Stage 4 shell helpers use these exact locked tasks. Their explicit
+`*-conda` counterparts retain the prior route temporarily; do not use Conda
+for new routine work.
+
+| Default helper | Locked Pixi command | Temporary fallback |
+| --- | --- | --- |
+| `data-run` | `pixi run -e core --locked pipeline` | `data-run-conda` |
+| `experiment-hub` | `pixi run -e core --locked report` | `experiment-hub-conda` |
+| `main-hub` | `pixi run -e hub --locked main-hub` | `main-hub-conda` |
+| `genplate` | `pixi run -e gui --locked genplate` | `genplate-conda` |
 
 ## Updating Dependencies
 

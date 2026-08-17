@@ -49,8 +49,7 @@ The argument can be an absolute run-folder path, an exact folder name, or a uniq
 The equivalent repository command is:
 
 ```shell
-conda run --no-capture-output -n DunlopLab \
-  python -m functions.reporting.html_report 260721
+pixi run -e core --locked report -- 260721
 ```
 
 Optional CLI flags are `--output-file` and `--rows-per-page`.

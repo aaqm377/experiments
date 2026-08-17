@@ -1,6 +1,6 @@
 # Pixi Migration Inventory
 
-Status: automated Stage 3 validation complete; visible GUI acceptance pending.
+Status: Stage 4 Pixi cutover in progress; visible GUI acceptance pending.
 Date: 2026-08-17
 
 This document records the reproducibility baseline for replacing the two
@@ -112,5 +112,7 @@ helpers and SOPs switch to Pixi:
 1. Manually launch `pixi run -e gui genplate`, create a small template, and
    verify both generated workbooks and `master_config.yaml`.
 
-The Conda environments remain available until that visible check and successful
-real-world Pixi runs confirm that no active workflow depends on them.
+Stage 4 makes Pixi the default repository workflow and retains explicit
+`*-conda` helpers as a reversible fallback. The Conda environments remain
+available until the visible check and successful real-world Pixi runs confirm
+that no active workflow depends on them.

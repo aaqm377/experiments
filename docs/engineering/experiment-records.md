@@ -300,8 +300,7 @@ regeneration.
 Validate one note, a run folder, or a directory of run folders with:
 
 ```shell
-conda run --no-capture-output -n DunlopLab \
-  python -m functions.experiment_records experiment_data/<run_id>
+pixi run -e core --locked records -- experiment_data/<run_id>
 ```
 
 Use `--no-files` to validate only YAML and Markdown structure before artifacts
