@@ -116,3 +116,8 @@ Stage 4 makes Pixi the default repository workflow and retains explicit
 `*-conda` helpers as a reversible fallback. The Conda environments remain
 available until the visible check and successful real-world Pixi runs confirm
 that no active workflow depends on them.
+
+Stage 4.5 records every fallback invocation in the local
+`~/.dunlop-pixi-fallback.log`. Before Stage 5, run `pixi-fallback-status`; no
+entries since this audit began is the required evidence that the fallback was
+not needed.

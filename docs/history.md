@@ -48,6 +48,9 @@ Each session entry should include:
   designer now invoke locked Pixi tasks; explicit `*-conda` helpers retain the
   legacy path during the GUI acceptance period. Added a `records` task and
   updated processing, reporting, and record-validation instructions.
+- Added Stage 4.5 fallback auditing: each explicit Conda helper records only
+  its timestamp and name in a user-local log, and `pixi-fallback-status`
+  provides the evidence needed for the Stage 5 retirement decision.
 
 ## 2026-08-05
 

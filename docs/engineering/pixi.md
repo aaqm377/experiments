@@ -47,6 +47,22 @@ for new routine work.
 | `main-hub` | `pixi run -e hub --locked main-hub` | `main-hub-conda` |
 | `genplate` | `pixi run -e gui --locked genplate` | `genplate-conda` |
 
+## Conda Fallback Audit
+
+Every `*-conda` helper appends only its timestamp and helper name to the local,
+user-owned `~/.dunlop-pixi-fallback.log`; command arguments and experiment data
+are not recorded. Run the following after normal Pixi use or immediately
+before the Stage 5 retirement decision:
+
+```shell
+pixi-fallback-status
+```
+
+An empty result means no fallback has been used since Stage 4.5 auditing began.
+Any recorded entry is evidence to investigate the Pixi failure before removing
+the Conda helpers. Set `DUNLOP_PIXI_FALLBACK_LOG` only when an isolated audit
+log is needed for testing.
+
 ## Updating Dependencies
 
 1. Change only direct requirements in `pixi.toml` (or use `pixi add`).
