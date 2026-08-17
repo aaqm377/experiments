@@ -1,6 +1,6 @@
 # Pixi Migration Inventory
 
-Status: Stages 1 and 2 complete; runtime validation pending.
+Status: automated Stage 3 validation complete; visible GUI acceptance pending.
 Date: 2026-08-17
 
 This document records the reproducibility baseline for replacing the two
@@ -47,10 +47,10 @@ In particular, Spyder is a user editor choice, not a runtime dependency.
 
 | Area | Direct Python requirements |
 | --- | --- |
-| Core pipeline and reports | `numpy`, `pandas`, `scipy`, `matplotlib`, `openpyxl`, `pyyaml`, `jsonschema` |
+| Core pipeline and reports | `numpy`, `pandas`, `scipy`, `seaborn`, `matplotlib`, `openpyxl`, `pyyaml`, `jsonschema`, `jinja2` |
 | Main Hub | Core requirements plus `marimo` and `anywidget` |
-| Legacy GUI | Python 3.11, `pandas`, `openpyxl`, `pyyaml`, and `pyside6` |
-| Tests | Python standard-library `unittest`; the complete suite also imports Main Hub dependencies |
+| Legacy GUI | Python 3.11, `pandas`, `openpyxl`, `pyyaml`, `jsonschema`, and `pyside6` |
+| Tests | Python standard-library `unittest`, `beautifulsoup4`, and Main Hub dependencies |
 
 The existing `requirements-main-hub.txt` correctly pins only the three
 Main-Hub-specific packages. It is not a complete environment specification.
@@ -60,7 +60,8 @@ Main-Hub-specific packages. It is not a complete environment specification.
 | Pixi environment | Python | Contents | Intended commands |
 | --- | --- | --- | --- |
 | `core` | 3.10 | Core scientific, plotting, reporting, and Qt5-compatible runner dependencies | processing and report generation |
-| `hub` | 3.10 | `core` plus pinned Marimo and AnyWidget dependencies | Main Hub and full test suite |
+| `hub` | 3.10 | `core` plus pinned Marimo and AnyWidget dependencies | Main Hub |
+| `test` | 3.10 | `hub` plus test-only BeautifulSoup dependency | full test suite |
 | `gui` | 3.11 | Template-workbook dependencies plus PySide6 | legacy `gen_template.py` designer |
 
 The first manifest should use Pixi features to share core dependencies rather
@@ -87,21 +88,29 @@ activate Conda:
 The desired daily experience is `pixi run <task>` from the repository root;
 an interactive `pixi shell` should be exceptional rather than required.
 
-## Stage 2 Inputs and Acceptance Criteria
+## Validation Evidence and Remaining Acceptance
 
-Stage 2 added the manifest, lockfile, ignored `.pixi/`, and named tasks while
-preserving both existing Conda environments. The manifest resolves on macOS
-arm64 and its task commands have been dry-run checked. The following runtime
-checks remain before shell helpers and SOPs switch to Pixi:
+Stages 2 and 3 added the manifest, lockfile, ignored `.pixi/`, and named tasks
+while preserving both existing Conda environments. The following automated
+checks passed on macOS arm64 using the locked Pixi environments:
 
-1. Import every direct dependency in its designated environment.
-2. Run the existing `unittest` suite in the `hub` environment.
-3. Process a copied representative experiment run and compare tables, key
-   values within numerical tolerance, and expected report/plot artifacts.
-4. Start the Main Hub headlessly and generate its expected HTML output.
-5. Manually launch `gen_template.py`, create a small template, and verify both
-   generated workbooks and `master_config.yaml`.
+1. Direct imports succeeded in the `core`, `hub`, and `gui` environments,
+   including an offscreen Qt application startup.
+2. The full test suite passed: 263 tests.
+3. A copied `260416_mCherry_rep_test_r1` run completed import, transform,
+   plotting, and reporting. Its regenerated `final_data.xlsx` retained the
+   two prior sheets and their 6- and 16-row counts; the expected PDF and HTML
+   report artifacts were produced in the copy.
+4. `main_hub.py` exported successfully to a 595,439-byte HTML file through
+   the locked `hub` environment.
+5. `genplate -- --help` and its offscreen Qt startup succeeded in the locked
+   `gui` environment.
 
-Only after these checks pass should shell helpers and SOPs switch to Pixi. The
-Conda environments are retained until successful real-world Pixi runs confirm
-that no active workflow depends on them.
+The following one-time, user-visible acceptance check remains before shell
+helpers and SOPs switch to Pixi:
+
+1. Manually launch `pixi run -e gui genplate`, create a small template, and
+   verify both generated workbooks and `master_config.yaml`.
+
+The Conda environments remain available until that visible check and successful
+real-world Pixi runs confirm that no active workflow depends on them.

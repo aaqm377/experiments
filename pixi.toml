@@ -9,10 +9,12 @@ python = "3.10.*"
 numpy = "1.26.*"
 pandas = "2.2.*"
 scipy = "1.13.*"
+seaborn = "0.13.*"
 matplotlib = "3.7.*"
 openpyxl = "3.1.*"
 pyyaml = "6.0.*"
 jsonschema = "4.19.*"
+jinja2 = "3.1.*"
 pyqt = "5.15.*"
 qtpy = "2.4.*"
 
@@ -26,6 +28,11 @@ anywidget = "==0.11.0"
 
 [feature.hub.tasks]
 main-hub = "marimo run main_hub.py"
+
+[feature.test.dependencies]
+beautifulsoup4 = "4.12.*"
+
+[feature.test.tasks]
 test = "python -m unittest discover -s tests"
 
 [feature.gui.dependencies]
@@ -33,6 +40,7 @@ python = "3.11.*"
 pandas = "2.2.*"
 openpyxl = "3.1.*"
 pyyaml = "6.0.*"
+jsonschema = "4.19.*"
 
 [feature.gui.pypi-dependencies]
 pyside6 = "==6.10.1"
@@ -43,4 +51,5 @@ genplate = "python gen_template.py"
 [environments]
 core = ["core"]
 hub = ["core", "hub"]
+test = ["core", "hub", "test"]
 gui = ["gui"]

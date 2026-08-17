@@ -1,8 +1,8 @@
 # Pixi Workflow
 
-Status: staged migration. The Pixi manifest and lockfile are committed, but
-the established Conda shell helpers remain available until the runtime
-acceptance checks in `pixi-migration-inventory.md` pass.
+Status: automated runtime validation is complete. The established Conda shell
+helpers remain available until the visible GUI acceptance check in
+`pixi-migration-inventory.md` passes.
 
 ## Repository Contract
 
@@ -20,7 +20,8 @@ validated deliberately before they are claimed as supported.
 | Environment | Purpose | Tasks |
 | --- | --- | --- |
 | `core` | Python 3.10 scientific pipeline, reports, and Qt5-compatible Matplotlib runner | `pipeline`, `report` |
-| `hub` | `core` plus the pinned Marimo/AnyWidget UI runtime | `main-hub`, `test` |
+| `hub` | `core` plus the pinned Marimo/AnyWidget UI runtime | `main-hub` |
+| `test` | `hub` plus test-only BeautifulSoup dependency | `test` |
 | `gui` | Python 3.11 legacy PySide6 template designer | `genplate` |
 
 During validation, run the tasks explicitly in their intended environment:
@@ -29,7 +30,7 @@ During validation, run the tasks explicitly in their intended environment:
 pixi run -e core pipeline -- --folder <run_id>
 pixi run -e core report -- --folder <run_id>
 pixi run -e hub main-hub
-pixi run -e hub test
+pixi run -e test test
 pixi run -e gui genplate
 ```
 
@@ -42,7 +43,7 @@ Do not update the existing `data-run`, `experiment-hub`, `main-hub`, or
 
 1. Change only direct requirements in `pixi.toml` (or use `pixi add`).
 2. Regenerate and inspect the lockfile with `pixi lock`.
-3. Run the appropriate locked task, beginning with `pixi run -e hub --locked test`.
+3. Run the appropriate locked task, beginning with `pixi run -e test --locked test`.
 4. Re-run the representative-run and GUI checks when a relevant dependency
    changes.
 5. Commit the manifest and lockfile together in a focused change.

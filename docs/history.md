@@ -11,6 +11,31 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-08-17
+
+### Files Changed
+
+- `docs/engineering/pixi-migration-inventory.md`
+- `docs/history.md`
+
+### Summary
+
+- Started the Conda-to-Pixi migration with a non-mutating inventory of the
+  current Python 3.10 processing/Main-Hub environment and Python 3.11 legacy
+  PySide6 designer environment.
+- Defined the direct runtime dependency boundary, proposed `core`, `hub`, and
+  `gui` Pixi targets, mapped existing shell helpers to future tasks, and
+  recorded validation gates before any environment or workflow switch.
+- Added a locked Pixi workspace with macOS Apple Silicon `core`, `hub`,
+  `test`, and `gui` environments, named task entry points, and a reusable
+  new-repository workflow guide. The existing Conda helpers remain the active
+  fallback until runtime validation is complete.
+- Completed automated Pixi validation: the locked environments passed 263
+  tests, regenerated a copied representative run including its HTML report,
+  exported the Main Hub to HTML, and passed GUI CLI/offscreen-Qt smoke checks.
+  The only remaining pre-cutover item is a visible template-generation check
+  in the legacy GUI.
+
 ## 2026-08-05
 
 ### Files Changed
