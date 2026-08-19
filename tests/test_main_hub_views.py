@@ -5,7 +5,15 @@ from types import SimpleNamespace
 
 import marimo as mo
 
+from functions.main_hub.run_artifacts import RunArtifactState
 from functions.main_hub.views.common import render_command_feedback
+from functions.main_hub.views.run_artifacts import (
+    RunArtifactsControls,
+    PlotGalleryControls,
+    _plate_panel,
+    render_plot_gallery,
+    render_run_artifacts,
+)
 from functions.main_hub.views.results import (
     PlotCompareControls,
     PlotCompareState,
@@ -14,14 +22,17 @@ from functions.main_hub.views.results import (
     ResultsPanels,
     ResultsWorkspaceControls,
     ResultsWorkspaceState,
-    RunHubState,
     RunListState,
     render_plot_compare,
     render_plot_comparison,
     render_plot_rerun,
     render_results_workspace,
-    render_run_hub,
     render_run_list,
+)
+from functions.main_hub.views.plot_editor import (
+    PlotEditorControls,
+    PlotEditorState,
+    render_plot_editor,
 )
 
 
@@ -30,6 +41,45 @@ def _marker(label: str):
 
 
 class MainHubResultsViewTests(unittest.TestCase):
+    def test_plate_setup_renders_workbook_sized_colored_grid(self):
+        panel = _plate_panel(
+            SimpleNamespace(
+                plate_setup={
+                    "sheets": [
+                        {
+                            "name": "Readout",
+                            "title": "Readout plate",
+                            "column_headers": ["1", "2"],
+                            "rows": [
+                                {
+                                    "label": "A",
+                                    "cells": [
+                                        {
+                                            "well": "A1",
+                                            "value": "sample",
+                                            "fill_color": "#112233",
+                                            "text_color": "#FFFFFF",
+                                        },
+                                        {
+                                            "well": "A2",
+                                            "value": "",
+                                            "fill_color": None,
+                                            "text_color": None,
+                                        },
+                                    ],
+                                }
+                            ],
+                        }
+                    ]
+                }
+            )
+        )
+
+        self.assertIn("Readout plate", panel.text)
+        self.assertIn("background-color:#112233", panel.text)
+        self.assertIn("width:180px;min-width:180px;height:110px", panel.text)
+        self.assertIn("A1", panel.text)
+
     def test_run_list_renders_feedback_and_empty_state(self):
         notice, table = render_run_list(
             RunListState(
@@ -42,18 +92,81 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("Could not open the run.", notice.text)
         self.assertIn("No experiment folders found.", table.text)
 
-    def test_run_hub_renders_svg_error_without_hiding_report(self):
-        panel = render_run_hub(
-            RunHubState(
-                error=None,
-                report=_marker("REPORT-CONTENT"),
-                svg_error="SVG generation failed.",
-            )
+    def test_native_run_artifacts_renders_summary_and_persisted_sections(self):
+        panel = render_run_artifacts(
+            state=RunArtifactState(
+                run=SimpleNamespace(name="260818_native_hub_r1"),
+                manifest={},
+                pipeline={
+                    "data_import": "importer",
+                    "transform": "transformer",
+                    "analysis": (),
+                    "plotting": "plotter",
+                },
+                datasets=(),
+                artifacts=(),
+                plate_setup=None,
+                config_table={"headers": [], "rows": []},
+                manifest_table={"headers": [], "rows": []},
+                warnings=(),
+                plot_count=2,
+            ),
+            controls=RunArtifactsControls(
+                artifact_selector=_marker("ARTIFACT-SELECTOR"),
+                dataset_selector=_marker("DATASET-SELECTOR"),
+                open_artifact=_marker("OPEN-ARTIFACT"),
+                open_dataset=_marker("OPEN-DATASET"),
+                open_plate_setup=_marker("OPEN-PLATE"),
+                plot_download=_marker("DOWNLOAD-SVG"),
+                plot_prepare=_marker("PREPARE-SVG"),
+                plot_selector=_marker("PLOT-SELECTOR"),
+            ),
+            selected_dataset=None,
+            selected_plot=None,
+            plot_gallery=_marker("PLOT-GALLERY"),
+            plot_preview=_marker("PLOT-PREVIEW"),
+            feedback=_marker("ARTIFACT-FEEDBACK"),
         )
 
-        self.assertIn("Current run hub", panel.text)
-        self.assertIn("SVG generation failed.", panel.text)
-        self.assertIn("REPORT-CONTENT", panel.text)
+        self.assertIn("Native view of persisted run artifacts", panel.text)
+        self.assertIn("Canonical plots", panel.text)
+        self.assertIn("Master configuration", panel.text)
+        self.assertIn("PLOT-GALLERY", panel.text)
+
+    def test_plot_gallery_renders_existing_preview_and_card_download(self):
+        preview = SimpleNamespace(
+            available=True,
+            path="/tmp/plot.svg",
+            kind="svg",
+            plot=SimpleNamespace(
+                id="lum:01_signal",
+                label="(1) Signal over time · lum page 1",
+            ),
+        )
+        panel = render_plot_gallery(
+            (preview,),
+            controls=PlotGalleryControls(
+                axis_scale=_marker("AXIS-SCALE"),
+                build_previews=_marker("BUILD-PREVIEWS"),
+                condition_scope=_marker("CONDITION-SCOPE"),
+                data_display=_marker("DATA-DISPLAY"),
+                normalization_basis=_marker("NORMALIZATION"),
+                plot_set=_marker("PLOT-SET"),
+                plot_type=_marker("PLOT-TYPE"),
+                reload=_marker("RELOAD-PLOTS"),
+                search=_marker("GALLERY-SEARCH"),
+            ),
+            download_buttons={preview.plot.id: _marker("DOWNLOAD-CARD")},
+            feedback=_marker("GALLERY-FEEDBACK"),
+            total_count=3,
+        )
+
+        self.assertIn("1 of 3 plots shown", panel.text)
+        self.assertIn("Signal over time", panel.text)
+        self.assertIn("DOWNLOAD-CARD", panel.text)
+        self.assertIn("PLOT-SET", panel.text)
+        self.assertIn("NORMALIZATION", panel.text)
+        self.assertIn("RELOAD-PLOTS", panel.text)
 
     def test_plot_rerun_renders_changed_draft_and_queued_attempt(self):
         panel = render_plot_rerun(
@@ -87,6 +200,7 @@ class MainHubResultsViewTests(unittest.TestCase):
     def test_plot_compare_renders_empty_versions_and_restore_error(self):
         panel = render_plot_compare(
             PlotCompareState(
+                comparison_error="Selected version was removed.",
                 comparison_view=_marker("COMPARISON"),
                 restore_error="Restore failed.",
                 restore_job=None,
@@ -103,6 +217,7 @@ class MainHubResultsViewTests(unittest.TestCase):
 
         self.assertIn("No previous graph versions exist yet.", panel.text)
         self.assertIn("Restore failed.", panel.text)
+        self.assertIn("Selected version was removed.", panel.text)
         self.assertIn("COMPARISON", panel.text)
 
     def test_plot_comparison_renders_missing_current_graph(self):
@@ -143,7 +258,10 @@ class MainHubResultsViewTests(unittest.TestCase):
                 tabs=tabs,
             ),
             ResultsPanels(
+                experiment_record=_marker("RECORD-PANEL"),
+                plot_editor=_marker("PLOT-EDITOR-PANEL"),
                 plot_compare=_marker("COMPARE-PANEL"),
+                plot_recompute=_marker("RECOMPUTE-PANEL"),
                 plot_rerun=_marker("RERUN-PANEL"),
                 run_hub=_marker("RUN-HUB-PANEL"),
                 runs=_marker("RUNS-PANEL"),
@@ -153,6 +271,115 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("RERUN-PANEL", panel.text)
         self.assertNotIn("RUN-HUB-PANEL", panel.text)
         self.assertIn("BROWSE-NOTICE", panel.text)
+
+    def test_plot_editor_renders_unsaved_preview_and_save_controls(self):
+        panel = render_plot_editor(
+            PlotEditorState(
+                error=None,
+                plot=SimpleNamespace(
+                    title="Signal over time",
+                    identity=SimpleNamespace(
+                        output_stem="lum_graphs",
+                        plot_key="01_signal_over_time",
+                    ),
+                ),
+                plot_count=3,
+                preview=SimpleNamespace(
+                    changed=True,
+                    svg='<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+                    overrides={"title": "Adjusted"},
+                ),
+                save_error=None,
+                save_message=None,
+            ),
+            PlotEditorControls(
+                confirm_save=_marker("SAVE-CONFIRM"),
+                figure_height=_marker("HEIGHT"),
+                figure_width=_marker("WIDTH"),
+                grid=_marker("GRID"),
+                legend_location=_marker("LEGEND-LOCATION"),
+                legend_visible=_marker("LEGEND-VISIBLE"),
+                plot_selector=_marker("PLOT-SELECTOR"),
+                reload=_marker("RELOAD"),
+                save=_marker("SAVE"),
+                series_styles=_marker("SERIES"),
+                title=_marker("TITLE"),
+                xlabel=_marker("XLABEL"),
+                xlim=_marker("XLIM"),
+                xscale=_marker("XSCALE"),
+                ylabel=_marker("YLABEL"),
+                ylim=_marker("YLIM"),
+                yscale=_marker("YSCALE"),
+            ),
+        )
+
+        self.assertIn("Edit one plot", panel.text)
+        self.assertIn("Signal over time", panel.text)
+        self.assertIn("Visual controls", panel.text)
+        self.assertIn("unsaved visual preview", panel.text)
+        self.assertIn("SAVE-CONFIRM", panel.text)
+        self.assertIn("data:image/svg+xml;base64", panel.text)
+
+    def test_plot_editor_renders_condition_controls_and_legacy_notice(self):
+        state = PlotEditorState(
+            error=None,
+            plot=SimpleNamespace(
+                title="Signal",
+                identity=SimpleNamespace(output_stem="lum", plot_key="01_signal"),
+            ),
+            plot_count=1,
+            preview=None,
+            save_error=None,
+            save_message=None,
+        )
+        controls = PlotEditorControls(
+            confirm_save=_marker("SAVE-CONFIRM"), figure_height=_marker("HEIGHT"),
+            figure_width=_marker("WIDTH"), grid=_marker("GRID"),
+            legend_location=_marker("LEGEND-LOCATION"), legend_visible=_marker("LEGEND-VISIBLE"),
+            plot_selector=_marker("PLOT-SELECTOR"), reload=_marker("RELOAD"), save=_marker("SAVE"),
+            series_styles=_marker("SERIES"), title=_marker("TITLE"), xlabel=_marker("XLABEL"),
+            xlim=_marker("XLIM"), xscale=_marker("XSCALE"), ylabel=_marker("YLABEL"),
+            ylim=_marker("YLIM"), yscale=_marker("YSCALE"),
+            condition_select_all=_marker("SELECT-ALL"), condition_clear_all=_marker("CLEAR-ALL"),
+            condition_table=_marker("CONDITIONS"), auto_fit_conditions=_marker("AUTO-FIT"),
+        )
+        self.assertIn("SELECT-ALL", render_plot_editor(state, controls).text)
+        legacy = PlotEditorState(**{**state.__dict__, "condition_filter_message": "Rerun Plotting"})
+        self.assertIn("Rerun Plotting", render_plot_editor(legacy, controls).text)
+
+    def test_plot_editor_explains_explicit_stale_iteration_recreation(self):
+        state = PlotEditorState(
+            error=None,
+            plot=SimpleNamespace(
+                title="Signal",
+                identity=SimpleNamespace(output_stem="lum", plot_key="01_signal"),
+            ),
+            plot_count=1,
+            preview=None,
+            recreation_source=SimpleNamespace(
+                iteration="v1",
+                baseline_id="b-old",
+                title="Signal",
+                artifact_path="/tmp/old.svg",
+            ),
+            save_error=None,
+            save_message=None,
+        )
+        controls = PlotEditorControls(
+            confirm_save=_marker("SAVE-CONFIRM"), figure_height=_marker("HEIGHT"),
+            figure_width=_marker("WIDTH"), grid=_marker("GRID"),
+            legend_location=_marker("LEGEND-LOCATION"), legend_visible=_marker("LEGEND-VISIBLE"),
+            plot_selector=_marker("PLOT-SELECTOR"), recreation_selector=_marker("STALE-SELECTOR"),
+            reload=_marker("RELOAD"), save=_marker("SAVE"), series_styles=_marker("SERIES"),
+            title=_marker("TITLE"), xlabel=_marker("XLABEL"), xlim=_marker("XLIM"),
+            xscale=_marker("XSCALE"), ylabel=_marker("YLABEL"), ylim=_marker("YLIM"), yscale=_marker("YSCALE"),
+        )
+
+        panel = render_plot_editor(state, controls)
+
+        self.assertIn("STALE-SELECTOR", panel.text)
+        self.assertIn("Reviewing stale `v1`", panel.text)
+        self.assertIn("never changes the old artifact", panel.text)
 
     def test_command_feedback_renders_result_summary_and_log(self):
         panel = render_command_feedback(

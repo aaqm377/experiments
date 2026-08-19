@@ -16,6 +16,7 @@ This document describes the plotting layer in `functions/plotting/`.
 - `functions/plotting/MIC_graph.py`
 - `functions/plotting/CFU_graph.py`
 - `functions/plotting/plotting_functions.py`
+- `functions/plotting/plot_recipes.py`
 - `functions/plotting/bar_graph.yaml`
 - `functions/plotting/line_graph.yaml`
 - `functions/plotting/lum_graph.yaml`
@@ -23,14 +24,27 @@ This document describes the plotting layer in `functions/plotting/`.
 
 ## Current Shape
 
-The plotting layer is organized around module-specific plot functions and YAML configuration blocks. The bar-graph path currently carries the most behavior, including control comparisons, per-condition plotting, and styling logic. `lum_graph.py` accepts either the standard transform DataFrames used by one-source time-series runs or the source-keyed transform bundles used by mixed runs. For mixed runs, it also plots the snapshot OD600 output when that data is available.
+The plotting layer is organized around module-specific plot functions and YAML configuration blocks. `lum_graph.py` accepts either the standard transform DataFrames used by one-source time-series runs or the source-keyed transform bundles used by mixed runs. For mixed runs, it also plots the snapshot OD600 output when that data is available.
+
+Each producer emits one **all-condition canonical page** for each scientific
+plot type. It does not also emit control-only, experimental-only, or
+condition/reporter-only versions of that same page. Run Hub uses the explicit
+`unique_label` artist provenance stored in the canonical recipe to make those
+condition subsets as plot-local, immutable iterations. Raw/normalized/fold
+views, mean/replicate displays, readouts, and axis-scale choices remain
+separate plot types and therefore separate canonical pages. Lum and Line-graph
+condition-Bar plots are the exception: each readout has one initial-timepoint
+canonical page; later measured timepoints are selected from the Transform cache
+in Run Hub and saved only when reviewed as immutable iterations. `bar_graph.py`
+is a static transformed-data producer, so it keeps one all-condition page per
+readout and has no timepoint selector to duplicate.
 
 Reference-normalized readouts produced by `data_transform.py`, such as
 `RFP/OD600`, are discovered from `norm_string` and plotted alongside each raw
-wavelength. They receive the same full-time-course, condition-specific,
-per-replicate, and selected-timepoint bar pages as the corresponding raw
-readouts. Mixed snapshot sources can also produce reference-normalized bar
-pages when those columns are present.
+wavelength. They receive all-condition full-time-course, per-replicate, and
+initial-timepoint Bar pages matching the corresponding raw readouts. Mixed
+snapshot sources can also produce reference-normalized bar pages when those
+columns are present.
 
 `lum_graph.py` generates both initial- and peak-normalized views from the raw
 per-replicate time series. Initial normalization divides each replicate by its
@@ -40,12 +54,13 @@ the grouped mean and standard deviation for each normalization basis. Raw
 OD600 remains unnormalized.
 
 Each plot family uses its configured Y-axis scale instead of automatically
-creating both scales. Line pages read `line_plot.yaxis`, selected-timepoint
-bars read `bar_plot.yaxis`, and mixed snapshot OD600 bars read
+creating both scales. Line pages read `line_plot.yaxis`, initial-timepoint
+Lum Bars read `bar_plot.yaxis`, and mixed snapshot OD600 bars read
 `od600_bar_plot.yaxis`; each value must be `linear` or `log`. Titles and stable
 plot keys retain the corresponding `Linear Y` or `Log Y` tag so the experiment
-hub can classify each page. Condition-specific titles keep the condition label
-first so condition-scope classification remains reliable.
+hub can classify each page. Titles identify the scientific view rather than a
+condition subset; condition scope is represented by the recipe and any saved
+iteration overrides.
 
 Normalized luminescence plots can accept `line_plot.normalized_ylim` from
 `master_config.yaml` to clamp only normalized pages. On a log page, a
@@ -87,6 +102,28 @@ route a missing luminescence SVG to `lum_graph.py` while routing an indexed
 analysis graph to its analysis exporter. Indexed PDF pages remain visible in
 the Run Hub before any SVG has been generated.
 
+New canonical index entries also include an optional, JSON-safe `recipe`.
+`plot_recipes.py` captures the final Matplotlib artists (line, point, and bar
+coordinates), axes, labels, scales, limits, and styles. `lum_graph.py` adds
+the plot kind, grouped/individual row summaries, encodings, and aggregation
+meaning for its line and condition-bar pages. The shared PDF/index helper
+records the same rendered recipe for `bar_graph.py` and other shared-helper
+producers. Recipes are the read-only input for a future per-plot editor; they
+do not change canonical plotting, transform data, or on-demand SVG behavior.
+Filled confidence bands, error-bar segments, category tick labels, and
+serializable legend handles are also included so a recipe renderer can retain
+the readable canonical structure. The framework-free
+`functions/main_hub/plot_recipe_adapter.py` reconstructs one recipe with a
+strict visual-only override whitelist and returns an in-memory figure or SVG;
+it neither writes files nor changes pipeline output. Shared legacy line, MIC,
+and CFU producers now add the full transformed `unique_label` condition catalog
+and explicitly tag their lines, bands, bars, error bars, individual points, and
+custom legend entries at creation time. Curve-fit diagnostic entries likewise
+tag their input, SD, fitted-curve, and legend artists with the declared fit
+group and persist fit group/model metadata. These tags permit filtering only
+after the relevant producer has been rerun; the adapter never guesses links
+from color or artist order.
+
 The shared `save_figure_pdf_and_svg` path used by bar, line, MIC, and CFU
 plotters follows the same PDF-first policy. It writes or refreshes the plot
 index as each PDF page is saved but does not save routine SVGs. When Main Hub
@@ -101,6 +138,20 @@ inside the PDF or SVG. Stable SVG filenames retain the existing
 invalidate evidence provenance. An on-demand download updates only the card's
 download state; it does not recreate the report or clear the active plot search
 and filters.
+
+## Interactive plot iterations
+
+The current PDF-first and on-demand-SVG workflow remains the canonical plotting
+path. The native Run Hub editor layers immutable, plot-specific iterations over
+that baseline rather than changing `master_config.yaml` or rerunning the
+complete graph set for a visual correction. `v0` is the indexed canonical PDF
+page (with an optional on-demand SVG); `v1` and later iterations are saved
+separately with source-data, configuration, and override provenance. After
+every successful Plotting stage, `master_main.py` registers the canonical
+baseline. A changed configuration, transform fingerprint, or plot index makes
+old edits stale but preserves them for comparison and explicit recreation on
+the new baseline. The complete contract lives in
+[`interactive-plot-iterations.md`](interactive-plot-iterations.md).
 
 Legend generation now stays scoped to the rows actually present in the plotted
 subset, so control-only figures do not inherit legend entries from unrelated

@@ -340,6 +340,7 @@ def enqueue_pipeline_job(
     source_files: Iterable[str | Path] = (),
     copy_sources: bool = False,
     config_text: str | None = None,
+    change_provenance: Mapping[str, object] | None = None,
     restore_version_id: str | None = None,
     notify_when_complete: bool = True,
     notification_threshold_seconds: int = DEFAULT_NOTIFICATION_THRESHOLD_SECONDS,
@@ -387,6 +388,7 @@ def enqueue_pipeline_job(
         "copy_sources": bool(copy_sources),
         "prepared_sources": [],
         "config_text": config_text,
+        "change_provenance": dict(change_provenance or {}),
         "restore_version_id": restore_version_id,
         "rollback_version_id": None,
         "restored_version_id": None,
@@ -420,6 +422,11 @@ def enqueue_pipeline_job(
             f"run: {record.name}\n"
             f"queued_at: {value['queued_at']}\n"
             f"stages: {' '.join(selected)}\n\n"
+            + (
+                f"change_provenance: {json.dumps(value['change_provenance'], sort_keys=True)}\n\n"
+                if value["change_provenance"]
+                else ""
+            )
         ),
         encoding="utf-8",
     )

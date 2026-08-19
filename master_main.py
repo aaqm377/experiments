@@ -99,6 +99,24 @@ def _emit_pipeline_event(event, **payload):
     )
 
 
+def _register_plot_iteration_baseline(experiment_path):
+    """Persist a post-Plotting baseline without blocking legacy plot output."""
+    from functions.main_hub.plot_iterations import (
+        PlotIterationError,
+        register_plot_iteration_baseline,
+    )
+
+    try:
+        catalog = register_plot_iteration_baseline(experiment_path)
+    except PlotIterationError as error:
+        # Per-plot editing is optional. A legacy/malformed/no-index plot output
+        # must not make an otherwise successful pipeline fail.
+        print(f"Plot iteration baseline was not registered: {error}")
+        return None
+    print(f"Registered plot iteration baseline: {catalog.current_baseline_id}")
+    return catalog.current_baseline_id
+
+
 
 
 # Import configuration parameters from .yaml file
@@ -772,10 +790,16 @@ def main():
             "plotting",
             artifacts=plot_artifacts,
         )
+        # A successful Plotting stage is the only point at which a new canonical
+        # per-plot baseline may be registered. The registry retains prior v1+
+        # edits and marks them stale when this config/data/index fingerprint
+        # changes, while legacy unindexed output remains a valid pipeline result.
+        iteration_baseline_id = _register_plot_iteration_baseline(experiment_path)
         _emit_pipeline_event(
             "stage_completed",
             stage="plotting",
             duration_seconds=stage_durations["plotting"],
+            plot_iteration_baseline_id=iteration_baseline_id,
         )
 
     if "reporting" in selected_stages:

@@ -15,6 +15,8 @@ records under `experiment_data/` directly navigable in Obsidian.
 - `docs/engineering/data-import.md` describes the import layer.
 - `docs/engineering/df-transform.md` describes the dataframe transform layer.
 - `docs/engineering/plotting.md` describes the plotting layer.
+- `docs/engineering/interactive-plot-iterations.md` defines the planned
+  provenance and versioning contract for per-plot Run Hub edits.
 - `docs/engineering/master-main-modularization-audit.md` maps the current
   `master_main.py` pipeline and proposes a staged, composable plotting and
   pipeline architecture.

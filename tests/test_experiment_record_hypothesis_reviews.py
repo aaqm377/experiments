@@ -9,9 +9,12 @@ import yaml
 from functions.experiment_records.hypothesis_reviews import (
     plan_hypothesis_review,
     plan_hypothesis_reviews,
+    plan_hypothesis_promotions,
     render_review_index,
     write_hypothesis_reviews,
+    write_hypothesis_promotions,
 )
+from functions.experiment_records.research_records import extract_record_entities
 from functions.experiment_records.migrate_obsidian import MigrationError
 
 
@@ -52,6 +55,7 @@ class ExperimentRecordHypothesisReviewTests(unittest.TestCase):
             + yaml.safe_dump(metadata, sort_keys=False)
             + "---\n\n"
             + "# OptoWell Trial\n\n"
+            + "## Hypothesis\n\n_Not recorded in the source breakdown._\n\n"
             + "## Goal\n\nReplicate the reference response.\n\n"
             + "## Rationale\n\nLearn the OptoWell workflow.\n\n"
             + "## Results\n\nA result that must not inform H01.\n\n"
@@ -138,6 +142,53 @@ class ExperimentRecordHypothesisReviewTests(unittest.TestCase):
             self.assertIn("Approved H01 proposals: 0", index)
             self.assertIn("250701_aqm_optowell_trial_r1", index)
             self.assertIn("hypothesis-review.md", index)
+
+    def test_approved_review_promotes_exact_final_h01(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            note, experiment_root = self._record(Path(tmpdir))
+            first = plan_hypothesis_review(note, experiment_root=experiment_root)
+            write_hypothesis_reviews([first], index_path=Path(tmpdir) / "index.md")
+            reviewed = first.review_path.read_text(encoding="utf-8").replace(
+                "- **Disposition:** `pending`",
+                "- **Disposition:** `accept-revised`",
+            ).replace(
+                "- **Final title:** " + first.draft.title,
+                "- **Final title:** Reviewer-approved title",
+            )
+            first.review_path.write_text(reviewed, encoding="utf-8")
+
+            approved = plan_hypothesis_review(note, experiment_root=experiment_root)
+            promotions = plan_hypothesis_promotions([approved])
+            self.assertEqual(promotions[0].action, "promote")
+            write_hypothesis_promotions(promotions)
+
+            h01 = extract_record_entities(note.read_text(encoding="utf-8"), path=note)[0]
+            self.assertEqual(h01.id, "H01")
+            self.assertEqual(h01.title, "Reviewer-approved title")
+            self.assertEqual(h01.fields["Statement"], first.draft.statement)
+            self.assertEqual(h01.fields["Status"], "approved")
+
+    def test_promotion_refuses_unapproved_or_conflicting_h01(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            note, experiment_root = self._record(Path(tmpdir))
+            pending = plan_hypothesis_review(note, experiment_root=experiment_root)
+            with self.assertRaisesRegex(MigrationError, "every review is approved"):
+                plan_hypothesis_promotions([pending])
+
+            approved_text = pending.review_text.replace(
+                "- **Disposition:** `pending`", "- **Disposition:** `accept`"
+            )
+            pending.review_path.write_text(approved_text, encoding="utf-8")
+            approved = plan_hypothesis_review(note, experiment_root=experiment_root)
+            note.write_text(
+                note.read_text(encoding="utf-8").replace(
+                    "_Not recorded in the source breakdown._",
+                    "An authored freeform hypothesis.",
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(MigrationError, "refusing to replace"):
+                plan_hypothesis_promotions([approved])
 
 
 if __name__ == "__main__":

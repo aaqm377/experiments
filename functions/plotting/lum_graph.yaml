@@ -170,7 +170,9 @@
 
         # ---------------------------------
 
-        snapshot_time:          [0, -1]      # First and last timepoint
+        # Lum condition-Bar PDFs use only the initial measurement as their
+        # canonical baseline. Choose later measured timepoints in Run Hub and
+        # save them as immutable plot iterations.
 
         bar_plot:
             bar_width:          0.7

@@ -11,10 +11,13 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from functions.experiment_records.conclusion_reviews import (
     clean_results_narrative,
+    plan_conclusion_promotions,
     plan_conclusion_review,
     render_review_index,
+    write_conclusion_promotions,
     write_conclusion_reviews,
 )
+from functions.experiment_records.research_records import extract_record_entities
 
 
 class ExperimentRecordConclusionReviewTests(unittest.TestCase):
@@ -99,7 +102,11 @@ class ExperimentRecordConclusionReviewTests(unittest.TestCase):
             + "## Results\n\n"
             + results
             + "\n\n### Legacy evidence inventory\n\n- `legacy.png`\n\n"
-            + "## Conclusions\n\n_Not structured._\n",
+            + "## Conclusions\n\n"
+            + "_The migrated source analysis has not yet been separated into structured claims; see Results._\n\n"
+            + "## Limitations\n\n_Not recorded._\n\n"
+            + "## Ideas\n\n_Not recorded._\n\n"
+            + "## Next experiments\n\n_Not recorded._\n",
             encoding="utf-8",
         )
         return note, root / "experiment_data"
@@ -227,6 +234,60 @@ class ExperimentRecordConclusionReviewTests(unittest.TestCase):
             )
             self.assertIn("| 0 | 0 | 0 | 0 |", index)
             self.assertIn("| Done? |", index)
+
+    def test_reviewed_decisions_promote_to_canonical_entries_and_supports(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            note, experiment_root = self._record(root, results="Signal increased.")
+            review = plan_conclusion_review(note, experiment_root=experiment_root)
+            write_conclusion_reviews([review], index_path=root / "index.md")
+            edited = review.review_path.read_text(encoding="utf-8").replace(
+                "- **Disposition:** `pending`",
+                "- **Disposition:** `promote`",
+            ).replace(
+                "- **Final claim:** _Edit only if promoting to a conclusion._",
+                "- **Final claim:** Signal increased after induction.",
+            ).replace(
+                "- **Evidence figures:** `—`",
+                "- **Evidence figures:** `F01`",
+            )
+            review.review_path.write_text(edited, encoding="utf-8")
+
+            refreshed = plan_conclusion_review(note, experiment_root=experiment_root)
+            promotions = plan_conclusion_promotions([refreshed])
+            self.assertEqual(promotions[0].conclusion_count, 1)
+            write_conclusion_promotions(promotions)
+
+            entities = extract_record_entities(note.read_text(encoding="utf-8"), path=note)
+            conclusion = next(entity for entity in entities if entity.id == "C01")
+            self.assertEqual(conclusion.fields["Claim"], "Signal increased after induction.")
+            self.assertEqual(conclusion.fields["Source review"], "conclusion-review:S01")
+            manifest = yaml.safe_load((note.parent / "evidence" / "manifest.yaml").read_text())
+            self.assertEqual(manifest["figures"][0]["supports"], ["C01"])
+
+    def test_limitation_promotion_is_idempotent(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            note, experiment_root = self._record(root, results="Signal increased.")
+            review = plan_conclusion_review(note, experiment_root=experiment_root)
+            write_conclusion_reviews([review], index_path=root / "index.md")
+            edited = review.review_path.read_text(encoding="utf-8").replace(
+                "- **Disposition:** `pending`",
+                "- **Disposition:** `limitation`",
+            ).replace(
+                "- **Reviewer notes:** _Add notes here._",
+                "- **Reviewer notes:** Measurement saturation may affect the result.",
+            )
+            review.review_path.write_text(edited, encoding="utf-8")
+
+            refreshed = plan_conclusion_review(note, experiment_root=experiment_root)
+            write_conclusion_promotions(plan_conclusion_promotions([refreshed]))
+            refreshed_again = plan_conclusion_review(note, experiment_root=experiment_root)
+            write_conclusion_promotions(plan_conclusion_promotions([refreshed_again]))
+
+            text = note.read_text(encoding="utf-8")
+            self.assertEqual(text.count("conclusion-review:S01"), 1)
+            self.assertIn("### L01 — Reviewed Stage 8 limitation S01", text)
 
 
 if __name__ == "__main__":

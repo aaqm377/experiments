@@ -1,6 +1,6 @@
 # Experiment Main Hub
 
-`main_hub.py` is the local interactive entry point for beginning or resuming an experiment workflow. Its integrated setup reproduces the core data model and workbook output of `gen_template.py`; the desktop designer remains available as a fallback. Processing still runs through `master_main.py`, and results remain in portable run-local HTML hubs.
+`main_hub.py` is the local interactive entry point for beginning or resuming an experiment workflow. Its integrated setup reproduces the core data model and workbook output of `gen_template.py`; the desktop designer remains available as a fallback. Processing still runs through `master_main.py`; Run Hub reads persisted artifacts natively, while the run-local HTML report remains an optional portable export.
 
 ## Launch
 
@@ -26,8 +26,51 @@ ensures it agrees with the committed lockfile. The optional legacy
 pixi run -e gui --locked genplate
 ```
 
+## Workspace Navigation
 
-## Initial Workflows
+Main Hub is one continuous Marimo workspace, not a launcher for separate
+browser applications. It currently has three top-level hubs:
+
+- **Experiment Hub** contains the established run setup and processing tools.
+- **Run Hub** contains the established results browser, plot reruns, and plot
+  version comparison/restoration tools.
+- **Study Hub** browses the existing Stage 9 family dossiers without opening a
+  separate application and creates or edits family-scoped study records.
+
+`functions/main_hub/workspace.py` keeps this navigation framework-free through
+typed `HubName` and `WorkspaceRoute` values. The notebook owns the tab widgets
+and derives the active route visibly in a reactive cell; later feature-to-
+feature navigation will pass these routes instead of importing another hub's
+view or widget state.
+
+### Workspace search
+
+The collapsible **Search all workspace records** control sits above the active
+hub. It searches run identifiers, dates, statuses, importers, raw-workbook
+names, family identifiers, dossier content, and the authored text of existing
+family studies. Results are read-only navigation targets: opening a **Run**
+selects it in Run Hub, while opening a **Family dossier** or **Family study**
+selects its family in Study Hub. Search never starts a pipeline, opens a second
+application, or edits records.
+
+Family-study results include whether their recorded Stage 9 source context is
+current or stale, so the search result itself preserves an important
+provenance signal. The current all-token search is intentionally explicit and
+deterministic; richer tag, condition, reporter, and parameter indexing remains
+later Stage 7 work.
+
+## Experiment Hub
+
+Experiment Hub is a controlled setup-to-review loop, rather than two unrelated
+screens. Its lifecycle strip reflects the selected run's persisted setup
+artifacts, raw-workbook count, current dependency-aware processing plan, and
+report availability. Saving a new, cloned, or edited setup refreshes the run
+catalog, selects that saved run, and moves directly to **Process a run**. The
+Process workspace can return to this lifecycle view at any time; once
+Reporting succeeds, **Review results in Run Hub** opens the same selected run
+without a separate browser application. Background-job status updates change
+the lifecycle from Process to Review automatically without rebuilding the
+catalog.
 
 ### Set Up a New Run
 
@@ -156,46 +199,229 @@ Submitting a plan creates a persistent background job instead of blocking the Ma
 - Restarts automatically when a new job is queued and reconciles workers that exit without writing a terminal state.
 - Keeps the queue, attempt status, stage events, and logs available after the hub closes or restarts.
 
+The two-second job-status poll is intentionally isolated from the experiment
+catalog. It updates queue/progress-dependent controls without rebuilding the
+run selector, selected-run object, or Run Hub editor inputs. The catalog
+refreshes only when the user requests it or a successful setup save advances
+its explicit revision.
+
 `master_main.py` writes machine-readable `pipeline_started`, `stage_started`, `stage_completed`, and `pipeline_completed` events alongside normal console output. The worker uses these events to update the queue's current stage, completed stages, and percentage. The Process panel refreshes the queue automatically, can filter by status, and searches attempt metadata plus complete console logs.
 
 Queued jobs can be canceled immediately. Running jobs receive a process-group termination signal so both the worker and active pipeline child stop; the run lock is released during worker cleanup. Every attempt keeps its own log regardless of success, failure, or cancellation. `results/main_hub_pipeline.log` remains the latest per-run pipeline log, while `.main_hub_jobs/<attempt>.log` is the durable attempt history.
 
 When enabled, jobs lasting at least 60 seconds send a macOS notification after success, failure, or cancellation. Notification failure does not change the pipeline result.
 
-### Browse Results
+## Run Hub
 
-The hub discovers run status, raw workbook count, importer, plate setup, and report availability across `experiment_data/`. Browse Results is an interactive workspace with stable sub-tabs for the current run hub, graph reruns, version comparison/restoration, and the experiment list. A selected run can:
+The hub discovers run status, raw workbook count, importer, plate setup, and report availability across `experiment_data/`. Run Hub is an interactive workspace with stable sub-tabs for the current run, the experiment record, graph reruns, version comparison/restoration, and the experiment list. A selected run can:
 
-- Open `results/experiment_hub.html`.
+- Inspect its summary, canonical plots, plate setup, workbooks, configuration, manifest, and visible files without loading `experiment_hub.html`.
 - Reveal its experiment folder.
-- Regenerate only the artifact-driven report.
+- Export or open the optional artifact-driven `results/experiment_hub.html` report.
 
 Report-only output is written to `results/main_hub_report.log`.
 
-The **Run hub** tab reads the existing `experiment_hub.html` and displays it inside Marimo. Local image and indexed PDF-page references are converted to Marimo-managed asset URLs while the standalone file keeps its original relative links. Embedded asset rewriting accepts both `./@file/...` and `/@file/...` forms so plot URLs are not accidentally prefixed twice and shown as missing. During embedding, older unnumbered plot-card captions are normalized from their numeric plot key to `(n) Title`; the embedded-report format version participates in the revision key so a UI-format correction invalidates stale cached HTML even when the report file itself has not changed. The embedded report is otherwise rebuilt only when its file revision changes, so the two-second background-job poll does not reset its filters or scroll position. A successful Reporting stage updates the revision and refreshes the displayed report automatically.
+The **Run hub** tab is a native Marimo view. `functions/main_hub/run_artifacts.py` reads the same persisted workbooks, plate layout, master configuration, manifest, and run-local files used by portable reporting, but does not write HTML or refresh a manifest. The view presents searchable native tables and collapsible sections for each source. Configuration and manifest rows preserve their dot-path hierarchy in named columns. Plate Setup is a read-only, horizontally scrollable worksheet grid rather than a generic data table: it preserves each well's 180×110 layout, coordinate, annotation, Selection fill color, and readable contrasting text color from the authoritative workbook. The workbook can still be opened when needed.
 
-The Run hub lists both stable graph identities recorded in `results/**/plot_index.json` and existing SVGs from older runs that predate an index. Every plot card starts with its visible plot number in `(n)` form. Indexed plots use their PDF page, numbered legacy filenames reuse their prefix, and unnumbered legacy SVGs receive the next available browsing number. Reporting extracts each indexed page into a low-resolution JPEG under a hidden `.plot_previews/` cache. Both the card and **Open full size** use that single-plot image, while the gallery-level PDF link opens the complete source document. Each card places **Download SVG** across from **Open full size**. The button returns an existing file immediately; for an indexed page that has no SVG yet, it routes the request to the index's producer and saves only the requested file under that index's SVG folder. Luminescence export uses its targeted renderer, curve-fit export uses the persisted `plot_input` and `fit_results` sheets, and bar, line, MIC, and CFU modules use the shared indexed plotting helper with PDF output suppressed during the requested SVG rerender. Existing analysis SVGs outside indexed folders remain downloadable from their corresponding cards as well. Download responses do not rebuild the embedded report, so its plot search, filters, density, collapsed sections, and scroll position remain unchanged. Routine plotting therefore needs only compact multipage PDFs plus plot indexes and disposable preview images, while legacy runs remain downloadable without a rerun.
+The **Experiment record** tab edits the selected run's canonical research
+record in place. A mirror run is transparently redirected to its canonical
+record, with that fact shown in the overview. User-owned narrative sections
+are edited in a Markdown-aware field, while H/S/O/C/G/D/X/I entries are
+edited as labeled forms that can create, update, or remove a complete entry.
+The tab lists approved `FNN` evidence from the manifest for reliable citation.
+Choose either a downloaded `results/svg/...` artifact or an immutable saved
+`v1+` iteration from `results/plot_iterations/...` to create the next
+`evidence/FNN.svg` snapshot. The hub records a normal source's run, path,
+hash, and plot ID; for a saved iteration it also records its output stem, plot
+key, baseline, `vN`, source-data fingerprint, configuration/index
+fingerprints, saved overrides, and sidecar hash. Both source artifact and the
+iteration sidecar are revalidated immediately before the atomic evidence
+write. The generated gallery exposes this iteration provenance next to the
+snapshot, so a conclusion citing `FNN` always points to the exact reviewed
+figure. Conclusion forms provide an `FNN` checklist; selected figures are
+written into the conclusion's Evidence field while any non-figure evidence
+context is retained, and the manifest's `supports` links are synchronized
+during the guarded save. Plate setup, provenance, generated plate summaries,
+and generated curated evidence remain read-only outside these dedicated
+curation actions. Every change is rendered and validated in memory; the user
+reviews a unified diff and explicitly confirms the atomic save.
+Concurrent changes made through Obsidian are detected and require a reload.
+Existing validation warnings are retained visibly but do not block unrelated
+record maintenance unless the proposed change introduces a new issue.
+
+The native **Canonical plots** section is a browse-first, three-column gallery of stable graph identities recorded in `results/**/plot_index.json` and existing SVGs from older runs that predate an index. Every card starts with its visible `(n)` plot number and exposes its own **Download SVG** action. The gallery matches the portable HTML report's combined filters: text search, Plot set, Condition scope, Plot type, Data display, Y-axis scale, and Temporal normalization. These classifications are read from the indexed filename/path and persisted final-data condition metadata; filters only change the visible cards and scope **Build gallery previews** to the currently shown plots. The download returns an existing graph immediately or renders only that indexed page into its declared `results/svg/<output_stem>/` folder; it never bulk-exports the run.
+
+Cards reuse an existing SVG or the same hidden low-resolution `.plot_previews/` JPEG cache used by portable reporting. If a run has no cached images, **Build gallery previews** renders only disposable JPEG page thumbnails from the indexed PDFs; it creates no SVGs and does not modify canonical data, configuration, or PDFs. A completed background Plotting job automatically reloads the current run's plot index, gallery, selected-plot choices, and editable-plot choices, so a replacement PDF can never retain old page titles or retired keys in the current session. **Reload current plots** provides the same recovery action after an external/manual pipeline run. The selected-plot inspector remains available below the gallery when a full-size preview is needed. Luminescence export uses its targeted renderer, curve-fit export uses the persisted `plot_input` and `fit_results` sheets, and bar, line, MIC, and CFU modules use the shared indexed plotting helper with PDF output suppressed during the requested SVG rerender. Existing analysis SVGs outside indexed folders remain selectable and downloadable as well. The gallery uses Marimo's built-in image and responsive layout components; AnyWidget is available in the Hub environment for a future virtualized/custom card implementation, but is not required for the current gallery.
+
+`functions/main_hub/plot_iterations.py` derives canonical `v0` records from
+an existing plot index without writing or creating SVGs, and atomically stores
+explicitly saved edited `v1+` SVGs plus provenance sidecars under
+`results/plot_iterations/`. The visible **Edit a plot** Run Hub tab uses this
+service without altering `master_config.yaml`, canonical PDFs, or the regular
+SVG-download behavior. Saved iterations are also eligible sources for the
+Experiment record curation flow described above; see
+[`interactive-plot-iterations.md`](interactive-plot-iterations.md).
+
+Canonical plots newly generated by `lum_graph.py`, `line_graph.py`, and
+shared-helper producers such as `bar_graph.py` carry an optional, JSON-safe
+plot recipe in their existing index entry. It captures the final Matplotlib
+coordinates, axes, and styles, with cache-backed Lum and Line-graph Bar pages
+also recording source/encoding context. Run Hub does not
+replace canonical pipeline outputs with these recipes. The framework-free adapter
+rebuilds one recipe into a preview/SVG with an explicit visual-only override
+mapping, and the Run Hub editor composes that result with the immutable
+iteration-save service. This does not alter the current PDF preview or
+SVG-download path. Lum and Line-graph condition-Bar plots produce only their
+initial measurement as a canonical page; Run Hub additionally selects an
+already transformed later snapshot from the run-local cache. The resolved
+timepoint is recorded in any saved iteration without changing canonical output
+or `master_config.yaml`. Static `bar_graph.py` pages remain one all-condition
+page per readout because their input does not contain alternate timepoints.
+
+The new **Edit a plot** Run Hub tab provides this first visible per-plot
+workflow. It lists recipe-backed canonical plots only, initializes controls
+from the selected v0 figure, and updates an in-memory SVG preview as title,
+labels, axes, limits, grid, legend, dimensions, or mark-appropriate styles
+change. An optional JSON field exposes advanced per-series visual styles. A
+save requires confirmation, rechecks that the underlying recipe index has not
+changed, then stores only the selected plot as immutable v1+ output under
+`results/plot_iterations/`. It never changes `master_config.yaml`, the
+canonical PDF, or another graph. Indexed legacy plots without recipes remain
+downloadable from the native Canonical plots section and become editable after
+a normal Plotting rerun produces a recipe-bearing index.
+
+Regenerated Lum line and bar recipes add an **Included conditions** checklist
+to the editor's left controls, with **Select all**, **Clear all**, and optional
+**Auto-fit remaining conditions**. Every stable `unique_label` is selected at
+first, and the table displays that full stable label so every plotted parameter
+remains visible when conditions would otherwise have matching short labels.
+This is a visual-only
+override: the preview and explicitly saved `v1+` sidecar record the selected
+IDs, but raw data, analysis, canonical PDFs, and `master_config.yaml` remain
+unchanged. Legacy recipe-backed plots retain their existing controls and state
+that filtering needs a normal Plotting rerun when explicit provenance is absent.
+
+Newly rerun line, MIC, CFU, and curve-fit recipes also provide the same
+checklist when their producer-generated artist provenance is present. Their
+condition identity is the full transformed `unique_label` (or the declared
+curve-fit group), and the adapter removes only explicitly linked visual
+elements and legend entries.
+
+When a normal Plotting run changes the configuration, transformed data, or
+plot-index fingerprint, `master_main.py` registers a new canonical baseline
+after Plotting succeeds. Its current plots return to `v0`; earlier saved edits
+remain immutable and stale. **Edit a plot** offers a per-plot stale-iteration
+selector that displays the historical SVG beside a new-baseline live preview.
+Selecting it only loads compatible visual overrides into the preview. Saving
+after review creates a new `vN` on the current baseline; it never overwrites or
+silently reapplies the old edit. If condition identities changed, automatic
+replay is blocked and the scientist must reconcile the selection manually.
 
 The **Rerun graphs** tab exposes only the selected run's `plotting.params` mapping. The draft must preserve `plotting.file` and `plotting.params.module_type`; the resulting full configuration is validated and shown as a diff. A rerun is enabled only when the Transform cache needed by selective Plotting is current. The rerun plan refreshes with the background job queue, so a Transform cache produced during the same Main Hub session immediately unblocks Plotting → Reporting. Submitting the draft queues Plotting → Reporting, regenerating the complete graph set while preserving Import and Transform.
+
+The **Recompute data** tab separates scientific changes from visual iteration
+controls. It offers configured normalization/aggregation controls from
+`df_transform.params` and, when present, the curve-fit model from that
+analysis script. Each edited mapping is validated as a full master-config draft
+and shown as a diff. The selected control determines the first rerun stage:
+Transform for normalization or aggregation, Analysis for the fit model; the
+standard downstream stages are then included. The queued attempt persists the
+control, responsible stage, and reviewed configuration diff as provenance.
 
 Interactive plotting changes are transactional:
 
 1. The worker snapshots the current `master_config.yaml`, complete visible PDF/PNG/SVG set, plot index, report, manifest, and pipeline state under `results/.plot_versions/before-<job-id>/`.
 2. Artifacts recorded as owned by the previous successful Plotting stage are removed, preventing an old output stem or obsolete graph from remaining in the refreshed report.
-3. The worker applies the queued configuration atomically and runs Plotting → Reporting.
-4. Failure or cancellation restores the snapshot automatically. Success retains the snapshot as the previous version.
+3. The worker applies the queued configuration atomically and runs Plotting → Reporting. After a successful Plotting stage, `master_main.py` registers the new canonical per-plot baseline before Reporting completes.
+4. Failure or cancellation restores the snapshot automatically. Success retains the snapshot as the previous version; stale per-plot iterations and curated F0X snapshots remain immutable.
 
 The **Compare & restore** tab matches current and historical SVGs by filename after removing the numeric page prefix. It labels graphs as Added, Removed, Changed, or Unchanged and displays the selected pair side by side. The saved-version and graph dropdown values are consumed in downstream reactive cells, so changing either selector refreshes the title and both Current/Previous images together. Restoring a version is also a background job: the current state is snapshotted first, the selected configuration and exact graph set are restored, Reporting is regenerated, and the internal run hub refreshes. The restore confirmation and queue button live in separate reactive cells so the button can safely depend on the checkbox value. A failed restore rolls back to the pre-restore snapshot.
 
-The workflow tabs are created as a stable navigation control independently from the reactive panel contents. The selected tab owns its value while Process or Browse panels rebuild beneath it, so changing run selectors, source roles, confirmations, table controls, or other fields does not return the user to Setup.
+The workspace and its nested Experiment/Run tabs are created as stable
+navigation controls independently from reactive panel contents. The selected
+tab owns its value while setup, Process, or Run Hub panels rebuild beneath it,
+so changing run selectors, source roles, confirmations, table controls, or
+other fields does not return the user to the initial setup view.
+
+## Study Hub
+
+Study Hub is the family-level, read-only companion to Run Hub. It discovers
+only the Stage 9 source ledgers in `docs/experiments/families/`, validates
+their synthesis frontmatter, and summarizes each family by canonical-run,
+source-linked-conclusion, observation, and curated-interpretation counts.
+
+Selecting a family displays its source ledger inside the shared workspace. The
+user can open that Markdown source in its configured local Markdown editor, or
+select one linked run and hand it directly to Run Hub. The handoff changes the
+existing global run selection and top-level workspace tab; it does not launch
+another browser application or regenerate artifacts.
+
+The Stage 5 browser deliberately does not write to any dossier or infer a new
+family claim. The curator-owned family-interpretation block remains exactly
+where Stage 9 placed it.
+
+### Family study records
+
+Study Hub can now create one on-demand, curator-owned study record per family
+at `docs/experiments/studies/<family_id>.md`. Each new record contains a
+generated **Source context** block plus visible, copy-ready Markdown templates
+for a study question, synthesized claims (`SC0X`), open questions (`G0X`),
+decisions (`D0X`), next experiments (`X0X`), and notes. These templates give
+future extraction a predictable structure without inventing a family-level
+claim.
+
+The study file is separate from its Stage 9 dossier. Creating it requires a
+preview and confirmation. Editing curator-owned sections produces a unified
+diff and requires an explicit save confirmation; edits made in Obsidian after
+loading are detected and must be reloaded rather than overwritten.
+
+The saved source-dossier hash and run list make freshness visible. When a
+family grows and its Stage 9 ledger is regenerated, Study Hub flags the study
+as stale. The user may include **Refresh generated source context** in a
+reviewed save; that updates only the bounded provenance block and frontmatter,
+preserving all curator-authored question, claim, gap, decision, next-step, and
+notes content. Stage 6 remains family-scoped: it neither combines families nor
+automatically promotes interpretations into scientific conclusions.
 
 ## Code Boundary
 
 - `main_hub.py` contains Marimo components and reactive presentation state.
 - `functions/main_hub/controller.py` owns filesystem discovery, source copying, command construction, process execution, locks, logs, and local file opening.
+- `functions/main_hub/workspace.py` owns only typed hub names, tab-label
+  resolution, and explicit workspace navigation targets; it has no Marimo or
+  filesystem dependency.
+- `functions/main_hub/lifecycle.py` interprets a discovered run and an
+  existing selective-pipeline plan as a pure Setup → Add data → Process →
+  Review lifecycle. It performs no I/O, mutation, or scheduling.
+- `functions/main_hub/family_browser.py` reads and validates existing Stage 9
+  family dossiers, producing a small immutable summary without changing the
+  source Markdown or making scientific inferences.
+- `functions/main_hub/search.py` owns normalized all-token search indexing and
+  result ranking for run metadata, family source ledgers, and family-study
+  content. It does not depend on Marimo or mutate any source record.
+- `functions/experiment_records/study_records.py` owns source-linked family
+  study creation, Markdown update planning, freshness comparison, external
+  edit conflict detection, and atomic writes. It has no Marimo dependency and
+  never writes back to a dossier or run-level record.
+- `functions/experiment_records/record_editor.py` owns canonical-record
+  parsing, in-memory update planning, candidate validation, conflict detection,
+  synchronized conclusion-to-evidence manifest links, and atomic saving for
+  the Run Hub record editor. It protects generated plate/evidence content and
+  has no Marimo dependency.
+- `functions/experiment_records/manual_evidence.py` owns direct Run Hub SVG
+  curation: it lists only existing `results/svg/` files, verifies a selected
+  source and its declared run, creates a new immutable `FNN.svg` snapshot,
+  and atomically replaces the manifest and generated gallery after conflict
+  checks. It has no Marimo dependency.
 - `functions/main_hub/job_manager.py` owns durable job records, enqueue/search/cancel operations, scheduler launch, and dead-worker reconciliation.
 - `functions/main_hub/job_worker.py` owns the two-worker scheduler, same-run serialization, stage-event consumption, process-group cancellation cleanup, and completion notifications.
-- `functions/main_hub/plot_workspace.py` owns plotting-only drafts, embedded-report asset rewriting, indexed one-graph SVG generation, graph snapshots, comparison matching, and restoration.
+- `functions/main_hub/plot_workspace.py` owns plotting-only drafts, indexed one-graph SVG generation, canonical-artifact revision tracking, graph snapshots, comparison matching, and restoration.
+- `functions/main_hub/run_artifacts.py` reads persisted summary, workbook-sheet, plate-layout, configuration, manifest, and visible-file data for native Run Hub components without writing a report or manifest.
+- `functions/main_hub/plot_previews.py` discovers reusable SVG/JPEG gallery sources and explicitly renders hidden, disposable PDF-page JPEG previews with Ghostscript when requested. It never creates an SVG.
+- `functions/main_hub/plot_iterations.py` owns framework-free canonical-baseline
+  discovery plus immutable per-plot iteration registry, SVG-sidecar, active
+  pointer, stale-baseline, and comparison behavior. It does not render plots,
+  mutate global plotting configuration, or import Marimo.
 - `functions/pipeline_stages.py` owns stage dependencies, fingerprints, cache/state persistence, readiness inspection, recommended reruns, and execution-plan validation.
 - `functions/main_hub/integrated_setup.py` owns setup naming, replicate selection, immutable well-layout and plate-count updates, canonical selected-well editor data, cloning/edit loading, workbook generation and preview parsing, atomic run-folder creation, and guarded in-place setup replacement.
 - `functions/main_hub/setup_actions.py` defines typed plate-type, clear-well, and apply-values requests and applies one request to an immutable setup draft. It returns the updated draft, retained selection, and user-facing result message without reading widgets or mutating notebook state.
@@ -203,7 +429,6 @@ The workflow tabs are created as a stable navigation control independently from 
 - `functions/main_hub/setup_session.py` validates and prepares setup initialization, plate-count changes, and save specifications. It does not own notebook state setters, spinners, or filesystem writes.
 - `functions/main_hub/pipeline_submission.py` validates the selected run, confirmation, pipeline readiness, source roles, and Drive-versus-raw copy policy before a job is enqueued.
 - `functions/main_hub/plate_widget.py`, `plate_widget.js`, and `plate_widget.css` implement the color-aware pointer-drag well selector and synchronize its selection with Marimo.
-- `functions/main_hub/run_hub_widget.py` and `run_hub_widget.js` embed the run report, add one SVG-download action to each eligible plot card, and bridge an on-demand file response back to that card without replacing the report iframe.
 - `functions/main_hub/config_builder.py` owns step-template discovery, config assembly, validation, rendering, and atomic replacement.
 - `functions/main_hub/views/config.py` renders Master Configuration module selections, YAML validation issues, selected-module tables, and write feedback from explicit immutable state/control objects. Selector values, draft parsing, confirmation state, and atomic writes remain notebook and service responsibilities.
 - `functions/main_hub/views/setup.py` renders setup identity, plate-layout editing, workbook previews, configuration validation, and save feedback from three immutable state/control groups. Draft creation, plate and well mutations, preview generation, configuration parsing, and filesystem writes remain explicit notebook and service responsibilities.
@@ -211,28 +436,68 @@ The workflow tabs are created as a stable navigation control independently from 
 - `functions/main_hub/views/setup_start.py`, `setup_plate.py`, and `setup_review.py` create cohesive widget groups for setup-source selection, plate selection/editing, and guarded preview/save controls.
 - `functions/main_hub/views/process.py` renders pipeline readiness, source-selection context, queue feedback, background-job tables, selected-attempt details, and Process-workspace composition from explicit immutable state/control objects. Enqueue, cancel, refresh, and selection state remain notebook responsibilities.
 - `functions/main_hub/views/process_controls.py` creates source-role, execution-scope, and selected-job controls while accepting notebook-owned callbacks explicitly.
-- `functions/main_hub/views/results.py` renders the run hub, plotting rerun, version comparison, run list, and results-workspace composition from explicit immutable state/control objects. It performs no filesystem, process, job, or notebook-state mutations.
-- `functions/main_hub/views/embedded_report.py` virtualizes run-report image URLs and returns the cached report state consumed by the notebook.
+- `functions/main_hub/views/run_artifacts.py` renders native Run Hub summary, canonical plot, plate, workbook, source-table, and artifact sections from explicit read-only state and controls.
+- `functions/main_hub/views/results.py` renders results-workspace composition, plotting reruns, version comparison, and the run list from explicit immutable state/control objects. It performs no filesystem, process, job, or notebook-state mutations.
+- `functions/main_hub/views/record_editor.py` renders the Run Hub record
+  overview, controlled narrative/entry editing interface, evidence inventory,
+  validation feedback, diff, and guarded-save status from explicit state and
+  controls. It performs no filesystem or notebook-state mutation.
+- `functions/main_hub/views/lifecycle.py` renders the Experiment Hub lifecycle
+  table and receives only explicit navigation controls; notebook state changes
+  remain in `main_hub.py`.
+- `functions/main_hub/views/study.py` renders the Study Hub dossier catalog,
+  selected-ledger summary, and explicit source-dossier/run controls. It does
+  not read files or mutate Marimo state.
+- `functions/main_hub/views/search.py` renders the global search field, result
+  table, and explicit result-opening controls from a precomputed result set.
+- `functions/main_hub/views/study_editor.py` renders the on-demand family
+  study preview, source-freshness feedback, raw Markdown section editor, diff,
+  and confirmation controls from explicit immutable state.
 - `functions/main_hub/views/common.py` contains shared stateless presentation helpers such as captured-command feedback.
 - `tests/test_integrated_setup.py` tests naming, cloning, edit loading, plate resizing, well editing, single/block clipboard behavior, workbook preview contents and styles, safe folder creation, and artifact-preserving in-place replacement.
 - `tests/test_setup_actions.py` tests typed layout-action validation, blank/custom field application, replicate conversion, plate-type changes, clearing, selected-well retention, and missing draft/selection errors.
 - `tests/test_setup_session.py` tests new/clone/edit initialization, plate resizing, and guarded save specifications.
 - `tests/test_pipeline_submission.py` tests stage/source validation and Drive-versus-existing-raw copy behavior.
 - `tests/test_main_hub.py` tests the controller, config builder, stable presence of the integrated UI controls, narrow workflow-panel composition, and reactive comparison-selector wiring without launching the GUI or processing real experiments.
+- `tests/test_main_hub_workspace.py` tests framework-free workspace route and
+  tab-label behavior.
+- `tests/test_main_hub_lifecycle.py` and
+  `tests/test_main_hub_lifecycle_view.py` test lifecycle state derivation and
+  its stateless presentation without Marimo notebook state or filesystem I/O.
+- `tests/test_main_hub_family_browser.py` and
+  `tests/test_main_hub_study_view.py` test Stage 9 dossier discovery,
+  validation, summary extraction, and Study Hub presentation without launching
+  the notebook.
+- `tests/test_family_study_records.py` and
+  `tests/test_main_hub_study_editor_view.py` test family-study creation,
+  source refresh preservation, external-edit conflict handling, and editor
+  presentation without loading the notebook.
+- `tests/test_main_hub_search.py` and `tests/test_main_hub_search_view.py`
+  test deterministic cross-hub search and its stateless result presentation.
+- `tests/test_experiment_record_editor.py` tests canonical/mirror resolution,
+  structured and narrative edit planning, generated-block protection,
+  validation, conflict detection, atomic saves, SVG-to-`FNN` curation, and
+  conclusion evidence-link synchronization.
+- `tests/test_main_hub_record_editor_view.py` tests Run Hub record-editor
+  presentation in unavailable-record and blocking-validation states.
 - `tests/test_main_hub_config_views.py` tests Master Configuration presentation, including missing and invalid drafts, error precedence, selected modules, successful writes with backups, unchanged writes, and write failures.
 - `tests/test_main_hub_setup_views.py` tests setup presentation through its public state/control interface, including new, clone, edit, plate selection, clipboard, invalid-configuration, workbook-preview, save-result, and preview-cell-style states.
 - `tests/test_main_hub_setup_fields.py` tests selected-well widget initialization, custom dropdown-value preservation, replicate normalization, and disabled states without a draft.
 - `tests/test_main_hub_control_factories.py` tests process, selected-job, setup-start, plate-selector, plate-grid, and setup-review widget factories.
-- `tests/test_main_hub_embedded_report.py` tests image virtualization, retained Marimo assets, and error-state conversion.
 - `tests/test_main_hub_process_views.py` tests pipeline and job renderers through their public state/control interfaces, including missing plans, import sources, queued attempts, empty queues, cancellation errors, stage labels, and workspace composition.
 - `tests/test_main_hub_views.py` tests results renderers through their public state/control interfaces, including error, empty, changed-draft, queued-attempt, and active-tab states.
-- `tests/test_plot_workspace.py` tests plotting-only configuration edits, report embedding and asset-path normalization, stage-owned artifact cleanup, version comparison, and exact restoration.
+- `tests/test_run_artifacts.py` tests native persisted-artifact discovery without a portable report export.
+- `tests/test_plot_workspace.py` tests plotting-only configuration edits, canonical-artifact revision tracking, stage-owned artifact cleanup, version comparison, and exact restoration.
 
 Commands are constructed as argument vectors rather than shell strings. The controller accepts only explicitly selected run folders and known repository entry points.
 
 ## Current Limits
 
-- Edit mode updates an existing run's layout and configuration, but saving does not yet automatically switch to Process, launch the recommended selective rerun, or refresh the result hub.
+- Study Hub creates and edits only one family-scoped study record at a time. It
+  does not yet synthesize across families or edit dossier interpretation blocks.
+- Saving a setup moves to Process but deliberately does not queue work. Source
+  selection and the explicit processing confirmation remain required so an
+  incomplete or newly created run cannot start a pipeline unexpectedly.
 - Field-level schema forms with dedicated boolean, numeric, color, font, and path controls—as well as inline descriptions and permitted values—remain a later layer over the raw YAML editor.
 - The experiment list must be refreshed after an external GUI creates a folder or after a pipeline changes a run.
 - The queue currently allows two concurrent runs and does not yet expose a user-adjustable worker limit or job priority ordering.

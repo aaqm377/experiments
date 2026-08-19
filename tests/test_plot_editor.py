@@ -1,0 +1,271 @@
+"""Tests for the repository-facing native plot-editor workflow."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import yaml
+
+from functions.main_hub.plot_editor import (
+    PlotEditorError,
+    PlotEditorBarTimepoint,
+    build_plot_editor_overrides,
+    list_editable_plot_recipes,
+    list_plot_editor_recreation_sources,
+    nearest_bar_timepoint,
+    plot_editor_defaults,
+    plot_editor_fields_from_recreation,
+    preview_plot_editor,
+    save_plot_editor_preview,
+)
+from functions.main_hub.plot_iterations import register_plot_iteration_baseline
+from functions.plotting.plot_recipes import recipe_from_matplotlib
+from functions.plotting.plot_recipes import set_plot_recipe_context
+
+
+class PlotEditorTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        plt.close("all")
+
+    def _create_run(self, root: Path) -> Path:
+        run = root / "260817_plot_editor_r1"
+        index_folder = run / "results" / "svg" / "lum_graphs"
+        index_folder.mkdir(parents=True)
+        (run / "master_config.yaml").write_text(
+            yaml.safe_dump({"plotting": {"params": {"output_stem": "lum_graphs"}}}),
+            encoding="utf-8",
+        )
+        (run / "results" / "lum_graphs.pdf").write_bytes(b"pdf")
+        figure, axes = plt.subplots()
+        line_a = axes.plot([0, 1], [1, 2], label="Condition A", color="#336699")[0]
+        line_b = axes.plot([0, 1], [2, 3], label="Condition B", color="#cc8844")[0]
+        line_a._experiment_condition_id = "condition-a"
+        line_b._experiment_condition_id = "condition-b"
+        axes._experiment_legend_conditions = {
+            "Condition A": ("condition-a",),
+            "Condition B": ("condition-b",),
+        }
+        axes.set_title("Signal over time")
+        axes.set_xlabel("Hours")
+        axes.set_ylabel("Signal")
+        axes.legend(loc="upper left")
+        set_plot_recipe_context(
+            figure,
+            {
+                "conditions": [
+                    {"id": "condition-a", "label": "Condition A"},
+                    {"id": "condition-b", "label": "Condition B"},
+                ]
+            },
+        )
+        recipe = recipe_from_matplotlib(
+            figure,
+            plot_key="01_signal_over_time",
+            producer={"module": "lum_graph"},
+        )
+        (index_folder / "plot_index.json").write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "output_stem": "lum_graphs",
+                    "pdf_relative_path": "lum_graphs.pdf",
+                    "producer": {"stage": "plotting", "module": "lum_graph"},
+                    "plots": [
+                        {
+                            "key": "01_signal_over_time",
+                            "page": 1,
+                            "title": "Signal over time",
+                            "svg_relative_path": "svg/lum_graphs/01_signal_over_time.svg",
+                            "recipe": recipe,
+                        }
+                    ],
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        return run
+
+    def test_preview_and_save_creates_one_immutable_plot_iteration(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plots = list_editable_plot_recipes(run)
+            self.assertEqual(len(plots), 1)
+            self.assertEqual(plots[0].label, "(1) Signal over time · lum_graphs")
+            fields = plot_editor_defaults(plots[0])
+            fields["title"] = "Adjusted signal"
+            fields["ylim"] = "auto"
+            fields["series"] = '{"line-1": {"color": "#ff0000"}}'
+
+            preview = preview_plot_editor(plots[0], fields)
+            saved = save_plot_editor_preview(run, preview)
+
+            self.assertIn("Adjusted signal", preview.svg)
+            self.assertEqual(preview.overrides["title"], "Adjusted signal")
+            self.assertEqual(preview.overrides["ylim"], "auto")
+            self.assertEqual(saved.iteration, "v1")
+            self.assertTrue(saved.artifact_path.is_file())
+            sidecar = json.loads(saved.sidecar_path.read_text(encoding="utf-8"))
+            self.assertEqual(sidecar["overrides"], preview.overrides)
+            self.assertEqual(sidecar["renderer"]["name"], "plot_recipe_adapter")
+
+    def test_filtered_iteration_records_included_condition_ids(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            fields["included_conditions"] = ("condition-a",)
+            fields["auto_fit_conditions"] = True
+
+            preview = preview_plot_editor(plot, fields)
+            saved = save_plot_editor_preview(run, preview)
+
+            sidecar = json.loads(saved.sidecar_path.read_text(encoding="utf-8"))
+            self.assertEqual(sidecar["overrides"]["included_conditions"], ["condition-a"])
+            self.assertTrue(sidecar["overrides"]["auto_fit_conditions"])
+
+    def test_unchanged_fields_produce_no_visual_override(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            self.assertEqual(build_plot_editor_overrides(plot, plot_editor_defaults(plot)), {})
+
+    def test_bar_editor_snaps_timepoints_and_saves_rotation(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            run = root / "260819_bar_editor_r1"
+            index_folder = run / "results" / "svg" / "lum_graphs"
+            index_folder.mkdir(parents=True)
+            (run / "master_config.yaml").write_text("plotting: {}\n", encoding="utf-8")
+            (run / "results" / "lum_graphs.pdf").write_bytes(b"pdf")
+            entries = []
+            for page, hours in ((1, 0.0), (2, 4.0)):
+                figure, axes = plt.subplots()
+                bars = axes.bar([0, 1], [1.0 + hours, 2.0 + hours])
+                for bar, condition in zip(bars, ("condition-a", "condition-b")):
+                    bar._experiment_condition_id = condition
+                axes.set_xticks([0, 1], ["Condition A", "Condition B"], rotation=45)
+                axes.set_ylabel("Signal")
+                set_plot_recipe_context(
+                    figure,
+                    {
+                        "plot_kind": "condition_bar",
+                        "conditions": [
+                            {"id": "condition-a", "label": "Condition A"},
+                            {"id": "condition-b", "label": "Condition B"},
+                        ],
+                        "data": {"grouped": {"time": [hours]}},
+                        "encoding": {"x": "unique_label", "y": "mean_signal"},
+                    },
+                )
+                recipe = recipe_from_matplotlib(figure, plot_key=f"{page:02d}_signal_{hours:.2f}h")
+                entries.append(
+                    {
+                        "key": recipe["plot_key"],
+                        "page": page,
+                        "title": f"Signal ({hours:.2f}h Timepoint)",
+                        "svg_relative_path": f"svg/lum_graphs/{recipe['plot_key']}.svg",
+                        "recipe": recipe,
+                    }
+                )
+            (index_folder / "plot_index.json").write_text(
+                json.dumps(
+                    {
+                        "version": 1,
+                        "output_stem": "lum_graphs",
+                        "pdf_relative_path": "lum_graphs.pdf",
+                        "plots": entries,
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            plots = list_editable_plot_recipes(run)
+            timepoints = (
+                PlotEditorBarTimepoint(hours=0.0),
+                PlotEditorBarTimepoint(hours=4.095),
+                PlotEditorBarTimepoint(hours=4.145),
+            )
+            fields = plot_editor_defaults(plots[0])
+
+            self.assertEqual(nearest_bar_timepoint(timepoints, 4.1), 4.095)
+            self.assertEqual(nearest_bar_timepoint(timepoints, 4.14), 4.145)
+            self.assertEqual(fields["x_tick_rotation"], 45.0)
+            fields["bar_timepoint"] = 4.095
+            self.assertEqual(
+                build_plot_editor_overrides(plots[0], fields)["bar_timepoint"],
+                4.095,
+            )
+            fields["bar_timepoint"] = 0.0
+            fields["x_tick_rotation"] = 25
+            self.assertEqual(
+                preview_plot_editor(plots[0], fields).overrides["x_tick_rotation"],
+                25.0,
+            )
+
+    def test_rejects_invalid_series_json_and_stale_preview(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            fields["series"] = "not json"
+            with self.assertRaisesRegex(PlotEditorError, "JSON"):
+                build_plot_editor_overrides(plot, fields)
+
+            fields["series"] = "{}"
+            preview = preview_plot_editor(plot, fields)
+            plot.index_path.write_text(
+                plot.index_path.read_text(encoding="utf-8").replace(
+                    "Signal over time", "Changed canonical title", 1
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaisesRegex(PlotEditorError, "changed after this preview"):
+                save_plot_editor_preview(run, preview)
+
+    def test_stale_edit_can_be_reviewed_and_recreated_only_on_new_baseline(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            original_plot = list_editable_plot_recipes(run)[0]
+            original_fields = plot_editor_defaults(original_plot)
+            original_fields["title"] = "Reviewed title"
+            old_preview = preview_plot_editor(original_plot, original_fields)
+            old = save_plot_editor_preview(run, old_preview)
+            old_bytes = old.artifact_path.read_bytes()
+
+            config_path = run / "master_config.yaml"
+            config_path.write_text(
+                yaml.safe_dump(
+                    {"plotting": {"params": {"output_stem": "lum_graphs", "ylim": "auto"}}}
+                ),
+                encoding="utf-8",
+            )
+            catalog = register_plot_iteration_baseline(run)
+            current_plot = list_editable_plot_recipes(run)[0]
+
+            sources = list_plot_editor_recreation_sources(run, current_plot)
+            self.assertEqual(len(sources), 1)
+            source = sources[0]
+            self.assertTrue(source.reusable)
+            self.assertEqual(source.iteration, "v1")
+            self.assertEqual(source.baseline_id, old.baseline_id)
+            self.assertNotEqual(source.baseline_id, catalog.current_baseline_id)
+            self.assertEqual(source.artifact_path.read_bytes(), old_bytes)
+
+            recreated_fields = plot_editor_fields_from_recreation(current_plot, source)
+            self.assertEqual(recreated_fields["title"], "Reviewed title")
+            recreated = save_plot_editor_preview(
+                run,
+                preview_plot_editor(current_plot, recreated_fields),
+            )
+            self.assertEqual(recreated.baseline_id, catalog.current_baseline_id)
+            self.assertEqual(recreated.iteration, "v1")
+            self.assertEqual(old.artifact_path.read_bytes(), old_bytes)
+
+
+if __name__ == "__main__":
+    unittest.main()

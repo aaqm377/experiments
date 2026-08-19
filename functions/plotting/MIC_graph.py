@@ -34,6 +34,12 @@ from .plotting_functions import (
     save_figure_pdf_and_svg,
     sort_controls_first,
 )
+from .plot_recipes import (
+    artist_snapshot,
+    condition_recipe_context,
+    tag_errorbar_artists,
+    tag_new_condition_artists,
+)
 
 
 def plot_mic_graph(
@@ -51,6 +57,15 @@ def plot_mic_graph(
     final_combined_df = final_combined_df[final_combined_df['condition_reporter'] != 'Blank'].copy()
     grouped = sort_controls_first(grouped, config)
     final_combined_df = sort_controls_first(final_combined_df, config)
+    config = dict(config)
+    config["_plot_recipe_context"] = condition_recipe_context(
+        grouped,
+        plot_family="mic",
+        recompute_controls={
+            "normalization": "df_transform",
+            "aggregation": "df_transform",
+        },
+    )
 
     parameter_1 = 'parameter_1'
     parameter_2 = 'parameter_2'
@@ -185,11 +200,13 @@ def plot_mic_graph(
                     # For our generated key, a subset of the canonical key, we match positions to canonical positions
                     # In this case, 'condition_reporter' is the same for both, but positions 1:3 match 3:5 in the canon
                     subset = subset.sort_values(by=parameter_1_value)
+                    condition_ids = tuple(str(value) for value in subset["unique_label"].tolist())
 
                     label = f'{key[0]} | {key[1]} {key[2]}'
                     color = resolve_color(color_mapping, config, key, index_map=index_map)
 
                     # Line graph
+                    artists_before = artist_snapshot(ax)
                     ax.plot(
                                         subset[parameter_1_value],
                                         subset[f'mean_{wavelength}'],
@@ -198,9 +215,10 @@ def plot_mic_graph(
                             color =     color,
                             label =     label,
                         )   
+                    tag_new_condition_artists(ax, artists_before, condition_ids)
                     
                     # Error bars instead of fill
-                    ax.errorbar(
+                    error_container = ax.errorbar(
                             x =          subset[parameter_1_value],
                             y =          subset[f'mean_{wavelength}'],
                             yerr =       subset[f'std_{wavelength}'],
@@ -209,6 +227,30 @@ def plot_mic_graph(
                             elinewidth = 1.2,                    # thickness of error bar lines
                             capsize =    4,                         # small horizontal caps at each end
                             alpha =      config['line_plot']['fill']['alpha']  # optional transparency for subtle look
+                        )
+                    tag_errorbar_artists(error_container, condition_ids)
+
+                    ind_subset = final_combined_df[
+                        (final_combined_df['condition_reporter'] == key[0]) &
+                        (final_combined_df[parameter_2] == key[1]) &
+                        (final_combined_df[parameter_2_value] == key[2]) &
+                        (final_combined_df['control'] == key[3])
+                    ]
+                    for _, rep_df in ind_subset.groupby('replicate', sort=False):
+                        artists_before = artist_snapshot(ax)
+                        ax.plot(
+                            rep_df[parameter_1_value],
+                            rep_df[wavelength],
+                            marker=config['line_plot']['ind_data_points'].get('marker', 'o'),
+                            markersize=config['line_plot']['ind_data_points']['size'],
+                            linestyle='none',
+                            color=color,
+                            alpha=config['line_plot']['ind_data_points'].get('alpha', 0.6),
+                        )
+                        tag_new_condition_artists(
+                            ax,
+                            artists_before,
+                            tuple(str(value) for value in rep_df['unique_label'].tolist()),
                         )
                 
                 # Legend
@@ -237,7 +279,7 @@ def plot_mic_graph(
                 plt.yticks(size =       config['line_plot']['ytick_labelsize'],
                            rotation =   config['line_plot'].get('ytick_rotation', 0))
 
-                plt.title(f'{wavelength} per Condition - {label}', 
+                plt.title(f'{wavelength} per Condition',
                           size =        config['line_plot']['axes_titlesize'])
                 
                 plt.xlabel('Chloramphenicol Concentration (µg/mL)',
@@ -253,132 +295,15 @@ def plot_mic_graph(
                 
                 plt.tight_layout()
                 
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                save_figure_pdf_and_svg(
+                    pdf,
+                    results_folder,
+                    svg_stem,
+                    page_index,
+                    recipe_context=config.get("_plot_recipe_context"),
+                )
                 page_index += 1
                 plt.close()
-
-        
-         # ====================================================================================================
-         # ====================================================================================================
-         
-             #%% Individual line graphs per condition
-                
-                for key, subset in grouped.groupby(['condition_reporter', parameter_2, parameter_2_value, 'control'], sort=False):
-       
-                    plt.figure(figsize=(16, 8))
-                    ax = plt.gca()       
-       
-                    index_map = {0:0, 1:3, 2:4, 3:5}  # short -> canonical
-                    # For our generated key, a subset of the canonical key, we match positions to canonical positions
-                    # In this case, 'condition_reporter' is the same for both, but positions 1:3 match 3:5 in the canon
-                    subset = subset.sort_values(by=parameter_1_value)
-
-                    label = f'{key[0]} | {key[1]} {key[2]}'
-                    color = resolve_color(color_mapping, config, key, index_map=index_map)
-
-                    
-                    # Line graph
-                    ax.plot(
-                                    subset[parameter_1_value],
-                                    subset[f'mean_{wavelength}'],
-                        marker =    config['line_plot']['marker'],
-                        linestyle = config['line_plot']['style'],
-                        color =     color,
-                        label =     label,
-                    )
-                    
-                    # Error bars instead of fill
-                    ax.errorbar(
-                        x =          subset[parameter_1_value],
-                        y =          subset[f'mean_{wavelength}'],
-                        yerr =       subset[f'std_{wavelength}'],
-                        fmt =        'none',                        # no connecting line (since ax.plot already did that)
-                        ecolor =     color,                      # match the line color
-                        elinewidth = 1.2,                    # thickness of error bar lines
-                        capsize =    4,                         # small horizontal caps at each end
-                        alpha =      config['line_plot']['fill']['alpha']  # optional transparency for subtle look
-                    )
-                    
-                    
-                    # Individual data points
-                    ind_subset = final_combined_df[
-                        (final_combined_df['condition_reporter'] == key[0]) &
-                        (final_combined_df[parameter_2] == key[1]) &
-                        (final_combined_df[parameter_2_value] == key[2]) &
-                        (final_combined_df['control'] == key[3])
-                    ].copy()
-                
-                    if not ind_subset.empty:
-                        # Sort replicates by parameter_1_value for consistent line plotting
-                        ind_subset = ind_subset.sort_values(by=parameter_1_value)
-                
-                        for rep in ind_subset['replicate'].unique():
-                            rep_df = ind_subset[ind_subset['replicate'] == rep]
-                
-                            # Plot each replicate as scattered or connected line
-                            ax.plot(
-                                                    rep_df[parameter_1_value],
-                                                    rep_df[f'{wavelength}'],
-                                    marker =        config['line_plot']['ind_data_points'].get('marker', 'o'),
-                                    markersize =    config['line_plot']['ind_data_points']['size'],
-                                    linestyle =     'none',  # use 'none' for points only, or '-' for connecting lines
-                                    color =         color,
-                                    alpha =         config['line_plot']['ind_data_points'].get('alpha', 0.6),  # make individual replicates semi-transparent
-                                                            
-                            )
-       
-                    # Build a legend for this plot only
-                    legend_handles = build_legend_handles(ax, subset, config, color_mapping, plot_kind="line")
-
-                    if config['line_plot']['legend']['value']:
-                        plt.legend(
-                                    handles =   legend_handles,
-                                    title =     config['line_plot']['legend']['title'],
-                                    loc =       config['line_plot']['legend']['loc']
-                        )
-                        
-                        
-                    # Figure Customizations
-                    plt.xlim(config['line_plot'].get('xlim'))
-                    plt.ylim(config['line_plot'].get('ylim'))
-                    
-                    plt.xticks(size =       config['line_plot']['xtick_labelsize'],
-                               rotation =   config['line_plot']['xtick_rotation'])
-                    plt.yticks(size =       config['line_plot']['ytick_labelsize'],
-                               rotation =   config['line_plot'].get('ytick_rotation', 0))
-
-                    plt.title(f'{wavelength} per Condition - {label}', 
-                              size =        config['line_plot']['axes_titlesize'])
-                    
-                    plt.xlabel('Chloramphenicol Concentration (µg/mL)',
-                               size =       config['line_plot'].get(
-                                   'xlabel_labelsize',
-                                   config['line_plot'].get('axes_labelsize', 12),
-                               )) #TODO: make interchangeable
-                    plt.ylabel(f"{wavelength}",
-                               size =       config['line_plot'].get(
-                                   'ylabel_labelsize',
-                                   config['line_plot'].get('axes_labelsize', 12),
-                               ))
-                    
-                    plt.tight_layout()
-                    
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-                    page_index += 1
-                    plt.close()
-         
-         
-         #%% Concentration-specific bar graphs cases
-         
-             
-             #plt.figure(figsize=(16, 8))      
-             
-             
-        
-        
-        
-
-
 
     #%%
     print(f"✅ MIC graphs saved to: {pdf_file_path}")

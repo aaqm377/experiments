@@ -26,6 +26,14 @@ import matplotlib.patches as mpatches
 
 from .plotting_functions import save_figure_pdf_and_svg
 from .plotting_functions import sort_controls_first
+from .plot_recipes import (
+    artist_snapshot,
+    condition_recipe_context,
+    tag_new_category_bars,
+    tag_new_category_points,
+    tag_errorbar_artists,
+    tag_new_condition_artists,
+)
 
 
 def _resolve_display_column(df: pd.DataFrame, base_name: str) -> str:
@@ -220,6 +228,7 @@ def plot_CFU_graph(
 
     # Track which labels and colors we've already added
     legend_items = {}
+    legend_conditions = {}
     
     
     # Go through the grouped DataFrame and record Control-based entries
@@ -258,12 +267,19 @@ def plot_CFU_graph(
 
         if label not in legend_items:
             legend_items[label] = color
+        condition_id = str(row.get("unique_label", "")).strip()
+        if condition_id:
+            legend_conditions.setdefault(label, []).append(condition_id)
     
     # Create the legend handles
     legend_handles = [
         mpatches.Patch(color=color, label=label)
         for label, color in legend_items.items()
                     ]
+    legend_condition_ids = {
+        label: tuple(dict.fromkeys(condition_ids))
+        for label, condition_ids in legend_conditions.items()
+    }
     
     # Check count for jitter value
     if max(grouped['count']) > 3:
@@ -273,6 +289,15 @@ def plot_CFU_graph(
 
     grouped = sort_controls_first(grouped, config)
     final_combined_df = sort_controls_first(final_combined_df, config)
+    config = dict(config)
+    config["_plot_recipe_context"] = condition_recipe_context(
+        grouped,
+        plot_family="cfu",
+        recompute_controls={
+            "normalization": "df_transform",
+            "aggregation": "df_transform",
+        },
+    )
         
         
     # # Calculate final timepoint for graphing
@@ -337,8 +362,10 @@ def plot_CFU_graph(
 
 
 
-        # Plot for each condition + reporter combination
-        for cond_rep, df_cr in grouped.groupby('Condition_Reporter'):
+        # One canonical all-condition page per plot type.  Its explicitly
+        # tagged artists let Run Hub recreate a condition subset as an
+        # immutable plot iteration.
+        for cond_rep, df_cr in [("All Conditions", grouped)]:
             
             # TODO: Edit this, no wavelengths are being added
             for i, wavelength in enumerate(wavelength_list):
@@ -372,6 +399,7 @@ def plot_CFU_graph(
                         
                         
                         # Timeline Graph
+                        artists_before = artist_snapshot(plt.gca())
                         sns.lineplot(
                             data =      subset,
                             x =         'Time',
@@ -385,6 +413,7 @@ def plot_CFU_graph(
                                         subset[f'mean_{wavelength}'] - subset[f'std_{wavelength}'],
                                         subset[f'mean_{wavelength}'] + subset[f'std_{wavelength}'],
                             alpha =     config['line_plot']['fill']['alpha'])
+                        tag_new_condition_artists(plt.gca(), artists_before, str(unique_label))
                     
                     
             
@@ -407,6 +436,7 @@ def plot_CFU_graph(
                     #     ax.set_xticklabels(xtick_range, rotation=config['bar_plot']['xtick_rotation'])
             
                     # # Legend
+                    setattr(plt.gca(), "_experiment_legend_conditions", legend_condition_ids)
                     plt.legend(handles =    legend_handles,
                                 title =      config['line_plot']['legend']['title'],
                                 loc =        config['line_plot']['legend']['loc'])
@@ -416,7 +446,7 @@ def plot_CFU_graph(
                     plt.ylabel(config['line_plot']['ylabel_wl'][i])
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index, recipe_context=config.get("_plot_recipe_context"))
                     page_index += 1
                     plt.close()
             
@@ -456,6 +486,7 @@ def plot_CFU_graph(
                         subset = subset.iloc[:pos+1]
                         
                         # Timeline Graph
+                        artists_before = artist_snapshot(plt.gca())
                         sns.lineplot(
                             data =      subset,
                             x =         'Time',
@@ -469,6 +500,7 @@ def plot_CFU_graph(
                                         subset[f'mean_{wavelength}'] - subset[f'std_{wavelength}'],
                                         subset[f'mean_{wavelength}'] + subset[f'std_{wavelength}'],
                             alpha =     config['line_plot']['fill']['alpha'])
+                        tag_new_condition_artists(plt.gca(), artists_before, str(unique_label))
                     
             
                     # TODO: overlay controllers
@@ -480,6 +512,7 @@ def plot_CFU_graph(
                     # ax.set_xticklabels(grouped['plotting_label'], rotation=config['bar_plot']['xtick_rotation'])
             
                     # # Legend
+                    setattr(plt.gca(), "_experiment_legend_conditions", legend_condition_ids)
                     plt.legend(handles =    legend_handles,
                                 title =      config['line_plot']['legend']['title'],
                                 loc =        config['line_plot']['legend']['loc'])
@@ -489,7 +522,7 @@ def plot_CFU_graph(
                     plt.ylabel(config['line_plot']['ylabel_wl'][i])
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index, recipe_context=config.get("_plot_recipe_context"))
                     page_index += 1
                     plt.close()
                     
@@ -525,6 +558,7 @@ def plot_CFU_graph(
                         subset = subset.iloc[:pos+1]
                         
                         # Timeline Graph
+                        artists_before = artist_snapshot(plt.gca())
                         sns.lineplot(
                             data =      subset,
                             x =         'Time',
@@ -538,6 +572,7 @@ def plot_CFU_graph(
                                         subset[f'mean_{norm_string[i-1]}'] - subset[f'std_{norm_string[i-1]}'],
                                         subset[f'mean_{norm_string[i-1]}'] + subset[f'std_{norm_string[i-1]}'],
                             alpha =     config['line_plot']['fill']['alpha'])
+                        tag_new_condition_artists(plt.gca(), artists_before, str(unique_label))
                     
             
                     # TODO: overlay controllers
@@ -549,6 +584,7 @@ def plot_CFU_graph(
                     # ax.set_xticklabels(grouped['plotting_label'], rotation=config['bar_plot']['xtick_rotation'])
             
                     # # Legend
+                    setattr(plt.gca(), "_experiment_legend_conditions", legend_condition_ids)
                     plt.legend(handles =    legend_handles,
                                 title =      config['line_plot']['legend']['title'],
                                 loc =        config['line_plot']['legend']['loc'])
@@ -558,7 +594,7 @@ def plot_CFU_graph(
                     plt.ylabel(f'{norm_string[i-1]}')
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index, recipe_context=config.get("_plot_recipe_context"))
                     page_index += 1
                     plt.close()
                     
@@ -593,6 +629,7 @@ def plot_CFU_graph(
                         subset = subset.iloc[:pos+1]
                         
                         # Timeline Graph
+                        artists_before = artist_snapshot(plt.gca())
                         sns.lineplot(
                             data =      subset,
                             x =         'Time',
@@ -601,6 +638,7 @@ def plot_CFU_graph(
                             hue =       'unique_label',
                             palette =   bar_palette
                         )
+                        tag_new_condition_artists(plt.gca(), artists_before, str(unique_label))
                         # plt.fill_between(
                         #                 subset['Time'],
                         #                 subset[f'mean_{norm_string[i-1]} - fold/ref'] - subset[f'std_{norm_string[i-1]} - fold/ref'],
@@ -617,6 +655,7 @@ def plot_CFU_graph(
                     # ax.set_xticklabels(grouped['plotting_label'], rotation=config['bar_plot']['xtick_rotation'])
             
                     # # Legend
+                    setattr(plt.gca(), "_experiment_legend_conditions", legend_condition_ids)
                     plt.legend(handles =    legend_handles,
                                 title =      config['line_plot']['legend']['title'],
                                 loc =        config['line_plot']['legend']['loc'])
@@ -626,7 +665,7 @@ def plot_CFU_graph(
                     plt.ylabel(f'{wavelength} Fold Change (Relative to Negative Control)')
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index, recipe_context=config.get("_plot_recipe_context"))
                     page_index += 1
                     plt.close()
                 
@@ -646,12 +685,10 @@ def plot_CFU_graph(
                     subset = grouped[
                         (grouped['Time'].sub(snapshot_time).abs() < 1e-6)
                     ]
-                    subset = subset[subset['Condition_Reporter'] == cond_rep]
                     
                     ind_subset = final_combined_df[
                         (final_combined_df['Time'].sub(snapshot_time).abs() < 1e-6)
                     ]
-                    ind_subset = ind_subset[ind_subset['Condition_Reporter'] == cond_rep]
                     
                     # # If you're doing a snapshot plot, match the same time filter
                     # if 'snapshot_time' in config and config['snapshot_time'] is not None:
@@ -659,8 +696,11 @@ def plot_CFU_graph(
                         
                     
                     plt.figure(figsize=(16, 8))
+                    ax = plt.gca()
+                    condition_ids = tuple(str(value) for value in subset["unique_label"].tolist())
                     
                     # Bar Plot (Reporter)
+                    artists_before = artist_snapshot(ax)
                     sns.barplot(
                         data =      subset,
                         x =         'plotting_label',
@@ -670,6 +710,7 @@ def plot_CFU_graph(
                         errorbar =  None,  # Do not aggregate
                         palette =   bar_palette
                         )
+                    tag_new_category_bars(ax, artists_before, condition_ids)
                     
                     # # TODO: Bar Plot (OD600)
                     # sns.barplot(
@@ -683,7 +724,7 @@ def plot_CFU_graph(
                     #     )
                     
                     # Error Bars
-                    plt.errorbar(
+                    error_container = plt.errorbar(
                         x =         range(len(subset)),
                         y =         subset[f'mean_{wavelength}'],
                         yerr =      subset[f'std_{wavelength}'],
@@ -691,6 +732,7 @@ def plot_CFU_graph(
                         capsize =   5,
                         color =     'black'
                         )
+                    tag_errorbar_artists(error_container, condition_ids)
     
                     ax = plt.gca()
                     
@@ -703,6 +745,7 @@ def plot_CFU_graph(
                                     label.set_bbox(dict(facecolor='white', edgecolor='none', boxstyle='round,pad=0.1'))
                     
                     # Individual Data Points
+                    artists_before = artist_snapshot(ax)
                     sns.stripplot(
                         data =      ind_subset,
                         x =         'plotting_label',
@@ -714,8 +757,10 @@ def plot_CFU_graph(
                         alpha =     0.6,
                         ax =        ax
                     )
+                    tag_new_category_points(ax, artists_before, condition_ids)
                     
                     # Legend
+                    setattr(plt.gca(), "_experiment_legend_conditions", legend_condition_ids)
                     plt.legend(handles =    legend_handles,
                                title =      config['bar_plot']['legend']['title'],
                                loc =        config['bar_plot']['legend']['loc'])
@@ -730,7 +775,7 @@ def plot_CFU_graph(
                     plt.ylabel(config['bar_plot']['ylabel_wl'][1])
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index, recipe_context=config.get("_plot_recipe_context"))
                     page_index += 1
                     plt.close()
                     

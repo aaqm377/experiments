@@ -1,0 +1,572 @@
+# Interactive Plot Iterations
+
+## Status and purpose
+
+This document defines the Stage 1–10 contract and service boundary for the
+native, interactive Run Hub. It defines how a user may adjust one
+generated graph without changing the run's `master_config.yaml`, rerunning
+every graph, or losing the provenance of an evidence figure.
+
+The current pipeline remains authoritative for baseline output. It continues to
+produce the configured multipage PDFs and stable `plot_index.json` records.
+`functions/main_hub/plot_iterations.py` now implements the framework-free
+registry, baseline discovery, immutable iteration storage, active-pointer, and
+comparison services. `functions/plotting/plot_recipes.py` now captures the
+exact rendered data artists, axes, styles, and producer-supplied semantics for
+new canonical plots. `functions/main_hub/plot_recipe_adapter.py` now rebuilds
+one such recipe with validated visual-only edits in memory. The Marimo Run Hub
+now composes these services through its plot-local editor. Successful Plotting
+runs register new canonical baselines, and the editor supports explicit stale-
+iteration comparison/recreation; richer data-aware editing remains later work.
+
+Stage 8 extends recipe capture to the legacy line, MIC, and CFU producers and
+to curve-fit diagnostics. Those recipes declare their producer-owned plot
+family, stable full-condition identity, and explicit links from generated
+lines, bands, bars, error bars, points, and legends to that identity. A normal
+rerun writes this new provenance into its plot index, after which the existing
+condition checklist can filter the full visual condition. The stage also records
+which stage owns each data-affecting control. The new Run Hub **Recompute data** tab makes
+normalization and aggregation changes through `df_transform.params`, and a
+curve-fit model change through the matching `data_analysis` script. It shows a
+full configuration diff, queues the required downstream stages, and records
+the control, responsible stage, and diff in the job attempt. These are never
+saved as visual `vN` iterations.
+
+## Principles
+
+1. **Canonical pipeline output is the baseline.** Each indexed graph begins as
+   iteration `v0`, derived from the exact `master_config.yaml`, transformed
+   data, and plotting attempt that produced its PDF page.
+2. **A per-plot edit never changes global configuration.** Saving `v1` or a
+   later iteration must not modify `master_config.yaml`, the canonical PDF, or
+   any unrelated plot.
+3. **Saved iterations are immutable.** A new edit always creates the next
+   iteration; it does not overwrite `v1`, `v2`, or the baseline.
+4. **Exploration and evidence remain distinct.** Unsaved controls are
+   session-local. A saved iteration is a persistent, provenance-bearing SVG.
+   An `F0X` entry may cite only a materialized, saved SVG with its plot,
+   baseline, and iteration identity recorded.
+5. **A global rerun creates a new baseline.** Existing edited iterations are
+   retained as historical artifacts and are never silently reapplied to new
+   data or configuration.
+6. **Do not create bulk SVG output merely to create version labels.** `v0` is
+   a logical baseline backed by the indexed PDF page. Its SVG is materialized
+   only when the existing on-demand download/export path is used.
+
+## Terms
+
+| Term | Meaning |
+| --- | --- |
+| **Plot key** | Stable producer-assigned identity, such as `01_intensity_per_condition_linear_y`. It is not a display title. |
+| **Output stem** | Producer output group, such as `lum_graphs` or `bar_plot`. A plot key is unique only within its output stem. |
+| **Baseline** | One immutable canonical plotting context, identified by the configuration, transformed-data, producer, and plot-index fingerprints. |
+| **`v0`** | The canonical graph in a baseline. It is represented by a PDF page and optional on-demand SVG; it is not copied solely for versioning. |
+| **Iteration** | A saved per-plot rendering derived from one baseline, numbered `v1`, `v2`, and so on. |
+| **Active iteration** | The one version Run Hub displays and offers as the default download for a particular plot. It is a mutable pointer, not a replacement of an artifact. |
+| **Stale iteration** | An iteration whose baseline is not the run's current canonical plotting baseline. It remains inspectable but is not silently reused. |
+
+## Run-local layout
+
+Existing canonical artifacts stay where they are:
+
+```text
+results/
+├── <output_stem>.pdf
+├── svg/<output_stem>/plot_index.json
+└── svg/<output_stem>/<plot-key>.svg      # optional, on-demand v0 SVG
+```
+
+Per-plot editor artifacts are deliberately separate from both canonical SVGs
+and the existing full-run rollback folder, `results/.plot_versions/`:
+
+```text
+results/
+└── plot_iterations/
+    ├── index.json
+    └── <output-stem>/
+        └── <plot-key>/
+            └── <baseline-id>/
+                ├── <plot-key>_v1.svg
+                ├── <plot-key>_v1.json
+                ├── <plot-key>_v2.svg
+                └── <plot-key>_v2.json
+```
+
+`results/plot_iterations/` is visible rather than hidden because these are
+intentional, user-authored result artifacts. `.plot_versions/` continues to
+mean a complete snapshot used only for transactional Plotting → Reporting
+rollback and restoration.
+
+## Index schema
+
+`results/plot_iterations/index.json` is the only mutable registry. It uses
+atomic replacement and schema version `1`. Individual iteration SVGs and JSON
+sidecars are immutable after creation.
+
+```json
+{
+  "schema_version": 1,
+  "run_id": "260528_nluc_test_r2",
+  "current_baseline_id": "b-9f42c03d1a8e-227fd6c091a2",
+  "baselines": [
+    {
+      "id": "b-9f42c03d1a8e-227fd6c091a2",
+      "created_at": "2026-08-17T14:30:00-04:00",
+      "master_config_sha256": "...",
+      "transform_fingerprint": "...",
+      "plot_indexes": [
+        {
+          "output_stem": "lum_graphs",
+          "relative_path": "svg/lum_graphs/plot_index.json",
+          "sha256": "...",
+          "producer": {"stage": "plotting", "module": "lum_graph"}
+        }
+      ]
+    }
+  ],
+  "plots": [
+    {
+      "output_stem": "lum_graphs",
+      "plot_key": "01_intensity_per_condition_linear_y",
+      "active": {
+        "baseline_id": "b-9f42c03d1a8e-227fd6c091a2",
+        "iteration": "v1"
+      },
+      "iterations": [
+        {
+          "baseline_id": "b-9f42c03d1a8e-227fd6c091a2",
+          "iteration": "v0",
+          "kind": "canonical",
+          "title": "Intensity per Condition - Linear Y",
+          "pdf_relative_path": "lum_graphs.pdf",
+          "page": 1,
+          "svg_relative_path": "svg/lum_graphs/01_intensity_per_condition_linear_y.svg",
+          "svg_materialized": false
+        },
+        {
+          "baseline_id": "b-9f42c03d1a8e-227fd6c091a2",
+          "iteration": "v1",
+          "kind": "edited",
+          "parent": "v0",
+          "artifact_relative_path": "plot_iterations/lum_graphs/01_intensity_per_condition_linear_y/b-9f42c03d1a8e-227fd6c091a2/01_intensity_per_condition_linear_y_v1.svg",
+          "sidecar_relative_path": "plot_iterations/lum_graphs/01_intensity_per_condition_linear_y/b-9f42c03d1a8e-227fd6c091a2/01_intensity_per_condition_linear_y_v1.json",
+          "created_at": "2026-08-17T14:41:00-04:00"
+        }
+      ]
+    }
+  ]
+}
+```
+
+The baseline identifier is deterministic from the full master-config hash and
+the transform-state fingerprint (each shortened for readability), followed by
+a combined plot-index hash. The Stage 2 service also records each index's
+producer and individual hash. Re-running Reporting alone does not create a new
+baseline.
+
+## Iteration sidecar schema
+
+Each edited SVG has a same-name JSON sidecar. It makes the figure useful after
+the live Marimo session has ended.
+
+```json
+{
+  "schema_version": 1,
+  "run_id": "260528_nluc_test_r2",
+  "output_stem": "lum_graphs",
+  "plot_key": "01_intensity_per_condition_linear_y",
+  "baseline_id": "b-9f42c03d1a8e-227fd6c091a2",
+  "iteration": "v1",
+  "parent": "v0",
+  "created_at": "2026-08-17T14:41:00-04:00",
+  "source": {
+    "master_config_sha256": "...",
+    "transform_fingerprint": "...",
+    "plot_index_sha256": "...",
+    "plot_spec_version": 1
+  },
+  "overrides": {
+    "title": "Intensity by Condition",
+    "ylim": "auto",
+    "legend": {"location": "best"}
+  },
+  "renderer": {"name": "matplotlib", "version": "..."},
+  "artifact_sha256": "..."
+}
+```
+
+`plot_spec_version` identifies the plot-recipe format used to render the
+iteration. A producer must supply a valid interactive plot recipe before it
+can create an edited iteration.
+
+## Canonical plot recipes
+
+New indexed canonical plots may include an optional `recipe` object in their
+existing `plot_index.json` entry. The enclosing index remains backward
+compatible with older runs: consumers that do not understand recipes can keep
+using the key, PDF page, and on-demand SVG fields unchanged.
+
+```json
+{
+  "key": "01_intensity_per_condition_linear_y",
+  "page": 1,
+  "title": "Intensity per Condition - Linear Y",
+  "recipe": {
+    "version": 1,
+    "plot_key": "01_intensity_per_condition_linear_y",
+    "renderer": "matplotlib",
+    "axes": {
+      "x": {"label": "Conditions", "scale": "linear"},
+      "y": {"label": "Intensity", "scale": "linear"}
+    },
+    "conditions": [
+      {"id": "stable unique_label", "label": "Human-readable plotting label"}
+    ],
+    "series": ["exact rendered artists with explicit condition IDs"],
+    "source": {
+      "plot_kind": "condition_bar",
+      "encoding": {"x": "unique_label", "y": "mean_Intensity"}
+    }
+  }
+}
+```
+
+`recipe_from_matplotlib()` is deliberately renderer-focused: it records the
+coordinates and styling actually drawn by canonical Matplotlib output, rather
+than attempting to reproduce a plotter's scientific calculations in a second
+implementation. `lum_graph.py` and `line_graph.py` additionally supply their
+grouped/individual row summaries, encodings, and aggregation semantics for
+cache-backed condition-Bar plots. The common PDF/index writer records generic
+recipes for static producers such as `bar_graph.py`; those retain exact
+rendered marks and axes but do not offer a timepoint selector when there is no
+time-series source to select from.
+
+Recipes preserve line, point, bar, error-bar segment, and filled-band/polygon
+artists. They also preserve category ticks and serializable legend handles, so
+a locally edited rendering does not turn a readable condition plot back into
+unlabeled numeric positions.
+
+Lum, Line, and static Bar producers attach condition provenance before recipe capture: one
+`condition_id` for a whole artist or aligned `condition_ids` for point and
+segment artists. The stable identity is `unique_label`, while the checklist
+displays the full `unique_label` so every parameter remains distinguishable.
+Legend items record the IDs they represent. The adapter consumes this metadata
+only; it never guesses a condition from
+artist order, color, or legend position.
+
+### Canonical condition coverage
+
+Canonical PDF pages must be **all-condition supersets**. Plotters do not emit
+separate control-only, experimental-only, or condition/reporter-only variants
+of a page that has the same readout, normalization, aggregation, timepoint,
+and axis configuration. The Run Hub Conditions table creates those views as
+saved, immutable `v1+` iterations of the all-condition `v0` instead.
+
+Distinct scientific views remain distinct pages: raw versus normalized or
+reference-fold values, mean versus replicate observations, readouts, and
+configured axis scales are not condition subsets. Lum and Line-graph
+condition-Bar pages use the initial measurement as their sole canonical
+timepoint; later cached measurements are provenance-bearing iterations of that
+page. When a retired
+subset page included individual observations, its all-condition replacement
+must include them before recipe capture. This ensures every artist needed by
+the subset is present, explicitly tagged, and therefore filterable without
+changing source data or rerunning Plotting.
+
+Recipes are compact metadata, not a replacement for transformed tables. They
+make visual edits and coordinate inspection possible without bulk SVG export;
+data-changing transformations still require an explicit later adapter.
+
+## Allowed edits and recomputation boundary
+
+The first editor supports visual, plot-local overrides only:
+
+- title, x/y labels, x-label rotation, scale, limits, ticks, grid, and figure dimensions;
+- color palette, line/marker/bar styling, alpha, and visible traces;
+- legend visibility and placement; and
+- displayed conditions or time window when the recipe can preserve the exact
+  source-row identity.
+
+For a Lum or Line-graph condition-bar plot, the editor exposes every valid
+timepoint already present in the run's Transform cache. Its slider steps through those values and
+the numeric field snaps a typed value to the nearest measured timepoint (for
+example, `4.1 h` can resolve to `4.095 h`). This is a narrow, provenance-bearing
+data-selection exception to the usual visual-only editor boundary: it does not
+alter raw data, Transform results, canonical outputs, or global configuration.
+Instead, an explicit saved iteration records the resolved `bar_timepoint` and
+the current Transform fingerprint in its sidecar. Other data-selection changes
+still belong in a configured pipeline rerun.
+
+Bar recipes replay bars before their error bars and individual observations,
+preserve Matplotlib error-bar caps, and place grids below bar patches. This
+keeps an interactive preview visually consistent with the canonical Seaborn
+Bar figure while still allowing condition filtering and snapshot selection.
+
+## Stage 4 recipe adapter
+
+`functions/main_hub/plot_recipe_adapter.py` is the renderer boundary between
+a stored recipe and a future Run Hub editor. It has no filesystem writes,
+Marimo imports, registry imports, or hidden state. Its public contract is:
+
+- `normalize_plot_recipe_overrides(recipe, overrides)` rejects unknown or
+  data-changing fields and returns a JSON-safe version of the user-supplied
+  changes only;
+- `render_plot_recipe(recipe, overrides)` returns a fresh in-memory
+  Matplotlib figure; and
+- `render_plot_recipe_svg(recipe, overrides)` returns standalone SVG text,
+  the normalized overrides, and renderer provenance ready for an explicit
+  `save_plot_iteration(...)` call.
+
+The initial safe override surface is intentionally limited to title and axis
+labels, x-label rotation, x/y scale and limits, grid, legend visibility/location, figure size,
+mark-appropriate visibility/color/alpha/line/marker/bar style changes, and
+explicitly recorded producer condition IDs. A condition selection is visual only:
+it does not alter raw data, analysis, canonical PDFs, or `master_config.yaml`.
+It removes each linked line, confidence band, bar, error-bar segment,
+individual point, and legend entry from the rebuilt figure.
+Normalization, aggregation, controls, fitting, data filtering, and other
+scientific transformations are rejected rather than being misrepresented as a
+visual `vN` edit. The adapter preserves recipe defaults when a field is not
+supplied, so an iteration sidecar records only the visual decision a user made.
+
+The following are not cosmetic overrides and require an explicit recipe-aware
+recomputation workflow in a later stage: normalization basis, aggregation or
+error model, controls/reference selection, fitted model, raw-data inclusion,
+or transformation parameters. The UI must label those changes as data-changing
+and must not save them as a simple visual `vN` iteration.
+
+The editor preserves canonical limits by default. With a non-default condition
+selection, **Auto-fit remaining conditions** opts into the remaining artists'
+extent. The selected IDs and this choice are recorded in the immutable
+sidecar's `overrides`. Recipes without explicit condition provenance retain all
+other editor controls but require a normal Plotting rerun before filtering.
+
+## Lifecycle rules
+
+1. `master_main.py` registers every valid `plot_index.json` entry as `v0`
+   immediately after a successful Plotting stage. No SVG is created solely by
+   this registration. Legacy or malformed indexed output logs that registration
+   is unavailable but does not turn an otherwise successful pipeline run into a
+   failure.
+2. Existing one-graph SVG download still materializes the canonical indexed
+   SVG. The registry updates `svg_materialized` and does not create a new
+   iteration.
+3. Opening a plot editor starts from the current canonical baseline. Unsaved
+   controls are session-local and leave no files behind.
+4. **Save iteration** validates the allowed overrides, renders one SVG, writes
+   its sidecar and hash, atomically updates `index.json`, and makes that
+   iteration active by default.
+5. Selecting an older iteration as active changes only the pointer in
+   `index.json`; no SVG is copied, renamed, or deleted.
+6. A new baseline resets each affected plot's active selection to its new
+   canonical `v0`. Older edited iterations remain historical and are marked
+   stale relative to the new baseline.
+7. A stale iteration may be viewed, compared, downloaded, or cited as old
+   evidence. Reusing its overrides on a new baseline must be an explicit new
+   save, never an automatic carry-forward.
+8. Stage 2 does not delete iterations. A future retention policy, if needed,
+   must be explicit and recoverable.
+
+## Stage 7 global-rerun behavior
+
+Plotting is the global boundary: after its output and stage state have been
+successfully written, `master_main.py` calls
+`register_plot_iteration_baseline(...)`. The baseline ID includes the full
+`master_config.yaml` hash, transformed-data fingerprint, and plot-index
+fingerprints. If any of those inputs changed, the registry appends a new
+baseline, assigns its canonical figures `v0`, resets their active pointers to
+that `v0`, and labels every older edited `v1+` as stale. It never deletes,
+rewrites, or promotes an old artifact.
+
+The **Edit a plot** tab lists verified stale edits for the selected current
+recipe. Selecting one renders its old immutable SVG beside a live preview made
+from the new canonical recipe and its saved visual overrides. That selection
+does not write anything. A scientist must still review the preview and confirm
+**Save plot iteration**; only then is a fresh `vN` saved under the current
+baseline. If a prior condition filter refers to conditions absent from the new
+recipe, the Hub leaves the old edit viewable but blocks automatic replay and
+requires manual reconciliation. Curated `F0X` snapshots remain independent of
+the active pointer and therefore keep citing their exact historical figure.
+
+## Evidence rule
+
+When an iteration is curated as `F0X`, the evidence manifest must record:
+
+- run ID, output stem, plot key, baseline ID, and `vN` iteration;
+- immutable SVG snapshot path and SHA-256;
+- sidecar SHA-256; and
+- canonical source-data/configuration fingerprints from the sidecar.
+
+This preserves the existing immutable evidence-copy model. Switching the
+active iteration later cannot alter a previously curated `F0X` figure.
+
+Stage 6 implements this contract through
+`functions.experiment_records.manual_evidence`. The Experiment record source
+picker offers only verified saved `v1+` artifacts: it reads each sidecar,
+requires its SVG and three source fingerprints to be present, and rejects an
+artifact or sidecar whose hash no longer matches. Curation copies the SVG to
+`evidence/F0X.svg`, persists the complete source mapping in the manifest, and
+adds a compact human-readable iteration/provenance block beneath the embedded
+figure. The source SVG and sidecar are checked again immediately before the
+atomic write, so a conclusion's `F0X` citation cannot silently drift to a
+different iteration.
+
+## Legacy and compatibility behavior
+
+Existing runs are read without renaming artifacts. When no iteration registry
+exists, Stage 2 derives an in-memory `v0` inventory from visible
+`plot_index.json` files and existing SVGs. It writes `index.json` only when a
+user saves an iteration, changes an active selection, or an implementation
+explicitly registers a new plotting baseline.
+
+Unindexed legacy PDFs remain browsable through the existing report but cannot
+be edited or assigned an iteration until a producer-specific adapter can give
+them a stable plot identity. Existing `evidence/FNN.svg` snapshots remain
+unchanged.
+
+## Implementation boundaries
+
+| Boundary | Owns | Inputs | Outputs / side effects | Must not depend on |
+| --- | --- | --- | --- | --- |
+| `functions/main_hub/plot_iterations.py` | Typed records, validation, baseline/staleness and next-version rules, registry/sidecar parsing, atomic writes, and hashes | Run path, indexes, rendered SVG bytes, and explicit metadata | `results/plot_iterations/` files and immutable catalog values | Marimo widgets or plotting-module imports |
+| `functions/plotting/plot_recipes.py` | Capture a portable recipe from canonical Matplotlib artists | Fully rendered figure and optional producer context | JSON-safe axes, series, style, and source metadata | Marimo widgets, registry mutation, or raw-data writes |
+| `functions/main_hub/plot_recipe_adapter.py` | Reconstruct one recipe with safe visual overrides | Recipe and explicit overrides | In-memory figure or SVG text plus renderer metadata | Registry mutation, UI state, or file writes |
+| Run Hub editor | Controls, preview, selection, save confirmation | Explicit plot/iteration view model | Calls services; renders feedback | Direct file mutation or hidden widget reads |
+| Evidence curator | Immutable `F0X` snapshot and manifest linkage | Chosen materialized iteration | Canonical evidence update | Plot rendering |
+
+The dependency direction is:
+
+```text
+Marimo Run Hub → iteration service → domain rules
+                         ↓
+                 repository and plot adapters
+```
+
+## Stage 2 acceptance checks
+
+- A registry derived from an existing `plot_index.json` exposes every indexed
+  graph as `v0` without generating SVGs.
+- An edited `v1` has a unique path, valid sidecar, hashes, and parent `v0`.
+- Saving `v2` never mutates `v1`; concurrent or repeated saves cannot reuse an
+  existing iteration number.
+- Activating an older iteration does not modify artifacts or `master_config.yaml`.
+- Registering a changed plotting baseline retains old iterations, resets active
+  plots to new `v0`, and reports staleness accurately.
+- A malformed or out-of-run path is rejected before any write.
+- Existing global `.plot_versions/` restore behavior and canonical on-demand
+  SVG downloads remain unchanged.
+
+## Stage 2 public service
+
+The implemented service keeps all mutable filesystem behavior behind a narrow,
+Marimo-free API:
+
+- `inspect_plot_iterations(run)` derives a read-only `v0` inventory without
+  writing a registry or generating SVGs.
+- `register_plot_iteration_baseline(run)` explicitly persists the current
+  baseline and resets affected plots to canonical `v0`.
+- `mark_canonical_svg_materialized(run, output_stem, plot_key)` records an
+  already-created on-demand SVG; it never renders the graph itself.
+- `save_plot_iteration(...)` accepts one validated rendered SVG plus explicit
+  overrides and renderer metadata, allocates the next `vN` under a local file
+  lock, records the selected current-baseline parent (or an explicit valid
+  parent), writes immutable SVG and sidecar files, and activates the new
+  version.
+- `activate_plot_iteration(...)` only changes the active pointer, while
+  `compare_plot_iterations(...)` resolves active and selected records for a
+  later side-by-side view.
+
+The Stage 2 tests cover legacy `v0` discovery, materialization bookkeeping,
+immutable incrementing saves, active-pointer restoration, stale-baseline reset,
+and invalid input rejection. The service does not yet provide a plot renderer,
+interactive control, F0X curation link, or Run Hub panel.
+
+## Stage 4 acceptance checks
+
+- A captured canonical recipe rebuilds its lines, points, bars, error bars,
+  filled bands, axes, category labels, and legend in a new figure.
+- A valid visual override changes only the requested property and produces
+  valid standalone SVG text plus renderer provenance.
+- Unsupported or data-changing parameters, invalid scale/limit combinations,
+  unknown series IDs, and mark-inapplicable styles fail before rendering.
+- The adapter itself creates no run artifacts; Stage 2 remains the only owner
+  of immutable `vN` files and active pointers.
+
+## Stage 5 Run Hub editor
+
+Run Hub now includes an **Edit a plot** tab alongside the existing report,
+record, global rerun, and rollback tabs. The tab is intentionally additive:
+the canonical report remains the normal browsing surface, while the editor
+offers one recipe-backed plot at a time.
+
+functions/main_hub/plot_editor.py owns the repository-facing workflow:
+
+1. discovers only current, valid recipe entries from visible
+   results/svg/**/plot_index.json files;
+2. exposes editor defaults reflecting the selected canonical figure;
+3. turns the typed editor fields and optional series-style JSON into only
+   visual decisions that differ from v0;
+4. renders a live in-memory SVG preview through the Stage 4 adapter; and
+5. rechecks the selected plot-index hash before an explicit save calls the
+   Stage 2 immutable-iteration service.
+
+The Marimo shell owns widgets, selection, confirmation, and feedback only;
+functions/main_hub/views/plot_editor.py is stateless presentation. The save
+button remains disabled until the preview has a visual change and the user
+confirms it. A save creates v1 or the next immutable version, never alters
+the canonical PDF/configuration, and refuses a preview if its canonical recipe
+changed after it was built.
+
+Older indexed PDF runs without a recipe remain fully browsable and eligible
+for the existing on-demand SVG download. They become editable after a normal
+Plotting run has generated a new recipe-bearing index; Stage 5 does not rerun
+or bulk-export legacy figures merely to enable the editor.
+
+Stage 7 extends this editor with a **Compare or recreate a stale saved edit**
+selector. It exposes only hash-verified stale SVG/sidecar pairs for the chosen
+plot. The old artifact is shown beside the current-baseline preview; selecting
+it loads compatible saved visual overrides but never writes or activates an
+iteration. A confirmed save produces a distinct new current-baseline `vN`.
+
+### Stage 5 acceptance checks
+
+- The tab lists only valid, recipe-backed canonical plots for the selected run.
+- Changing an allowed control refreshes an in-memory preview without touching
+  a run artifact.
+- Saving requires explicit confirmation and writes exactly one vN SVG and
+  sidecar through the Stage 2 service.
+- A stale preview is rejected if the recipe-bearing index changes before save.
+- The existing Run Hub report, SVG-download action, global rerun controls, and
+  complete-run rollback behavior remain unchanged.
+
+## Stage 10 validation and rollout
+
+Stage 10 verifies the complete workflow without changing experiment artifacts.
+The focused validation suite covers:
+
+| Concern | Coverage |
+| --- | --- |
+| Plot fidelity | `test_plot_recipe_adapter.py`, `test_lum_graph_plots.py`, `test_line_graph_plots.py`, and `test_bar_graph_axes.py` rebuild supported marks, preserve Bar layering/caps, and verify canonical producer recipes. |
+| Iteration persistence and stale baselines | `test_plot_iterations.py` and `test_plot_editor.py` verify immutable `vN` files, active-pointer changes, stale marking, and explicit recreation. |
+| Curated F0X evidence | `test_experiment_record_editor.py` verifies an iteration SVG and its exact sidecar provenance become an immutable `FNN` snapshot and conclusion link. |
+| Historical compatibility | `test_plot_workspace.py` verifies indexed and unindexed legacy SVGs remain browsable and downloadable; legacy PDFs remain read-only until a normal Plotting rerun creates a recipe. |
+| On-demand export | `test_plot_workspace.py` and `test_bar_graph_axes.py` verify exporting one indexed graph suppresses PDF output and does not bulk-export its plot set. |
+
+### Operational workflow
+
+Use **Edit a plot** when the required change is local to one graph: labels,
+scales, limits, legend, visual styling, condition inclusion, or a recorded
+cache-backed Bar timepoint. Review the live preview, then save the result as a
+new immutable `vN`; curate that exact saved SVG as `FNN` only after review.
+
+Use **Recompute data** or **Rerun graphs** when a requested change changes the
+scientific result or applies broadly: normalization, aggregation, fit model,
+control/reference choice, transformed data, or the shared plotting
+configuration. A successful Plotting rerun creates new canonical `v0`
+baselines. Earlier iterations and evidence stay immutable and are clearly
+stale when their baseline no longer matches.
+
+For historical runs, download existing indexed or legacy SVGs normally. If a
+plot has no recipe, it is not editable yet; rerun Plotting only when it is
+appropriate to establish a new recipe-backed canonical baseline. No rollout
+step bulk-exports SVGs merely to make old plots editable.

@@ -13,6 +13,10 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from functions.plotting.bar_graph import plot_bar_graph
 from functions.plotting.plotting_functions import targeted_svg_export
+from functions.main_hub.plot_recipe_adapter import (
+    recipe_supports_condition_filter,
+    render_plot_recipe,
+)
 
 
 def _row(unique_label, plotting_label, condition, replicate, od, lum):
@@ -165,6 +169,20 @@ class BarGraphAxesTests(unittest.TestCase):
             plot_index["producer"],
             {"stage": "plotting", "module": "shared_pdf_bundle"},
         )
+        recipe = plot_index["plots"][0]["recipe"]
+        self.assertEqual(recipe["plot_key"], selected_key)
+        self.assertEqual(recipe["renderer"], "matplotlib")
+        self.assertTrue(recipe["series"])
+        self.assertTrue(recipe_supports_condition_filter(recipe))
+        self.assertEqual(
+            [condition["id"] for condition in recipe["conditions"]],
+            ["series_a", "series_b"],
+        )
+        filtered = render_plot_recipe(
+            recipe,
+            {"included_conditions": ["series_a"]},
+        )
+        self.assertEqual(len(filtered.figure.axes[0].patches), 1)
         self.assertEqual(len(generated_svgs), 1)
         self.assertEqual(pdf_mtime_after_export, pdf_mtime)
 

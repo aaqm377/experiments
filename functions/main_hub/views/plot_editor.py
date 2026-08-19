@@ -1,0 +1,254 @@
+"""Stateless presentation for the native, plot-local Run Hub editor."""
+
+from __future__ import annotations
+
+import base64
+from dataclasses import dataclass
+from html import escape
+from typing import Any
+
+import marimo as mo
+
+
+@dataclass(frozen=True)
+class PlotEditorState:
+    error: str | None
+    plot: Any
+    plot_count: int
+    preview: Any
+    save_error: str | None
+    save_message: str | None
+    condition_filter_message: str | None = None
+    recreation_source: Any = None
+    recreation_error: str | None = None
+
+
+@dataclass(frozen=True)
+class PlotEditorControls:
+    confirm_save: Any
+    figure_height: Any
+    figure_width: Any
+    grid: Any
+    legend_location: Any
+    legend_visible: Any
+    plot_selector: Any
+    reload: Any
+    save: Any
+    series_styles: Any
+    title: Any
+    xlabel: Any
+    xlim: Any
+    xscale: Any
+    ylabel: Any
+    ylim: Any
+    yscale: Any
+    auto_fit_conditions: Any = None
+    condition_clear_all: Any = None
+    condition_select_all: Any = None
+    condition_table: Any = None
+    bar_timepoint_input: Any = None
+    bar_timepoint_slider: Any = None
+    recreation_selector: Any = None
+    x_tick_rotation: Any = None
+
+
+def _feedback(state: PlotEditorState) -> Any:
+    if state.save_error:
+        return mo.callout(state.save_error, kind="danger")
+    if state.save_message:
+        return mo.callout(state.save_message, kind="success")
+    if state.preview is None:
+        return mo.callout(
+            "Adjust a value to build a preview, or select another recipe.",
+            kind="info",
+        )
+    if not state.preview.changed:
+        return mo.callout(
+            "This preview matches canonical `v0`; change at least one visual "
+            "property before saving an iteration.",
+            kind="info",
+        )
+    return mo.callout(
+        "This is an unsaved visual preview. It does not change the canonical "
+        "PDF, `master_config.yaml`, or other plots.",
+        kind="warn",
+    )
+
+
+def _preview(state: PlotEditorState) -> Any:
+    if state.preview is None:
+        return mo.md("")
+    svg_data = base64.b64encode(state.preview.svg.encode("utf-8")).decode("ascii")
+    preview_image = mo.Html(
+        '<img '
+        f'src="data:image/svg+xml;base64,{svg_data}" '
+        f'alt="{escape(f"Preview of {state.plot.title}")}" '
+        'style="display:block;max-width:100%;height:auto;" />'
+    )
+    current_preview = mo.vstack(
+        [
+            mo.md("#### Live preview"),
+            preview_image,
+            mo.accordion(
+                {
+                    "Review visual overrides": mo.plain_text(
+                        str(dict(state.preview.overrides))
+                    )
+                },
+                lazy=False,
+            ),
+        ],
+        gap=0.5,
+    )
+    source = state.recreation_source
+    if source is None:
+        return current_preview
+    previous_preview = mo.vstack(
+        [
+            mo.md(
+                f"#### Previous stale `{source.iteration}`\n"
+                f"Baseline `{source.baseline_id}`"
+            ),
+            mo.image(
+                source.artifact_path,
+                width="100%",
+                alt=f"Previous {source.title}",
+            ),
+        ],
+        gap=0.5,
+    )
+    return mo.hstack(
+        [previous_preview, current_preview],
+        widths="equal",
+        align="start",
+        wrap=True,
+        gap=1,
+    )
+
+
+def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> Any:
+    """Render recipe selection, visual controls, live preview, and save gate."""
+    if state.error:
+        body = mo.callout(state.error, kind="danger")
+    elif state.plot is None:
+        body = mo.callout(
+            "No editable plot recipes are available for this run yet. New plots "
+            "gain recipes after a normal Plotting run; legacy indexed PDF pages "
+            "remain browsable and downloadable.",
+            kind="info",
+        )
+    else:
+        recreation_notice = (
+            mo.callout(state.recreation_error, kind="warn")
+            if state.recreation_error
+            else mo.callout(
+                (
+                    f"Reviewing stale `{state.recreation_source.iteration}` from "
+                    f"baseline `{state.recreation_source.baseline_id}`. The live "
+                    "preview applies its saved visual overrides to the current "
+                    "canonical baseline only; saving creates a new current-baseline "
+                    "iteration and never changes the old artifact."
+                ),
+                kind="info",
+            )
+            if state.recreation_source is not None
+            else mo.md("")
+        )
+        if state.condition_filter_message:
+            condition_section = mo.callout(state.condition_filter_message, kind="info")
+        elif controls.condition_table is None:
+            condition_section = mo.md("")
+        else:
+            condition_section = mo.vstack(
+                [
+                    mo.hstack(
+                        [
+                            controls.condition_select_all,
+                            controls.condition_clear_all,
+                        ],
+                        widths="equal",
+                        gap=0.5,
+                    ),
+                    controls.condition_table,
+                    controls.auto_fit_conditions,
+                ],
+                gap=0.5,
+            )
+        control_panel = mo.vstack(
+            [
+                mo.md("#### Visual controls"),
+                controls.title,
+                controls.bar_timepoint_slider,
+                controls.bar_timepoint_input,
+                controls.xlabel,
+                controls.x_tick_rotation,
+                controls.ylabel,
+                controls.xscale,
+                controls.xlim,
+                controls.yscale,
+                controls.ylim,
+                controls.grid,
+                controls.legend_visible,
+                controls.legend_location,
+                controls.figure_width,
+                controls.figure_height,
+                controls.series_styles,
+                mo.md("#### Conditions"),
+                condition_section,
+                _feedback(state),
+                mo.md("#### Save an immutable iteration"),
+                controls.confirm_save,
+                controls.save,
+            ],
+            gap=0.75,
+        ).style(
+            {
+                "align-self": "flex-start",
+                "box-sizing": "border-box",
+                "max-height": "calc(100vh - 12rem)",
+                "min-width": "0",
+                "overflow-y": "auto",
+                "padding-right": "0.5rem",
+            }
+        )
+        preview_panel = _preview(state).style(
+            {
+                "align-self": "flex-start",
+                "min-width": "0",
+                "position": "sticky",
+                "top": "1rem",
+            }
+        )
+        body = mo.vstack(
+            [
+                mo.md(
+                    f"**Selected canonical plot:** `{state.plot.identity.output_stem}` / "
+                    f"`{state.plot.identity.plot_key}`"
+                ),
+                controls.recreation_selector,
+                recreation_notice,
+                mo.hstack(
+                    [control_panel, preview_panel],
+                    widths=[3, 7],
+                    align="start",
+                    wrap=False,
+                    gap=1,
+                ),
+            ],
+            gap=0.75,
+        )
+    return mo.vstack(
+        [
+            mo.md(
+                "### Edit one plot\n"
+                "Use this plot-local editor for a visual correction after normal "
+                "pipeline output has been generated. Scientific transformations, "
+                "normalization, aggregation, and data selection remain controlled "
+                "by `master_config.yaml` and a pipeline rerun."
+            ),
+            mo.hstack([controls.reload, controls.plot_selector], widths=[1, 3], align="end", wrap=True, gap=0.75),
+            mo.md(f"{state.plot_count} recipe-backed plot(s) available in this run."),
+            body,
+        ],
+        gap=1,
+    )

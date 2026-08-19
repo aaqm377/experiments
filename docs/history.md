@@ -11,24 +11,258 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-08-19
+
+### Files Changed
+
+- `main_hub.py`
+- `functions/main_hub/views/run_artifacts.py`
+- `functions/main_hub/run_artifacts.py`
+- `tests/test_main_hub.py`
+- `tests/test_main_hub_views.py`
+- `tests/test_run_artifacts.py`
+- `docs/engineering/main-hub.md`
+- `docs/engineering/interactive-plot-iterations.md`
+- `functions/main_hub/plot_editor.py`
+- `functions/main_hub/plot_recipe_adapter.py`
+- `functions/main_hub/views/plot_editor.py`
+- `functions/plotting/plot_recipes.py`
+- `functions/plotting/lum_graph.py`
+- `functions/plotting/lum_graph.yaml`
+- `functions/plotting/line_graph.py`
+- `functions/plotting/line_graph.yaml`
+- `functions/plotting/bar_graph.py`
+- `functions/plotting/bar_graph.yaml`
+- `tests/test_plot_editor.py`
+- `tests/test_plot_recipe_adapter.py`
+- `tests/test_lum_graph_plots.py`
+- `tests/test_plotting_order.py`
+- `tests/test_line_graph_plots.py`
+- `tests/test_plot_iterations.py`
+- `tests/test_experiment_record_editor.py`
+- `tests/test_plot_workspace.py`
+- `docs/engineering/plotting.md`
+- `docs/engineering/master-main-modularization-audit.md`
+- `docs/history.md`
+
+### Summary
+
+- Fixed stale Run Hub plot metadata after a background Plotting run. Successful
+  Plotting jobs now refresh the canonical plot index used by the gallery and
+  the editable-plot selector, preventing retired subset keys or old titles
+  from being paired with pages from a replacement PDF. Added **Reload current
+  plots** for manual/external reruns.
+- Added Bar editor controls for x-label rotation and for selecting any valid
+  Lum Transform-cache timepoint. The slider steps through measured values and
+  typed values snap to the nearest one; the resolved selection is recorded in
+  the immutable iteration sidecar without changing canonical output or
+  `master_config.yaml`. Bar recipe replay now preserves cap markers and paints
+  bars below their error bars/points and above the grid.
+- Retired duplicate final-timepoint Lum condition-Bar pages. `lum_graph.py`
+  now emits only the initial measurement (`0.00 h` when present) as each
+  all-condition canonical Bar baseline; later measurements remain available
+  through the Run Hub timepoint editor as immutable, provenance-bearing
+  iterations.
+- Extended the same initial-baseline model to `line_graph.py`. Its canonical
+  condition-Bar pages now carry Lum-compatible source/encoding provenance, so
+  Run Hub can save a later measured cache timepoint as an immutable iteration.
+  Static `bar_graph.py` remains one all-condition page per readout and now uses
+  the same explicit categorical condition order; it has no alternate timepoint
+  output to duplicate.
+- Completed Stage 10 validation of plot fidelity, immutable iteration and
+  stale-baseline behavior, exact F0X evidence provenance, historical-run
+  compatibility, and single-plot exports. Documented when to save a local
+  visual iteration versus running a data/global plotting rerun.
+- Removed the retired direct condition-subset API, inactive Bar control and
+  reporter-specific page generators, and the tests that covered only those
+  unreachable paths. Canonical all-condition plots plus Run Hub iterations are
+  now the sole subset-view workflow.
+- Updated Run Hub's read-only Plate Setup section to render the actual
+  worksheet grid, including full Selection colors, contrast-safe annotations,
+  and the same well dimensions as the portable HTML report.
+
+## 2026-08-18
+
+### Files Changed
+
+- `main_hub.py`
+- `master_main.py`
+- `functions/main_hub/plot_editor.py`
+- `functions/main_hub/views/plot_editor.py`
+- `tests/test_plot_editor.py`
+- `tests/test_main_hub_views.py`
+- `tests/test_config_aliases.py`
+- `functions/experiment_records/manual_evidence.py`
+- `functions/experiment_records/schemas/evidence-manifest.schema.json`
+- `functions/main_hub/views/record_editor.py`
+- `functions/main_hub/plot_recompute.py`
+- `functions/main_hub/job_manager.py`
+- `functions/main_hub/views/results.py`
+- `functions/plotting/plot_recipes.py`
+- `functions/plotting/plotting_functions.py`
+- `functions/plotting/bar_graph.py`
+- `functions/plotting/line_graph.py`
+- `functions/plotting/MIC_graph.py`
+- `functions/plotting/CFU_graph.py`
+- `functions/plotting/lum_graph.py`
+- `functions/data_analysis/curve_fit.py`
+- `tests/test_experiment_record_editor.py`
+- `tests/test_plot_recompute.py`
+- `tests/test_lum_graph_plots.py`
+- `docs/engineering/experiment-records.md`
+- `docs/engineering/main-hub.md`
+- `docs/engineering/reporting.md`
+- `docs/engineering/interactive-plot-iterations.md`
+- `docs/engineering/plotting.md`
+- `docs/architecture.md`
+- `docs/history.md`
+- `functions/main_hub/run_artifacts.py`
+- `functions/main_hub/views/run_artifacts.py`
+- `functions/main_hub/plot_workspace.py`
+- `functions/main_hub/views/results.py`
+- `functions/main_hub/run_hub_widget.py` (removed)
+- `functions/main_hub/run_hub_widget.js` (removed)
+- `functions/main_hub/views/embedded_report.py` (removed)
+- `tests/test_run_artifacts.py`
+- `tests/test_main_hub.py`
+- `tests/test_main_hub_views.py`
+- `tests/test_plot_workspace.py`
+- `tests/test_main_hub_embedded_report.py` (removed)
+- `tests/test_run_hub_widget.py` (removed)
+- `functions/main_hub/plot_previews.py`
+- `tests/test_run_artifacts.py`
+
+### Summary
+
+- Changed the Run Hub condition-filter table to display the full stable Lum
+  `unique_label`, rather than an abbreviated plotting label, so every
+  condition's parameters remain visible and distinguishable.
+- Completed Stage 6 evidence/reproducibility integration: the Experiment
+  record can curate a verified saved `v1+` plot iteration, not only a generic
+  downloaded SVG. Each resulting immutable `F0X` snapshot records exact plot
+  identity, baseline, iteration, source-data/configuration fingerprints,
+  sidecar hash, and saved visual overrides, while the generated record gallery
+  displays the reviewed iteration details beside the figure.
+- Completed Stage 7 global-rerun rules. Successful Plotting stages now register
+  canonical per-plot baselines; changed data/configuration/index fingerprints
+  retain old edits immutably, mark them stale, and reset current plots to v0.
+  Run Hub can compare a verified stale SVG beside a current-baseline preview
+  and only recreates it as a new version after explicit review and save.
+- Completed Stage 8 plot-family coverage. Line, MIC, CFU, and curve-fit
+  diagnostic indexes now carry recipe/editor context and explicit full-condition
+  links on their lines, bands, bars, error bars, points, and legends. The new **Recompute data** Run Hub
+  tab keeps normalization, aggregation, and fit-model changes out of visual
+  `vN` iterations: it validates and shows the exact configuration diff, queues
+  the responsible stage plus downstream outputs, and preserves the reviewed
+  control/stage/diff in the attempt record.
+- Adopted all-condition canonical plot generation across the active Lum, bar,
+  line, MIC, and CFU producers. Retired producer-side control-only,
+  experimental-only, and condition/reporter-only duplicate pages; the Run Hub
+  Conditions editor now recreates those views as immutable, provenance-bearing
+  plot iterations. Distinct readouts, normalizations, timepoints, scales, and
+  mean/replicate views remain canonical pages. Lum and MIC all-condition
+  pages retain their individual observations so a filtered iteration is a
+  complete visual subset rather than a simplified redraw.
+- Completed Stage 9 by retiring the embedded-report iframe. Run Hub now reads
+  persisted summary, canonical plot, plate, workbook, configuration, manifest,
+  and artifact data into native searchable Marimo components. A selected plot
+  can be rendered and downloaded individually as SVG, while
+  `results/experiment_hub.html` remains an explicit portable export/open
+  action. Removed the embed-only widget, asset-rewrite adapter, and their
+  obsolete tests; canonical plot revisions now track plot artifacts directly.
+- Restored HTML-style plot browsing in the native Run Hub with a responsive
+  three-column gallery, title/key filter, and per-card SVG download. The gallery
+  reuses existing SVGs or hidden JPEG PDF-page previews; an explicit build
+  action creates only disposable thumbnails, never a bulk SVG export.
+- Matched the native gallery's filters to the portable HTML report: text search,
+  Plot set, Condition scope, Plot type, Data display, Y-axis scale, and Temporal
+  normalization now combine without changing persisted data, canonical outputs,
+  or SVG-generation scope. Preview building follows the active gallery filters.
+
 ## 2026-08-17
 
 ### Files Changed
 
+- `docs/engineering/interactive-plot-iterations.md`
+- `docs/engineering/plotting.md`
+- `docs/index.md`
+- `docs/engineering/main-hub.md`
+- `docs/architecture.md`
+- `functions/main_hub/plot_iterations.py`
+- `tests/test_plot_iterations.py`
+- `functions/plotting/plot_recipes.py`
+- `functions/plotting/plotting_functions.py`
+- `functions/plotting/lum_graph.py`
+- `functions/main_hub/plot_recipe_adapter.py`
+- `functions/main_hub/plot_editor.py`
+- `functions/main_hub/views/plot_editor.py`
+- `functions/main_hub/views/results.py`
+- `main_hub.py`
+- `tests/test_plot_recipes.py`
+- `tests/test_plot_recipe_adapter.py`
+- `tests/test_plot_editor.py`
+- `tests/test_main_hub.py`
+- `tests/test_main_hub_views.py`
+- `tests/test_lum_graph_plots.py`
+- `tests/test_bar_graph_axes.py`
 - `docs/engineering/pixi-migration-inventory.md`
 - `docs/engineering/pixi.md`
-- `docs/engineering/main-hub.md`
 - `docs/engineering/reporting.md`
 - `docs/engineering/experiment-records.md`
 - `docs/sops/data-processing.md`
 - `pixi.toml`
 - `functions/main_hub/controller.py`
-- `tests/test_main_hub.py`
 - `~/.zshrc` (user-level helper definitions)
 - `docs/history.md`
 
 ### Summary
 
+- Reorganized the editable-plot workspace into a 30/70 control-and-preview
+  layout: controls scroll independently on the left while the preview stays
+  visible on the right.
+- Rendered the editable plot preview as an explicit inline SVG data image;
+  Marimo's raster-oriented image element had displayed only the SVG alt text.
+- Extended plot recipes and their renderer to preserve canonical text sizing,
+  legend styling, and light-exposure spans, so the editable preview starts from
+  the configured graph rather than a visually simplified reconstruction.
+- Separated the editable-plot save confirmation from its dependent button to
+  satisfy Marimo's reactive UI ownership rule, and made log-scale previews
+  fall back to autoscaled limits when a canonical linear bound is non-positive.
+- Defined the Stage 1 contract for native, per-plot Run Hub editing: canonical
+  `v0` baselines, immutable `v1+` SVG iterations, a run-local registry and
+  sidecars, active/stale baseline rules, evidence provenance, legacy behavior,
+  and clear module boundaries for implementation.
+- Completed Stage 2 with a framework-free, file-locked iteration service that
+  derives legacy canonical `v0` records without bulk SVG export, persists
+  explicit per-plot SVG iterations and sidecars atomically, supports active
+  iteration restoration and comparison, and marks old edits stale after a new
+  plotting baseline.
+- Completed Stage 3's reusable plot-recipe boundary. New canonical Lum and
+  shared-helper plot-index entries preserve the exact rendered Matplotlib
+  series, axes, and styles without changing the PDF-first/on-demand-SVG
+  workflow. Lum recipes additionally retain grouped/individual source
+  summaries, encodings, and aggregation semantics for the future plot editor.
+- Completed Stage 4's framework-free recipe adapter. It faithfully rebuilds
+  stored canonical marks, bands, error bars, axes, category labels, and
+  legends while allowing only validated plot-local visual overrides. It returns
+  in-memory figures/SVG text and explicit renderer provenance; the iteration
+  registry remains the sole owner of persistent `vN` artifacts.
+- Completed Stage 5's visible Run Hub editor. The new **Edit a plot** tab
+  discovers recipe-backed canonical figures, previews only validated visual
+  changes in memory, and saves a confirmed, index-fresh SVG as an immutable
+  per-plot iteration without changing the pipeline baseline or existing report
+  and download workflows.
+- Completed Stage 5.5 condition filtering for regenerated Lum line and bar
+  recipes. Producers record stable `unique_label` IDs on lines, confidence
+  bands, bars, error bars, individual points, and custom legend entries; the
+  adapter filters only those explicit links, never colors or artist order. The
+  left-side editor now has an all-selected checklist plus Select all, Clear
+  all, and optional auto-fit controls. Saved v1+ sidecars record the selected
+  IDs as visual overrides, while legacy recipes retain other controls and
+  explicitly request a normal Plotting rerun for filtering support. Re-ran
+  Plotting → Reporting for `260811_mag_test_r4` to regenerate its recipes.
+- Isolated the two-second background-job poll from catalog discovery so it no
+  longer reconstructs the selected run and Run Hub controls on every tick.
 - Started the Conda-to-Pixi migration with a non-mutating inventory of the
   current Python 3.10 processing/Main-Hub environment and Python 3.11 legacy
   PySide6 designer environment.
@@ -51,6 +285,160 @@ Each session entry should include:
 - Added Stage 4.5 fallback auditing: each explicit Conda helper records only
   its timestamp and name in a user-local log, and `pixi-fallback-status`
   provides the evidence needed for the Stage 5 retirement decision.
+
+## 2026-08-14
+
+### Files Changed
+
+- `main_hub.py`
+- `functions/main_hub/search.py`
+- `functions/main_hub/views/search.py`
+- `tests/test_main_hub.py`
+- `tests/test_main_hub_search.py`
+- `tests/test_main_hub_search_view.py`
+- `docs/architecture.md`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Started Stage 7 with a global, read-only Main Hub search across experiment
+  run metadata, Stage 9 dossier text, and existing family-study text. Results
+  route explicitly into the active Run or Study Hub instead of opening another
+  application or changing data.
+- Search results label family-study provenance as source-current or
+  source-stale. Further Stage 7 provenance and richer metadata indexing remain
+  pending.
+
+## 2026-08-13
+
+### Files Changed
+
+- `main_hub.py`
+- `functions/main_hub/lifecycle.py`
+- `functions/main_hub/views/lifecycle.py`
+- `functions/main_hub/family_browser.py`
+- `functions/main_hub/views/study.py`
+- `functions/experiment_records/study_records.py`
+- `functions/main_hub/views/study_editor.py`
+- `tests/test_main_hub.py`
+- `tests/test_main_hub_lifecycle.py`
+- `tests/test_main_hub_lifecycle_view.py`
+- `tests/test_main_hub_family_browser.py`
+- `tests/test_main_hub_study_view.py`
+- `tests/test_family_study_records.py`
+- `tests/test_main_hub_study_editor_view.py`
+- `docs/architecture.md`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Completed Stage 4 by formalizing Experiment Hub as a controlled setup → source
+  data → process → review loop. A successful setup save refreshes and selects
+  its run, then hands the user directly to Process without automatically
+  queuing pipeline work.
+- Added a pure lifecycle model and stateless lifecycle view that show artifact
+  readiness, raw-workbook requirements, the ready pipeline plan, and report
+  availability. Completed runs offer an explicit return path to their selected
+  Run Hub results.
+- Completed Stage 5 by adding a read-only Study Hub that discovers the 13
+  existing Stage 9 family dossiers, validates their source-ledger structure,
+  summarizes linked runs and structured entries, renders the selected source
+  ledger in the shared Marimo workspace, and hands a selected source run to
+  Run Hub without launching a separate application.
+- Added `family_browser.py` for framework-free dossier parsing and
+  `views/study.py` for stateless Study Hub presentation, with focused tests for
+  both boundaries. Study Hub does not regenerate dossier content, edit curated
+  family interpretations, or create studies; those remain Stage 6 work.
+- Hardened Run Hub handoffs so a plot-version cache from the prior run cannot
+  be compared or restored while a newly selected run is loading. A snapshot
+  removed outside Main Hub now produces an inline reload message instead of
+  crashing the workspace.
+- Completed Stage 6 by adding on-demand, family-scoped study records to Study
+  Hub. New records are machine-readable Markdown templates under
+  `docs/experiments/studies/`, separate from their Stage 9 source dossier.
+  They support guarded, diff-reviewed curator edits and source-hash freshness
+  checks; refreshing provenance updates only the generated source block.
+
+## 2026-08-12
+
+### Files Changed
+
+- `main_hub.py`
+- `functions/main_hub/workspace.py`
+- `functions/experiment_records/record_editor.py`
+- `functions/experiment_records/manual_evidence.py`
+- `functions/experiment_records/validation.py`
+- `functions/main_hub/views/record_editor.py`
+- `tests/test_main_hub.py`
+- `tests/test_main_hub_workspace.py`
+- `tests/test_experiment_record_editor.py`
+- `tests/test_main_hub_record_editor_view.py`
+- `docs/architecture.md`
+- `docs/engineering/main-hub.md`
+- `docs/engineering/experiment-records.md`
+- `docs/history.md`
+
+### Summary
+
+- Began the multi-hub workspace plan by replacing the former workflow-level
+  navigation with Experiment Hub, Run Hub, and a clearly scoped Study Hub
+  placeholder. Existing setup, processing, and result workflows remain in the
+  same Marimo application.
+- Added a framework-free `WorkspaceRoute` contract for future explicit
+  run/family/study/figure navigation and documented the intended dependency
+  boundary.
+- Added the Stage 2 canonical-record editing service: it resolves mirrors,
+  exposes typed user-owned record data and curated figures, validates and diffs
+  changes in memory, protects generated sections, detects concurrent Obsidian
+  edits, and atomically saves only preflighted updates. Pre-existing validation
+  warnings remain visible without blocking unrelated maintenance.
+- Completed Stage 3 by adding the Run Hub **Experiment record** tab. It exposes
+  controlled narrative and H/S/O/C/G/D/X/I entry editing, approved evidence,
+  live candidate validation and diffs, explicit save confirmation, reload, and
+  conflict-safe atomic persistence without exposing generator-owned blocks.
+- Extended that Run Hub record workflow with direct SVG evidence curation and
+  conclusion evidence links: downloaded plot SVGs can become immutable `FNN`
+  snapshots with manifest provenance, and conclusion checklists synchronize
+  their `FNN` citations with manifest `supports` links.
+
+## 2026-08-07
+
+### Files Changed
+
+- `functions/experiment_records/hypothesis_reviews.py`
+- `tests/test_experiment_record_hypothesis_reviews.py`
+- `functions/experiment_records/conclusion_reviews.py`
+- `tests/test_experiment_record_conclusion_reviews.py`
+- `docs/engineering/experiment-records.md`
+- `docs/experiments/hypothesis-review-index.md`
+- `functions/experiment_records/family_synthesis.py`
+- `tests/test_experiment_record_family_synthesis.py`
+- `docs/experiments/families/*.md`
+- `docs/experiments/family-synthesis-index.md`
+- `docs/experiments/index.md`
+- `docs/architecture.md`
+- `experiment_data/<41 canonical runs>/<run_id>.md`
+- `experiment_data/<40 reviewed runs>/evidence/manifest.yaml`
+
+### Summary
+
+- Promoted the 41 approved Stage 8 H01 reviewer decisions into the matching
+  canonical experiment records; 40 legacy empty Hypothesis placeholders were
+  replaced and the already-identical 260804 H01 was preserved.
+- Added an approval-gated `--promote-approved` H01 promotion path that
+  preflights the whole review batch, requires complete Final fields, and
+  refuses to overwrite non-empty or conflicting canonical H01 content.
+- Regenerated the hypothesis review index to report 41 approved proposals and
+  zero remaining reviews, and documented the repeatable handoff command.
+- Started Stage 9 with 13 generated, source-linked family dossiers across 41
+  canonical records. The dossiers preserve an editor-owned family
+  interpretation block and do not introduce cross-run scientific claims.
+- Promoted all non-rejected Stage 8 decisions across 40 reviewed records into
+  canonical conclusions, interpretations, limitations, and next experiments;
+  direct conclusion-to-figure support was recorded in each evidence manifest
+  before regenerating the Stage 9 dossiers.
 
 ## 2026-08-05
 
@@ -1413,3 +1801,8 @@ Each session entry should include:
 ### Follow-Ups
 
 - Keep appending future documentation changes here at the end of each Codex session.
+- Fixed recipe capture for luminescence plots with shaded overlays: only
+  rectangular bar artists are collected as bars, preventing `axvspan` polygons
+  from aborting a plotting rerun.
+- Corrected the Run Hub editable-plot dropdown initial value to use Marimo's
+  display key while returning the internal recipe ID for selection.

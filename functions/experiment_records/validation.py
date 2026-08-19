@@ -1051,9 +1051,30 @@ def validate_experiment_note(
                 "Experiment note does not exist.",
             ),
         )
+    return validate_experiment_note_text(
+        path.read_text(encoding="utf-8"),
+        note_path=path,
+        check_files=check_files,
+    )
+
+
+def validate_experiment_note_text(
+    text: str,
+    *,
+    note_path: Path | str,
+    check_files: bool = True,
+) -> tuple[ValidationIssue, ...]:
+    """Validate proposed note text against its eventual run-local location.
+
+    Callers that prepare an edit can validate it before replacing the file. The
+    supplied path still anchors relative plate and evidence references, while
+    the candidate Markdown remains entirely in memory.
+    """
+
+    path = Path(note_path).resolve()
 
     metadata, body, issues = _split_frontmatter(
-        path.read_text(encoding="utf-8"),
+        text,
         location=str(path),
     )
     if metadata:

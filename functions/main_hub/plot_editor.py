@@ -1,0 +1,893 @@
+"""Repository-facing service for the native, per-plot Run Hub editor.
+
+The module discovers canonical recipes, converts editor fields into the safe
+Stage 4 override contract, and explicitly joins a rendered SVG to the Stage 2
+immutable iteration registry. It deliberately has no Marimo dependency.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import re
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Mapping
+
+from functions.main_hub.controller import RunRecord, describe_run
+from functions.pipeline_stages import load_stage_cache
+from functions.main_hub.plot_iterations import (
+    PlotIdentity,
+    PlotIteration,
+    inspect_plot_iterations,
+    save_plot_iteration,
+)
+from functions.main_hub.plot_recipe_adapter import (
+    PlotRecipeAdapterError,
+    normalize_plot_recipe_overrides,
+    recipe_conditions,
+    recipe_supports_condition_filter,
+    render_plot_recipe_svg,
+)
+
+
+PLOT_INDEX_NAME = "plot_index.json"
+
+
+class PlotEditorError(ValueError):
+    """Raised when a canonical recipe cannot be safely edited or saved."""
+
+
+@dataclass(frozen=True)
+class EditablePlotRecipe:
+    """One recipe-bearing canonical plot, scoped to a run and output stem."""
+
+    identity: PlotIdentity
+    title: str
+    page: int
+    recipe: Mapping[str, object]
+    index_path: Path
+    index_sha256: str
+
+    @property
+    def id(self) -> str:
+        return f"{self.identity.output_stem}:{self.identity.plot_key}"
+
+    @property
+    def label(self) -> str:
+        return f"({self.page}) {self.title} · {self.identity.output_stem}"
+
+
+@dataclass(frozen=True)
+class PlotEditorPreview:
+    """A rendered, unsaved visual iteration tied to one index revision."""
+
+    plot: EditablePlotRecipe
+    svg: str
+    overrides: Mapping[str, object]
+    renderer: Mapping[str, object]
+
+    @property
+    def changed(self) -> bool:
+        return bool(self.overrides)
+
+
+@dataclass(frozen=True)
+class PlotEditorCondition:
+    """A stable condition ID with the label displayed by the editor."""
+
+    id: str
+    label: str
+
+
+@dataclass(frozen=True)
+class PlotEditorBarTimepoint:
+    """One transformed-data timepoint available to a cache-backed Bar plot."""
+
+    hours: float
+
+    @property
+    def label(self) -> str:
+        return f"{self.hours:.3f} h"
+
+
+@dataclass(frozen=True)
+class PlotEditorRecreationSource:
+    """One older immutable edit that a user may review against a new baseline."""
+
+    identity: PlotIdentity
+    baseline_id: str
+    iteration: str
+    title: str
+    artifact_path: Path
+    source_data_fingerprint: str
+    overrides: Mapping[str, object]
+    reuse_error: str | None = None
+
+    @property
+    def id(self) -> str:
+        return f"{self.baseline_id}:{self.iteration}"
+
+    @property
+    def label(self) -> str:
+        fingerprint = self.source_data_fingerprint[:12] or "unavailable"
+        return f"{self.iteration} · stale baseline {self.baseline_id} · data {fingerprint}"
+
+    @property
+    def reusable(self) -> bool:
+        return self.reuse_error is None
+
+
+def _record(run: RunRecord | str | Path) -> RunRecord:
+    return run if isinstance(run, RunRecord) else describe_run(run)
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _safe_recipe_entry(
+    index_path: Path,
+    output_stem: str,
+    raw: object,
+    index_sha256: str,
+) -> EditablePlotRecipe | None:
+    if not isinstance(raw, Mapping):
+        return None
+    try:
+        plot_key = str(raw["key"])
+        title = str(raw["title"])
+        page = int(raw["page"])
+        recipe = raw["recipe"]
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not isinstance(recipe, Mapping):
+        return None
+    try:
+        normalize_plot_recipe_overrides(recipe)
+    except PlotRecipeAdapterError:
+        return None
+    return EditablePlotRecipe(
+        identity=PlotIdentity(output_stem=output_stem, plot_key=plot_key),
+        title=title,
+        page=page,
+        recipe=dict(recipe),
+        index_path=index_path.resolve(),
+        index_sha256=index_sha256,
+    )
+
+
+def list_editable_plot_recipes(
+    run: RunRecord | str | Path,
+) -> tuple[EditablePlotRecipe, ...]:
+    """Discover valid current plot recipes without materializing SVGs or indexes."""
+    record = _record(run)
+    results = record.path / "results"
+    if not results.is_dir():
+        return ()
+    recipes = []
+    for index_path in sorted(results.rglob(PLOT_INDEX_NAME), key=lambda path: str(path).casefold()):
+        try:
+            relative = index_path.relative_to(results)
+        except ValueError:
+            continue
+        if any(part.startswith(".") for part in relative.parts):
+            continue
+        try:
+            payload = json.loads(index_path.read_text(encoding="utf-8"))
+            output_stem = str(payload["output_stem"])
+            entries = payload["plots"]
+        except (OSError, KeyError, TypeError, ValueError, json.JSONDecodeError):
+            continue
+        if not isinstance(entries, list):
+            continue
+        index_sha256 = _sha256(index_path)
+        for entry in entries:
+            plot = _safe_recipe_entry(index_path, output_stem, entry, index_sha256)
+            if plot is not None:
+                recipes.append(plot)
+    recipes.sort(
+        key=lambda plot: (
+            plot.identity.output_stem.casefold(),
+            plot.page,
+            plot.title.casefold(),
+        )
+    )
+    return tuple(recipes)
+
+
+def select_editable_plot_recipe(
+    run: RunRecord | str | Path,
+    recipe_id: str | None,
+) -> EditablePlotRecipe | None:
+    """Resolve a current editable plot by its stable output-stem/key identity."""
+    if not recipe_id:
+        return None
+    matches = [plot for plot in list_editable_plot_recipes(run) if plot.id == recipe_id]
+    if not matches:
+        raise PlotEditorError(
+            "The selected plot recipe is unavailable or changed. Reload the editor."
+        )
+    return matches[0]
+
+
+def _axis_mapping(recipe: Mapping[str, object], name: str) -> Mapping[str, object]:
+    axes = recipe.get("axes")
+    if not isinstance(axes, Mapping):
+        raise PlotEditorError("The selected recipe has no axes metadata.")
+    axis = axes.get(name)
+    if not isinstance(axis, Mapping):
+        raise PlotEditorError(f"The selected recipe has no {name}-axis metadata.")
+    return axis
+
+
+def _limit_text(value: object) -> str:
+    if isinstance(value, (list, tuple)) and len(value) == 2:
+        return json.dumps(list(value))
+    return "auto"
+
+
+def plot_editor_conditions(
+    plot: EditablePlotRecipe,
+) -> tuple[PlotEditorCondition, ...]:
+    """Return conditions only when their visual provenance is filter-safe."""
+    try:
+        if not recipe_supports_condition_filter(plot.recipe):
+            return ()
+        return tuple(
+            PlotEditorCondition(id=condition["id"], label=condition["label"])
+            for condition in recipe_conditions(plot.recipe)
+        )
+    except PlotRecipeAdapterError as error:
+        raise PlotEditorError(str(error)) from error
+
+
+def plot_editor_condition_filter_message(plot: EditablePlotRecipe) -> str | None:
+    """Explain why a legacy recipe cannot safely filter conditions."""
+    if plot_editor_conditions(plot):
+        return None
+    source = plot.recipe.get("source")
+    if isinstance(source, Mapping) and source.get("condition_identity"):
+        return (
+            "This plot family records its full condition catalog but does not yet "
+            "record explicit condition-to-artist links. Visual editing is available; "
+            "condition filtering is intentionally unavailable rather than inferred "
+            "from color, artist order, or legend position."
+        )
+    return "Condition filtering requires a normal Plotting rerun to create condition provenance."
+
+
+def _bar_timepoint_hours(plot: EditablePlotRecipe) -> float | None:
+    source = plot.recipe.get("source")
+    if not isinstance(source, Mapping) or source.get("plot_kind") != "condition_bar":
+        return None
+    data = source.get("data")
+    grouped = data.get("grouped") if isinstance(data, Mapping) else None
+    raw_times = grouped.get("time") if isinstance(grouped, Mapping) else None
+    if not isinstance(raw_times, (list, tuple)) or len(raw_times) != 1:
+        return None
+    try:
+        return float(raw_times[0])
+    except (TypeError, ValueError):
+        return None
+
+
+def _dataframes(value: object) -> tuple[tuple[str, object], ...]:
+    """Return cache dataframes without taking a hard pandas dependency here."""
+    if hasattr(value, "columns") and hasattr(value, "loc"):
+        return (("time", value),)
+    if isinstance(value, Mapping):
+        return tuple(
+            (str(name), frame)
+            for name, frame in value.items()
+            if hasattr(frame, "columns") and hasattr(frame, "loc")
+        )
+    return ()
+
+
+def _bar_condition_ids(plot: EditablePlotRecipe) -> tuple[str, ...]:
+    for series in plot.recipe.get("series", []):
+        if not isinstance(series, Mapping) or series.get("mark") != "bar":
+            continue
+        values = series.get("values")
+        if not isinstance(values, (list, tuple)):
+            continue
+        identifiers = [
+            str(value.get("condition_id"))
+            for value in values
+            if isinstance(value, Mapping) and value.get("condition_id")
+        ]
+        if identifiers:
+            return tuple(identifiers)
+    return ()
+
+
+def _bar_cache_frames(
+    run: RunRecord | str | Path,
+    plot: EditablePlotRecipe,
+) -> tuple[object, object, str]:
+    """Resolve the transform-cache frames that produced one canonical Bar plot."""
+    source = plot.recipe.get("source")
+    encoding = source.get("encoding") if isinstance(source, Mapping) else None
+    value_column = encoding.get("y") if isinstance(encoding, Mapping) else None
+    canonical_time = _bar_timepoint_hours(plot)
+    condition_ids = _bar_condition_ids(plot)
+    if not isinstance(value_column, str) or canonical_time is None or not condition_ids:
+        raise PlotEditorError("This Bar recipe has insufficient source metadata for timepoint editing.")
+    payload = load_stage_cache(_record(run).path, "df_transform")
+    if not isinstance(payload, Mapping):
+        raise PlotEditorError("The Transform cache is unavailable for Bar timepoint editing.")
+    grouped_candidates = _dataframes(payload.get("grouped"))
+    individual_candidates = dict(_dataframes(payload.get("df")))
+    candidates: list[tuple[int, str, object]] = []
+    for name, frame in grouped_candidates:
+        columns = getattr(frame, "columns", ())
+        if not {"time", "unique_label", value_column}.issubset(columns):
+            continue
+        times = frame["time"]
+        matching_time = times.map(
+            lambda value: isinstance(value, (int, float))
+            and math.isclose(float(value), canonical_time, rel_tol=0, abs_tol=1e-8)
+        )
+        subset = frame.loc[matching_time]
+        found_ids = {str(value) for value in subset["unique_label"].tolist()}
+        if not set(condition_ids).issubset(found_ids):
+            continue
+        # Prefer a frame whose canonical values match exactly.  This resolves
+        # legacy recipes that predate an explicit time/snapshot source marker.
+        expected = {}
+        for series in plot.recipe.get("series", []):
+            if isinstance(series, Mapping) and series.get("mark") == "bar":
+                for value in series.get("values", []):
+                    if isinstance(value, Mapping) and value.get("condition_id"):
+                        expected[str(value["condition_id"])] = float(value.get("y", 0))
+        observed = {
+            str(row["unique_label"]): float(row[value_column])
+            for _, row in subset.iterrows()
+            if str(row["unique_label"]) in expected
+        }
+        match_count = sum(
+            math.isclose(observed.get(identifier, float("nan")), expected_value, rel_tol=1e-7, abs_tol=1e-9)
+            for identifier, expected_value in expected.items()
+        )
+        candidates.append((match_count, name, frame))
+    if not candidates:
+        raise PlotEditorError(
+            "No matching transformed time-series data is available for this Bar recipe. "
+            "Run Transform → Plotting first."
+        )
+    _match_count, source_name, grouped = max(
+        candidates, key=lambda item: (item[0], item[1] == "time")
+    )
+    individual = individual_candidates.get(source_name)
+    if individual is None and len(individual_candidates) == 1:
+        individual = next(iter(individual_candidates.values()))
+    if individual is None:
+        raise PlotEditorError("The Transform cache lacks individual rows for Bar timepoint editing.")
+    return grouped, individual, source_name
+
+
+def plot_editor_bar_timepoints(
+    run: RunRecord | str | Path,
+    plot: EditablePlotRecipe,
+) -> tuple[PlotEditorBarTimepoint, ...]:
+    """List all valid transformed times for one cache-backed condition-Bar recipe."""
+    if _bar_timepoint_hours(plot) is None:
+        return ()
+    grouped, _individual, _source_name = _bar_cache_frames(run, plot)
+    condition_ids = set(_bar_condition_ids(plot))
+    raw_times = grouped["time"].dropna().tolist()
+    times = []
+    for value in sorted({float(item) for item in raw_times if isinstance(item, (int, float))}):
+        subset = _time_subset(grouped, value)
+        available = {str(item) for item in subset["unique_label"].tolist()}
+        if condition_ids.issubset(available):
+            times.append(value)
+    return tuple(PlotEditorBarTimepoint(hours=value) for value in times)
+
+
+def nearest_bar_timepoint(
+    candidates: tuple[PlotEditorBarTimepoint, ...],
+    requested_hours: object,
+) -> float | None:
+    """Snap a typed Bar time to the nearest valid cached transform timepoint."""
+    if not candidates or not isinstance(requested_hours, (int, float)):
+        return None
+    requested = float(requested_hours)
+    return min((item.hours for item in candidates), key=lambda hours: (abs(hours - requested), hours))
+
+
+def _time_subset(frame, timepoint: float):
+    return frame.loc[
+        frame["time"].map(
+            lambda value: isinstance(value, (int, float))
+            and math.isclose(float(value), timepoint, rel_tol=0, abs_tol=1e-8)
+        )
+    ].copy()
+
+
+def _updated_bar_title(title: str, timepoint: float) -> str:
+    value = f"{timepoint:.3f}".rstrip("0").rstrip(".")
+    return re.sub(r"\([^)]*h Timepoint\)", f"({value}h Timepoint)", title, count=1)
+
+
+def _bar_recipe_for_timepoint(
+    run: RunRecord | str | Path,
+    plot: EditablePlotRecipe,
+    requested_hours: float,
+) -> tuple[dict[str, object], float]:
+    """Create a recipe-backed Bar snapshot from the existing transform cache."""
+    candidates = plot_editor_bar_timepoints(run, plot)
+    resolved = nearest_bar_timepoint(candidates, requested_hours)
+    if resolved is None:
+        raise PlotEditorError("This plot has no selectable transformed Bar timepoints.")
+    grouped, individual, source_name = _bar_cache_frames(run, plot)
+    source = plot.recipe.get("source")
+    encoding = source.get("encoding") if isinstance(source, Mapping) else None
+    value_column = str(encoding.get("y")) if isinstance(encoding, Mapping) else ""
+    error_column = str(encoding.get("error")) if isinstance(encoding, Mapping) else ""
+    raw_value_column = value_column.removeprefix("mean_")
+    condition_ids = _bar_condition_ids(plot)
+    group_subset = _time_subset(grouped, resolved)
+    individual_subset = _time_subset(individual, resolved)
+    group_rows = {
+        str(row["unique_label"]): row
+        for _, row in group_subset.iterrows()
+        if str(row["unique_label"]) in condition_ids
+    }
+    if set(condition_ids) - set(group_rows):
+        raise PlotEditorError("The selected timepoint is missing one or more canonical conditions.")
+    recipe = copy.deepcopy(dict(plot.recipe))
+    old_series = recipe.get("series")
+    if not isinstance(old_series, list):
+        raise PlotEditorError("The selected Bar recipe has no renderable series.")
+    old_bars = next(
+        (item for item in old_series if isinstance(item, Mapping) and item.get("mark") == "bar"),
+        None,
+    )
+    if not isinstance(old_bars, Mapping):
+        raise PlotEditorError("The selected recipe has no Bar series.")
+    values = []
+    for raw_value in old_bars.get("values", []):
+        if not isinstance(raw_value, Mapping):
+            continue
+        item = dict(raw_value)
+        condition_id = str(item.get("condition_id") or "")
+        if condition_id not in group_rows:
+            continue
+        item["y"] = float(group_rows[condition_id][value_column])
+        values.append(item)
+    point_style = next(
+        (
+            dict(item.get("style", {}))
+            for item in old_series
+            if isinstance(item, Mapping)
+            and item.get("mark") == "point"
+            and isinstance(item.get("style"), Mapping)
+            and "sizes" in item["style"]
+        ),
+        {"color": "black", "alpha": 0.6, "sizes": [64], "zorder": 4},
+    )
+    point_style.setdefault("zorder", 4)
+    point_x: list[float] = []
+    point_y: list[float] = []
+    point_ids: list[str] = []
+    value_to_plot = raw_value_column if raw_value_column in individual_subset.columns else value_column
+    bar_positions = {
+        str(value.get("condition_id")): float(value.get("x"))
+        for value in values
+        if value.get("condition_id") is not None
+    }
+    for condition_id in condition_ids:
+        rows = individual_subset.loc[
+            individual_subset["unique_label"].astype(str) == condition_id
+        ]
+        count = len(rows)
+        for position, (_, row) in enumerate(rows.iterrows()):
+            offset = 0.0 if count <= 3 else ((position - (count - 1) / 2) * 0.03)
+            point_x.append(bar_positions[condition_id] + offset)
+            point_y.append(float(row[value_to_plot]))
+            point_ids.append(condition_id)
+    error_values = [
+        float(group_rows[condition_id][error_column]) if error_column in group_rows[condition_id].index else 0.0
+        for condition_id in condition_ids
+    ]
+    recipe["series"] = [
+        {"id": "bars", "mark": "bar", "values": values},
+        {
+            "id": "errorbars",
+            "mark": "errorbar",
+            "x": [bar_positions[condition_id] for condition_id in condition_ids],
+            "y": [float(group_rows[condition_id][value_column]) for condition_id in condition_ids],
+            "yerr": error_values,
+            "condition_ids": list(condition_ids),
+            "style": {"color": "black", "capsize": 5, "zorder": 3},
+        },
+        {
+            "id": "individual-points",
+            "mark": "point",
+            "x": point_x,
+            "y": point_y,
+            "condition_ids": point_ids,
+            "style": point_style,
+        },
+    ]
+    title = _updated_bar_title(str(recipe.get("title", plot.title)), resolved)
+    recipe["title"] = title
+    axes = recipe.get("axes")
+    if isinstance(axes, Mapping):
+        axes = dict(axes)
+        axes["title"] = title
+        recipe["axes"] = axes
+    source_copy = copy.deepcopy(dict(source)) if isinstance(source, Mapping) else {}
+    source_copy["bar_timepoint"] = {
+        "requested_hours": float(requested_hours),
+        "resolved_hours": resolved,
+        "selection": "nearest_cached_transform_time",
+        "source": source_name,
+    }
+    recipe["source"] = source_copy
+    return recipe, resolved
+
+
+def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
+    """Return display defaults that exactly reflect a selected canonical recipe."""
+    x_axis = _axis_mapping(plot.recipe, "x")
+    y_axis = _axis_mapping(plot.recipe, "y")
+    axes = plot.recipe["axes"]
+    if not isinstance(axes, Mapping):  # Defensive for type checkers and old recipes.
+        raise PlotEditorError("The selected recipe has invalid axes metadata.")
+    legend = axes.get("legend") if isinstance(axes.get("legend"), Mapping) else {}
+    figure = plot.recipe.get("figure") if isinstance(plot.recipe.get("figure"), Mapping) else {}
+    return {
+        "title": str(axes.get("title", plot.title)),
+        "xlabel": str(x_axis.get("label", "")),
+        "ylabel": str(y_axis.get("label", "")),
+        "xscale": str(x_axis.get("scale", "linear")),
+        "yscale": str(y_axis.get("scale", "linear")),
+        "xlim": _limit_text(x_axis.get("limits")),
+        "ylim": _limit_text(y_axis.get("limits")),
+        "grid": bool(axes.get("grid", False)),
+        "legend_visible": bool(legend.get("visible", False)),
+        "legend_location": str(legend.get("location", "best")),
+        "width_inches": float(figure.get("width_inches", 8)),
+        "height_inches": float(figure.get("height_inches", 5)),
+        "series": "{}",
+        "x_tick_rotation": float(x_axis.get("tick_label_rotation", 0) or 0),
+        "bar_timepoint": _bar_timepoint_hours(plot),
+        "included_conditions": tuple(condition.id for condition in plot_editor_conditions(plot)),
+        "auto_fit_conditions": False,
+    }
+
+
+def _read_recreation_source(
+    iteration: PlotIteration,
+    *,
+    plot: EditablePlotRecipe,
+) -> PlotEditorRecreationSource | None:
+    """Read a stale sidecar only when it still names the immutable artifact."""
+    if (
+        iteration.kind != "edited"
+        or not iteration.stale
+        or iteration.artifact_path is None
+        or iteration.sidecar_path is None
+        or iteration.artifact_sha256 is None
+        or not iteration.artifact_path.is_file()
+        or not iteration.sidecar_path.is_file()
+        or _sha256(iteration.artifact_path) != iteration.artifact_sha256
+    ):
+        return None
+    try:
+        payload = json.loads(iteration.sidecar_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, Mapping):
+        return None
+    source = payload.get("source")
+    overrides = payload.get("overrides")
+    if (
+        payload.get("output_stem") != plot.identity.output_stem
+        or payload.get("plot_key") != plot.identity.plot_key
+        or payload.get("baseline_id") != iteration.baseline_id
+        or payload.get("iteration") != iteration.iteration
+        or payload.get("artifact_sha256") != iteration.artifact_sha256
+        or not isinstance(source, Mapping)
+        or not isinstance(overrides, Mapping)
+    ):
+        return None
+    reuse_error = None
+    try:
+        normalized = normalize_plot_recipe_overrides(plot.recipe, overrides)
+        included = normalized.get("included_conditions")
+        if included is not None:
+            current = {condition.id for condition in plot_editor_conditions(plot)}
+            missing = sorted(set(str(value) for value in included) - current)
+            if missing:
+                reuse_error = (
+                    "This saved edit filters conditions that are absent from the "
+                    "new baseline: " + ", ".join(missing)
+                )
+    except PlotRecipeAdapterError as error:
+        normalized = dict(overrides)
+        reuse_error = f"This saved edit is incompatible with the new recipe: {error}"
+    return PlotEditorRecreationSource(
+        identity=plot.identity,
+        baseline_id=iteration.baseline_id,
+        iteration=iteration.iteration,
+        title=iteration.title,
+        artifact_path=iteration.artifact_path,
+        source_data_fingerprint=str(source.get("transform_fingerprint") or ""),
+        overrides=dict(normalized),
+        reuse_error=reuse_error,
+    )
+
+
+def list_plot_editor_recreation_sources(
+    run: RunRecord | str | Path,
+    plot: EditablePlotRecipe,
+) -> tuple[PlotEditorRecreationSource, ...]:
+    """List verified stale edits for one current recipe without mutating state."""
+    entry = inspect_plot_iterations(run).plot(
+        plot.identity.output_stem,
+        plot.identity.plot_key,
+    )
+    sources = [
+        source
+        for iteration in entry.iterations
+        if (source := _read_recreation_source(iteration, plot=plot)) is not None
+    ]
+    return tuple(
+        sorted(
+            sources,
+            key=lambda source: (source.baseline_id, source.iteration),
+            reverse=True,
+        )
+    )
+
+
+def select_plot_editor_recreation_source(
+    sources: tuple[PlotEditorRecreationSource, ...],
+    source_id: str | None,
+) -> PlotEditorRecreationSource | None:
+    """Resolve an explicitly selected stale edit without guessing a version."""
+    if source_id is None:
+        return None
+    for source in sources:
+        if source.id == source_id:
+            return source
+    raise PlotEditorError("The selected stale iteration is unavailable; reload the editor.")
+
+
+def plot_editor_fields_from_recreation(
+    plot: EditablePlotRecipe,
+    source: PlotEditorRecreationSource | None,
+) -> dict[str, object]:
+    """Load one reviewed stale edit as current-baseline preview fields.
+
+    This never writes an artifact. A source with incompatible condition IDs is
+    still available for visual comparison but cannot be replayed automatically.
+    """
+    fields = plot_editor_defaults(plot)
+    if source is None:
+        return fields
+    if not source.reusable:
+        return fields
+    overrides = source.overrides
+    for name in ("title", "xlabel", "ylabel", "xscale", "yscale"):
+        if name in overrides:
+            fields[name] = str(overrides[name])
+    if "x_tick_rotation" in overrides:
+        fields["x_tick_rotation"] = float(overrides["x_tick_rotation"])
+    if "bar_timepoint" in overrides:
+        fields["bar_timepoint"] = float(overrides["bar_timepoint"])
+    for name in ("xlim", "ylim"):
+        if name in overrides:
+            fields[name] = _limit_text(overrides[name])
+    legend = overrides.get("legend")
+    if isinstance(legend, Mapping):
+        if "visible" in legend:
+            fields["legend_visible"] = bool(legend["visible"])
+        if "location" in legend:
+            fields["legend_location"] = str(legend["location"])
+    figure = overrides.get("figure")
+    if isinstance(figure, Mapping):
+        if "width_inches" in figure:
+            fields["width_inches"] = float(figure["width_inches"])
+        if "height_inches" in figure:
+            fields["height_inches"] = float(figure["height_inches"])
+    if isinstance(overrides.get("series"), Mapping):
+        fields["series"] = json.dumps(overrides["series"], sort_keys=True)
+    if isinstance(overrides.get("included_conditions"), list):
+        fields["included_conditions"] = tuple(
+            str(value) for value in overrides["included_conditions"]
+        )
+    fields["auto_fit_conditions"] = bool(overrides.get("auto_fit_conditions", False))
+    return fields
+
+
+def _parse_limit_text(value: str, *, field: str) -> object:
+    text = value.strip()
+    if not text or text.casefold() == "auto":
+        return "auto"
+    try:
+        result = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise PlotEditorError(f"{field} must be 'auto' or JSON such as [0, 10].") from error
+    return result
+
+
+def _parse_series_text(value: str) -> Mapping[str, object]:
+    text = value.strip()
+    if not text:
+        return {}
+    try:
+        result = json.loads(text)
+    except json.JSONDecodeError as error:
+        raise PlotEditorError("Series styles must be a JSON object.") from error
+    if not isinstance(result, Mapping):
+        raise PlotEditorError("Series styles must be a JSON object.")
+    return result
+
+
+def build_plot_editor_overrides(
+    plot: EditablePlotRecipe,
+    fields: Mapping[str, object],
+) -> dict[str, object]:
+    """Turn UI field values into only the visual decisions that differ from v0."""
+    defaults = plot_editor_defaults(plot)
+    required = set(defaults)
+    missing = sorted(name for name in required if name not in fields)
+    if missing:
+        raise PlotEditorError(f"Editor fields are missing: {', '.join(missing)}.")
+    overrides: dict[str, object] = {}
+    for name in ("title", "xlabel", "ylabel", "xscale", "yscale"):
+        value = str(fields[name])
+        if value != defaults[name]:
+            overrides[name] = value
+    for name in ("xlim", "ylim"):
+        value = _parse_limit_text(str(fields[name]), field=name)
+        baseline = _parse_limit_text(str(defaults[name]), field=name)
+        if value != baseline:
+            overrides[name] = value
+    if bool(fields["grid"]) != defaults["grid"]:
+        overrides["grid"] = bool(fields["grid"])
+    if float(fields["x_tick_rotation"]) != defaults["x_tick_rotation"]:
+        overrides["x_tick_rotation"] = float(fields["x_tick_rotation"])
+    default_timepoint = defaults["bar_timepoint"]
+    requested_timepoint = fields["bar_timepoint"]
+    if default_timepoint is None:
+        if requested_timepoint is not None:
+            raise PlotEditorError(
+                "Bar timepoint selection requires a cache-backed condition-Bar recipe."
+            )
+    elif not isinstance(requested_timepoint, (int, float)):
+        raise PlotEditorError("Bar timepoint must be a number of hours.")
+    elif not math.isclose(
+        float(requested_timepoint), float(default_timepoint), rel_tol=0, abs_tol=1e-8
+    ):
+        overrides["bar_timepoint"] = float(requested_timepoint)
+    legend = {
+        "visible": bool(fields["legend_visible"]),
+        "location": str(fields["legend_location"]),
+    }
+    baseline_legend = {
+        "visible": defaults["legend_visible"],
+        "location": defaults["legend_location"],
+    }
+    if legend != baseline_legend:
+        overrides["legend"] = legend
+    figure = {
+        "width_inches": fields["width_inches"],
+        "height_inches": fields["height_inches"],
+    }
+    baseline_figure = {
+        "width_inches": defaults["width_inches"],
+        "height_inches": defaults["height_inches"],
+    }
+    if figure != baseline_figure:
+        overrides["figure"] = figure
+    series = _parse_series_text(str(fields["series"]))
+    if series:
+        overrides["series"] = dict(series)
+    conditions = plot_editor_conditions(plot)
+    raw_included_conditions = fields["included_conditions"]
+    if not isinstance(raw_included_conditions, (list, tuple, set)):
+        raise PlotEditorError("Included conditions must be a list of condition IDs.")
+    included_conditions = tuple(str(value) for value in raw_included_conditions)
+    if conditions:
+        available_conditions = tuple(condition.id for condition in conditions)
+        unknown_conditions = sorted(set(included_conditions) - set(available_conditions))
+        if unknown_conditions:
+            raise PlotEditorError(
+                f"Unknown included condition(s): {', '.join(unknown_conditions)}."
+            )
+        canonical_included_conditions = tuple(
+            condition_id
+            for condition_id in available_conditions
+            if condition_id in set(included_conditions)
+        )
+        if canonical_included_conditions != available_conditions:
+            overrides["included_conditions"] = list(canonical_included_conditions)
+            if bool(fields["auto_fit_conditions"]):
+                overrides["auto_fit_conditions"] = True
+    elif included_conditions or bool(fields["auto_fit_conditions"]):
+        raise PlotEditorError(
+            "Condition filtering requires a normal Plotting rerun to create condition provenance."
+        )
+    try:
+        return normalize_plot_recipe_overrides(plot.recipe, overrides)
+    except PlotRecipeAdapterError as error:
+        raise PlotEditorError(str(error)) from error
+
+
+def preview_plot_editor(
+    run: RunRecord | str | Path | EditablePlotRecipe,
+    plot: EditablePlotRecipe | Mapping[str, object],
+    fields: Mapping[str, object] | None = None,
+) -> PlotEditorPreview:
+    """Render the selected plot in memory without touching run artifacts."""
+    # Keep the original two-argument service call available for visual-only
+    # callers and older tests. A run is required only when a Bar timepoint is
+    # changed, because that request reads the existing transform cache.
+    if fields is None:
+        fields = plot
+        plot = run
+        run = None
+    if not isinstance(plot, EditablePlotRecipe) or not isinstance(fields, Mapping):
+        raise PlotEditorError("Plot editor preview requires a recipe and field mapping.")
+    overrides = build_plot_editor_overrides(plot, fields)
+    try:
+        recipe = plot.recipe
+        selected_timepoint = overrides.get("bar_timepoint")
+        if isinstance(selected_timepoint, (int, float)):
+            if run is None:
+                raise PlotEditorError("Select a run before changing a Bar timepoint.")
+            recipe, resolved_timepoint = _bar_recipe_for_timepoint(
+                run, plot, float(selected_timepoint)
+            )
+            # Keep a user-authored title intact, while an untouched canonical
+            # title follows the selected data snapshot automatically.
+            defaults = plot_editor_defaults(plot)
+            if str(fields["title"]) == str(defaults["title"]):
+                overrides = dict(overrides)
+                overrides["title"] = str(recipe.get("title", plot.title))
+            overrides = dict(overrides)
+            overrides["bar_timepoint"] = resolved_timepoint
+        svg, normalized, renderer = render_plot_recipe_svg(recipe, overrides)
+    except PlotRecipeAdapterError as error:
+        raise PlotEditorError(str(error)) from error
+    return PlotEditorPreview(
+        plot=plot,
+        svg=svg,
+        overrides=normalized,
+        renderer=renderer,
+    )
+
+
+def save_plot_editor_preview(
+    run: RunRecord | str | Path,
+    preview: PlotEditorPreview,
+) -> PlotIteration:
+    """Save a current preview only if its plot-index recipe has not changed."""
+    record = _record(run)
+    current = select_editable_plot_recipe(record, preview.plot.id)
+    if current is None or current.index_sha256 != preview.plot.index_sha256:
+        raise PlotEditorError(
+            "The canonical plot changed after this preview. Reload and review the new baseline first."
+        )
+    return save_plot_iteration(
+        record,
+        preview.plot.identity.output_stem,
+        preview.plot.identity.plot_key,
+        svg=preview.svg,
+        overrides=preview.overrides,
+        renderer=preview.renderer,
+        title=str(preview.overrides.get("title", preview.plot.title)),
+        plot_spec_version=int(preview.plot.recipe.get("version", 1)),
+    )

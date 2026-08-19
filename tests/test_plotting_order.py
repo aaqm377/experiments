@@ -124,51 +124,5 @@ class SortControlsFirstTests(unittest.TestCase):
         self.assertEqual(neg_final["reporter"].tolist(), ["keep_neg"])
         self.assertEqual(pos_final["reporter"].tolist(), ["keep_pos"])
 
-    def test_sorts_control_comparison_rows_by_control_column(self):
-        df = pd.DataFrame(
-            {
-                "Condition": [
-                    "host_b",
-                    "host_a",
-                    "host_b",
-                    "host_a",
-                    "host_b",
-                    "host_a",
-                ],
-                "Reporter": [
-                    "loxP_rfp",
-                    None,
-                    "loxP_TT_loxP_rfp",
-                    "loxP_TT_loxP_rfp",
-                    None,
-                    "loxP_rfp",
-                ],
-                "Control": [
-                    "positive",
-                    "negative",
-                    "negative",
-                    "negative",
-                    "negative",
-                    "positive",
-                ],
-                "unique_label": [
-                    "hb_pos",
-                    "ha_neg_blank",
-                    "hb_neg_tt",
-                    "ha_neg_tt",
-                    "hb_neg_blank",
-                    "ha_pos",
-                ],
-            }
-        )
-
-        sorted_df = plotting_functions.sort_control_comparison_rows(df)
-
-        self.assertEqual(
-            sorted_df["unique_label"].tolist(),
-            ["ha_neg_blank", "ha_neg_tt", "ha_pos", "hb_neg_blank", "hb_neg_tt", "hb_pos"],
-        )
-
-
 if __name__ == "__main__":
     unittest.main()

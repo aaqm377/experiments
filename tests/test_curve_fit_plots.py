@@ -24,6 +24,7 @@ from functions.data_analysis.curve_fit import (
     sinusoidal,
     single_exponential_decay,
 )
+from functions.main_hub.plot_recipe_adapter import recipe_supports_condition_filter
 
 
 def _pdf_page_count(path: Path) -> int:
@@ -109,6 +110,12 @@ class CurveFitPlotTests(unittest.TestCase):
                 {"stage": "data_analysis", "module": "curve_fit"},
             )
             selected = plot_index["plots"][0]
+            self.assertEqual(selected["recipe"]["source"]["plot_family"], "curve_fit")
+            self.assertEqual(
+                selected["recipe"]["source"]["recompute_controls"]["fit_model"],
+                "data_analysis",
+            )
+            self.assertTrue(recipe_supports_condition_filter(selected["recipe"]))
             generated = export_plot_svg(tmpdir, config, selected["key"])
             self.assertEqual(generated.name, selected["svg_filename"])
             self.assertEqual(len(list(generated.parent.glob("*.svg"))), 1)

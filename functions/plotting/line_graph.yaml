@@ -140,8 +140,8 @@
 
         # ---------------------------------
         
-        # Bar Graph
-        snapshot_time:          [-1]          # Hour timepoint for bar graph from line graph, use -1 for last time point
+        # Bar Graphs are canonically rendered at the earliest measured time.
+        # Later timepoints are immutable Run Hub plot iterations.
 
         # Parameters (Bar Plot)
         bar_plot:
@@ -256,7 +256,6 @@
 
 # ====================================================================================================
 # ====================================================================================================
-
 
 
 

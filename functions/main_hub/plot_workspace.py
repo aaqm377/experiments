@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Embedded results, plotting drafts, and restorable plot-version snapshots."""
+"""Plotting drafts, canonical artifacts, and restorable plot-version snapshots."""
 
 from __future__ import annotations
 
@@ -15,8 +15,7 @@ import tempfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Mapping
-from urllib.parse import unquote, urlparse
+from typing import Mapping
 
 import yaml
 
@@ -30,22 +29,6 @@ PLOT_SUFFIXES = {".pdf", ".png", ".svg"}
 PLOT_INDEX_NAME = "plot_index.json"
 VERSION_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]+$")
 TOP_LEVEL_KEY_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*\s*:")
-LOCAL_ASSET_PATTERN = re.compile(
-    r"(?P<prefix>\b(?:src|href|data)=(?P<quote>[\"']))"
-    r"(?P<value>[^\"']+)"
-    r"(?P=quote)"
-)
-PLOT_CARD_TITLE_PATTERN = re.compile(
-    r'(?P<prefix><figure\s+class="plot-card".*?'
-    r'data-plot-key="(?P<key>[^"]+)".*?'
-    r'<span\s+class="plot-title">)'
-    r'(?P<title>.*?)'
-    r'(?P<suffix></span>)',
-    re.DOTALL,
-)
-EMBEDDED_REPORT_FORMAT_VERSION = 4
-
-
 @dataclass(frozen=True)
 class PlotConfigDraft:
     """A plotting-only configuration edit ready for a queued rerun."""
@@ -874,28 +857,38 @@ def compare_plot_version(
     return tuple(comparisons)
 
 
-def embedded_report_revision(
-    run: RunRecord | str | Path,
-) -> tuple[str, int, int, int] | None:
-    """Return a cheap report revision key for reactive refresh."""
-    record = _record(run)
-    path = record.path / "results" / "experiment_hub.html"
-    if not path.is_file():
-        return None
-    stat = path.stat()
-    return (
-        record.name,
-        EMBEDDED_REPORT_FORMAT_VERSION,
-        stat.st_mtime_ns,
-        stat.st_size,
-    )
-
-
 def plot_versions_revision(
     run: RunRecord | str | Path,
-) -> tuple[tuple[str, int, int, int] | None, tuple[tuple[str, int, int], ...]]:
-    """Return a cheap revision key for a run's report and version metadata."""
+) -> tuple[
+    tuple[str, tuple[tuple[str, int, int], ...]],
+    tuple[tuple[str, int, int], ...],
+]:
+    """Return cheap revision keys for canonical plots and saved versions.
+
+    The native Run Hub watches canonical plot artifacts directly. It deliberately
+    does not depend on the optional portable HTML report.
+    """
     record = _record(run)
+    results = record.path / "results"
+    canonical_revision = (
+        record.name,
+        tuple(
+            sorted(
+                (
+                    str(path.relative_to(results)),
+                    path.stat().st_mtime_ns,
+                    path.stat().st_size,
+                )
+                for path in results.rglob("*")
+                if path.is_file()
+                and _is_plot_artifact(path)
+                and not any(
+                    part.startswith(".")
+                    for part in path.relative_to(results).parts
+                )
+            )
+        ),
+    )
     version_root = record.path / "results" / VERSION_FOLDER_NAME
     metadata_revision = (
         tuple(
@@ -912,64 +905,4 @@ def plot_versions_revision(
         if version_root.is_dir()
         else ()
     )
-    return embedded_report_revision(record), metadata_revision
-
-
-def prepare_embedded_report(
-    run: RunRecord | str | Path,
-    asset_url: Callable[[Path], str],
-) -> str:
-    """Rewrite local plot-image references for a Marimo iframe."""
-    record = _record(run)
-    results = record.path / "results"
-    report = results / "experiment_hub.html"
-    html = report.read_text(encoding="utf-8")
-
-    def _replace(match: re.Match) -> str:
-        value = match.group("value")
-        parsed = urlparse(value)
-        if parsed.scheme or value.startswith(("#", "data:")):
-            return match.group(0)
-        candidate = (results / unquote(parsed.path)).resolve()
-        try:
-            candidate.relative_to(record.path)
-        except ValueError:
-            return match.group(0)
-        if not candidate.is_file() or candidate.suffix.casefold() not in {
-            ".jpg",
-            ".jpeg",
-            ".pdf",
-            ".png",
-            ".svg",
-        }:
-            return match.group(0)
-        replacement = asset_url(candidate)
-        if replacement.startswith("./@file/"):
-            # The report itself is served from Marimo's /@file/ namespace.
-            # Keeping the leading "./" would resolve plot assets beneath
-            # /@file/@file/ and leave every embedded image broken.
-            replacement = replacement[1:]
-        if parsed.query:
-            replacement = f"{replacement}?{parsed.query}"
-        if parsed.fragment:
-            replacement = f"{replacement}#{parsed.fragment}"
-        quote = match.group("quote")
-        return f"{match.group('prefix')}{replacement}{quote}"
-
-    embedded = LOCAL_ASSET_PATTERN.sub(_replace, html)
-    fallback_number = 0
-
-    def _number_card_title(match: re.Match) -> str:
-        nonlocal fallback_number
-        fallback_number += 1
-        title = match.group("title")
-        if re.match(r"^\(\d+\)\s+", title):
-            return match.group(0)
-        key_number = re.match(r"^(\d+)[_-]+", match.group("key"))
-        number = int(key_number.group(1)) if key_number else fallback_number
-        return (
-            f"{match.group('prefix')}({number}) {title}"
-            f"{match.group('suffix')}"
-        )
-
-    return PLOT_CARD_TITLE_PATTERN.sub(_number_card_title, embedded)
+    return canonical_revision, metadata_revision

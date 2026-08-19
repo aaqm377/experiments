@@ -31,6 +31,14 @@ from matplotlib.backends.backend_pdf import PdfPages
 from scipy.optimize import curve_fit
 
 from functions.plotting.plotting_functions import save_figure_pdf_and_svg
+from functions.plotting.plot_recipes import (
+    artist_snapshot,
+    condition_recipe_context,
+    recipe_from_matplotlib,
+    set_plot_recipe_context,
+    tag_errorbar_artists,
+    tag_new_condition_artists,
+)
 
 
 _DEFAULT_FIT_FAMILY = "single_exponential_decay"
@@ -766,6 +774,38 @@ def _plot_fit_diagnostics(
             rendered_plot_keys.add(plot_key)
 
             fig, ax = plt.subplots(figsize=figsize)
+            # A diagnostic page represents one deliberately selected fit group.
+            # Preserve the full group key as the visible identity and record the
+            # model as an Analysis-stage recomputation control, not a cosmetic
+            # plot-iteration field.
+            fit_context = condition_recipe_context(
+                subset,
+                plot_family="curve_fit",
+                recompute_controls={"fit_model": "data_analysis"},
+            )
+            # One diagnostic page represents exactly one declared fitted group,
+            # even when its input rows contain several source labels.
+            fit_group_id = f"fit-group:{fit_result['group_key']}"
+            fit_context["conditions"] = [
+                {"id": fit_group_id, "label": str(fit_result["group_key"])}
+            ]
+            fit_context["condition_identity"] = {
+                "column": "fit_group",
+                "strategy": "producer_fit_group",
+            }
+            fit_context["fit"] = {
+                "group_key": str(fit_result["group_key"]),
+                "fit_family": str(fit_result["fit_family"]),
+                "x_column": x_column,
+                "y_column": str(fit_result["y_column"]),
+            }
+            set_plot_recipe_context(fig, fit_context)
+            fit_condition_ids = tuple(
+                str(item["id"])
+                for item in fit_context["conditions"]
+                if isinstance(item, dict) and str(item.get("id") or "")
+            )
+            artists_before = artist_snapshot(ax)
             sns.scatterplot(
                 data=subset,
                 x=x_column,
@@ -775,6 +815,7 @@ def _plot_fit_diagnostics(
                 ax=ax,
                 label=input_label,
             )
+            tag_new_condition_artists(ax, artists_before, fit_condition_ids)
 
             if "fit_y_std" in subset.columns:
                 std_values = pd.to_numeric(subset["fit_y_std"], errors="coerce")
@@ -782,7 +823,7 @@ def _plot_fit_diagnostics(
                 errorbar_subset = errorbar_subset[errorbar_subset["fit_y_std"].ge(0)].copy()
                 errorbar_subset = errorbar_subset.dropna(subset=[x_column, y_column, "fit_y_std"])
                 if not errorbar_subset.empty:
-                    ax.errorbar(
+                    error_container = ax.errorbar(
                         errorbar_subset[x_column],
                         errorbar_subset[y_column],
                         yerr=errorbar_subset["fit_y_std"],
@@ -793,6 +834,7 @@ def _plot_fit_diagnostics(
                         alpha=sd_alpha,
                         label=sd_label,
                     )
+                    tag_errorbar_artists(error_container, fit_condition_ids)
 
             if fit_result["status"] == "success":
                 fit_curve = _build_fit_curve(
@@ -802,6 +844,7 @@ def _plot_fit_diagnostics(
                     x_max=subset[x_column].max(),
                     num_points=fit_plot_points,
                 )
+                artists_before = artist_snapshot(ax)
                 sns.lineplot(
                     data=fit_curve,
                     x="x",
@@ -811,10 +854,17 @@ def _plot_fit_diagnostics(
                     ax=ax,
                     label=fit_label,
                 )
+                tag_new_condition_artists(ax, artists_before, fit_condition_ids)
 
             _apply_diagnostics_axes(ax, fit_result, x_column, config)
             if _config_bool(legend_config, "value", True):
                 handles, labels = ax.get_legend_handles_labels()
+                # All diagnostic artists on this page are produced from the
+                # same declared fit group, so the legend has the same explicit
+                # provenance as its input, error, and fitted-curve artists.
+                ax._experiment_legend_conditions = {
+                    str(label): fit_condition_ids for label in labels
+                }
                 ax.legend(
                     handles=handles,
                     labels=labels,
@@ -826,6 +876,12 @@ def _plot_fit_diagnostics(
             elif ax.get_legend() is not None:
                 ax.get_legend().remove()
             fig.tight_layout()
+            plot_registry[-1]["recipe"] = recipe_from_matplotlib(
+                fig,
+                plot_key=plot_key,
+                title=title,
+                producer={"stage": "data_analysis", "module": "curve_fit"},
+            )
             save_figure_pdf_and_svg(
                 pdf,
                 analysis_folder,

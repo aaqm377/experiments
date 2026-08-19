@@ -47,6 +47,16 @@
         }
       ]
     },
+    "relativeJsonPath": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/relativePath"
+        },
+        {
+          "pattern": "\\.json$"
+        }
+      ]
+    },
     "sha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
@@ -102,8 +112,76 @@
             "plot_id": {
               "type": "string",
               "minLength": 1
+            },
+            "kind": {
+              "enum": [
+                "downloaded_svg",
+                "plot_iteration"
+              ]
+            },
+            "output_stem": {
+              "$ref": "#/$defs/identifier"
+            },
+            "plot_key": {
+              "$ref": "#/$defs/identifier"
+            },
+            "baseline_id": {
+              "$ref": "#/$defs/identifier"
+            },
+            "iteration": {
+              "type": "string",
+              "pattern": "^v[1-9][0-9]*$"
+            },
+            "source_data_fingerprint": {
+              "type": "string",
+              "minLength": 1
+            },
+            "master_config_sha256": {
+              "type": "string",
+              "minLength": 1
+            },
+            "plot_index_sha256": {
+              "type": "string",
+              "minLength": 1
+            },
+            "overrides": {
+              "type": "object"
+            },
+            "iteration_sidecar_path": {
+              "$ref": "#/$defs/relativeJsonPath"
+            },
+            "iteration_sidecar_sha256": {
+              "$ref": "#/$defs/sha256"
             }
-          }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "plot_iteration"
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "then": {
+                "required": [
+                  "output_stem",
+                  "plot_key",
+                  "baseline_id",
+                  "iteration",
+                  "source_data_fingerprint",
+                  "master_config_sha256",
+                  "plot_index_sha256",
+                  "overrides",
+                  "iteration_sidecar_path",
+                  "iteration_sidecar_sha256"
+                ]
+              }
+            }
+          ]
         },
         "plot": {
           "type": "object",

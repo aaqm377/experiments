@@ -28,6 +28,33 @@ multipage PDFs and indexes, plus only SVGs explicitly exported in Main Hub or by
 an enabled bulk-export setting. `evidence/` contains immutable SVG snapshots
 selected to support recorded conclusions.
 
+## Direct Run Hub Evidence Curation
+
+The Run Hub can curate a plot without a legacy mapping-review step. In
+**Experiment record**, choose either a plot card's already-downloaded SVG
+under `results/svg/` or an explicitly saved `v1+` plot iteration under
+`results/plot_iterations/`, then supply the figure caption.
+
+For an ordinary downloaded SVG, the hub validates its run-local location,
+copies it to the next immutable `evidence/FNN.svg` filename, records the
+source run/path/hash and plot ID in `evidence/manifest.yaml`, and refreshes
+the generated Curated evidence gallery. For a saved iteration, it additionally
+requires that the immutable SVG and its JSON sidecar still match their hashes.
+The manifest then records the output stem, plot key, baseline ID, `vN`, source
+data fingerprint, configuration and plot-index fingerprints, exact override
+mapping, and sidecar path/hash. The generated gallery displays the iteration
+identity, source-data fingerprint, and saved visual overrides below the
+embedded `FNN.svg` snapshot.
+
+When a `CNN` conclusion is edited, its Evidence checklist selects registered
+`FNN` figures. The Markdown Evidence field stores those stable IDs (while
+retaining any non-figure context such as observations), and the corresponding
+manifest `supports` lists are synchronized. A conclusion cannot cite an `FNN`
+that is not present in the curated manifest. This keeps the extraction chain
+explicit: source SVG or saved iteration → immutable FNN snapshot → CNN
+conclusion. Later changes to an active plot iteration never alter a curated
+snapshot or its recorded provenance.
+
 Stage 1 defines and validates this contract. Stage 2 copies the current
 Obsidian notes into their canonical run folders and creates empty evidence
 manifests. It does not generate companion-run mirrors or plate CSV files,
@@ -730,8 +757,11 @@ documents that were manually expanded from an empty Results narrative also
 retain their scientist-authored Cleaned Results source and statement-review
 audit trail. For every statement, set `Disposition` to `promote`,
 `interpretation`, `limitation`, `next-experiment`, or `reject`. A promoted
-statement also requires exact `Final claim` wording and a reviewed list of
-directly supporting figures. Leave unsupported claims with
+statement should use exact `Final claim` wording and a reviewed list of
+directly supporting figures. If an already-approved legacy decision retains the
+review template, promotion preserves its non-template reviewer notes or, if
+none are present, the approved source statement and records that wording
+provenance. Leave unsupported claims with
 `Evidence figures: —`. The consolidated index derives its `Done?` value from
 the dispositions instead of relying on a manually maintained status cell.
 
@@ -756,6 +786,20 @@ Limitations, or `XNN` entries in the canonical note. Evidence added during this
 review uses the next `FNN` identifier with a selector such as
 `selected_by: conclusion-review:S04`, and every promoted conclusion is listed
 in the supporting figures' manifest `supports` fields.
+
+Promote every completed review batch without regenerating review documents:
+
+```shell
+python -m functions.experiment_records.conclusion_reviews \
+  --experiment-root experiment_data \
+  --index docs/experiments/conclusion-review-index.md \
+  --write --promote-reviewed
+```
+
+The promotion is source-guarded and idempotent. `promote` creates an accepted
+`CNN` and its manifest support links; `interpretation` creates a labeled `INN`;
+`limitation` creates a numbered limitation ledger entry; and `next-experiment`
+creates a proposed `XNN`. Rejected statements remain solely in the audit.
 
 ## Pre-Stage 9 H01 Review
 
@@ -790,5 +834,66 @@ is still required and does not mark the record approved. Regeneration with
 
 The initial queue contains 41 pending H01 proposals across all current
 canonical records, including `260804_mag_test_r3`. After every row is approved,
-the reviewed Final fields can be promoted into stable `### H01 — ...` entries
-without reinterpreting Results or Conclusions.
+promote the reviewed Final fields into stable `### H01 — ...` entries without
+reinterpreting Results or Conclusions:
+
+```shell
+python -m functions.experiment_records.hypothesis_reviews \
+  --experiment-root experiment_data \
+  --index docs/experiments/hypothesis-review-index.md \
+  --write --force --promote-approved
+```
+
+Promotion is approval-gated and preflighted as a complete batch. It replaces
+only the known legacy empty Hypothesis placeholder, leaves an already-identical
+H01 unchanged, and stops rather than overwriting non-empty or conflicting
+canonical H01 content. The command also regenerates the index so its approval
+totals match the review decisions.
+
+## Stage 9 Family Syntheses
+
+`functions.experiment_records.family_synthesis` groups canonical run records
+by `family_id` and writes an Obsidian-readable dossier for each family under
+`docs/experiments/families/`, plus
+`docs/experiments/family-synthesis-index.md`. A dossier is a source ledger, not
+a new scientific conclusion: it copies linked run progression, approved H01
+entries, structured observations and conclusions, proposed next experiments,
+knowledge gaps, decisions, and recorded limitations without inferring a
+cross-run result.
+
+Generate the Stage 9 dossiers with:
+
+```shell
+python -m functions.experiment_records.family_synthesis \
+  --experiment-root experiment_data \
+  --output-directory docs/experiments/families \
+  --index docs/experiments/family-synthesis-index.md \
+  --write
+```
+
+Every dossier ends in a bounded `Curated family interpretation` block. This is
+the place for an editor to add reviewed synthesis: cite the originating run,
+structured record ID, and `FNN` figure, and distinguish direct evidence from
+inference. Regeneration preserves this block. It refuses to replace an
+unrecognized pre-existing dossier unless `--force` is supplied after review.
+
+## Run-Hub Record Editing Service
+
+`functions.experiment_records.record_editor` is the non-UI service behind the
+future Run Hub **Experiment record** tab. It loads a selected run-local note,
+resolves a mirror note to its canonical scientific record, and exposes typed
+sections, structured H/S/O/C/G/D/X/I entries (including visible templates),
+and approved `FNN` figures from the canonical evidence manifest.
+
+The service plans every edit in memory before writing. It permits only
+author-owned narrative sections and structured entries; `Plate setup`,
+`Provenance`, the generated plate summary, and the generated curated-evidence
+gallery remain protected. A plan includes a unified Markdown diff and
+candidate validation. It atomically saves only a valid plan whose canonical
+source hash has not changed since loading, preventing an in-Hub save from
+silently replacing an Obsidian edit.
+
+Existing record warnings are retained and shown to the caller. They do not
+block an unrelated edit unless the proposed text introduces a new validation
+issue. This keeps legacy evidence/embed inconsistencies visible while allowing
+scientists to maintain other valid portions of the record.

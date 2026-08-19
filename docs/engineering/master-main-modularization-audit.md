@@ -331,8 +331,8 @@ This inventory includes every function defined directly in the active
   per-page SVG.
 - `_value_column_name()`, `_row_value()` — resolve canonical versus legacy
   parameter-value columns.
-- `sort_controls_first()`, `resolve_control_subsets()`,
-  `sort_control_comparison_rows()` — dataframe preparation and ordering.
+- `sort_controls_first()`, `resolve_control_subsets()` — dataframe preparation
+  and ordering.
 - `experimental_series_name()`, `_isnum()`, `_optional_text()`,
   `_format_label_barline()`, `_format_label_mic()` — label construction.
 - `add_bar_data_labels()` — draw labels on bars.
@@ -353,7 +353,6 @@ Recommended ownership:
 
 #### Bar graph functions
 
-- `_resolve_host_condition()`
 - `_plot_legend()`
 - `_apply_x_axis_labels()`
 - `_apply_bar_axes()`
@@ -399,7 +398,7 @@ artifact output are repeated across these page families.
 - `_normalize_lum_inputs()`
 - `_infer_reference_normalized_readouts()`
 - `_infer_snap_wavelength_list()`
-- `_resolve_snapshot_times()`
+- `_initial_bar_timepoint()`
 - `_subset_at_time()`
 - `_normalization_denominator()`
 - `_add_temporal_normalization_variants()`

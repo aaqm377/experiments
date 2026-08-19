@@ -34,6 +34,15 @@ The content from `Experiment Breakdown.docx` belongs here, either as one index p
   source-statement dispositions and conclusion promotions.
 - [Evidence Mapping Review Index](evidence-mapping-review-index.md) — legacy
   figure-to-SVG mapping decisions.
+- [Experimental Family Syntheses](family-synthesis-index.md) — Stage 9
+  source-linked ledgers and preserved family-level interpretation areas.
+
+## Family Studies
+
+Stage 6 family-scoped studies are created on demand from Study Hub under
+`studies/<family_id>.md`. Each retains a source-dossier hash so a curator can
+refresh provenance after the related family ledger grows, while preserving the
+study's authored synthesis.
 
 ## Suggested Page Format
 

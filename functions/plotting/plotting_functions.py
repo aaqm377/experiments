@@ -27,6 +27,11 @@ from collections import OrderedDict
 from matplotlib.patches import Patch
 from matplotlib.lines import Line2D
 
+try:  # Supports direct-file loading used by legacy utility tests.
+    from .plot_recipes import recipe_from_matplotlib, validate_plot_recipe
+except ImportError:  # pragma: no cover - exercised by importlib file loading
+    from functions.plotting.plot_recipes import recipe_from_matplotlib, validate_plot_recipe
+
 
 _TARGET_SVG_PLOT_KEY: ContextVar[str | None] = ContextVar(
     "target_svg_plot_key",
@@ -50,6 +55,7 @@ def _write_shared_plot_index(
     page_index: int,
     plot_key: str,
     title: str,
+    recipe: dict[str, object] | None = None,
 ) -> None:
     """Update the generic PDF-page index used by legacy plotting modules."""
     index_folder = Path(results_folder) / "svg" / svg_stem
@@ -74,15 +80,17 @@ def _write_shared_plot_index(
                 payload = existing
         except (OSError, TypeError, ValueError, json.JSONDecodeError):
             pass
-    payload["plots"].append(
-        {
-            "key": plot_key,
-            "page": page_index,
-            "title": title,
-            "svg_filename": f"{plot_key}.svg",
-            "svg_relative_path": f"svg/{svg_stem}/{plot_key}.svg",
-        }
-    )
+    plot_entry: dict[str, object] = {
+        "key": plot_key,
+        "page": page_index,
+        "title": title,
+        "svg_filename": f"{plot_key}.svg",
+        "svg_relative_path": f"svg/{svg_stem}/{plot_key}.svg",
+    }
+    if recipe is not None:
+        validate_plot_recipe(recipe)
+        plot_entry["recipe"] = recipe
+    payload["plots"].append(plot_entry)
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=".plot-index.",
         suffix=".json",
@@ -149,6 +157,7 @@ def save_figure_pdf_and_svg(
     export_pdf: bool = True,
     export_svg: bool = False,
     write_plot_index: bool = True,
+    recipe_context: dict[str, object] | None = None,
 ) -> None:
     """
     Save the active figure to the PDF, index it, and optionally write its SVG.
@@ -171,6 +180,18 @@ def save_figure_pdf_and_svg(
         slug = svg_stem
 
     plot_key = f"{page_index:02d}_{slug}"
+    # Legacy producers can provide their grouping and recomputation metadata
+    # without teaching this shared exporter about their dataframe structure.
+    # A producer-specific context attached directly to the Figure takes
+    # precedence, which is used by specialised plotters such as curve-fit.
+    if recipe_context is not None and not hasattr(fig, "_experiment_plot_recipe_context"):
+        setattr(fig, "_experiment_plot_recipe_context", recipe_context)
+    recipe = recipe_from_matplotlib(
+        fig,
+        plot_key=plot_key,
+        title=title or svg_stem,
+        producer={"module": "shared_pdf_bundle"},
+    )
     target_plot_key = _TARGET_SVG_PLOT_KEY.get()
     if write_plot_index and target_plot_key is None:
         _write_shared_plot_index(
@@ -179,6 +200,7 @@ def save_figure_pdf_and_svg(
             page_index,
             plot_key,
             title or svg_stem,
+            recipe,
         )
 
     svg_folder = os.path.join(results_folder, "svg", svg_stem)
@@ -297,64 +319,6 @@ def resolve_control_subsets(
             pos_final = pos_final[~pos_final[reporter_col].astype(str).isin(exclude_control_reporters)]
 
     return neg_group, pos_group, neg_final, pos_final
-
-
-def sort_control_comparison_rows(df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Sort control-only rows so each host appears as a block, with reporter order
-    preserved underneath it.
-
-    This is used for the dedicated control-comparison plots where we want the
-    visible sequence to read like:
-      host A control rows
-      host B control rows
-    rather than splitting by negative/positive control type first.
-    """
-    if df.empty:
-        return df.copy()
-
-    out = df.copy()
-    sort_cols = []
-    drop_cols = []
-
-    condition_col = next((col for col in ("condition", "Condition") if col in out.columns), None)
-    reporter_col = next((col for col in ("reporter", "Reporter") if col in out.columns), None)
-    control_col = next((col for col in ("control", "Control") if col in out.columns), None)
-
-    if condition_col is not None:
-        out["_condition_sort"] = out[condition_col].fillna("").astype(str)
-        sort_cols.append("_condition_sort")
-        drop_cols.append("_condition_sort")
-
-    if reporter_col is not None:
-        out["_reporter_sort"] = out[reporter_col].fillna("").astype(str)
-        sort_cols.append("_reporter_sort")
-        drop_cols.append("_reporter_sort")
-
-    if control_col is not None:
-        control_order = {"negative": 0, "positive": 1, "experimental": 2}
-        out["_control_rank"] = (
-            out[control_col]
-            .astype(str)
-            .str.strip()
-            .str.lower()
-            .map(control_order)
-            .fillna(99)
-            .astype(int)
-        )
-        sort_cols.append("_control_rank")
-        drop_cols.append("_control_rank")
-
-    if "unique_label" in out.columns:
-        sort_cols.append("unique_label")
-    elif "plotting_label" in out.columns:
-        sort_cols.append("plotting_label")
-
-    if not sort_cols:
-        return out
-
-    return out.sort_values(sort_cols, kind="stable").drop(columns=[c for c in drop_cols if c in out.columns])
-
 
 
 # ==============================
@@ -862,7 +826,7 @@ def build_legend_handles(
     cm = config["color_mapping"]
     use_gradient = cm.get("use_gradient", True)
 
-    items = OrderedDict()
+    items: OrderedDict[str, tuple[object, tuple[str, ...]]] = OrderedDict()
 
     # ----------------------------------------------------------
     # 1. Choose label formatter (must accept: (key, row, config))
@@ -949,6 +913,28 @@ def build_legend_handles(
         for _, row in grouped.iterrows()
     }
 
+    def condition_ids_for_key(key) -> tuple[str, ...]:
+        if "unique_label" not in grouped.columns:
+            return ()
+        return tuple(
+            dict.fromkeys(
+                str(row["unique_label"])
+                for _, row in grouped.iterrows()
+                if make_color_key(row) == key and str(row["unique_label"])
+            )
+        )
+
+    def add_legend_item(label: str, color: object, key) -> None:
+        condition_ids = condition_ids_for_key(key)
+        if label not in items:
+            items[label] = (color, condition_ids)
+            return
+        current_color, current_ids = items[label]
+        items[label] = (
+            current_color,
+            tuple(dict.fromkeys([*current_ids, *condition_ids])),
+        )
+
     # ----------------------------------------------------------
     # 3. Build labels: controls first, then experimentals
     # ----------------------------------------------------------
@@ -961,8 +947,8 @@ def build_legend_handles(
                 continue
             row = get_row_for_key(key)
             label = formatter(key, row, config)
-            if label and label not in items:
-                items[label] = color
+            if label:
+                add_legend_item(label, color, key)
 
     # Experimentals next
     for key, color in color_mapping.items():
@@ -973,26 +959,30 @@ def build_legend_handles(
             continue
         row = get_row_for_key(key)
         label = formatter(key, row, config)
-        if label and label not in items:
-            items[label] = color
+        if label:
+            add_legend_item(label, color, key)
 
     # ----------------------------------------------------------
     # 4. Create matplotlib handles
     # ----------------------------------------------------------
     handles = []
-    for lbl, col in items.items():
+    legend_conditions = {}
+    for lbl, (col, condition_ids) in items.items():
         if plot_kind == "bar":
             h = Patch(facecolor=col, edgecolor="black", linewidth=0.5, label=lbl)
         else:  # line plot
             style = config.get("line_plot", {}).get("style", "-")
             marker = config.get("line_plot", {}).get("marker", "o")
             h = Line2D([0], [0], color=col, linestyle=style, marker=marker, label=lbl)
+        setattr(h, "_experiment_condition_ids", condition_ids)
+        legend_conditions[lbl] = condition_ids
         handles.append(h)
 
     # ----------------------------------------------------------
     # 5. Apply to axis
     # ----------------------------------------------------------
     if handles:
+        setattr(ax, "_experiment_legend_conditions", legend_conditions)
         ax.legend(
             handles=handles,
             title=config.get("legend_title", None),

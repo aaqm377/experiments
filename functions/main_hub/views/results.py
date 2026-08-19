@@ -18,13 +18,6 @@ class RunListState:
 
 
 @dataclass(frozen=True)
-class RunHubState:
-    error: str | None
-    report: Any
-    svg_error: str | None
-
-
-@dataclass(frozen=True)
 class PlotRerunState:
     config_draft: Any
     config_draft_error: str | None
@@ -45,6 +38,7 @@ class PlotRerunControls:
 
 @dataclass(frozen=True)
 class PlotCompareState:
+    comparison_error: str | None
     comparison_view: Any
     restore_error: str | None
     restore_job: Any
@@ -62,8 +56,11 @@ class PlotCompareControls:
 
 @dataclass(frozen=True)
 class ResultsPanels:
+    experiment_record: Any
+    plot_editor: Any
     plot_compare: Any
     plot_rerun: Any
+    plot_recompute: Any
     run_hub: Any
     runs: Any
 
@@ -110,38 +107,6 @@ def render_run_list(state: RunListState) -> tuple[Any, Any]:
         else mo.callout("No experiment folders found.", kind="warn")
     )
     return browse_notice, run_table
-
-
-def render_run_hub(
-    state: RunHubState,
-) -> Any:
-    """Render the embedded run report and graph-specific SVG download controls."""
-    report_notice = (
-        mo.callout(state.error, kind="danger") if state.error else mo.md("")
-    )
-    svg_notice = (
-        mo.callout(state.svg_error, kind="danger")
-        if state.svg_error
-        else mo.md(
-            "Use **Download SVG** on any plot card. Existing SVGs download "
-            "immediately; indexed pages render only that graph, save it in the "
-            "run's `results/svg/` plot folder, and download the same file."
-        )
-    )
-    return mo.vstack(
-        [
-            mo.md(
-                "### Current run hub\n"
-                "The run-local report is displayed here with its existing plot "
-                "filters, tables, and navigation. It refreshes automatically after "
-                "a queued Reporting stage succeeds."
-            ),
-            report_notice,
-            svg_notice,
-            state.report,
-        ],
-        gap=1,
-    )
 
 
 def _plot_draft_notice(state: PlotRerunState) -> Any:
@@ -241,6 +206,41 @@ def render_plot_rerun(
     )
 
 
+def render_plot_recompute(
+    *,
+    target_selector: Any,
+    reload: Any,
+    editor: Any,
+    notice: Any,
+    diff: Any,
+    notify_long_jobs: Any,
+    confirm: Any,
+    queue: Any,
+    feedback: Any,
+) -> Any:
+    """Render controls that intentionally recompute data rather than edit SVGs."""
+    return mo.vstack(
+        [
+            mo.md(
+                "### Recompute data affecting a plot\n"
+                "Normalization, aggregation, and fit-model changes are scientific "
+                "configuration edits. They create a reviewed pipeline attempt and "
+                "never become plot-local visual iterations."
+            ),
+            target_selector,
+            reload,
+            editor,
+            notice,
+            diff,
+            notify_long_jobs,
+            confirm,
+            queue,
+            feedback,
+        ],
+        gap=1,
+    )
+
+
 def render_plot_comparison(selected_comparison: Any) -> Any:
     """Render one current-versus-saved graph comparison."""
     if selected_comparison is None:
@@ -321,6 +321,11 @@ def render_plot_compare(
             kind="info",
         )
     )
+    comparison_feedback = (
+        mo.callout(state.comparison_error, kind="warn")
+        if state.comparison_error
+        else mo.md("")
+    )
     if state.restore_error:
         restore_feedback = mo.callout(state.restore_error, kind="danger")
     elif state.restore_job is not None:
@@ -345,6 +350,7 @@ def render_plot_compare(
             versions_table,
             controls.version_selector,
             controls.comparison_selector,
+            comparison_feedback,
             state.comparison_view,
             mo.md("### Restore the selected version"),
             controls.restore_confirm,
@@ -363,7 +369,10 @@ def render_results_workspace(
     """Render the selected results sub-workspace."""
     available_panels = {
         "Run hub": panels.run_hub,
+        "Edit a plot": panels.plot_editor,
+        "Experiment record": panels.experiment_record,
         "Rerun graphs": panels.plot_rerun,
+        "Recompute data": panels.plot_recompute,
         "Compare & restore": panels.plot_compare,
         "Runs": panels.runs,
     }
@@ -372,8 +381,8 @@ def render_results_workspace(
         [
             mo.md(
                 "### Browse completed runs\n"
-                "View the run hub internally, rerun plots, compare versions, or "
-                "restore an earlier configuration and graph set."
+                "Inspect persisted artifacts natively, edit or rerun plots, compare "
+                "versions, and restore an earlier configuration and graph set."
             ),
             mo.hstack(
                 [controls.open_hub, controls.open_folder, controls.regenerate],
@@ -385,7 +394,7 @@ def render_results_workspace(
             render_command_feedback(
                 state.report_result,
                 state.report_error,
-                "Report regeneration",
+                "Portable report export",
             ),
             controls.tabs,
             active_panel,

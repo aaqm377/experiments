@@ -1,0 +1,219 @@
+"""Behavior tests for the framework-free per-plot recipe adapter."""
+
+from __future__ import annotations
+
+import unittest
+import warnings
+
+import matplotlib.pyplot as plt
+from matplotlib.collections import LineCollection
+from matplotlib.patches import Rectangle
+
+from functions.main_hub.plot_recipe_adapter import (
+    PlotRecipeAdapterError,
+    normalize_plot_recipe_overrides,
+    render_plot_recipe,
+    render_plot_recipe_svg,
+)
+from functions.plotting.plot_recipes import recipe_from_matplotlib, set_plot_recipe_context
+
+
+class PlotRecipeAdapterTests(unittest.TestCase):
+    def tearDown(self) -> None:
+        plt.close("all")
+
+    @staticmethod
+    def _recipe() -> dict[str, object]:
+        figure, axes = plt.subplots(figsize=(6, 4))
+        axes.plot([0, 1, 2], [1, 2, 4], label="Mean", marker="o", color="#336699")
+        axes.fill_between([0, 1, 2], [0.8, 1.7, 3.5], [1.2, 2.3, 4.5], alpha=0.2)
+        axes.axvspan(0.25, 0.5, ymin=0.8, ymax=1, color="#00c0ff", alpha=0.35)
+        axes.errorbar([0, 1, 2], [1, 2, 4], yerr=[0.2, 0.3, 0.5], fmt="none")
+        axes.scatter([0.5, 1.5], [1.2, 3.1], color="#111111", s=16)
+        axes.bar([3], [2.5], width=0.5, color="#cc8844")
+        axes.set_title("Canonical title")
+        axes.set_xlabel("Hours")
+        axes.set_ylabel("Signal")
+        axes.legend(title="Conditions", loc="upper left")
+        return recipe_from_matplotlib(figure, plot_key="01_example")
+
+    @staticmethod
+    def _condition_recipe() -> dict[str, object]:
+        figure, axes = plt.subplots(figsize=(6, 4))
+        line_a = axes.plot([0, 1], [1, 2], label="Condition A", color="#336699")[0]
+        line_b = axes.plot([0, 1], [3, 4], label="Condition B", color="#cc8844")[0]
+        band_a = axes.fill_between([0, 1], [0.8, 1.8], [1.2, 2.2], alpha=0.2)
+        band_b = axes.fill_between([0, 1], [2.8, 3.8], [3.2, 4.2], alpha=0.2)
+        bars = axes.bar([2, 3], [2, 4], width=0.6)
+        errors = axes.errorbar([2, 3], [2, 4], yerr=[0.2, 0.3], fmt="none")
+        points = axes.scatter([2, 3], [1.8, 3.8], color="black")
+        line_a._experiment_condition_id = "condition-a"
+        line_b._experiment_condition_id = "condition-b"
+        band_a._experiment_condition_id = "condition-a"
+        band_b._experiment_condition_id = "condition-b"
+        bars[0]._experiment_condition_id = "condition-a"
+        bars[1]._experiment_condition_id = "condition-b"
+        for artist_group in errors.lines:
+            if artist_group is None:
+                continue
+            for artist in artist_group if isinstance(artist_group, tuple) else (artist_group,):
+                artist._experiment_condition_ids = ("condition-a", "condition-b")
+        points._experiment_condition_ids = ("condition-a", "condition-b")
+        axes._experiment_legend_conditions = {
+            "Condition A": ("condition-a",),
+            "Condition B": ("condition-b",),
+        }
+        axes.legend(title="Conditions", loc="upper left")
+        axes.set_xlim(-2, 10)
+        set_plot_recipe_context(
+            figure,
+            {
+                "conditions": [
+                    {"id": "condition-a", "label": "Condition A"},
+                    {"id": "condition-b", "label": "Condition B"},
+                ]
+            },
+        )
+        return recipe_from_matplotlib(figure, plot_key="01_conditions")
+
+    def test_renders_all_supported_recipe_marks_with_visual_overrides(self):
+        recipe = self._recipe()
+        marks = {item["mark"] for item in recipe["series"]}
+        self.assertTrue({"line", "point", "bar", "segments", "polygon", "span"} <= marks)
+        self.assertEqual(recipe["axes"]["legend"]["title"], "Conditions")
+
+        svg, normalized, renderer = render_plot_recipe_svg(
+            recipe,
+            {
+                "title": "Adjusted title",
+                "xlabel": "Elapsed hours",
+                "yscale": "log",
+                "ylim": [0.1, 10],
+                "grid": True,
+                "legend": {"visible": True, "location": "upper left"},
+                "figure": {"width_inches": 8},
+                "series": {
+                    "line-1": {"color": "#ff0000", "linewidth": 3},
+                    "bars": {"alpha": 0.5},
+                },
+            },
+        )
+
+        self.assertIn("Adjusted title", svg)
+        self.assertEqual(normalized["yscale"], "log")
+        self.assertEqual(normalized["ylim"], [0.1, 10.0])
+        self.assertEqual(renderer["name"], "plot_recipe_adapter")
+
+        rendered = render_plot_recipe(recipe, {"title": "Preview"})
+        self.assertEqual(rendered.figure.axes[0].get_title(), "Preview")
+        self.assertEqual(rendered.figure.axes[0].get_legend().get_title().get_text(), "Conditions")
+        self.assertGreaterEqual(len(rendered.figure.axes[0].patches), 2)
+        rendered.figure.clear()
+
+    def test_rejects_data_changing_or_invalid_visual_overrides(self):
+        recipe = self._recipe()
+        with self.assertRaisesRegex(PlotRecipeAdapterError, "normalization"):
+            normalize_plot_recipe_overrides(recipe, {"normalization": "max"})
+        with self.assertRaisesRegex(PlotRecipeAdapterError, "positive"):
+            normalize_plot_recipe_overrides(
+                recipe,
+                {"yscale": "log", "ylim": [0, 10]},
+            )
+        with self.assertRaisesRegex(PlotRecipeAdapterError, "Unknown recipe series"):
+            normalize_plot_recipe_overrides(
+                recipe,
+                {"series": {"not-present": {"color": "red"}}},
+            )
+        with self.assertRaisesRegex(PlotRecipeAdapterError, "x_tick_rotation"):
+            normalize_plot_recipe_overrides(recipe, {"x_tick_rotation": 361})
+
+    def test_x_tick_rotation_is_captured_and_replayed_as_a_visual_override(self):
+        recipe = self._recipe()
+        self.assertIn("tick_label_rotation", recipe["axes"]["x"])
+
+        rendered = render_plot_recipe(recipe, {"x_tick_rotation": 55})
+
+        self.assertEqual(rendered.overrides["x_tick_rotation"], 55.0)
+        self.assertTrue(
+            all(label.get_rotation() == 55 for label in rendered.figure.axes[0].get_xticklabels())
+        )
+        rendered.figure.clear()
+
+    def test_bar_preview_preserves_error_caps_and_grid_layering(self):
+        figure, axes = plt.subplots()
+        axes.set_axisbelow(True)
+        axes.grid(True)
+        axes.bar([0, 1], [2, 3], color="#336699")
+        axes.errorbar([0, 1], [2, 3], yerr=[0.2, 0.3], fmt="none", capsize=5)
+        axes.scatter([0, 1], [1.8, 3.2], color="black")
+        recipe = recipe_from_matplotlib(figure, plot_key="01_bar_layers")
+
+        rendered = render_plot_recipe(recipe)
+        rendered_axes = rendered.figure.axes[0]
+        cap_lines = [line for line in rendered_axes.lines if line.get_marker() == "_"]
+
+        self.assertEqual(len(cap_lines), 2)
+        self.assertTrue(rendered_axes.get_axisbelow())
+        self.assertGreater(
+            min(line.get_zorder() for line in cap_lines),
+            max(patch.get_zorder() for patch in rendered_axes.patches),
+        )
+        rendered.figure.clear()
+
+    def test_log_scale_uses_autoscale_when_canonical_limit_is_non_positive(self):
+        recipe = self._recipe()
+        recipe["axes"]["x"]["limits"] = [-0.5, 3.5]
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            rendered = render_plot_recipe(recipe, {"xscale": "log"})
+
+        self.assertEqual(rendered.figure.axes[0].get_xscale(), "log")
+        self.assertFalse(
+            any("non-positive xlim" in str(warning.message) for warning in caught)
+        )
+        rendered.figure.clear()
+
+    def test_condition_filter_removes_all_linked_artists_and_legend_entries(self):
+        recipe = self._condition_recipe()
+        rendered = render_plot_recipe(
+            recipe,
+            {
+                "included_conditions": ["condition-a"],
+                "auto_fit_conditions": True,
+            },
+        )
+        axes = rendered.figure.axes[0]
+        self.assertEqual(rendered.overrides["included_conditions"], ["condition-a"])
+        self.assertTrue(rendered.overrides["auto_fit_conditions"])
+        self.assertEqual(len(axes.lines), 1)
+        self.assertEqual(
+            len([patch for patch in axes.patches if isinstance(patch, Rectangle)]),
+            1,
+        )
+        self.assertEqual(len(axes.collections[0].get_paths()), 1)
+        error_bars = [
+            collection
+            for collection in axes.collections
+            if isinstance(collection, LineCollection)
+        ]
+        self.assertEqual(len(error_bars), 1)
+        self.assertEqual(len(error_bars[0].get_segments()), 1)
+        self.assertEqual(len(axes.collections[-1].get_offsets()), 1)
+        self.assertEqual(
+            [text.get_text() for text in axes.get_legend().get_texts()],
+            ["Condition A"],
+        )
+        self.assertLess(axes.get_xlim()[1], 5)
+        rendered.figure.clear()
+
+    def test_condition_filter_rejects_legacy_recipe_without_provenance(self):
+        with self.assertRaisesRegex(PlotRecipeAdapterError, "requires a normal Plotting rerun"):
+            normalize_plot_recipe_overrides(
+                self._recipe(),
+                {"included_conditions": ["condition-a"]},
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,958 @@
+"""Render safe, plot-local visual edits from a stored canonical plot recipe.
+
+This adapter is intentionally independent from Marimo and the iteration
+registry.  It accepts immutable recipe data, validates a small override
+surface, and returns a fresh in-memory Matplotlib figure or SVG.  A caller may
+then preview it or hand the SVG to ``save_plot_iteration`` explicitly.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from io import StringIO
+from numbers import Real
+from typing import Mapping, Sequence
+
+import matplotlib
+from matplotlib.collections import LineCollection
+from matplotlib.figure import Figure
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch, Polygon
+
+from functions.plotting.plot_recipes import PLOT_RECIPE_VERSION, validate_plot_recipe
+
+
+_SCALES = {"linear", "log", "symlog", "logit"}
+_LEGEND_LOCATIONS = {
+    "best",
+    "upper right",
+    "upper left",
+    "lower left",
+    "lower right",
+    "right",
+    "center left",
+    "center right",
+    "lower center",
+    "upper center",
+    "center",
+}
+_LINESTYLES = {"-", "--", "-.", ":", "", "None", "none"}
+_MARKERS = {
+    ".",
+    ",",
+    "o",
+    "v",
+    "^",
+    "<",
+    ">",
+    "1",
+    "2",
+    "3",
+    "4",
+    "8",
+    "s",
+    "p",
+    "P",
+    "*",
+    "h",
+    "H",
+    "+",
+    "x",
+    "X",
+    "D",
+    "d",
+    "|",
+    "_",
+    "",
+    "None",
+    "none",
+}
+_OVERRIDE_FIELDS = {
+    "title",
+    "xlabel",
+    "ylabel",
+    "xscale",
+    "yscale",
+    "xlim",
+    "ylim",
+    "grid",
+    "legend",
+    "figure",
+    "series",
+    "x_tick_rotation",
+    "bar_timepoint",
+    "included_conditions",
+    "auto_fit_conditions",
+}
+_SERIES_OVERRIDE_FIELDS = {
+    "visible",
+    "color",
+    "alpha",
+    "linewidth",
+    "linestyle",
+    "marker",
+    "markersize",
+    "size",
+    "hatch",
+}
+_SUPPORTED_MARKS = {"line", "point", "bar", "errorbar", "segments", "polygon", "span"}
+_STYLE_FIELDS_BY_MARK = {
+    "line": {"visible", "color", "alpha", "linewidth", "linestyle", "marker", "markersize"},
+    "point": {"visible", "color", "alpha", "size"},
+    "bar": {"visible", "color", "alpha", "linewidth", "linestyle", "hatch"},
+    "errorbar": {"visible", "color", "alpha", "linewidth", "linestyle"},
+    "segments": {"visible", "color", "alpha", "linewidth", "linestyle"},
+    "polygon": {"visible", "color", "alpha", "linewidth", "linestyle", "hatch"},
+    "span": {"visible", "color", "alpha", "linewidth", "linestyle"},
+}
+
+
+class PlotRecipeAdapterError(ValueError):
+    """Raised when a recipe or visual override cannot be safely rendered."""
+
+
+@dataclass(frozen=True)
+class RecipeRender:
+    """A fresh, in-memory rendering and the normalized edit inputs behind it."""
+
+    figure: Figure
+    title: str
+    overrides: dict[str, object]
+
+    @property
+    def renderer(self) -> dict[str, object]:
+        return {
+            "name": "plot_recipe_adapter",
+            "recipe_version": PLOT_RECIPE_VERSION,
+            "matplotlib_version": matplotlib.__version__,
+        }
+
+
+def _mapping(value: object, *, field: str) -> Mapping[str, object]:
+    if not isinstance(value, Mapping):
+        raise PlotRecipeAdapterError(f"{field} must be a mapping.")
+    return value
+
+
+def _string(value: object, *, field: str, allow_empty: bool = True) -> str:
+    if not isinstance(value, str):
+        raise PlotRecipeAdapterError(f"{field} must be text.")
+    result = value.strip()
+    if not allow_empty and not result:
+        raise PlotRecipeAdapterError(f"{field} cannot be empty.")
+    return result
+
+
+def _number(value: object, *, field: str, minimum: float | None = None) -> float:
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise PlotRecipeAdapterError(f"{field} must be numeric.")
+    result = float(value)
+    if minimum is not None and result < minimum:
+        raise PlotRecipeAdapterError(f"{field} must be at least {minimum:g}.")
+    return result
+
+
+def _limits(value: object, *, field: str, scale: str) -> object:
+    if value == "auto" or value is None:
+        return "auto"
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)) or len(value) != 2:
+        raise PlotRecipeAdapterError(f"{field} must be 'auto' or a two-number range.")
+    low = _number(value[0], field=f"{field}[0]")
+    high = _number(value[1], field=f"{field}[1]")
+    if low >= high:
+        raise PlotRecipeAdapterError(f"{field} must increase from low to high.")
+    if scale in {"log", "logit"} and low <= 0:
+        raise PlotRecipeAdapterError(f"{field} must be positive for {scale} scale.")
+    return [low, high]
+
+
+def _color(value: object, *, field: str) -> object:
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        values = list(value)
+        if len(values) in {3, 4} and all(isinstance(item, Real) for item in values):
+            return tuple(float(item) for item in values)
+    raise PlotRecipeAdapterError(f"{field} must be a Matplotlib color string or RGB(A) tuple.")
+
+
+def _style_override(value: object, *, series_marks: Mapping[str, str]) -> dict[str, object]:
+    mapping = _mapping(value, field="series")
+    normalized: dict[str, object] = {}
+    for series_id, raw_style in mapping.items():
+        if series_id not in series_marks:
+            raise PlotRecipeAdapterError(f"Unknown recipe series {series_id!r}.")
+        style = _mapping(raw_style, field=f"series.{series_id}")
+        unsupported = set(style) - _SERIES_OVERRIDE_FIELDS
+        if unsupported:
+            raise PlotRecipeAdapterError(
+                f"Unsupported style override(s) for {series_id}: {', '.join(sorted(unsupported))}."
+            )
+        inapplicable = set(style) - _STYLE_FIELDS_BY_MARK.get(series_marks[series_id], set())
+        if inapplicable:
+            raise PlotRecipeAdapterError(
+                f"Style override(s) {', '.join(sorted(inapplicable))} do not apply to "
+                f"{series_marks[series_id]} series {series_id!r}."
+            )
+        output: dict[str, object] = {}
+        for name, item in style.items():
+            if name == "visible":
+                if not isinstance(item, bool):
+                    raise PlotRecipeAdapterError(f"series.{series_id}.visible must be true or false.")
+                output[name] = item
+            elif name == "color":
+                output[name] = _color(item, field=f"series.{series_id}.color")
+            elif name == "alpha":
+                alpha = _number(item, field=f"series.{series_id}.alpha", minimum=0)
+                if alpha > 1:
+                    raise PlotRecipeAdapterError(f"series.{series_id}.alpha cannot exceed 1.")
+                output[name] = alpha
+            elif name in {"linewidth", "markersize", "size"}:
+                output[name] = _number(item, field=f"series.{series_id}.{name}", minimum=0)
+            elif name == "linestyle":
+                linestyle = _string(item, field=f"series.{series_id}.linestyle")
+                if linestyle not in _LINESTYLES:
+                    raise PlotRecipeAdapterError(f"Unsupported line style {linestyle!r}.")
+                output[name] = linestyle
+            elif name == "marker":
+                marker = _string(item, field=f"series.{series_id}.marker")
+                if marker not in _MARKERS:
+                    raise PlotRecipeAdapterError(f"Unsupported marker {marker!r}.")
+                output[name] = marker
+            elif name == "hatch":
+                output[name] = _string(item, field=f"series.{series_id}.hatch")
+        normalized[str(series_id)] = output
+    return normalized
+
+
+def recipe_conditions(recipe: Mapping[str, object]) -> tuple[dict[str, str], ...]:
+    """Return validated, producer-defined condition identities for a recipe."""
+    raw_conditions = recipe.get("conditions", [])
+    if not isinstance(raw_conditions, list):
+        raise PlotRecipeAdapterError("recipe.conditions must be a list.")
+    conditions: list[dict[str, str]] = []
+    seen = set()
+    for raw_condition in raw_conditions:
+        condition = _mapping(raw_condition, field="recipe condition")
+        condition_id = _string(condition.get("id"), field="recipe condition id", allow_empty=False)
+        label = _string(condition.get("label"), field="recipe condition label", allow_empty=False)
+        if condition_id in seen:
+            raise PlotRecipeAdapterError(f"Duplicate recipe condition {condition_id!r}.")
+        seen.add(condition_id)
+        conditions.append({"id": condition_id, "label": label})
+    return tuple(conditions)
+
+
+def _series_condition_ids(series: Mapping[str, object]) -> tuple[str, ...]:
+    condition_id = series.get("condition_id")
+    if isinstance(condition_id, str) and condition_id:
+        return (condition_id,)
+    raw_ids = series.get("condition_ids")
+    if isinstance(raw_ids, Sequence) and not isinstance(raw_ids, (str, bytes)):
+        return tuple(str(value) for value in raw_ids if str(value))
+    if str(series.get("mark")) == "bar":
+        values = series.get("values")
+        if isinstance(values, Sequence) and not isinstance(values, (str, bytes)):
+            ids = []
+            for raw_value in values:
+                if isinstance(raw_value, Mapping):
+                    value_id = raw_value.get("condition_id")
+                    if isinstance(value_id, str) and value_id:
+                        ids.append(value_id)
+            return tuple(ids)
+    return ()
+
+
+def recipe_supports_condition_filter(recipe: Mapping[str, object]) -> bool:
+    """Whether a recipe has enough explicit artist provenance to filter safely."""
+    conditions = recipe_conditions(recipe)
+    if not conditions:
+        return False
+    series = recipe.get("series", [])
+    if not isinstance(series, list):
+        return False
+    return any(
+        isinstance(item, Mapping) and _series_condition_ids(item)
+        for item in series
+    )
+
+
+def _normalize_included_conditions(
+    recipe: Mapping[str, object],
+    value: object,
+) -> list[str]:
+    if not recipe_supports_condition_filter(recipe):
+        raise PlotRecipeAdapterError(
+            "Condition filtering requires a normal Plotting rerun to create condition provenance."
+        )
+    if not isinstance(value, Sequence) or isinstance(value, (str, bytes)):
+        raise PlotRecipeAdapterError("included_conditions must be a list of condition IDs.")
+    available = [condition["id"] for condition in recipe_conditions(recipe)]
+    requested = [
+        _string(item, field="included_conditions item", allow_empty=False)
+        for item in value
+    ]
+    unknown = sorted(set(requested) - set(available))
+    if unknown:
+        raise PlotRecipeAdapterError(
+            f"Unknown included condition(s): {', '.join(unknown)}."
+        )
+    requested_set = set(requested)
+    return [condition_id for condition_id in available if condition_id in requested_set]
+
+
+def normalize_plot_recipe_overrides(
+    recipe: Mapping[str, object],
+    overrides: Mapping[str, object] | None = None,
+) -> dict[str, object]:
+    """Validate and normalize the limited visual edits supported by Stage 4."""
+    try:
+        validate_plot_recipe(recipe)
+    except ValueError as error:
+        raise PlotRecipeAdapterError(str(error)) from error
+    axes = _mapping(recipe["axes"], field="recipe.axes")
+    x_axis = _mapping(axes.get("x"), field="recipe.axes.x")
+    y_axis = _mapping(axes.get("y"), field="recipe.axes.y")
+    raw = dict(overrides or {})
+    unsupported = set(raw) - _OVERRIDE_FIELDS
+    if unsupported:
+        raise PlotRecipeAdapterError(
+            f"Unsupported plot override(s): {', '.join(sorted(unsupported))}."
+        )
+    normalized: dict[str, object] = {}
+    for name in ("title", "xlabel", "ylabel"):
+        if name in raw:
+            normalized[name] = _string(raw[name], field=name)
+    for name, fallback in (("xscale", x_axis.get("scale", "linear")), ("yscale", y_axis.get("scale", "linear"))):
+        candidate = raw.get(name, fallback)
+        scale = _string(candidate, field=name, allow_empty=False).casefold()
+        if scale not in _SCALES:
+            raise PlotRecipeAdapterError(f"Unsupported {name} {scale!r}.")
+        if name in raw:
+            normalized[name] = scale
+    for name, scale in (
+        ("xlim", str(normalized.get("xscale", x_axis.get("scale", "linear")))),
+        ("ylim", str(normalized.get("yscale", y_axis.get("scale", "linear")))),
+    ):
+        if name in raw:
+            normalized[name] = _limits(raw[name], field=name, scale=str(scale))
+    if "grid" in raw:
+        if not isinstance(raw["grid"], bool):
+            raise PlotRecipeAdapterError("grid must be true or false.")
+        normalized["grid"] = raw["grid"]
+    if "x_tick_rotation" in raw:
+        rotation = _number(
+            raw["x_tick_rotation"],
+            field="x_tick_rotation",
+            minimum=-360,
+        )
+        if rotation > 360:
+            raise PlotRecipeAdapterError(
+                "x_tick_rotation must be between -360 and 360 degrees."
+            )
+        normalized["x_tick_rotation"] = rotation
+    if "bar_timepoint" in raw:
+        normalized["bar_timepoint"] = _number(
+            raw["bar_timepoint"], field="bar_timepoint", minimum=0
+        )
+    if "legend" in raw:
+        legend = _mapping(raw["legend"], field="legend")
+        unsupported_legend = set(legend) - {"visible", "location"}
+        if unsupported_legend:
+            raise PlotRecipeAdapterError("legend accepts only visible and location.")
+        result: dict[str, object] = {}
+        if "visible" in legend:
+            if not isinstance(legend["visible"], bool):
+                raise PlotRecipeAdapterError("legend.visible must be true or false.")
+            result["visible"] = legend["visible"]
+        if "location" in legend:
+            location = _string(legend["location"], field="legend.location", allow_empty=False)
+            if location not in _LEGEND_LOCATIONS:
+                raise PlotRecipeAdapterError(f"Unsupported legend location {location!r}.")
+            result["location"] = location
+        normalized["legend"] = result
+    if "figure" in raw:
+        figure = _mapping(raw["figure"], field="figure")
+        if set(figure) - {"width_inches", "height_inches"}:
+            raise PlotRecipeAdapterError("figure accepts only width_inches and height_inches.")
+        result = {}
+        for name in ("width_inches", "height_inches"):
+            if name in figure:
+                result[name] = _number(figure[name], field=f"figure.{name}", minimum=2)
+                if result[name] > 30:
+                    raise PlotRecipeAdapterError(f"figure.{name} cannot exceed 30 inches.")
+        if not result:
+            raise PlotRecipeAdapterError("figure must specify a width or height.")
+        normalized["figure"] = result
+    if "series" in raw:
+        series = recipe.get("series")
+        if not isinstance(series, list):
+            raise PlotRecipeAdapterError("recipe.series must be a list.")
+        normalized["series"] = _style_override(
+            raw["series"],
+            series_marks={
+                str(item.get("id")): str(item.get("mark"))
+                for item in series
+                if isinstance(item, Mapping)
+            },
+        )
+    if "included_conditions" in raw:
+        normalized["included_conditions"] = _normalize_included_conditions(
+            recipe,
+            raw["included_conditions"],
+        )
+    if "auto_fit_conditions" in raw:
+        if "included_conditions" not in raw:
+            raise PlotRecipeAdapterError(
+                "auto_fit_conditions requires an included_conditions override."
+            )
+        if not isinstance(raw["auto_fit_conditions"], bool):
+            raise PlotRecipeAdapterError("auto_fit_conditions must be true or false.")
+        normalized["auto_fit_conditions"] = raw["auto_fit_conditions"]
+    return normalized
+
+
+def _pairs(x_values: object, y_values: object) -> tuple[list[float], list[float]]:
+    if not isinstance(x_values, Sequence) or not isinstance(y_values, Sequence):
+        raise PlotRecipeAdapterError("Recipe series coordinates must be lists.")
+    pairs = [
+        (float(x), float(y))
+        for x, y in zip(x_values, y_values)
+        if isinstance(x, Real) and not isinstance(x, bool) and isinstance(y, Real) and not isinstance(y, bool)
+    ]
+    if not pairs:
+        return [], []
+    return [pair[0] for pair in pairs], [pair[1] for pair in pairs]
+
+
+def _color_from_style(style: Mapping[str, object], name: str = "color") -> object | None:
+    value = style.get(name)
+    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+        values = list(value)
+        if values and isinstance(values[0], Sequence) and not isinstance(values[0], (str, bytes)):
+            value = values[0]
+    if value is None:
+        return None
+    try:
+        return _color(value, field=f"recipe.style.{name}")
+    except PlotRecipeAdapterError:
+        return None
+
+
+def _style_kwargs(style: Mapping[str, object], override: Mapping[str, object]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    color = override.get("color", _color_from_style(style))
+    if color is not None:
+        result["color"] = color
+    for name in (
+        "alpha",
+        "linewidth",
+        "linestyle",
+        "marker",
+        "markersize",
+        "hatch",
+        "zorder",
+    ):
+        value = override.get(name, style.get(name))
+        if value is not None:
+            result[name] = value
+    return result
+
+
+def _text_kwargs(style: object) -> dict[str, object]:
+    """Return safe baseline text properties captured from the canonical axes."""
+    if not isinstance(style, Mapping):
+        return {}
+    result: dict[str, object] = {}
+    size = style.get("fontsize")
+    if isinstance(size, Real) and not isinstance(size, bool) and float(size) > 0:
+        result["fontsize"] = float(size)
+    weight = style.get("fontweight")
+    if isinstance(weight, (str, int, float)) and not isinstance(weight, bool):
+        result["fontweight"] = weight
+    color = _color_from_style(style)
+    if color is not None:
+        result["color"] = color
+    return result
+
+
+def _tick_label_size(style: object) -> float | None:
+    if not isinstance(style, Mapping):
+        return None
+    size = style.get("fontsize")
+    if isinstance(size, Real) and not isinstance(size, bool) and float(size) > 0:
+        return float(size)
+    return None
+
+
+def _active_condition_ids(
+    series: Mapping[str, object],
+    active_conditions: set[str] | None,
+    *,
+    count: int | None = None,
+) -> list[str] | None:
+    """Return aligned IDs for a series, or ``None`` for an unconditioned artist."""
+    condition_id = series.get("condition_id")
+    if isinstance(condition_id, str) and condition_id:
+        return [condition_id] * count if count is not None else [condition_id]
+    raw_ids = series.get("condition_ids")
+    if not isinstance(raw_ids, Sequence) or isinstance(raw_ids, (str, bytes)):
+        return None
+    ids = [str(value) for value in raw_ids if str(value)]
+    if count is not None and len(ids) != count:
+        # Recipe capture only emits aligned IDs. A malformed/mismatched list is
+        # not safely filterable, so retain it rather than guessing its mapping.
+        return None
+    return ids
+
+
+def _is_included(condition_id: str | None, active_conditions: set[str] | None) -> bool:
+    return active_conditions is None or condition_id is None or condition_id in active_conditions
+
+
+def _filtered_pairs(series: Mapping[str, object], active_conditions: set[str] | None) -> tuple[list[float], list[float]]:
+    x_values, y_values = _pairs(series.get("x"), series.get("y"))
+    condition_ids = _active_condition_ids(series, active_conditions, count=len(x_values))
+    if condition_ids is None:
+        return x_values, y_values
+    pairs = [
+        (x, y)
+        for x, y, condition_id in zip(x_values, y_values, condition_ids)
+        if _is_included(condition_id, active_conditions)
+    ]
+    return [pair[0] for pair in pairs], [pair[1] for pair in pairs]
+
+
+def _render_series(
+    axes,
+    series: Mapping[str, object],
+    override: Mapping[str, object],
+    active_conditions: set[str] | None,
+) -> None:
+    if override.get("visible") is False:
+        return
+    mark = _string(series.get("mark"), field="recipe series mark", allow_empty=False)
+    if mark not in _SUPPORTED_MARKS:
+        raise PlotRecipeAdapterError(f"Recipe mark {mark!r} is not supported by the adapter.")
+    style = _mapping(series.get("style", {}), field="recipe series style")
+    label = series.get("label") if isinstance(series.get("label"), str) else None
+    kwargs = _style_kwargs(style, override)
+    if label:
+        kwargs["label"] = label
+    if mark in {"line", "point"}:
+        x_values, y_values = _filtered_pairs(series, active_conditions)
+        if not x_values:
+            return
+        if mark == "line":
+            kwargs.pop("hatch", None)
+            axes.plot(x_values, y_values, **kwargs)
+        else:
+            size = override.get("size", style.get("sizes"))
+            if isinstance(size, Sequence) and not isinstance(size, (str, bytes)):
+                size = list(size)[0] if list(size) else None
+            if "markersize" in style and "sizes" not in style:
+                # Matplotlib represents error-bar caps as marker-only lines.
+                # Preserve the cap marker instead of turning it into dots.
+                kwargs.pop("hatch", None)
+                kwargs["linestyle"] = "none"
+                axes.plot(x_values, y_values, **kwargs)
+            else:
+                if size is not None:
+                    kwargs["s"] = size
+                kwargs.pop("linewidth", None)
+                kwargs.pop("linestyle", None)
+                kwargs.pop("marker", None)
+                kwargs.pop("markersize", None)
+                kwargs.pop("hatch", None)
+                axes.scatter(x_values, y_values, **kwargs)
+        return
+    if mark == "bar":
+        values = series.get("values")
+        if not isinstance(values, Sequence):
+            raise PlotRecipeAdapterError("Bar recipe needs values.")
+        for value in values:
+            item = _mapping(value, field="bar value")
+            condition_id = item.get("condition_id")
+            if isinstance(condition_id, str) and not _is_included(condition_id, active_conditions):
+                continue
+            x = _number(item.get("x"), field="bar x")
+            y = _number(item.get("y"), field="bar y")
+            width = _number(item.get("width"), field="bar width", minimum=0)
+            bottom = _number(item.get("bottom", 0), field="bar bottom")
+            bar_style = _mapping(item.get("style", style), field="bar style")
+            bar_kwargs = _style_kwargs(bar_style, override)
+            bar_kwargs.pop("marker", None)
+            bar_kwargs.pop("markersize", None)
+            axes.bar(x, y, width=width, bottom=bottom, **bar_kwargs)
+        return
+    if mark == "errorbar":
+        x_values, y_values = _pairs(series.get("x"), series.get("y"))
+        raw_errors = series.get("yerr")
+        if not isinstance(raw_errors, Sequence) or isinstance(raw_errors, (str, bytes)):
+            raise PlotRecipeAdapterError("Error-bar recipe needs yerr values.")
+        errors = [
+            float(value)
+            for value in raw_errors
+            if isinstance(value, Real) and not isinstance(value, bool)
+        ]
+        if not x_values or len(errors) != len(x_values):
+            raise PlotRecipeAdapterError("Error-bar recipe has misaligned coordinates.")
+        condition_ids = _active_condition_ids(series, active_conditions, count=len(x_values))
+        if condition_ids is not None:
+            selected = [
+                (x, y, error)
+                for x, y, error, condition_id in zip(x_values, y_values, errors, condition_ids)
+                if _is_included(condition_id, active_conditions)
+            ]
+            x_values = [value[0] for value in selected]
+            y_values = [value[1] for value in selected]
+            errors = [value[2] for value in selected]
+        if not x_values:
+            return
+        kwargs.pop("marker", None)
+        kwargs.pop("markersize", None)
+        kwargs.pop("hatch", None)
+        kwargs["fmt"] = "none"
+        capsize = style.get("capsize", 5)
+        if isinstance(capsize, Real) and not isinstance(capsize, bool):
+            kwargs["capsize"] = float(capsize)
+        axes.errorbar(x_values, y_values, yerr=errors, **kwargs)
+        return
+    if mark == "span":
+        x_start = _number(series.get("x_start"), field="span x_start")
+        x_end = _number(series.get("x_end"), field="span x_end")
+        ymin = _number(series.get("ymin", 0), field="span ymin", minimum=0)
+        ymax = _number(series.get("ymax", 1), field="span ymax", minimum=0)
+        if x_start >= x_end or ymin >= ymax or ymax > 1:
+            raise PlotRecipeAdapterError("Span recipe has invalid bounds.")
+        kwargs.pop("marker", None)
+        kwargs.pop("markersize", None)
+        kwargs.pop("hatch", None)
+        axes.axvspan(x_start, x_end, ymin=ymin, ymax=ymax, **kwargs)
+        return
+    if mark == "segments":
+        raw_segments = series.get("segments")
+        if not isinstance(raw_segments, Sequence):
+            raise PlotRecipeAdapterError("Segment recipe needs segments.")
+        condition_ids = _active_condition_ids(
+            series,
+            active_conditions,
+            count=len(raw_segments),
+        )
+        segments = []
+        for position, raw_segment in enumerate(raw_segments):
+            if condition_ids is not None and not _is_included(
+                condition_ids[position], active_conditions
+            ):
+                continue
+            if not isinstance(raw_segment, Sequence) or len(raw_segment) < 2:
+                continue
+            x_values, y_values = _pairs(
+                [point[0] for point in raw_segment if isinstance(point, Sequence) and len(point) >= 2],
+                [point[1] for point in raw_segment if isinstance(point, Sequence) and len(point) >= 2],
+            )
+            if len(x_values) >= 2:
+                segments.append(list(zip(x_values, y_values)))
+        if segments:
+            # Matplotlib serializes a solid LineCollection pattern as
+            # ``[[0.0, None]]``; that representation is not accepted again by
+            # the constructor. Explicit user overrides remain simple strings.
+            if not isinstance(kwargs.get("linestyle"), str):
+                kwargs.pop("linestyle", None)
+            kwargs.pop("marker", None)
+            kwargs.pop("markersize", None)
+            kwargs.pop("hatch", None)
+            axes.add_collection(LineCollection(segments, **kwargs))
+        return
+    polygons = series.get("polygons")
+    if not isinstance(polygons, Sequence):
+        raise PlotRecipeAdapterError("Polygon recipe needs polygons.")
+    facecolor = _color_from_style(style, "facecolor")
+    edgecolor = _color_from_style(style, "edgecolor")
+    kwargs.pop("color", None)
+    kwargs.pop("marker", None)
+    kwargs.pop("markersize", None)
+    if facecolor is not None:
+        kwargs["facecolor"] = facecolor
+    if edgecolor is not None:
+        kwargs["edgecolor"] = edgecolor
+    condition_ids = _active_condition_ids(
+        series,
+        active_conditions,
+        count=len(polygons),
+    )
+    for position, raw_polygon in enumerate(polygons):
+        if condition_ids is not None and not _is_included(
+            condition_ids[position], active_conditions
+        ):
+            continue
+        if not isinstance(raw_polygon, Sequence):
+            continue
+        x_values, y_values = _pairs(
+            [point[0] for point in raw_polygon if isinstance(point, Sequence) and len(point) >= 2],
+            [point[1] for point in raw_polygon if isinstance(point, Sequence) and len(point) >= 2],
+        )
+        if len(x_values) >= 3:
+            axes.add_patch(Polygon(list(zip(x_values, y_values)), closed=True, **kwargs))
+
+
+def _apply_recipe_ticks(axes, axis_recipe: Mapping[str, object], axis_name: str) -> None:
+    ticks = axis_recipe.get("ticks")
+    if not isinstance(ticks, Sequence) or isinstance(ticks, (str, bytes)):
+        return
+    numeric_ticks = [float(value) for value in ticks if isinstance(value, Real) and not isinstance(value, bool)]
+    if not numeric_ticks:
+        return
+    if axis_name == "x":
+        labels = axis_recipe.get("tick_labels")
+        if isinstance(labels, Sequence) and not isinstance(labels, (str, bytes)) and len(labels) == len(numeric_ticks):
+            axes.set_xticks(numeric_ticks, [str(label) for label in labels])
+        else:
+            axes.set_xticks(numeric_ticks)
+    else:
+            axes.set_yticks(numeric_ticks)
+
+
+def _apply_filtered_bar_ticks(
+    axes,
+    series: Sequence[object],
+    x_recipe: Mapping[str, object],
+    active_conditions: set[str] | None,
+) -> None:
+    """Keep only category labels whose explicitly tagged bars remain visible."""
+    if active_conditions is None:
+        return
+    raw_ticks = x_recipe.get("ticks")
+    raw_labels = x_recipe.get("tick_labels")
+    if not isinstance(raw_ticks, Sequence) or isinstance(raw_ticks, (str, bytes)):
+        return
+    if not isinstance(raw_labels, Sequence) or isinstance(raw_labels, (str, bytes)):
+        return
+    tick_labels = {
+        float(tick): str(label)
+        for tick, label in zip(raw_ticks, raw_labels)
+        if isinstance(tick, Real) and not isinstance(tick, bool)
+    }
+    selected: list[tuple[float, str]] = []
+    seen = set()
+    for raw_series in series:
+        if not isinstance(raw_series, Mapping) or raw_series.get("mark") != "bar":
+            continue
+        values = raw_series.get("values")
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+            continue
+        for raw_value in values:
+            if not isinstance(raw_value, Mapping):
+                continue
+            condition_id = raw_value.get("condition_id")
+            if not isinstance(condition_id, str) or condition_id not in active_conditions:
+                continue
+            x = raw_value.get("x")
+            if not isinstance(x, Real) or isinstance(x, bool):
+                continue
+            x_value = float(x)
+            if x_value in seen:
+                continue
+            seen.add(x_value)
+            label = min(tick_labels, key=lambda tick: abs(tick - x_value), default=x_value)
+            selected.append((x_value, tick_labels.get(label, str(x_value))))
+    if selected:
+        axes.set_xticks(
+            [item[0] for item in selected],
+            [item[1] for item in selected],
+        )
+
+
+def _legend_handles(
+    legend_recipe: Mapping[str, object],
+    active_conditions: set[str] | None,
+) -> tuple[list[object], list[str]]:
+    raw_items = legend_recipe.get("items")
+    if not isinstance(raw_items, Sequence) or isinstance(raw_items, (str, bytes)):
+        return [], []
+    handles: list[object] = []
+    labels: list[str] = []
+    for raw_item in raw_items:
+        item = _mapping(raw_item, field="recipe legend item")
+        label = item.get("label")
+        if not isinstance(label, str):
+            continue
+        raw_condition_ids = item.get("condition_ids")
+        if (
+            active_conditions is not None
+            and isinstance(raw_condition_ids, Sequence)
+            and not isinstance(raw_condition_ids, (str, bytes))
+            and not any(str(value) in active_conditions for value in raw_condition_ids)
+        ):
+            continue
+        style = _mapping(item.get("style", {}), field="recipe legend style")
+        if item.get("mark") == "line":
+            handles.append(Line2D([], [], **_style_kwargs(style, {})))
+        elif item.get("mark") == "patch":
+            facecolor = _color_from_style(style, "facecolor")
+            edgecolor = _color_from_style(style, "edgecolor")
+            handles.append(Patch(facecolor=facecolor, edgecolor=edgecolor, hatch=style.get("hatch")))
+        else:
+            continue
+        labels.append(label)
+    return handles, labels
+
+
+def _apply_limits_if_valid(
+    setter,
+    limits: object,
+    *,
+    field: str,
+    scale: str,
+) -> None:
+    """Apply captured limits only when they remain valid for the active scale.
+
+    A canonical linear plot can legitimately have a zero or negative bound.
+    If an editor changes that axis to log, retaining the old bound would make
+    Matplotlib emit a warning and silently ignore part of the requested range.
+    In that case leave the autoscaled positive data extent in place instead.
+    Explicit editor overrides have already been validated upstream.
+    """
+    if limits == "auto" or limits is None:
+        return
+    try:
+        _limits(limits, field=field, scale=scale)
+    except PlotRecipeAdapterError:
+        return
+    setter(limits)
+
+
+def render_plot_recipe(
+    recipe: Mapping[str, object],
+    overrides: Mapping[str, object] | None = None,
+) -> RecipeRender:
+    """Rebuild one canonical recipe with safe visual-only overrides."""
+    normalized = normalize_plot_recipe_overrides(recipe, overrides)
+    axes_recipe = _mapping(recipe["axes"], field="recipe.axes")
+    x_recipe = _mapping(axes_recipe.get("x"), field="recipe.axes.x")
+    y_recipe = _mapping(axes_recipe.get("y"), field="recipe.axes.y")
+    figure_recipe = _mapping(recipe.get("figure", {}), field="recipe.figure")
+    figure_override = _mapping(normalized.get("figure", {}), field="figure")
+    width = _number(figure_override.get("width_inches", figure_recipe.get("width_inches", 8)), field="figure.width_inches", minimum=2)
+    height = _number(figure_override.get("height_inches", figure_recipe.get("height_inches", 5)), field="figure.height_inches", minimum=2)
+    figure = Figure(figsize=(width, height))
+    axes = figure.add_subplot(1, 1, 1)
+    active_conditions = (
+        set(normalized["included_conditions"])
+        if "included_conditions" in normalized
+        else None
+    )
+    auto_fit_conditions = bool(normalized.get("auto_fit_conditions", False))
+    series = recipe.get("series")
+    if not isinstance(series, list):
+        raise PlotRecipeAdapterError("recipe.series must be a list.")
+    series_overrides = _mapping(normalized.get("series", {}), field="series")
+    layer_order = {"bar": 0, "segments": 1, "errorbar": 2, "line": 3, "point": 4, "polygon": 5, "span": 6}
+    ordered_series = sorted(
+        enumerate(series),
+        key=lambda item: (
+            layer_order.get(
+                str(item[1].get("mark")) if isinstance(item[1], Mapping) else "",
+                99,
+            ),
+            item[0],
+        ),
+    )
+    for _position, item in ordered_series:
+        series_item = _mapping(item, field="recipe series")
+        _render_series(
+            axes,
+            series_item,
+            _mapping(series_overrides.get(str(series_item.get("id")), {}), field="series override"),
+            active_conditions,
+        )
+    axes.set_title(
+        str(normalized.get("title", axes_recipe.get("title", recipe.get("title", "")))),
+        **_text_kwargs(axes_recipe.get("title_style")),
+    )
+    axes.set_xlabel(
+        str(normalized.get("xlabel", x_recipe.get("label", ""))),
+        **_text_kwargs(x_recipe.get("label_style")),
+    )
+    axes.set_ylabel(
+        str(normalized.get("ylabel", y_recipe.get("label", ""))),
+        **_text_kwargs(y_recipe.get("label_style")),
+    )
+    xscale = str(normalized.get("xscale", x_recipe.get("scale", "linear")))
+    yscale = str(normalized.get("yscale", y_recipe.get("scale", "linear")))
+    axes.set_xscale(xscale)
+    axes.set_yscale(yscale)
+    axes.relim()
+    axes.autoscale_view()
+    if not auto_fit_conditions:
+        _apply_recipe_ticks(axes, x_recipe, "x")
+        _apply_recipe_ticks(axes, y_recipe, "y")
+    _apply_filtered_bar_ticks(axes, series, x_recipe, active_conditions)
+    rotation = normalized.get("x_tick_rotation", x_recipe.get("tick_label_rotation"))
+    if rotation is not None:
+        for label in axes.get_xticklabels():
+            label.set_rotation(float(rotation))
+    x_tick_size = _tick_label_size(x_recipe.get("tick_label_style"))
+    y_tick_size = _tick_label_size(y_recipe.get("tick_label_style"))
+    if x_tick_size is not None:
+        axes.tick_params(axis="x", labelsize=x_tick_size)
+    if y_tick_size is not None:
+        axes.tick_params(axis="y", labelsize=y_tick_size)
+    for name, setter, scale in (
+        ("xlim", axes.set_xlim, xscale),
+        ("ylim", axes.set_ylim, yscale),
+    ):
+        axis_recipe = x_recipe if name == "xlim" else y_recipe
+        limits = normalized.get(name, axis_recipe.get("limits", "auto"))
+        if auto_fit_conditions and name not in normalized:
+            continue
+        _apply_limits_if_valid(setter, limits, field=name, scale=scale)
+    # Canonical Seaborn Bar plots place the grid beneath their patches.
+    # Recipes written before axisbelow was captured use that same safe default.
+    axes.set_axisbelow(bool(axes_recipe.get("axisbelow", True)))
+    axes.grid(bool(normalized.get("grid", axes_recipe.get("grid", False))))
+    baseline_legend = _mapping(axes_recipe.get("legend", {}), field="recipe.axes.legend")
+    legend = dict(baseline_legend)
+    legend.update(_mapping(normalized.get("legend", {}), field="legend"))
+    if legend.get("visible", False):
+        handles, labels = _legend_handles(baseline_legend, active_conditions)
+        legend_kwargs: dict[str, object] = {
+            "title": str(legend.get("title", "")),
+            "loc": str(legend.get("location", "best")),
+        }
+        text_size = _tick_label_size(baseline_legend.get("text_style"))
+        title_size = _tick_label_size(baseline_legend.get("title_style"))
+        framealpha = baseline_legend.get("framealpha")
+        if text_size is not None:
+            legend_kwargs["fontsize"] = text_size
+        if title_size is not None:
+            legend_kwargs["title_fontsize"] = title_size
+        if isinstance(framealpha, Real) and not isinstance(framealpha, bool):
+            legend_kwargs["framealpha"] = float(framealpha)
+        if handles:
+            axes.legend(handles, labels, **legend_kwargs)
+        else:
+            handles, labels = axes.get_legend_handles_labels()
+            if handles:
+                axes.legend(**legend_kwargs)
+    figure.tight_layout()
+    return RecipeRender(
+        figure=figure,
+        title=axes.get_title(),
+        overrides=normalized,
+    )
+
+
+def render_plot_recipe_svg(
+    recipe: Mapping[str, object],
+    overrides: Mapping[str, object] | None = None,
+) -> tuple[str, dict[str, object], dict[str, object]]:
+    """Render a recipe to standalone SVG text for preview or iteration saving."""
+    rendered = render_plot_recipe(recipe, overrides)
+    output = StringIO()
+    try:
+        rendered.figure.savefig(output, format="svg", bbox_inches="tight")
+        return output.getvalue(), rendered.overrides, rendered.renderer
+    finally:
+        rendered.figure.clear()
+        output.close()

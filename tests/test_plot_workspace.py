@@ -17,7 +17,6 @@ from functions.main_hub.plot_workspace import (
     list_svg_plot_downloads,
     plotting_params_yaml,
     plot_versions_revision,
-    prepare_embedded_report,
     remove_recorded_plot_artifacts,
     restore_plot_version,
     snapshot_plot_version,
@@ -82,7 +81,7 @@ class PlotWorkspaceTests(unittest.TestCase):
         )
         return run
 
-    def test_plot_versions_revision_tracks_report_and_metadata(self):
+    def test_plot_versions_revision_tracks_canonical_plots_and_metadata(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             run = self._create_run(Path(temp_dir))
             version_metadata = (
@@ -95,9 +94,13 @@ class PlotWorkspaceTests(unittest.TestCase):
             version_metadata.parent.mkdir(parents=True)
             version_metadata.write_text("{}", encoding="utf-8")
 
-            report_revision, metadata_revision = plot_versions_revision(run)
+            canonical_revision, metadata_revision = plot_versions_revision(run)
 
-            self.assertEqual(report_revision[0], run.name)
+            self.assertEqual(canonical_revision[0], run.name)
+            self.assertIn(
+                "svg/lum_graphs/01_mean_intensity_linear_y.svg",
+                [entry[0] for entry in canonical_revision[1]],
+            )
             self.assertEqual(metadata_revision[0][0], "version-1")
 
     def _write_plot_index(self, run: Path) -> Path:
@@ -195,73 +198,6 @@ class PlotWorkspaceTests(unittest.TestCase):
                 original_config,
             )
             self.assertEqual(list_plot_versions(run)[0].id, version.id)
-
-    def test_embedded_report_rewrites_only_supported_image_assets(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            run = self._create_run(Path(tmpdir))
-
-            embedded = prepare_embedded_report(
-                run,
-                lambda path: f"/virtual/{path.name}",
-            )
-
-            self.assertEqual(
-                embedded.count(
-                    "/virtual/01_mean_intensity_linear_y.svg"
-                ),
-                2,
-            )
-            self.assertIn('href="../master_config.yaml"', embedded)
-
-    def test_embedded_report_uses_root_relative_marimo_asset_urls(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            run = self._create_run(Path(tmpdir))
-
-            embedded = prepare_embedded_report(
-                run,
-                lambda path: f"./@file/{path.name}",
-            )
-
-            filename = "01_mean_intensity_linear_y.svg"
-            self.assertIn(f'src="/@file/{filename}"', embedded)
-            self.assertIn(f'href="/@file/{filename}"', embedded)
-            self.assertNotIn(f'src="./@file/{filename}"', embedded)
-
-    def test_embedded_report_rewrites_indexed_pdf_page_fragments(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            run = self._create_run(Path(tmpdir))
-            (run / "results" / "experiment_hub.html").write_text(
-                '<object data="lum_graphs.pdf#page=3"></object>',
-                encoding="utf-8",
-            )
-
-            embedded = prepare_embedded_report(
-                run,
-                lambda path: f"./@file/{path.name}",
-            )
-
-            self.assertIn('data="/@file/lum_graphs.pdf#page=3"', embedded)
-
-    def test_embedded_report_numbers_an_older_unnumbered_plot_card(self):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            run = self._create_run(Path(tmpdir))
-            (run / "results" / "experiment_hub.html").write_text(
-                (
-                    '<figure class="plot-card" data-plot-card '
-                    'data-plot-key="01_od600_per_condition_linear_y">'
-                    '<span class="plot-title">'
-                    'OD600 per Condition - Linear Y</span></figure>'
-                ),
-                encoding="utf-8",
-            )
-
-            embedded = prepare_embedded_report(run, lambda path: str(path))
-
-            self.assertIn(
-                '<span class="plot-title">'
-                '(1) OD600 per Condition - Linear Y</span>',
-                embedded,
-            )
 
     def test_indexed_svg_download_generates_only_the_selected_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:

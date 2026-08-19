@@ -6,11 +6,13 @@ Luminescence plotting for standard and mixed workflows.
 This module consumes either the standard transform output or the time-series
 side of the mixed transform output and renders:
   - configured-scale line plots across the full time course
-  - configured-scale condition-specific line plots
-  - initial- and peak-normalized line plots, including per-replicate traces
+  - configured-scale all-condition replicate line plots
+  - initial- and peak-normalized line plots, including all-condition
+    per-replicate traces
   - reference-normalized readouts supplied by data_transform.py
   - configured-scale OD600 bar plots from mixed snapshot data
-  - configured-scale bar plots at selected timepoints
+  - one configured-scale initial-timepoint Bar baseline, with later snapshots
+    available through Run Hub plot iterations
 """
 
 from __future__ import annotations
@@ -34,11 +36,15 @@ from .plotting_functions import (
     build_legend_handles,
     bar_palette_from_styles,
     add_bar_data_labels,
-    resolve_control_subsets,
     save_figure_pdf_and_svg,
     sort_controls_first,
 )
 from .light_overlay import apply_light_overlay
+from .plot_recipes import (
+    recipe_from_matplotlib,
+    set_plot_recipe_context,
+    validate_plot_recipe,
+)
 
 
 def _slice_subset_to_range(subset: pd.DataFrame, line_graph_range) -> pd.DataFrame:
@@ -173,29 +179,9 @@ def _infer_snap_wavelength_list(grouped: pd.DataFrame, wavelength_bundle: dict |
     return candidates
 
 
-def _resolve_snapshot_times(grouped: pd.DataFrame, config: dict) -> list[float]:
-    snapshot_times = config.get("snapshot_time")
-    if snapshot_times is None:
-        snapshot_times = [grouped["time"].min(), grouped["time"].max()]
-    elif not isinstance(snapshot_times, (list, tuple)):
-        snapshot_times = [snapshot_times]
-
-    resolved = []
-    for snapshot_time in snapshot_times:
-        if snapshot_time == -1:
-            resolved.append(float(grouped["time"].max()))
-        elif snapshot_time == 0:
-            resolved.append(float(grouped["time"].min()))
-        else:
-            resolved.append(float(snapshot_time))
-    # Preserve order but remove duplicates.
-    seen = set()
-    out = []
-    for value in resolved:
-        if value not in seen:
-            seen.add(value)
-            out.append(value)
-    return out
+def _initial_bar_timepoint(grouped: pd.DataFrame) -> float:
+    """Return the sole canonical Bar baseline: the earliest measurement."""
+    return float(grouped["time"].min())
 
 
 def _subset_at_time(df: pd.DataFrame, snapshot_time: float) -> pd.DataFrame:
@@ -326,6 +312,154 @@ def _register_plot(
     return should_render
 
 
+def _recipe_source_summary(data: pd.DataFrame | None) -> dict[str, object]:
+    """Summarize the transform rows that produced a Lum plot without duplicating them."""
+    if data is None:
+        return {"row_count": 0}
+    summary: dict[str, object] = {"row_count": int(len(data))}
+    for column in ("condition_reporter", "unique_label", "replicate", "time"):
+        if column not in data.columns:
+            continue
+        values = data[column].dropna().unique().tolist()
+        # Large time series need their range and count, not every timepoint repeated.
+        if column == "time" and len(values) > 20:
+            numeric = pd.to_numeric(data[column], errors="coerce").dropna()
+            summary[column] = {
+                "count": int(len(values)),
+                "minimum": float(numeric.min()) if not numeric.empty else None,
+                "maximum": float(numeric.max()) if not numeric.empty else None,
+            }
+        else:
+            summary[column] = values
+    return summary
+
+
+def _recipe_conditions(data: pd.DataFrame | None) -> list[dict[str, str]]:
+    """Return stable condition identities and display labels for one Lum plot."""
+    if data is None or "unique_label" not in data.columns:
+        return []
+    conditions = []
+    for raw_condition_id in data["unique_label"].dropna().unique():
+        condition_id = str(raw_condition_id)
+        rows = data[data["unique_label"] == raw_condition_id]
+        if "plotting_label" in rows.columns and not rows.empty:
+            raw_label = rows["plotting_label"].iloc[0]
+            label = str(raw_label) if pd.notna(raw_label) else condition_id
+        else:
+            label = condition_id
+        conditions.append({"id": condition_id, "label": label})
+    return conditions
+
+
+def _artist_snapshot(ax) -> dict[str, set[int]]:
+    """Record existing artists so a plotting call can be provenance-tagged."""
+    return {
+        "lines": {id(artist) for artist in ax.lines},
+        "collections": {id(artist) for artist in ax.collections},
+        "patches": {id(artist) for artist in ax.patches},
+    }
+
+
+def _tag_new_condition_artists(ax, before: dict[str, set[int]], condition_ids) -> None:
+    """Attach explicit producer-side condition IDs to newly created artists.
+
+    A single-condition call tags every resulting artist. Multi-condition calls
+    are tagged only when newly-created artists align one-to-one with supplied
+    IDs; ambiguous artists are deliberately left untagged rather than inferred
+    later from a color, artist order, or legend position.
+    """
+    if isinstance(condition_ids, (list, tuple, set)):
+        ids = tuple(str(value) for value in condition_ids if str(value))
+    else:
+        ids = (str(condition_ids),)
+    if not ids:
+        return
+    created = []
+    for collection_name, artists in (
+        ("lines", ax.lines),
+        ("collections", ax.collections),
+        ("patches", ax.patches),
+    ):
+        created.extend(
+            artist for artist in artists if id(artist) not in before[collection_name]
+        )
+    if len(ids) == 1:
+        for artist in created:
+            setattr(artist, "_experiment_condition_id", ids[0])
+    elif len(created) == len(ids):
+        for artist, condition_id in zip(created, ids):
+            setattr(artist, "_experiment_condition_id", condition_id)
+
+
+def _tag_new_category_bars(ax, before: dict[str, set[int]], condition_ids) -> None:
+    """Tag categorical bar patches from their explicit category positions.
+
+    ``_plot_condition_bar`` supplies Seaborn an explicit ``order`` matching
+    ``condition_ids``. The bar center is therefore a producer-defined category
+    coordinate, rather than an adapter-side guess based on color or artist
+    order.
+    """
+    for patch in ax.patches:
+        if id(patch) in before["patches"]:
+            continue
+        try:
+            position = int(round(float(patch.get_x() + patch.get_width() / 2)))
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if 0 <= position < len(condition_ids):
+            setattr(patch, "_experiment_condition_id", condition_ids[position])
+
+
+def _set_lum_recipe_context(
+    figure,
+    *,
+    plot_kind: str,
+    grouped: pd.DataFrame,
+    value_column: str,
+    error_column: str | None = None,
+    individual: pd.DataFrame | None = None,
+    aggregation: str | None = None,
+) -> None:
+    """Attach semantic source metadata before saving a registered Lum figure."""
+    context: dict[str, object] = {
+        "plot_kind": plot_kind,
+        "conditions": _recipe_conditions(grouped),
+        "data": {
+            "grouped": _recipe_source_summary(grouped),
+            "individual": _recipe_source_summary(individual),
+        },
+        "encoding": {
+            "x": "unique_label" if plot_kind == "condition_bar" else "time",
+            "y": value_column,
+            "color": "unique_label",
+        },
+    }
+    if error_column:
+        context["encoding"]["error"] = error_column
+    if aggregation:
+        context["aggregation"] = aggregation
+    set_plot_recipe_context(figure, context)
+
+
+def _attach_registered_recipe(config: dict, page_index: int) -> None:
+    """Store the portable recipe alongside the matching Lum plot-index entry."""
+    registry = config.get("_plot_registry", [])
+    entry = next(
+        (item for item in reversed(registry) if item.get("page") == page_index),
+        None,
+    )
+    if entry is None:
+        raise RuntimeError(f"No Lum plot registration exists for page {page_index}.")
+    recipe = recipe_from_matplotlib(
+        plt.gcf(),
+        plot_key=str(entry["key"]),
+        title=str(entry["title"]),
+        producer={"module": "lum_graph"},
+    )
+    validate_plot_recipe(recipe)
+    entry["recipe"] = recipe
+
+
 def _save_registered_figure(
     pdf,
     results_folder: str,
@@ -333,6 +467,7 @@ def _save_registered_figure(
     page_index: int,
     config: dict,
 ) -> None:
+    _attach_registered_recipe(config, page_index)
     save_figure_pdf_and_svg(
         pdf,
         results_folder,
@@ -480,57 +615,6 @@ def _resolve_readout_ylabel(
     return _display_wavelength_label(readout)
 
 
-def _condition_plot_subsets(
-    grouped: pd.DataFrame,
-    final_combined_df: pd.DataFrame,
-    condition_reporter: str,
-    config: dict,
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return one condition's grouped/raw rows, adding controls to experiments."""
-    condition_grouped = grouped[
-        grouped["condition_reporter"] == condition_reporter
-    ].copy()
-    condition_final = final_combined_df[
-        final_combined_df["condition_reporter"] == condition_reporter
-    ].copy()
-
-    if "control" not in condition_grouped.columns:
-        return condition_grouped, condition_final
-
-    control_values = (
-        condition_grouped["control"].astype(str).str.strip().str.lower()
-    )
-    if not control_values.eq("experimental").any():
-        return condition_grouped, condition_final
-
-    neg_group, pos_group, neg_final, pos_final = resolve_control_subsets(
-        grouped,
-        final_combined_df,
-        exclude_control_reporters=config.get("exclude_control_reporters"),
-    )
-
-    # A shared condition_reporter label can occasionally contain both a control
-    # and an experimental row. Exclude rows already present in the condition
-    # subset so a control is never plotted twice.
-    neg_group = neg_group.drop(index=condition_grouped.index, errors="ignore")
-    pos_group = pos_group.drop(index=condition_grouped.index, errors="ignore")
-    neg_final = neg_final.drop(index=condition_final.index, errors="ignore")
-    pos_final = pos_final.drop(index=condition_final.index, errors="ignore")
-
-    condition_grouped = pd.concat(
-        [neg_group, pos_group, condition_grouped],
-        ignore_index=True,
-    )
-    condition_final = pd.concat(
-        [neg_final, pos_final, condition_final],
-        ignore_index=True,
-    )
-    return (
-        sort_controls_first(condition_grouped, config),
-        sort_controls_first(condition_final, config),
-    )
-
-
 def _plot_condition_bar(
     pdf,
     results_folder: str,
@@ -558,6 +642,8 @@ def _plot_condition_bar(
     ax = plt.gca()
     jitter_value = bool(max(subset["count"]) > 3) if "count" in subset.columns and not subset.empty else False
 
+    condition_ids = tuple(str(value) for value in subset["unique_label"].tolist())
+    artists_before = _artist_snapshot(ax)
     sns.barplot(
         data=subset,
         x="unique_label",
@@ -566,10 +652,14 @@ def _plot_condition_bar(
         width=config["bar_plot"]["bar_width"],
         errorbar=None,
         palette=bar_palette,
+        order=condition_ids,
+        hue_order=condition_ids,
         legend=config["bar_plot"]["legend"]["value"],
     )
+    _tag_new_condition_artists(ax, artists_before, condition_ids)
+    _tag_new_category_bars(ax, artists_before, condition_ids)
 
-    plt.errorbar(
+    error_container = plt.errorbar(
         x=range(len(subset)),
         y=subset[mean_col],
         yerr=subset[std_col] if std_col in subset.columns else None,
@@ -577,10 +667,17 @@ def _plot_condition_bar(
         capsize=5,
         color="black",
     )
+    for artist_group in error_container.lines:
+        if artist_group is None:
+            continue
+        artists = artist_group if isinstance(artist_group, (list, tuple)) else (artist_group,)
+        for artist in artists:
+            setattr(artist, "_experiment_condition_ids", condition_ids)
 
     add_bar_data_labels(ax, config, fmt=label_fmt)
 
     if value_col in ind_subset.columns and not ind_subset.empty:
+        artists_before = _artist_snapshot(ax)
         sns.stripplot(
             data=ind_subset,
             x="unique_label",
@@ -590,8 +687,28 @@ def _plot_condition_bar(
             jitter=jitter_value,
             dodge=False,
             alpha=0.6,
+            order=condition_ids,
             ax=ax,
         )
+        new_collections = [
+            collection
+            for collection in ax.collections
+            if id(collection) not in artists_before["collections"]
+        ]
+        for collection in new_collections:
+            offsets = collection.get_offsets()
+            if offsets is None:
+                continue
+            point_ids = []
+            for point in offsets:
+                try:
+                    position = int(round(float(point[0])))
+                except (IndexError, TypeError, ValueError):
+                    continue
+                if 0 <= position < len(condition_ids):
+                    point_ids.append(condition_ids[position])
+            if point_ids:
+                setattr(collection, "_experiment_condition_ids", tuple(point_ids))
 
     legend_handles = build_legend_handles(ax, subset, config, color_mapping, plot_kind="bar")
     if config["bar_plot"]["legend"]["value"]:
@@ -612,6 +729,15 @@ def _plot_condition_bar(
     plt.title(title, size=config["bar_plot"]["axes_titlesize"])
     plt.xlabel(config["bar_plot"]["xlabel"])
     plt.ylabel(ylabel)
+    _set_lum_recipe_context(
+        plt.gcf(),
+        plot_kind="condition_bar",
+        grouped=subset,
+        individual=ind_subset,
+        value_column=mean_col,
+        error_column=std_col if std_col in subset.columns else None,
+        aggregation="preaggregated mean with standard-deviation error bars",
+    )
     plt.tight_layout()
 
     _save_registered_figure(
@@ -656,6 +782,7 @@ def _plot_mean_line(
         if subset.empty:
             continue
 
+        artists_before = _artist_snapshot(ax)
         sns.lineplot(
             data=subset,
             x="time",
@@ -674,6 +801,7 @@ def _plot_mean_line(
                 subset[value_col] + subset[std_col],
                 alpha=config["line_plot"]["fill"]["alpha"],
             )
+        _tag_new_condition_artists(ax, artists_before, str(unique_label))
 
     legend_handles = build_legend_handles(ax, data, config, color_mapping, plot_kind="line")
     if config["line_plot"]["legend"]["value"]:
@@ -701,6 +829,14 @@ def _plot_mean_line(
     plt.xlabel(config["line_plot"]["xlabel"])
     plt.ylabel(ylabel)
     apply_light_overlay(ax, config["line_plot"])
+    _set_lum_recipe_context(
+        plt.gcf(),
+        plot_kind="mean_line",
+        grouped=data,
+        value_column=value_col,
+        error_column=std_col if std_col in data.columns else None,
+        aggregation="preaggregated mean with standard-deviation band",
+    )
     plt.tight_layout()
 
     _save_registered_figure(
@@ -748,6 +884,7 @@ def _plot_replicate_line(
         replicate_subset = _slice_subset_to_range(replicate_subset.copy(), line_range)
         if replicate_subset.empty:
             continue
+        artists_before = _artist_snapshot(ax)
         sns.lineplot(
             data=replicate_subset,
             x="time",
@@ -758,6 +895,11 @@ def _plot_replicate_line(
             palette=palette,
             legend=config["line_plot"]["legend"]["value"],
             **_line_marker_style(config),
+        )
+        _tag_new_condition_artists(
+            ax,
+            artists_before,
+            tuple(replicate_subset["unique_label"].dropna().unique()),
         )
 
     legend_handles = build_legend_handles(ax, data, config, color_mapping, plot_kind="line")
@@ -786,6 +928,13 @@ def _plot_replicate_line(
     plt.xlabel(config["line_plot"]["xlabel"])
     plt.ylabel(ylabel)
     apply_light_overlay(ax, config["line_plot"])
+    _set_lum_recipe_context(
+        plt.gcf(),
+        plot_kind="replicate_line",
+        grouped=data,
+        value_column=value_col,
+        aggregation="per-replicate transformed rows",
+    )
     plt.tight_layout()
 
     _save_registered_figure(
@@ -808,7 +957,7 @@ def plot_lum_graph(
     config,
 ) -> None:
     """
-    Plot luminescence line graphs and first/last timepoint bar graphs from the
+    Plot luminescence line graphs and the initial-timepoint Bar baseline from
     standard or mixed transform outputs.
     """
     config = dict(config)
@@ -916,7 +1065,7 @@ def plot_lum_graph(
 
     line_range = config.get("line_graph_range", -1)
     ylabel_list = config["line_plot"].get("ylabel_wl", [])
-    snapshot_times = _resolve_snapshot_times(grouped, config)
+    initial_bar_timepoint = _initial_bar_timepoint(grouped)
 
     pdf_context = (
         PdfPages(pdf_file_path)
@@ -961,6 +1110,30 @@ def plot_lum_graph(
                     yscale=yscale,
                     use_configured_ylim=not is_od600,
                 )
+                page_index = _plot_replicate_line(
+                    pdf,
+                    results_folder,
+                    svg_stem,
+                    page_index,
+                    final_combined_df,
+                    wavelength,
+                    _variant_title(
+                        f"{display_wavelength} per Condition per Replicate",
+                        axis_label,
+                    ),
+                    _resolve_readout_ylabel(
+                        wavelength,
+                        i,
+                        wavelength_list,
+                        ylabel_list,
+                    ),
+                    config,
+                    color_mapping,
+                    bar_palette,
+                    line_range,
+                    yscale=yscale,
+                    use_configured_ylim=not is_od600,
+                )
 
             if is_od600:
                 continue
@@ -990,131 +1163,31 @@ def plot_lum_graph(
                         yscale=yscale,
                         normalized=True,
                     )
-
-        # ------------------------------------------------------------------
-        # 2) Condition-specific line plots, including controls
-        # ------------------------------------------------------------------
-        for cond_rep, df_cr in grouped.groupby("condition_reporter"):
-            cond_subset, rep_subset_df = _condition_plot_subsets(
-                grouped,
-                final_combined_df,
-                cond_rep,
-                config,
-            )
-            for i, wavelength in enumerate(plot_readout_list):
-                display_wavelength = _display_wavelength_label(wavelength)
-                is_od600 = _is_od600_readout(wavelength)
-                mean_col = f"mean_{wavelength}"
-                std_col = f"std_{wavelength}"
-                for yscale, axis_label in _axis_variants(config, "line_plot"):
-                    page_index = _plot_mean_line(
-                        pdf,
-                        results_folder,
-                        svg_stem,
-                        page_index,
-                        cond_subset,
-                        mean_col,
-                        std_col,
-                        _variant_title(
-                            f"{cond_rep} - Mean {display_wavelength} per Condition",
-                            axis_label,
-                        ),
-                        _resolve_readout_ylabel(
-                            wavelength,
-                            i,
-                            wavelength_list,
-                            ylabel_list,
-                        ),
-                        config,
-                        color_mapping,
-                        bar_palette,
-                        line_range,
-                        yscale=yscale,
-                        use_configured_ylim=not is_od600,
-                    )
-
-                # Per-replicate raw line plot
-                for yscale, axis_label in _axis_variants(config, "line_plot"):
                     page_index = _plot_replicate_line(
                         pdf,
                         results_folder,
                         svg_stem,
                         page_index,
-                        rep_subset_df,
-                        wavelength,
+                        final_combined_df,
+                        normalized_col,
                         _variant_title(
-                            f"{cond_rep} - {display_wavelength} per Condition per Replicate",
+                            (
+                                f"{normalization.title()} Normalized "
+                                f"{display_wavelength} per Condition per Replicate"
+                            ),
                             axis_label,
                         ),
-                        _resolve_readout_ylabel(
-                            wavelength,
-                            i,
-                            wavelength_list,
-                            ylabel_list,
-                        ),
+                        f"{normalization.title()} Normalized {display_wavelength}",
                         config,
                         color_mapping,
                         bar_palette,
                         line_range,
                         yscale=yscale,
-                        use_configured_ylim=not is_od600,
+                        normalized=True,
                     )
 
-                if is_od600:
-                    continue
-
-                for normalization, normalized_col in normalization_variants[wavelength].items():
-                    mean_normalized_col = f"mean_{normalized_col}"
-                    std_normalized_col = f"std_{normalized_col}"
-                    for yscale, axis_label in _axis_variants(config, "line_plot"):
-                        page_index = _plot_mean_line(
-                            pdf,
-                            results_folder,
-                            svg_stem,
-                            page_index,
-                            cond_subset,
-                            mean_normalized_col,
-                            std_normalized_col,
-                            _variant_title(
-                                (
-                                    f"{cond_rep} - {normalization.title()} Normalized "
-                                    f"{display_wavelength} per Condition"
-                                ),
-                                axis_label,
-                            ),
-                            f"{normalization.title()} Normalized {display_wavelength}",
-                            config,
-                            color_mapping,
-                            bar_palette,
-                            line_range,
-                            yscale=yscale,
-                            normalized=True,
-                        )
-                        page_index = _plot_replicate_line(
-                            pdf,
-                            results_folder,
-                            svg_stem,
-                            page_index,
-                            rep_subset_df,
-                            normalized_col,
-                            _variant_title(
-                                (
-                                    f"{cond_rep} - {normalization.title()} Normalized "
-                                    f"{display_wavelength} per Condition per Replicate"
-                                ),
-                                axis_label,
-                            ),
-                            f"{normalization.title()} Normalized {display_wavelength}",
-                            config,
-                            color_mapping,
-                            bar_palette,
-                            line_range,
-                            yscale=yscale,
-                            normalized=True,
-                        )
-
         # ------------------------------------------------------------------
-        # 3) OD600 bar plot from the snapshot side of the mixed bundle
+        # 2) OD600 bar plot from the snapshot side of the mixed bundle
         # ------------------------------------------------------------------
         od600_bar_config = config.get("od600_bar_plot", {})
         if od600_bar_config is None:
@@ -1182,15 +1255,16 @@ def plot_lum_graph(
                     )
 
         # ------------------------------------------------------------------
-        # 4) Luminescence bar plots at the first and last timepoints
+        # 4) Luminescence Bar plots at the initial canonical timepoint.
+        #
+        # Later transformed timepoints are intentionally not emitted as
+        # duplicate PDF pages. Run Hub uses this all-condition baseline and
+        # its cache-backed timepoint editor to create reviewed v1+ snapshots.
         # ------------------------------------------------------------------
-        for snapshot_time in snapshot_times:
-            subset = _subset_at_time(grouped, snapshot_time)
-            ind_subset = _subset_at_time(final_combined_df, snapshot_time)
+        subset = _subset_at_time(grouped, initial_bar_timepoint)
+        ind_subset = _subset_at_time(final_combined_df, initial_bar_timepoint)
 
-            if subset.empty:
-                continue
-
+        if not subset.empty:
             for i, wavelength in enumerate(plot_readout_list):
                 display_wavelength = _display_wavelength_label(wavelength)
                 mean_col = f"mean_{wavelength}"
@@ -1210,7 +1284,7 @@ def plot_lum_graph(
                         _variant_title(
                             (
                                 f"{display_wavelength} per Condition "
-                                f"({snapshot_time:.2f}h Timepoint)"
+                                f"({initial_bar_timepoint:.2f}h Timepoint)"
                             ),
                             axis_label,
                         ),

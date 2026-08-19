@@ -16,7 +16,6 @@ from functions.plotting.lum_graph import (
     _add_temporal_normalization_variants,
     _apply_line_axes,
     _axis_variants,
-    _condition_plot_subsets,
     export_plot_svg,
     _line_marker_style,
     plot_lum_graph,
@@ -245,7 +244,6 @@ def _single_source_plot_config():
             "fill": {"alpha": 0.2},
             "legend": {"value": True, "title": "Conditions", "loc": "best"},
         },
-        "snapshot_time": [0, -1],
         "bar_plot": {
             "bar_width": 0.7,
             "xlim": None,
@@ -273,66 +271,6 @@ def _single_source_plot_config():
 
 
 class LumGraphPlotTests(unittest.TestCase):
-    def test_experimental_condition_subsets_include_all_controls(self):
-        grouped = pd.DataFrame(
-            {
-                "condition_reporter": [
-                    "negative_a",
-                    "positive_a",
-                    "experiment_a",
-                    "experiment_b",
-                ],
-                "control": [
-                    "negative",
-                    "positive",
-                    "experimental",
-                    "experimental",
-                ],
-                "unique_label": ["neg", "pos", "exp_a", "exp_b"],
-                "plotting_label": ["Negative", "Positive", "A", "B"],
-            }
-        )
-        final = grouped.assign(replicate=1)
-
-        condition_grouped, condition_final = _condition_plot_subsets(
-            grouped,
-            final,
-            "experiment_a",
-            {},
-        )
-
-        self.assertEqual(
-            condition_grouped["unique_label"].tolist(),
-            ["neg", "pos", "exp_a"],
-        )
-        self.assertEqual(
-            condition_grouped["control"].tolist(),
-            ["negative", "positive", "experimental"],
-        )
-        self.assertEqual(
-            condition_final["unique_label"].tolist(),
-            ["neg", "pos", "exp_a"],
-        )
-
-    def test_control_condition_subsets_remain_control_specific(self):
-        grouped = pd.DataFrame(
-            {
-                "condition_reporter": ["negative_a", "positive_a"],
-                "control": ["negative", "positive"],
-                "unique_label": ["neg", "pos"],
-            }
-        )
-
-        condition_grouped, condition_final = _condition_plot_subsets(
-            grouped,
-            grouped.copy(),
-            "negative_a",
-            {},
-        )
-
-        self.assertEqual(condition_grouped["unique_label"].tolist(), ["neg"])
-        self.assertEqual(condition_final["unique_label"].tolist(), ["neg"])
-
     def test_axis_variants_honor_each_configured_plot_family(self):
         config = {
             "line_plot": {"yaxis": "log"},
@@ -456,7 +394,6 @@ class LumGraphPlotTests(unittest.TestCase):
                 "fill": {"alpha": 0.2},
                 "legend": {"value": True, "title": "Conditions", "loc": "best"},
             },
-            "snapshot_time": [0, -1],
             "bar_plot": {
                 "bar_width": 0.7,
                 "xlim": None,
@@ -499,8 +436,8 @@ class LumGraphPlotTests(unittest.TestCase):
             )
 
             self.assertTrue(pdf_path.exists())
-            self.assertEqual(_pdf_page_count(pdf_path), 12)
-            self.assertEqual(len(plot_index["plots"]), 12)
+            self.assertEqual(_pdf_page_count(pdf_path), 8)
+            self.assertEqual(len(plot_index["plots"]), 8)
             self.assertEqual(len(svg_paths), 0)
             self.assertTrue(
                 all(not plot["title"].startswith("(") for plot in plot_index["plots"])
@@ -512,11 +449,24 @@ class LumGraphPlotTests(unittest.TestCase):
             self.assertTrue(all("linear_y" in name for name in indexed_names))
             self.assertFalse(any("log_y" in name for name in indexed_names))
 
+            bar_times = [
+                plot["recipe"]["source"]["data"]["grouped"]["time"]
+                for plot in plot_index["plots"]
+                if plot["recipe"]["source"].get("plot_kind") == "condition_bar"
+            ]
+            self.assertTrue(bar_times)
+            self.assertTrue(all(time == [0.0] for time in bar_times))
+
             selected = next(
                 plot
                 for plot in plot_index["plots"]
                 if "od600_per_condition" in plot["key"]
             )
+            recipe = selected["recipe"]
+            self.assertEqual(recipe["plot_key"], selected["key"])
+            self.assertEqual(recipe["source"]["plot_kind"], "condition_bar")
+            self.assertEqual(recipe["source"]["encoding"]["x"], "unique_label")
+            self.assertTrue(recipe["series"])
             svg_path = export_plot_svg(
                 {"time": grouped, "snap": snap_grouped},
                 {"time": final, "snap": snap_final},
@@ -572,16 +522,23 @@ class LumGraphPlotTests(unittest.TestCase):
             )
 
             self.assertTrue(pdf_path.exists())
-            self.assertEqual(_pdf_page_count(pdf_path), 27)
+            self.assertEqual(_pdf_page_count(pdf_path), 17)
             self.assertEqual(len(svg_paths), 0)
             indexed_names = [plot["key"] for plot in plot_index["plots"]]
-            self.assertEqual(len(indexed_names), 27)
+            self.assertEqual(len(indexed_names), 17)
             self.assertTrue(any("rfp_od600" in name for name in indexed_names))
             self.assertTrue(any("initial_normalized_rfp" in name for name in indexed_names))
             self.assertTrue(any("peak_normalized_rfp_od600" in name for name in indexed_names))
             self.assertTrue(all("linear_y" in name for name in indexed_names))
             self.assertFalse(any("log_y" in name for name in indexed_names))
             self.assertFalse(any("normalized_od600" in name for name in indexed_names))
+            bar_times = [
+                plot["recipe"]["source"]["data"]["grouped"]["time"]
+                for plot in plot_index["plots"]
+                if plot["recipe"]["source"].get("plot_kind") == "condition_bar"
+            ]
+            self.assertTrue(bar_times)
+            self.assertTrue(all(time == [0.0] for time in bar_times))
             self.assertFalse(stale_svg.exists())
 
 

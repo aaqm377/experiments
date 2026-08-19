@@ -273,7 +273,7 @@ class MainHubControllerTests(unittest.TestCase):
                 ("--", "--load-info", str(seed_path.resolve())),
             )
 
-    def test_workflow_tabs_are_defined_in_a_stable_cell(self):
+    def test_workspace_tabs_are_defined_in_stable_cells(self):
         source_path = Path(__file__).resolve().parents[1] / "main_hub.py"
         module = ast.parse(source_path.read_text(encoding="utf-8"))
         cell_functions = [
@@ -297,12 +297,24 @@ class MainHubControllerTests(unittest.TestCase):
                 for node in ast.walk(function)
             )
         ]
-        self.assertEqual(len(tab_definition_cells), 2)
-        self.assertTrue(
-            all(
-                [argument.arg for argument in function.args.args] == ["mo"]
-                for function in tab_definition_cells
-            )
+        self.assertEqual(len(tab_definition_cells), 3)
+        tab_cell_arguments = {
+            tuple(argument.arg for argument in function.args.args)
+            for function in tab_definition_cells
+        }
+        self.assertEqual(
+            tab_cell_arguments,
+            {
+                (
+                    "HUB_TAB_LABELS",
+                    "HubName",
+                    "get_workspace_tab",
+                    "mo",
+                    "set_workspace_tab",
+                ),
+                ("get_experiment_tab", "mo", "set_experiment_tab"),
+                ("mo",),
+            },
         )
 
         tab_value_consumers = [
@@ -312,11 +324,11 @@ class MainHubControllerTests(unittest.TestCase):
                 isinstance(node, ast.Attribute)
                 and node.attr == "value"
                 and isinstance(node.value, ast.Name)
-                and node.value.id == "workflow_tabs"
+                and node.value.id == "workspace_tabs"
                 for node in ast.walk(function)
             )
         ]
-        self.assertEqual(len(tab_value_consumers), 2)
+        self.assertEqual(len(tab_value_consumers), 1)
         self.assertTrue(
             all(
                 function not in tab_definition_cells
@@ -325,7 +337,7 @@ class MainHubControllerTests(unittest.TestCase):
         )
         self.assertIsNot(tab_value_consumers[0], tab_definition_cells[0])
 
-    def test_main_page_composition_uses_workflow_panel_boundaries(self):
+    def test_main_page_composition_uses_hub_panel_boundaries(self):
         source_path = Path(__file__).resolve().parents[1] / "main_hub.py"
         module = ast.parse(source_path.read_text(encoding="utf-8"))
         cell_functions = [
@@ -354,18 +366,25 @@ class MainHubControllerTests(unittest.TestCase):
             {argument.arg for argument in page_cell.args.args},
             {
                 "browse_panel",
+                "experiment_hub_panel",
+                "HubName",
                 "mo",
-                "process_panel",
                 "refresh_runs",
                 "run_selector",
                 "selected_summary",
-                "setup_panel",
-                "workflow_tabs",
+                "study_workspace_panel",
+                "workspace_search_panel",
+                "workspace_route",
+                "workspace_tabs",
             },
         )
         self.assertLessEqual(page_cell.end_lineno - page_cell.lineno + 1, 50)
 
-        for panel_name in ("setup_panel", "process_panel", "browse_panel"):
+        for panel_name in (
+            "experiment_hub_panel",
+            "study_workspace_panel",
+            "browse_panel",
+        ):
             defining_cells = [
                 function
                 for function in cell_functions
@@ -378,6 +397,85 @@ class MainHubControllerTests(unittest.TestCase):
             ]
             self.assertEqual(len(defining_cells), 1)
             self.assertIsNot(defining_cells[0], page_cell)
+
+    def test_plot_editor_dropdown_uses_its_display_key_as_initial_value(self):
+        source_path = Path(__file__).resolve().parents[1] / "main_hub.py"
+        module = ast.parse(source_path.read_text(encoding="utf-8"))
+        selector_cells = [
+            function
+            for function in module.body
+            if isinstance(function, ast.FunctionDef)
+            and any(
+                isinstance(node, ast.Name)
+                and isinstance(node.ctx, ast.Store)
+                and node.id == "plot_editor_selector"
+                for node in ast.walk(function)
+            )
+        ]
+
+        self.assertEqual(len(selector_cells), 1)
+        source = ast.unparse(selector_cells[0])
+        self.assertIn("value=next(iter(plot_editor_options), None)", source)
+        self.assertNotIn("iter(plot_editor_options.values())", source)
+
+    def test_plot_editor_save_control_reads_confirmation_in_a_separate_cell(self):
+        source_path = Path(__file__).resolve().parents[1] / "main_hub.py"
+        module = ast.parse(source_path.read_text(encoding="utf-8"))
+        checkbox_cells = [
+            function
+            for function in module.body
+            if isinstance(function, ast.FunctionDef)
+            and any(
+                isinstance(node, ast.Name)
+                and isinstance(node.ctx, ast.Store)
+                and node.id == "plot_editor_save_confirm"
+                for node in ast.walk(function)
+            )
+        ]
+        button_cells = [
+            function
+            for function in module.body
+            if isinstance(function, ast.FunctionDef)
+            and any(
+                isinstance(node, ast.Name)
+                and isinstance(node.ctx, ast.Store)
+                and node.id == "plot_editor_save_button"
+                for node in ast.walk(function)
+            )
+        ]
+
+        self.assertEqual(len(checkbox_cells), 1)
+        self.assertEqual(len(button_cells), 1)
+        self.assertIsNot(checkbox_cells[0], button_cells[0])
+        self.assertIn(
+            "plot_editor_save_confirm",
+            {argument.arg for argument in button_cells[0].args.args},
+        )
+
+    def test_successful_setup_handoff_selects_the_run_and_opens_process(self):
+        source_path = Path(__file__).resolve().parents[1] / "main_hub.py"
+        module = ast.parse(source_path.read_text(encoding="utf-8"))
+        handoff_cells = [
+            node
+            for node in module.body
+            if isinstance(node, ast.FunctionDef)
+            and any(
+                isinstance(argument, ast.arg)
+                and argument.arg == "integrated_save_result"
+                for argument in node.args.args
+            )
+            and any(
+                isinstance(call, ast.Call)
+                and isinstance(call.func, ast.Name)
+                and call.func.id == "set_experiment_tab"
+                for call in ast.walk(node)
+            )
+        ]
+
+        self.assertEqual(len(handoff_cells), 1)
+        source = ast.unparse(handoff_cells[0])
+        self.assertIn("set_selected_run_name(integrated_save_result.run_path.name)", source)
+        self.assertIn("set_experiment_tab('Process a run')", source)
 
     def test_config_catalog_includes_documented_active_and_commented_modules(self):
         catalog = discover_config_modules()
@@ -751,17 +849,37 @@ class MainHubControllerTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
 
         self.assertIn('"Run hub": ""', source)
+        self.assertIn('"Edit a plot": ""', source)
         self.assertIn('"Rerun graphs": ""', source)
         self.assertIn('"Compare & restore": ""', source)
         self.assertIn("Editable plotting.params", source)
         self.assertIn("Queue all graphs → refresh report", source)
-        self.assertIn("prepare_embedded_report", source)
+        self.assertIn("describe_run_artifacts", source)
+        self.assertIn("render_run_artifacts", source)
         self.assertIn("list_svg_plot_downloads", source)
-        self.assertIn("RunHubWidget", source)
-        self.assertIn("download_response", source)
+        self.assertIn("Prepare SVG preview", source)
+        self.assertIn("Download SVG", source)
+        self.assertIn("Build gallery previews", source)
+        self.assertIn("Reload current plots", source)
+        self.assertIn("plot_catalog_revision", source)
+        self.assertIn("prepare_plot_previews", source)
+        self.assertIn("All plot sets", source)
+        self.assertIn("All condition scopes", source)
+        self.assertIn("All plot types", source)
+        self.assertIn("All data displays", source)
+        self.assertIn("All Y-axis scales", source)
+        self.assertIn("All temporal normalizations", source)
+        self.assertIn("Export portable HTML report", source)
+        self.assertNotIn("prepare_embedded_report", source)
+        self.assertNotIn("RunHubWidget", source)
+        self.assertNotIn("download_response", source)
         self.assertNotIn("Graph to export", source)
         self.assertIn("generate_plot_svg", source)
         self.assertIn("compare_plot_version", source)
+        self.assertIn("preview_plot_editor", source)
+        self.assertIn("save_plot_editor_preview", source)
+        self.assertIn("Type time (h); snaps to nearest measured timepoint", source)
+        self.assertIn("X-label rotation (degrees)", source)
         self.assertIn(
             "_selected_version_id = plot_version_selector.value",
             source,

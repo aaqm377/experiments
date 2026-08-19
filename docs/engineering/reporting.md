@@ -87,4 +87,12 @@ An indexed plot without an SVG is rendered from its recorded PDF page into a low
 
 `master_main.py` passes only a small runtime manifest into reporting. The visible tables and plots are always rediscovered from disk. This keeps standalone regeneration equivalent to automatic generation and makes historical runs usable without recreating their internal Python objects.
 
-The main hub can also display the generated report internally. It keeps the portable HTML unchanged and rewrites only local plot-image references to Marimo-managed asset URLs for the embedded iframe. Because the report tables, CSS, and filtering JavaScript are already contained in the HTML, both views use the same report behavior without maintaining a second results interface.
+Run Hub does not embed this HTML. It reads the same persisted workbooks, plate
+setup, configuration, manifest, canonical plot index, and visible files into
+native Marimo components. Its plot gallery reuses the hidden JPEG preview cache
+when available, or explicitly rebuilds only the requested disposable thumbnails
+with the same Ghostscript source-PDF rules. The native gallery also implements
+the report's text, plot-set, condition-scope, plot-type, data-display, Y-scale,
+and temporal-normalization filters against the same persisted plot metadata.
+The HTML remains an optional portable/export artifact for browser sharing and
+archiving; regenerating it never changes the native Run Hub's data model.

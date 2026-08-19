@@ -36,49 +36,14 @@ from .plotting_functions import (
     add_bar_data_labels,
     save_figure_pdf_and_svg,
     sort_controls_first,
-    sort_control_comparison_rows,
-    resolve_control_subsets,
 )
-
-
-EXPERIMENTAL_HOST_CONDITION_MAP = {
-    "pBbS5a-Cre": "MG1655 WT",
-    "pBbS[Tac]a-Cre": "Marionette_Wild",
-}
-
-
-def _resolve_host_condition(df_cr: pd.DataFrame) -> str | None:
-    """
-    Resolve the host condition for a grouped condition row.
-
-    We prefer explicit strain/host metadata if it exists later, but for the
-    current dataset we fall back to a small reporter-to-host mapping.
-    """
-    for host_col in ("host_condition", "Host Condition", "strain", "Strain"):
-        if host_col in df_cr.columns:
-            host_values = (
-                df_cr[host_col]
-                .dropna()
-                .astype(str)
-                .str.strip()
-            )
-            host_values = host_values[host_values != ""].unique().tolist()
-            if host_values:
-                return host_values[0]
-
-    if "condition" not in df_cr.columns or df_cr.empty:
-        return None
-
-    base_condition = str(df_cr["condition"].iloc[0]).strip()
-    if not base_condition:
-        return None
-
-    # If the condition itself is already a host condition, use it directly.
-    if base_condition in ("MG1655 WT", "Marionette_Wild"):
-        return base_condition
-
-    return EXPERIMENTAL_HOST_CONDITION_MAP.get(base_condition, base_condition)
-
+from .plot_recipes import (
+    artist_snapshot,
+    condition_recipe_context,
+    tag_errorbar_artists,
+    tag_new_category_bars,
+    tag_new_category_points,
+)
 
 def _plot_legend(ax, grouped_subset, config, color_mapping, show_legend: bool) -> None:
     legend_handles = build_legend_handles(ax, grouped_subset, config, color_mapping, plot_kind="bar")
@@ -150,6 +115,8 @@ def _plot_fold_reference_page(
 
     plt.figure(figsize=(16, 8))
     ax = plt.gca()
+    condition_ids = tuple(str(value) for value in grouped["unique_label"].tolist())
+    artists_before = artist_snapshot(ax)
     sns.barplot(
         data=grouped,
         x="unique_label",
@@ -158,9 +125,13 @@ def _plot_fold_reference_page(
         width=config["bar_plot"]["bar_width"],
         errorbar=None,
         palette=palette,
+        order=condition_ids,
+        hue_order=condition_ids,
         legend=False,
     )
+    tag_new_category_bars(ax, artists_before, condition_ids)
     add_bar_data_labels(ax, config, fmt="%.2f")
+    artists_before = artist_snapshot(ax)
     sns.stripplot(
         data=individual[individual["unique_label"] != "Blank"],
         x="unique_label",
@@ -172,6 +143,7 @@ def _plot_fold_reference_page(
         alpha=0.6,
         ax=ax,
     )
+    tag_new_category_points(ax, artists_before, condition_ids)
     _plot_legend(ax, grouped, config, color_mapping, show_legend=True)
     _apply_x_axis_labels(ax, grouped["plotting_label"], config)
     if apply_full_axes:
@@ -188,6 +160,7 @@ def _plot_fold_reference_page(
         results_folder,
         svg_stem,
         page_index,
+        recipe_context=config.get("_plot_recipe_context"),
     )
     plt.close()
     return page_index + 1
@@ -203,11 +176,20 @@ def plot_bar_graph(
     
     #%% Plotting Setup
     
+    config = dict(config)
     # Drop Blank conditions from plotting
     grouped = grouped[grouped['condition_reporter'].str.lower() != 'blank'].copy()
     final_combined_df = final_combined_df[final_combined_df['condition_reporter'].str.lower() != 'blank'].copy()
     grouped = sort_controls_first(grouped, config)
     final_combined_df = sort_controls_first(final_combined_df, config)
+    config["_plot_recipe_context"] = condition_recipe_context(
+        grouped,
+        plot_family="bar",
+        recompute_controls={
+            "normalization": "df_transform",
+            "aggregation": "df_transform",
+        },
+    )
     
     
     # Close all open plots
@@ -349,8 +331,10 @@ def plot_bar_graph(
         # Wavelength #1 (OD600 or OD700)
         plt.figure(figsize=(16, 8))
         ax = plt.gca()
+        condition_ids = tuple(str(value) for value in grouped["unique_label"].tolist())
         
         # Bar Graph
+        artists_before = artist_snapshot(ax)
         sns.barplot(
             data =      grouped,
             x =         'unique_label',
@@ -359,13 +343,16 @@ def plot_bar_graph(
             width =     config['bar_plot']['bar_width'],
             errorbar =  None,  # Do not aggregate
             palette =   bar_palette,
+            order =     condition_ids,
+            hue_order = condition_ids,
             legend =    False #config['bar_plot']['legend']['value']
         )
+        tag_new_category_bars(ax, artists_before, condition_ids)
         
         
         
         # Error Bars
-        plt.errorbar(
+        error_container = plt.errorbar(
             x =         range(len(grouped)),
             y =         grouped[f'mean_{wavelength_list[0]}'],
             yerr =      grouped[f'std_{wavelength_list[0]}'],
@@ -373,12 +360,14 @@ def plot_bar_graph(
             capsize =   5,
             color =     'black'
             )   
+        tag_errorbar_artists(error_container, condition_ids)
         
         # Data Labels
         add_bar_data_labels(ax, config, fmt="%.2f")
         
         
         # Individual Data Points
+        artists_before = artist_snapshot(ax)
         sns.stripplot(
             data =      final_combined_df[final_combined_df['unique_label'] != 'Blank'],
             x =         'unique_label',
@@ -390,6 +379,7 @@ def plot_bar_graph(
             alpha =     0.6,
             ax =        ax
         )
+        tag_new_category_points(ax, artists_before, condition_ids)
         
         # Legend
         legend_handles = build_legend_handles(ax, grouped, config, color_mapping, plot_kind="bar")
@@ -420,7 +410,13 @@ def plot_bar_graph(
         
         plt.tight_layout()
         
-        save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+        save_figure_pdf_and_svg(
+            pdf,
+            results_folder,
+            svg_stem,
+            page_index,
+            recipe_context=config.get("_plot_recipe_context"),
+        )
         page_index += 1
         plt.close()
 
@@ -442,201 +438,6 @@ def plot_bar_graph(
             final_combined_df["control"].isin(["negative", "positive"])
         ].copy()
 
-        if not control_grouped.empty:
-            control_grouped = sort_control_comparison_rows(control_grouped)
-            control_final_combined_df = sort_control_comparison_rows(control_final_combined_df)
-
-            control_color_mapping, _, _ = build_color_mapping(control_grouped, config)
-            control_bar_style_dict = build_bar_style_dict(control_color_mapping, config)
-            control_bar_palette = bar_palette_from_styles(
-                control_bar_style_dict, control_grouped, config
-            )
-
-            # Wavelength #1 control comparison
-            plt.figure(figsize=(16, 8))
-            ax = plt.gca()
-
-            sns.barplot(
-                data=control_grouped,
-                x="unique_label",
-                y=f"mean_{wavelength_list[0]}",
-                hue="unique_label",
-                width=config["bar_plot"]["bar_width"],
-                errorbar=None,
-                palette=control_bar_palette,
-                legend=False,
-            )
-
-            plt.errorbar(
-                x=range(len(control_grouped)),
-                y=control_grouped[f"mean_{wavelength_list[0]}"],
-                yerr=control_grouped[f"std_{wavelength_list[0]}"],
-                fmt="none",
-                capsize=5,
-                color="black",
-            )
-
-            add_bar_data_labels(ax, config, fmt="%.2f")
-
-            sns.stripplot(
-                data=control_final_combined_df[control_final_combined_df["unique_label"] != "Blank"],
-                x="unique_label",
-                y=wavelength_list[0],
-                color="black",
-                size=config["bar_plot"]["ind_data_points"]["size"],
-                jitter=jitter_value,
-                dodge=False,
-                alpha=0.6,
-                ax=ax,
-            )
-
-            _plot_legend(ax, control_grouped, config, control_color_mapping, show_legend=True)
-
-            _apply_x_axis_labels(ax, control_grouped["plotting_label"], config)
-            plt.title(
-                f'{wavelength_list[0]} Control Conditions',
-                size=config["bar_plot"]["axes_titlesize"],
-            )
-            if config["bar_plot"].get("show_xlabel", True):
-                plt.xlabel(config["bar_plot"].get("xlabel"))
-            plt.ylabel(f"{wavelength_list[0]}")
-            plt.tight_layout()
-
-            save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-            page_index += 1
-            plt.close()
-
-            # Wavelength #2 control comparison
-            plt.figure(figsize=(16, 8))
-            ax = plt.gca()
-
-            sns.barplot(
-                data=control_grouped,
-                x="unique_label",
-                y=f"mean_{wavelength_list[1]}",
-                hue="unique_label",
-                width=config["bar_plot"]["bar_width"],
-                errorbar=None,
-                palette=control_bar_palette,
-                legend=False,
-            )
-
-            plt.errorbar(
-                x=range(len(control_grouped)),
-                y=control_grouped[f"mean_{wavelength_list[1]}"],
-                yerr=control_grouped[f"std_{wavelength_list[1]}"],
-                fmt="none",
-                capsize=5,
-                color="black",
-            )
-
-            add_bar_data_labels(ax, config, fmt="%.2f")
-
-            sns.stripplot(
-                data=control_final_combined_df[control_final_combined_df["unique_label"] != "Blank"],
-                x="unique_label",
-                y=wavelength_list[1],
-                color="black",
-                size=config["bar_plot"]["ind_data_points"]["size"],
-                jitter=jitter_value,
-                dodge=False,
-                alpha=0.6,
-                ax=ax,
-            )
-
-            _plot_legend(ax, control_grouped, config, control_color_mapping, show_legend=True)
-
-            _apply_x_axis_labels(ax, control_grouped["plotting_label"], config)
-            ax.set_yscale(config["bar_plot"]["yaxis"])
-            plt.title(
-                f'{wavelength_list[1]} Control Conditions',
-                size=config["bar_plot"]["axes_titlesize"],
-            )
-            if config["bar_plot"].get("show_xlabel", True):
-                plt.xlabel(config["bar_plot"].get("xlabel"))
-            plt.ylabel(f"{wavelength_list[1]}")
-            plt.tight_layout()
-
-            save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-            page_index += 1
-            plt.close()
-
-            # Normalized control comparison
-            plt.figure(figsize=(16, 8))
-            ax = plt.gca()
-
-            sns.barplot(
-                data=control_grouped,
-                x="unique_label",
-                y=f"mean_{norm_string[0]}",
-                hue="unique_label",
-                width=config["bar_plot"]["bar_width"],
-                errorbar=None,
-                palette=control_bar_palette,
-                legend=False,
-            )
-
-            plt.errorbar(
-                x=range(len(control_grouped)),
-                y=control_grouped[f"mean_{norm_string[0]}"],
-                yerr=control_grouped[f"std_{norm_string[0]}"],
-                fmt="none",
-                capsize=5,
-                color="black",
-            )
-
-            add_bar_data_labels(ax, config, fmt="%.2f")
-
-            sns.stripplot(
-                data=control_final_combined_df[control_final_combined_df["unique_label"] != "Blank"],
-                x="unique_label",
-                y=norm_string[0],
-                color="black",
-                size=config["bar_plot"]["ind_data_points"]["size"],
-                jitter=jitter_value,
-                dodge=False,
-                alpha=0.6,
-                ax=ax,
-            )
-
-            _plot_legend(ax, control_grouped, config, control_color_mapping, show_legend=True)
-
-            _apply_x_axis_labels(ax, control_grouped["plotting_label"], config)
-            ax.set_yscale(config["bar_plot"]["yaxis"])
-            plt.title(
-                f'{norm_string[0]} Control Conditions',
-                size=config["bar_plot"]["axes_titlesize"],
-            )
-            if config["bar_plot"].get("show_xlabel", True):
-                plt.xlabel(config["bar_plot"].get("xlabel"))
-            plt.ylabel(norm_string[0])
-            plt.tight_layout()
-
-            save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-            page_index += 1
-            plt.close()
-
-            page_index = _plot_fold_reference_page(
-                pdf=pdf,
-                grouped=control_grouped,
-                individual=control_final_combined_df,
-                config=config,
-                palette=control_bar_palette,
-                color_mapping=control_color_mapping,
-                fold_column=f"mean_{norm_string[0]} - fold/ref",
-                title=f"{wavelength_list[1]} Fold Change Control Conditions",
-                ylabel=(
-                    f"{wavelength_list[1]} Fold Change "
-                    "(Relative to Negative Control)"
-                ),
-                results_folder=results_folder,
-                svg_stem=svg_stem,
-                page_index=page_index,
-                jitter_value=jitter_value,
-                apply_full_axes=False,
-            )
-
-        # ====================================================================================================
         # ====================================================================================================
         
         # TODO: wrap following plots in for loop for each wavelength
@@ -648,6 +449,7 @@ def plot_bar_graph(
         ax = plt.gca()
         
         # Bar Plot
+        artists_before = artist_snapshot(ax)
         sns.barplot(
             data =      grouped,
             x =         'unique_label',
@@ -656,11 +458,14 @@ def plot_bar_graph(
             width =     config['bar_plot']['bar_width'],
             errorbar =  None,  # Do not aggregate
             palette =   bar_palette,
+            order =     condition_ids,
+            hue_order = condition_ids,
             legend =    False #config['bar_plot']['legend']['value']
             )
+        tag_new_category_bars(ax, artists_before, condition_ids)
         
         # Error Bars
-        plt.errorbar(
+        error_container = plt.errorbar(
             x =         range(len(grouped)),
             y =         grouped[f'mean_{wavelength_list[1]}'],
             yerr =      grouped[f'std_{wavelength_list[1]}'],
@@ -668,12 +473,14 @@ def plot_bar_graph(
             capsize =   5,
             color =     'black'
             )
+        tag_errorbar_artists(error_container, condition_ids)
 
         
         # Data Labels
         add_bar_data_labels(ax, config, fmt="%.2f")
         
         # Individual Data Points
+        artists_before = artist_snapshot(ax)
         sns.stripplot(
             data =      final_combined_df[final_combined_df['unique_label'] != 'Blank'],
             x =         'unique_label',
@@ -685,6 +492,7 @@ def plot_bar_graph(
             alpha =     0.6,
             ax =        ax
         )
+        tag_new_category_points(ax, artists_before, condition_ids)
         
         # Legend
         legend_handles = build_legend_handles(ax, grouped, config, color_mapping, plot_kind="bar")
@@ -711,7 +519,13 @@ def plot_bar_graph(
         plt.ylabel(f'{wavelength_list[1]}')
         plt.tight_layout()
         
-        save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+        save_figure_pdf_and_svg(
+            pdf,
+            results_folder,
+            svg_stem,
+            page_index,
+            recipe_context=config.get("_plot_recipe_context"),
+        )
         page_index += 1
         plt.close()
         
@@ -726,6 +540,7 @@ def plot_bar_graph(
 
 
         # Bar Plot
+        artists_before = artist_snapshot(ax)
         sns.barplot(
             data =          grouped,
             x =             'unique_label',
@@ -734,11 +549,14 @@ def plot_bar_graph(
             width =         config['bar_plot']['bar_width'],
             errorbar =      None, #Do not aggregate
             palette =       bar_palette,
+            order =         condition_ids,
+            hue_order =     condition_ids,
             legend =        False #config['bar_plot']['legend']['value']
         )
+        tag_new_category_bars(ax, artists_before, condition_ids)
 
         # Error Bars
-        plt.errorbar(
+        error_container = plt.errorbar(
             x =         range(len(grouped)),
             y =         grouped[f'mean_{norm_string[0]}'],
             yerr =      grouped[f'std_{norm_string[0]}'],
@@ -746,11 +564,13 @@ def plot_bar_graph(
             capsize =   5,
             color =     'black'
             )
+        tag_errorbar_artists(error_container, condition_ids)
         
         # Data Labels
         add_bar_data_labels(ax, config, fmt="%.2f")
         
         # Individual Data Points
+        artists_before = artist_snapshot(ax)
         sns.stripplot(
             data =      final_combined_df[final_combined_df['unique_label'] != 'Blank'],
             x =         'unique_label',
@@ -762,6 +582,7 @@ def plot_bar_graph(
             alpha =     0.6,
             ax =        ax
         )
+        tag_new_category_points(ax, artists_before, condition_ids)
         
         # Legend
         legend_handles = build_legend_handles(ax, grouped, config, color_mapping, plot_kind="bar")
@@ -788,7 +609,13 @@ def plot_bar_graph(
         
         plt.tight_layout()
 
-        save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+        save_figure_pdf_and_svg(
+            pdf,
+            results_folder,
+            svg_stem,
+            page_index,
+            recipe_context=config.get("_plot_recipe_context"),
+        )
         page_index += 1
         plt.close()
         
@@ -816,342 +643,6 @@ def plot_bar_graph(
             jitter_value=jitter_value,
             apply_full_axes=True,
         )
-        
-        
-        # ====================================================================================================
-        # ====================================================================================================       
-        
-        # ADD FOR LOOP FOR EACH EXPERIMENTAL CONDITION
-        
-        #%% # Plot for each condition + reporter combination
-        for cond_rep, df_cr in grouped.groupby('condition_reporter'):
-
-            host_condition = _resolve_host_condition(df_cr)
-
-            neg_group, pos_group, neg_final, pos_final = resolve_control_subsets(
-                grouped,
-                final_combined_df,
-                host_condition=host_condition,
-                exclude_control_reporters=config.get('exclude_control_reporters'),
-            )
-
-            rep_final = final_combined_df[final_combined_df['condition_reporter'] == cond_rep]
-            
-            current_control = df_cr['control'].iloc[0]
-                
-            
-            for i, wavelength in enumerate(wavelength_list):
-
-                if current_control == 'negative':
-                    
-                    subset = pd.concat(
-                                [
-                                    df_cr,       # this cond_rep (negative control)
-                                    pos_group,   # all positive controls
-                                ],
-                                ignore_index=True,
-                            )
-                
-                    ind_subset = pd.concat(
-                                [
-                                    rep_final,   # this cond_rep in final_combined_df
-                                    pos_final,   # all positive controls in final_combined_df
-                                ],
-                                ignore_index=True,
-                            ) 
-                    
-                elif current_control == 'positive':
-                    
-                    subset = pd.concat(
-                                [
-                                    neg_group,   # all negative controls
-                                    df_cr,       # this cond_rep (positive control)
-                                ],
-                                ignore_index=True,
-                            )
-                
-                    ind_subset = pd.concat(
-                                [
-                                    neg_final,   # all negative controls in final_combined_df
-                                    rep_final,   # this cond_rep in final_combined_df
-                                ],
-                                ignore_index=True,
-                            )
-
-                else:
-                    
-                    subset = pd.concat(
-                                [
-                                    # df_cr,
-                                    neg_group,   # all negative controls
-                                    pos_group,   # all positive controls
-                                    df_cr,       # this experimental reporter
-                                ],
-                                ignore_index=True,
-                            )
-                
-                    ind_subset = pd.concat(
-                                [
-                                    # rep_final,
-                                    neg_final,   # all negative controls in final_combined_df
-                                    pos_final,   # all positive controls in final_combined_df
-                                    rep_final,   # this experimental reporter in final_combined_df
-                                ],
-                                ignore_index=True,
-                            )
-                    
-                    
-                
-                # subset = pd.DataFrame()
-                # #subset = subset._append(grouped[grouped['condition_reporter'] == cond_rep])
-                # subset = subset._append(grouped[grouped['control'] == 'negative'])
-                # subset = subset._append(grouped[grouped['control'] == 'positive'])
-                # subset = subset._append(grouped[grouped['condition_reporter'] == cond_rep])
-
-                # ind_subset = pd.DataFrame()
-                # #ind_subset = ind_subset._append(final_combined_df[final_combined_df['condition_reporter'] == cond_rep])
-                # ind_subset = ind_subset._append(final_combined_df[final_combined_df['control'] == 'negative'])
-                # ind_subset = ind_subset._append(final_combined_df[final_combined_df['control'] == 'positive'])            
-                # ind_subset = ind_subset._append(final_combined_df[final_combined_df['condition_reporter'] == cond_rep])
-                    
-                    
-                
-                # subset = pd.DataFrame()
-                # #subset = subset._append(grouped[grouped['condition_reporter'] == cond_rep])
-                # subset = subset._append(grouped[grouped['control'] == 'negative'])
-                # subset = subset._append(grouped[grouped['control'] == 'positive'])
-                # subset = subset._append(grouped[grouped['condition_reporter'] == cond_rep])
-
-                # ind_subset = pd.DataFrame()
-                # #ind_subset = ind_subset._append(final_combined_df[final_combined_df['condition_reporter'] == cond_rep])
-                # ind_subset = ind_subset._append(final_combined_df[final_combined_df['control'] == 'negative'])
-                # ind_subset = ind_subset._append(final_combined_df[final_combined_df['control'] == 'positive'])            
-                # ind_subset = ind_subset._append(final_combined_df[final_combined_df['condition_reporter'] == cond_rep])
-
-                
-                # New color_mapping and legend configuration using the subset
-                color_mapping, unique_values, required_cols = build_color_mapping(subset, config)
-                bar_style_dict = build_bar_style_dict(color_mapping, config)
-                bar_palette = bar_palette_from_styles(bar_style_dict, subset, config)
-                
-                
-                if i == 0:
-                    
-                    # Wavelength #1 (OD600 or OD700)
-                    plt.figure(figsize=(16, 8))
-                    ax = plt.gca()
-                    
-                    # Bar Graph
-                    sns.barplot(
-                        data =      subset,
-                        x =         'unique_label',
-                        y =         f'mean_{wavelength_list[0]}',
-                        hue =       'unique_label',
-                        width =     config['bar_plot']['bar_width'],
-                        errorbar =  None,  # Do not aggregate
-                        palette =   bar_palette,
-                        legend =    False #config['bar_plot']['legend']['value']
-                    )
-                    
-                    
-                    
-                    # Error Bars
-                    plt.errorbar(
-                        x =         range(len(subset)),
-                        y =         subset[f'mean_{wavelength_list[0]}'],
-                        yerr =      subset[f'std_{wavelength_list[0]}'],
-                        fmt =       'none',
-                        capsize =   5,
-                        color =     'black'
-                        )   
-                    
-                    # Data Labels
-                    add_bar_data_labels(ax, config, fmt="%.2f")
-                    
-                    
-                    # Individual Data Points
-                    sns.stripplot(
-                        data =      ind_subset[ind_subset['unique_label'] != 'Blank'],
-                        x =         'unique_label',
-                        y =         wavelength_list[0],
-                        color =     'black',
-                        size =      config['bar_plot']['ind_data_points']['size'],
-                        jitter =    jitter_value,
-                        dodge =     False,
-                        alpha =     0.6,
-                        ax =        ax
-                    )
-                    
-                    # Legend
-                    _plot_legend(ax, subset, config, color_mapping, show_legend=True)
-                        
-                    # Figure Customizations
-                    _apply_x_axis_labels(ax, subset['plotting_label'], config)
-
-                    plt.title(f'{cond_rep} - {wavelength_list[0]} per Condition',
-                              size = config['bar_plot']['axes_titlesize'])
-                    
-                    if config['bar_plot'].get('show_xlabel', True):
-                        plt.xlabel(config['bar_plot'].get('xlabel'))
-                    #plt.ylabel(config['bar_plot']['ylabel_wl'][0])
-                    plt.ylabel(f'{wavelength_list[0]}')
-                    
-                    plt.tight_layout()
-                    
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-                    page_index += 1
-                    plt.close()
-                
-                
-                # Reporter-specific cases
-            
-                if i > 0:     
-                        
-                    # Wavelength #2
-                    plt.figure(figsize=(16, 8))
-                    ax = plt.gca()
-
-                    
-                    
-                    # Bar Plot (Reporter)
-                    sns.barplot(
-                        data =      subset,
-                        x =         'unique_label',
-                        y =         f'mean_{wavelength}',
-                        hue =       'unique_label',
-                        width =     config['bar_plot']['bar_width'],
-                        errorbar =  None,  # Do not aggregate
-                        palette =   bar_palette,
-                        legend =    False #config['bar_plot']['legend']['value']
-                        )
-                    
-                    # # TODO: Bar Plot (OD600 or OD700)
-                    # sns.barplot(
-                    #     data =      subset,
-                    #     x =         'plotting_label',
-                    #     y =         f'mean_{wavelength}',
-                    #     hue =       'unique_label',
-                    #     width =     config['bar_plot']['bar_width'],
-                    #     errorbar =  None,  # Do not aggregate
-                    #     palette =   bar_palette
-                    #     )
-                    
-                    # Error Bars
-                    plt.errorbar(
-                        x =         range(len(subset)),
-                        y =         subset[f'mean_{wavelength}'],
-                        yerr =      subset[f'std_{wavelength}'],
-                        fmt =       'none',
-                        capsize =   5,
-                        color =     'black'
-                        )
-    
-                    
-                    # Data Labels
-                    add_bar_data_labels(ax, config, fmt="%.2f")
-                    
-                    # Individual Data Points
-                    sns.stripplot(
-                        data =      ind_subset,
-                        x =         'unique_label',
-                        y =         wavelength,
-                        color =     'black',
-                        size =      config['bar_plot']['ind_data_points']['size'],
-                        jitter =    jitter_value,
-                        dodge =     False,
-                        alpha =     0.6,
-                        ax =        ax
-                    )
-                    
-                    # Legend
-                    _plot_legend(ax, subset, config, color_mapping, show_legend=True)
-                        
-                    # Figure Customizations
-                    _apply_x_axis_labels(ax, subset['plotting_label'], config)
- 
-                    ax.set_yscale(config['bar_plot']['yaxis'])
-
-                    ax.set_ylim(config['bar_plot'].get('ylim'))
-
-                    plt.title(f"{cond_rep} - {wavelength} per Condition", 
-                              size = config['bar_plot']['axes_titlesize'])
-                    if config['bar_plot'].get('show_xlabel', True):
-                        plt.xlabel(config['bar_plot'].get('xlabel'))
-                    #plt.ylabel(config['bar_plot']['ylabel_wl'][i])
-                    plt.ylabel(f'{wavelength_list[i]}')
-                    plt.tight_layout()
-                    
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-                    page_index += 1
-                    plt.close()
-                    
-                    # ====================================================================================================
-                    # ====================================================================================================
-                    
-                    
-                    # Normalized Wavelength #2 (WL1 / OD600 or / OD700)
-                    plt.figure(figsize=(16, 8))  
-                    ax = plt.gca()
-
-
-                    # Bar Plot
-                    sns.barplot(
-                        data =          subset,
-                        x =             'unique_label',
-                        y =             f'mean_{norm_string[0]}',
-                        hue =           'unique_label',
-                        width =         config['bar_plot']['bar_width'],
-                        errorbar =      None, #Do not aggregate
-                        palette =       bar_palette,
-                        legend =        False #config['bar_plot']['legend']['value']
-                    )
-
-                    # Error Bars
-                    plt.errorbar(
-                        x =         range(len(subset)),
-                        y =         subset[f'mean_{norm_string[0]}'],
-                        yerr =      subset[f'std_{norm_string[0]}'],
-                        fmt =       'none',
-                        capsize =   5,
-                        color =     'black'
-                        )
-                    
-                    # Data Labels
-                    add_bar_data_labels(ax, config, fmt="%.2f")
-                    
-                    # Individual Data Points
-                    sns.stripplot(
-                        data =      ind_subset[ind_subset['unique_label'] != 'Blank'],
-                        x =         'unique_label',
-                        y =         norm_string[0],
-                        color =     'black',
-                        size =      config['bar_plot']['ind_data_points']['size'],
-                        jitter =    jitter_value,
-                        dodge =     False,
-                        alpha =     0.6,
-                        ax =        ax
-                    )
-                    
-                    # Legend
-                    _plot_legend(ax, subset, config, color_mapping, show_legend=True)
-                        
-                    # Figure Customizations
-                    _apply_x_axis_labels(ax, subset['plotting_label'], config)
-                    
-                    ax.set_yscale(config['bar_plot']['yaxis'])
-                   
-                    ax.set_ylim(config['bar_plot'].get('ylim')) 
-                   
-                    plt.title(f'{cond_rep} - {norm_string[0]} per Condition', size = config['bar_plot']['axes_titlesize'])
-                    if config['bar_plot'].get('show_xlabel', True):
-                        plt.xlabel(config['bar_plot'].get('xlabel'))
-                    plt.ylabel(norm_string[0])
-                    
-                    plt.tight_layout()
-
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
-                    page_index += 1
-                    plt.close()
         
         
     print(f"✅ Bar graphs saved to: {pdf_file_path}")

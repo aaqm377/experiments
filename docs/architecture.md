@@ -4,25 +4,81 @@ The repository is organized around a small set of stable responsibilities.
 
 ## Code Entry Points
 
-- `master_main.py` executes the processing pipeline for a prepared experiment folder.
-- `main_hub.py` provides a local Marimo control surface over setup, processing, and run browsing.
+- `master_main.py` executes the processing pipeline for a prepared experiment
+  folder and registers a per-plot canonical baseline only after Plotting
+  succeeds; unavailable legacy plot indexes do not fail the pipeline.
+- `main_hub.py` provides one local Marimo workspace containing the Experiment,
+  Run, and future Study hubs. It owns visible navigation and reactive widget
+  wiring, while feature services remain ordinary Python modules.
 - `gen_template.py` generates or refreshes the folder scaffold used to start a new run.
 - `functions/data_import/` handles raw input parsing and import logic.
 - `functions/df_transform/` handles normalization and transformation steps.
 - `functions/data_analysis/` handles reusable post-transform analysis steps.
 - `functions/plotting/` handles figure generation and plot-specific conventions.
+- `functions/plotting/plot_recipes.py` captures portable, JSON-safe recipes
+  from canonical Matplotlib figures for future per-plot interactive editing,
+  including producer-supplied condition-to-artist and legend provenance when
+  available.
 - `functions/reporting/` discovers persisted run artifacts and builds the offline experiment hub.
 - `functions/experiment_records/` creates and extends run-local scientific
   records, extracts typed research entries for synthesis, migrates legacy
   Obsidian breakdowns, and validates canonical/mirror relationships, plate
   provenance, and curated SVG evidence.
+- `functions/experiment_records/record_editor.py` provides the validated,
+  conflict-safe canonical-record edit service used by the Run Hub; it does not
+  depend on Marimo or write generated evidence/plate data.
+- `functions/experiment_records/manual_evidence.py` owns direct Run Hub
+  evidence curation. It copies an ordinary downloaded SVG or a verified saved
+  plot iteration into an immutable `F0X` snapshot, persists exact source and
+  iteration provenance in the evidence manifest, and refreshes only the
+  generated curated-evidence gallery.
 - `functions/main_hub/controller.py` contains the filesystem and subprocess controller used by the interactive main hub.
+- `functions/main_hub/workspace.py` defines framework-free hub names and
+  explicit run/family/study/figure navigation targets shared by Main Hub
+  features.
 - `functions/main_hub/job_manager.py` contains persistent queue records, job discovery/search, enqueue/cancel operations, and scheduler startup.
 - `functions/main_hub/job_worker.py` runs the background scheduler and worker lifecycle, consumes stage progress events, and sends completion notifications.
-- `functions/main_hub/plot_workspace.py` builds plotting-only configuration drafts, adapts run hubs for internal display, and manages restorable graph versions.
+- `functions/main_hub/plot_workspace.py` builds plotting-only configuration drafts, tracks canonical graph artifacts, and manages restorable graph versions.
+- `functions/main_hub/run_artifacts.py` reads persisted workbook sheets, plate layout,
+  configuration, manifest, and visible artifacts for the native Run Hub without
+  generating or embedding a portable report; `views/run_artifacts.py` renders
+  those read-only components.
+- `functions/main_hub/plot_previews.py` provides the native Run Hub's reusable
+  SVG/JPEG gallery sources and explicitly requested, hidden PDF-page thumbnail
+  cache without creating canonical SVG outputs.
+- `functions/main_hub/plot_iterations.py` manages canonical plot baselines and
+  immutable per-plot SVG iterations independently from Marimo and the global
+  Plotting → Reporting rollback snapshots.
+- `functions/main_hub/plot_recipe_adapter.py` reconstructs a canonical recipe
+  with safe visual-only overrides, including explicitly recorded Lum condition
+  filtering, returning an in-memory figure or SVG without mutating iteration
+  records or pipeline output.
+- `functions/main_hub/plot_editor.py` discovers current recipe-backed plots,
+  prepares/staleness-checks previews, lists verified stale iterations for
+  explicit comparison/recreation, and explicitly joins a confirmed SVG to the
+  immutable iteration service. `views/plot_editor.py` renders the corresponding
+  stateless Run Hub tab.
+- `functions/main_hub/plot_recompute.py` defines the narrow, data-affecting
+  configuration draft boundary for normalization, aggregation, and curve-fit
+  model changes. The Run Hub queues its required downstream stages and stores
+  its reviewed control/stage/diff in the job record rather than treating it as
+  a cosmetic plot iteration.
 - `functions/main_hub/integrated_setup.py` owns experiment-family naming, replicate selection, canonical plate-layout state, workbook preview generation, cloning, and atomic setup-folder creation.
 - `functions/main_hub/setup_session.py`, `setup_actions.py`, and `pipeline_submission.py` provide typed setup/session mutations and pipeline-submission validation without depending on Marimo widgets or notebook state.
 - `functions/main_hub/config_builder.py` catalogs canonical step YAML modules, assembles and validates the four processing stages, and safely writes run-local master configurations.
+- `functions/main_hub/lifecycle.py` derives a pure Experiment Hub
+  setup-to-review status from selected run artifacts and pipeline readiness;
+  `views/lifecycle.py` renders it while `main_hub.py` owns the handoff state.
+- `functions/main_hub/family_browser.py` validates and summarizes the existing
+  Stage 9 family source ledgers for Study Hub without writing dossiers or
+  introducing new scientific claims. `functions/experiment_records/study_records.py`
+  owns separate family-study Markdown creation and conflict-safe edits;
+  `views/study.py` and `views/study_editor.py` render explicit source and
+  editor state while `main_hub.py` owns selections and save triggers.
+- `functions/main_hub/search.py` builds a read-only normalized index over
+  `RunRecord` metadata, Stage 9 dossiers, and existing family-study records.
+  `views/search.py` presents those results; `main_hub.py` alone maps an
+  explicit selected result back to Run Hub or Study Hub state.
 - `functions/main_hub/views/` contains stateless Marimo presentation helpers; notebook cells retain widget values, state ownership, callbacks, and service calls.
 - `functions/pipeline_stages.py` defines selective-stage dependencies, persisted runtime caches, change fingerprints, readiness checks, and recommended rerun plans shared by `master_main.py` and the main hub.
 
@@ -31,11 +87,21 @@ The repository is organized around a small set of stable responsibilities.
 - `experiment_data/` stores one directory per experiment run.
 - Each run folder should contain raw data, configuration, templates, and results.
 - Analysis outputs, when enabled, are written to `results/analysis.xlsx` alongside the plotting artifacts.
-- Reporting writes `results/experiment_hub.html` and `results/run_manifest.json` after plotting.
+- Reporting writes `results/experiment_hub.html` and `results/run_manifest.json` after plotting. The HTML file is a portable export; the interactive Run Hub reads the persisted inputs directly.
 - Main-hub pipeline and report actions write their captured console output to `results/main_hub_pipeline.log` and `results/main_hub_report.log`.
 - Selective execution writes hidden `results/.pipeline_state.json` and `results/.pipeline_cache/` files so successful Import and Transform results can be reused without exposing runtime caches in the offline results hub.
 - Background attempts are stored under ignored `.main_hub_jobs/` JSON and log files. The scheduler allows two different run folders concurrently while serializing attempts that target the same run.
 - Interactive graph snapshots are stored inside each run under hidden `results/.plot_versions/`; normal report discovery ignores this folder.
+- Per-plot edited SVG iterations are stored under visible
+  `results/plot_iterations/`. Their mutable index only records active pointers;
+  iteration SVGs and provenance sidecars are immutable. The service creates no
+  entries until explicitly asked and does not bulk-export canonical SVGs.
+- A successful Plotting stage registers the current indexed PDF/recipe output as
+  the baseline. A changed config/data/index fingerprint appends a baseline,
+  resets current plot pointers to `v0`, and marks older edits stale without
+  changing their artifacts or any curated evidence snapshot.
+- Canonical indexed figures may store an optional reusable plot recipe beside
+  their PDF-page metadata in `results/svg/<output_stem>/plot_index.json`.
 - General SOPs and repo knowledge should not live inside run folders.
 - Versioned run-specific scientific records may live inside run folders; reusable workflow guidance remains under `docs/`.
 - Every newly generated run receives an Obsidian-visible `<run_id>.md` research
@@ -51,11 +117,25 @@ The repository is organized around a small set of stable responsibilities.
 - A documented run with several independently acquired raw files may be represented by acquisition-specific sibling run folders. Each sibling owns its inputs, configuration, processed data, and SVG tree, and records its parent, acquisition metadata, input hashes, and output inventory in `subexperiment.yaml`.
 - Candidate maps remain separate from `evidence/manifest.yaml`, which contains only reviewed immutable SVG snapshots.
 - Stage 7 curation copies accepted sources to canonical `evidence/FNN.svg` snapshots, records source and snapshot hashes in the manifest, and generates canonical and mirror evidence galleries. Pending decisions remain uncurated, and figure-to-conclusion links remain empty until reviewed `CNN` claims exist.
-- Stage 8 writes `evidence/conclusion-review.md` source-audit surfaces that separate reported observations, interpretations, and unknowns/actions before any Results prose is promoted to a `CNN` claim.
-- Before Stage 9, `evidence/hypothesis-review.md` pairs each canonical record's
+- Stage 8 writes `evidence/conclusion-review.md` source-audit surfaces that separate reported observations, interpretations, and unknowns/actions. Approved decisions are promoted into canonical `CNN`, `INN`, limitation, or `XNN` records; direct `CNN` evidence is recorded in the cited figure manifest's `supports` list.
+- The pre-Stage 9 `evidence/hypothesis-review.md` pairs each canonical record's
   family-level Goal with its experiment-specific Rationale and proposes one
-  falsifiable H01 for explicit human approval; canonical Hypothesis sections
-  remain unchanged until those reviews are accepted.
+  falsifiable H01 for explicit human approval; accepted Final fields are then
+  promoted into canonical Hypothesis sections.
+- Stage 9 groups canonical records by `family_id` into source-linked Markdown
+  ledgers under `docs/experiments/families/`. Each ledger preserves a bounded
+  curator-owned interpretation block while generated content remains limited to
+  linked run-level fields and does not introduce new cross-run claims.
+- Stage 5 Study Hub reads those Stage 9 ledgers in place, summarizes their
+  source coverage, and can hand a linked source run to Run Hub. Stage 6 adds
+  one separately stored, curator-owned `docs/experiments/studies/<family_id>.md`
+  record per family on demand. Its source hash exposes when the family ledger
+  changed; source refresh updates only generated provenance and never overwrites
+  the study's curated synthesis.
+- The initial Stage 7 workspace search spans run metadata, dossier text, and
+  study text without creating an additional search database. Family-study
+  results surface their dossier-hash freshness so cross-hub navigation does not
+  hide provenance state.
 
 ## Documentation Layout
 

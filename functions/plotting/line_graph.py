@@ -38,6 +38,15 @@ from .plotting_functions import (
     sort_controls_first,
 )
 from .light_overlay import apply_light_overlay
+from .plot_recipes import (
+    artist_snapshot,
+    condition_recipe_context,
+    set_plot_recipe_context,
+    tag_new_category_bars,
+    tag_new_category_points,
+    tag_errorbar_artists,
+    tag_new_condition_artists,
+)
 
 
 def _wavelength_ylabel(
@@ -58,7 +67,76 @@ def _wavelength_ylabel(
 def _save_line_figure(pdf, results_folder, svg_stem, page_index, ax, config) -> None:
     """Add any configured light schedule before saving a time-series figure."""
     apply_light_overlay(ax, config["line_plot"])
-    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+    save_figure_pdf_and_svg(
+        pdf,
+        results_folder,
+        svg_stem,
+        page_index,
+        recipe_context=config.get("_plot_recipe_context"),
+    )
+
+
+def _initial_bar_timepoint(grouped: pd.DataFrame) -> float:
+    """Return the sole canonical Bar baseline: the earliest measurement."""
+    return float(grouped["time"].min())
+
+
+def _subset_at_time(data: pd.DataFrame, timepoint: float) -> pd.DataFrame:
+    """Return one measured timepoint without relying on exact float equality."""
+    return data.loc[data["time"].sub(timepoint).abs() < 1e-6].copy()
+
+
+def _recipe_source_summary(data: pd.DataFrame | None) -> dict[str, object]:
+    """Describe the transform rows used by a Bar baseline without copying data."""
+    if data is None:
+        return {"row_count": 0}
+    summary: dict[str, object] = {"row_count": int(len(data))}
+    for column in ("condition_reporter", "unique_label", "replicate", "time"):
+        if column in data.columns:
+            summary[column] = data[column].dropna().unique().tolist()
+    return summary
+
+
+def _set_condition_bar_recipe_context(
+    figure,
+    *,
+    grouped: pd.DataFrame,
+    individual: pd.DataFrame,
+    value_column: str,
+    error_column: str,
+) -> None:
+    """Attach the source contract required for cache-backed Bar iterations.
+
+    This mirrors Lum's canonical condition-Bar recipes: the checked condition
+    IDs identify artists, while the compact source summary and column mapping
+    let Run Hub rebuild the same all-condition baseline at another measured
+    transform timepoint.
+    """
+    context = condition_recipe_context(
+        grouped,
+        plot_family="line",
+        recompute_controls={
+            "normalization": "df_transform",
+            "aggregation": "df_transform",
+        },
+    )
+    context.update(
+        {
+            "plot_kind": "condition_bar",
+            "data": {
+                "grouped": _recipe_source_summary(grouped),
+                "individual": _recipe_source_summary(individual),
+            },
+            "encoding": {
+                "x": "unique_label",
+                "y": value_column,
+                "error": error_column,
+                "color": "unique_label",
+            },
+            "aggregation": "preaggregated mean with standard-deviation error bars",
+        }
+    )
+    set_plot_recipe_context(figure, context)
 
 
 def plot_line_graph(
@@ -70,12 +148,23 @@ def plot_line_graph(
                    config) ->                           None:
     
     #%% Plotting Setup
-    
+    # Keep this runtime-only metadata out of master_config.yaml. It gives the
+    # Run Hub a reliable recipe family and explains which edits require a
+    # Transform rerun instead of an immutable visual iteration.
+    config = dict(config)
     # Drop Blank conditions from plotting
     grouped = grouped[grouped['condition_reporter'] != 'Blank'].copy()
     final_combined_df = final_combined_df[final_combined_df['condition_reporter'] != 'Blank'].copy()
     grouped = sort_controls_first(grouped, config)
     final_combined_df = sort_controls_first(final_combined_df, config)
+    config["_plot_recipe_context"] = condition_recipe_context(
+        grouped,
+        plot_family="line",
+        recompute_controls={
+            "normalization": "df_transform",
+            "aggregation": "df_transform",
+        },
+    )
     
     
     # Close all open plots
@@ -194,6 +283,7 @@ def plot_line_graph(
                     
                     
                     # Timeline Graph
+                    artists_before = artist_snapshot(ax)
                     sns.lineplot(
                         data =      subset,
                         x =         'time',
@@ -209,6 +299,7 @@ def plot_line_graph(
                                     subset[f'mean_{wavelength}'] - subset[f'std_{wavelength}'],
                                     subset[f'mean_{wavelength}'] + subset[f'std_{wavelength}'],
                         alpha =     config['line_plot']['fill']['alpha'])
+                    tag_new_condition_artists(ax, artists_before, str(unique_label))
                 
                 # TODO: overlay controllers
                 
@@ -299,6 +390,7 @@ def plot_line_graph(
                     subset = subset.iloc[:pos+1]
                     
                     # Timeline Graph
+                    artists_before = artist_snapshot(ax)
                     sns.lineplot(
                         data =      subset,
                         x =         'time',
@@ -314,6 +406,7 @@ def plot_line_graph(
                                     subset[f'mean_{wavelength}'] - subset[f'std_{wavelength}'],
                                     subset[f'mean_{wavelength}'] + subset[f'std_{wavelength}'],
                         alpha =     config['line_plot']['fill']['alpha'])
+                    tag_new_condition_artists(ax, artists_before, str(unique_label))
                 
                 # TODO: overlay controllers
 
@@ -390,6 +483,7 @@ def plot_line_graph(
                     subset = subset.iloc[:pos+1]
                     
                     # Timeline Graph
+                    artists_before = artist_snapshot(ax)
                     sns.lineplot(
                         data =      subset,
                         x =         'time',
@@ -405,6 +499,7 @@ def plot_line_graph(
                                     subset[f'mean_{norm_string[i-1]}'] - subset[f'std_{norm_string[i-1]}'],
                                     subset[f'mean_{norm_string[i-1]}'] + subset[f'std_{norm_string[i-1]}'],
                         alpha =     config['line_plot']['fill']['alpha'])
+                    tag_new_condition_artists(ax, artists_before, str(unique_label))
                 
                 # TODO: overlay controllers
 
@@ -472,6 +567,7 @@ def plot_line_graph(
                     
                     
                     # Timeline Graph
+                    artists_before = artist_snapshot(ax)
                     sns.lineplot(
                         data =      subset,
                         x =         'time',
@@ -482,6 +578,7 @@ def plot_line_graph(
                         palette =   bar_palette,
                         legend =    config['line_plot']['legend']['value']
                     )
+                    tag_new_condition_artists(ax, artists_before, str(unique_label))
                     # plt.fill_between(
                     #                 subset['time'],
                     #                 subset[f'mean_{norm_string[i-1]} - fold/ref'] - subset[f'std_{norm_string[i-1]} - fold/ref'],
@@ -530,114 +627,97 @@ def plot_line_graph(
             
             
             
-            for snapshot_time in config['snapshot_time']:
-                
-                if snapshot_time == -1:
-                    snapshot_time = max(grouped['time'])
-                
-                subset = grouped[
-                    (grouped['time'].sub(snapshot_time).abs() < 1e-6)
-                ]
-                #subset = subset[subset['condition_reporter'] == cond_rep]
-                
-                ind_subset = final_combined_df[
-                    (final_combined_df['time'].sub(snapshot_time).abs() < 1e-6)
-                ]
-                #ind_subset = ind_subset[ind_subset['condition_reporter'] == cond_rep]
-                
-                # # If you're doing a snapshot plot, match the same time filter
-                # if 'snapshot_time' in config and config['snapshot_time'] is not None:
-                #     ind_subset = ind_subset[ind_subset['time'] == config['snapshot_time']]
-                    
-                
+            # One all-condition Bar baseline is sufficient. Later timepoints
+            # are cache-backed immutable iterations created in Run Hub rather
+            # than redundant canonical PDF pages.
+            snapshot_time = _initial_bar_timepoint(grouped)
+            subset = _subset_at_time(grouped, snapshot_time)
+            ind_subset = _subset_at_time(final_combined_df, snapshot_time)
+            if not subset.empty:
                 plt.figure(figsize=(16, 8))
                 ax = plt.gca()
-                
-                # Bar Plot (Reporter)
+                condition_ids = tuple(str(value) for value in subset["unique_label"].tolist())
+
+                artists_before = artist_snapshot(ax)
                 sns.barplot(
-                    data =      subset,
-                    x =         'unique_label',
-                    y =         f'mean_{wavelength}',
-                    hue =       'unique_label',
-                    width =     config['bar_plot']['bar_width'],
-                    errorbar =  None,  # Do not aggregate
-                    palette =   bar_palette,
-                    legend =    config['bar_plot']['legend']['value']
-                    )
-                
-                # # TODO: Bar Plot (OD600 or OD700)
-                # sns.barplot(
-                #     data =      subset,
-                #     x =         'plotting_label',
-                #     y =         f'mean_{wavelength}',
-                #     hue =       'unique_label',
-                #     width =     config['bar_plot']['bar_width'],
-                #     errorbar =  None,  # Do not aggregate
-                #     palette =   bar_palette
-                #     )
-                
-                # Error Bars
-                plt.errorbar(
-                    x =         range(len(subset)),
-                    y =         subset[f'mean_{wavelength}'],
-                    yerr =      subset[f'std_{wavelength}'],
-                    fmt =       'none',
-                    capsize =   5,
-                    color =     'black'
-                    )
-
-  
-                # Data Labels
-                add_bar_data_labels(ax, config, fmt="%.2f")
-                
-                # Individual Data Points
-                sns.stripplot(
-                    data =      ind_subset,
-                    x =         'unique_label',
-                    y =         wavelength,
-                    color =     'black',
-                    size =      config['bar_plot']['ind_data_points']['size'],
-                    jitter =    jitter_value,
-                    dodge =     False,
-                    alpha =     0.6,
-                    ax =        ax
+                    data=subset,
+                    x="unique_label",
+                    y=f"mean_{wavelength}",
+                    hue="unique_label",
+                    width=config["bar_plot"]["bar_width"],
+                    errorbar=None,
+                    palette=bar_palette,
+                    order=condition_ids,
+                    hue_order=condition_ids,
+                    legend=config["bar_plot"]["legend"]["value"],
                 )
-                
-                # # Legend
-                legend_handles = build_legend_handles(ax, subset, config, color_mapping, plot_kind="bar")
+                tag_new_category_bars(ax, artists_before, condition_ids)
 
-                if config['bar_plot']['legend']['value']:
+                error_container = plt.errorbar(
+                    x=range(len(subset)),
+                    y=subset[f"mean_{wavelength}"],
+                    yerr=subset[f"std_{wavelength}"],
+                    fmt="none",
+                    capsize=5,
+                    color="black",
+                )
+                tag_errorbar_artists(error_container, condition_ids)
+                add_bar_data_labels(ax, config, fmt="%.2f")
+
+                artists_before = artist_snapshot(ax)
+                sns.stripplot(
+                    data=ind_subset,
+                    x="unique_label",
+                    y=wavelength,
+                    color="black",
+                    size=config["bar_plot"]["ind_data_points"]["size"],
+                    jitter=jitter_value,
+                    dodge=False,
+                    alpha=0.6,
+                    order=condition_ids,
+                    ax=ax,
+                )
+                tag_new_category_points(ax, artists_before, condition_ids)
+
+                legend_handles = build_legend_handles(ax, subset, config, color_mapping, plot_kind="bar")
+                if config["bar_plot"]["legend"]["value"]:
                     plt.legend(
                         handles=legend_handles,
-                        title=config['bar_plot']['legend']['title'],
-                        loc=config['bar_plot']['legend']['loc'],
+                        title=config["bar_plot"]["legend"]["title"],
+                        loc=config["bar_plot"]["legend"]["loc"],
                     )
                 else:
                     leg = ax.get_legend()
                     if leg is not None:
                         leg.remove()
-                    
-                    
-                # Figure Customizations
-                ax.set_xticks(range(len(subset)))
-                ax.set_xticklabels(subset['plotting_label'], rotation=config['bar_plot']['xtick_rotation'])
- 
-                ax.set_yscale(config['bar_plot']['yaxis'])
 
-                plt.title(f"{wavelength} per Condition ({snapshot_time:.2f}h Timepoint)", 
-                          size = config['bar_plot']['axes_titlesize'])
-                plt.xlabel(config['bar_plot']['xlabel'])
-                plt.ylabel(
-                    _wavelength_ylabel(
-                        config,
-                        "bar_plot",
-                        i,
-                        wavelength,
-                    )
+                ax.set_xticks(range(len(subset)))
+                ax.set_xticklabels(
+                    subset["plotting_label"],
+                    rotation=config["bar_plot"]["xtick_rotation"],
+                )
+                ax.set_yscale(config["bar_plot"]["yaxis"])
+                plt.title(
+                    f"{wavelength} per Condition ({snapshot_time:.2f}h Timepoint)",
+                    size=config["bar_plot"]["axes_titlesize"],
+                )
+                plt.xlabel(config["bar_plot"]["xlabel"])
+                plt.ylabel(_wavelength_ylabel(config, "bar_plot", i, wavelength))
+                _set_condition_bar_recipe_context(
+                    plt.gcf(),
+                    grouped=subset,
+                    individual=ind_subset,
+                    value_column=f"mean_{wavelength}",
+                    error_column=f"std_{wavelength}",
                 )
                 plt.tight_layout()
-                
-                save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                save_figure_pdf_and_svg(
+                    pdf,
+                    results_folder,
+                    svg_stem,
+                    page_index,
+                    recipe_context=config.get("_plot_recipe_context"),
+                )
                 page_index += 1
                 plt.close()
 
@@ -662,8 +742,11 @@ def plot_line_graph(
         
         
 
-        #%% # Plot for each condition + reporter combination
-        for cond_rep, df_cr in grouped.groupby('condition_reporter'):
+        # Condition-specific pages were retired in favor of the canonical
+        # all-condition pages above.  Those pages have explicit condition
+        # provenance, so Run Hub can create the same subsets as saved
+        # iterations without regenerating the pipeline output.
+        for cond_rep, df_cr in ():
             
             for i, wavelength in enumerate(wavelength_list):
             
@@ -697,6 +780,7 @@ def plot_line_graph(
                         
                         
                         # Timeline Graph (mean)
+                        artists_before = artist_snapshot(ax)
                         sns.lineplot(
                             data =      subset,
                             x =         'time',
@@ -712,6 +796,7 @@ def plot_line_graph(
                                         subset[f'mean_{wavelength}'] - subset[f'std_{wavelength}'],
                                         subset[f'mean_{wavelength}'] + subset[f'std_{wavelength}'],
                             alpha =     config['line_plot']['fill']['alpha'])
+                        tag_new_condition_artists(ax, artists_before, str(unique_label))
                     
                     # TODO: overlay controllers
                     
@@ -798,7 +883,7 @@ def plot_line_graph(
                     
                     # Timeline Graph (individual)
                     for rep in subset['replicate'].unique():
-                        
+                        artists_before = artist_snapshot(ax)
                         sns.lineplot(
                             data =      subset[subset['replicate'] == rep],
                             x =         'time',
@@ -809,6 +894,7 @@ def plot_line_graph(
                             palette =   bar_palette,
                             legend =    config['line_plot']['legend']['value']
                         )
+                        tag_new_condition_artists(ax, artists_before, str(unique_label))
                     # plt.fill_between(
                     #                 subset['time'],
                     #                 subset[f'mean_{wavelength}'] - subset[f'std_{wavelength}'],
@@ -906,6 +992,7 @@ def plot_line_graph(
                         subset = subset.iloc[:pos+1]
                         
                         # Timeline Graph
+                        artists_before = artist_snapshot(ax)
                         sns.lineplot(
                             data =      subset,
                             x =         'time',
@@ -921,6 +1008,7 @@ def plot_line_graph(
                                         subset[f'mean_{wavelength}'] - subset[f'std_{wavelength}'],
                                         subset[f'mean_{wavelength}'] + subset[f'std_{wavelength}'],
                             alpha =     config['line_plot']['fill']['alpha'])
+                        tag_new_condition_artists(ax, artists_before, str(unique_label))
                     
                     # TODO: overlay controllers
 
@@ -991,7 +1079,7 @@ def plot_line_graph(
                     
                     # Timeline Graph (individual)
                     for rep in subset['replicate'].unique():
-                        
+                        artists_before = artist_snapshot(ax)
                         sns.lineplot(
                             data =      subset[subset['replicate'] == rep],
                             x =         'time',
@@ -1002,6 +1090,7 @@ def plot_line_graph(
                             palette =   bar_palette,
                             legend =    config['line_plot']['legend']['value']
                         )
+                        tag_new_condition_artists(ax, artists_before, str(unique_label))
                     # plt.fill_between(
                     #                 subset['time'],
                     #                 subset[f'mean_{wavelength}'] - subset[f'std_{wavelength}'],
@@ -1095,6 +1184,7 @@ def plot_line_graph(
                         subset = subset.iloc[:pos+1]
                         
                         # Timeline Graph
+                        artists_before = artist_snapshot(ax)
                         sns.lineplot(
                             data =      subset,
                             x =         'time',
@@ -1110,6 +1200,7 @@ def plot_line_graph(
                                         subset[f'mean_{norm_string[i-1]}'] - subset[f'std_{norm_string[i-1]}'],
                                         subset[f'mean_{norm_string[i-1]}'] + subset[f'std_{norm_string[i-1]}'],
                             alpha =     config['line_plot']['fill']['alpha'])
+                        tag_new_condition_artists(ax, artists_before, str(unique_label))
                     
                     # TODO: overlay controllers
 
@@ -1179,6 +1270,7 @@ def plot_line_graph(
                         
                         
                         # Timeline Graph
+                        artists_before = artist_snapshot(ax)
                         sns.lineplot(
                             data =      subset,
                             x =         'time',
@@ -1189,6 +1281,7 @@ def plot_line_graph(
                             palette =   bar_palette,
                             legend =    config['line_plot']['legend']['value']
                         )
+                        tag_new_condition_artists(ax, artists_before, str(unique_label))
                         # plt.fill_between(
                         #                 subset['time'],
                         #                 subset[f'mean_{norm_string[i-1]} - fold/ref'] - subset[f'std_{norm_string[i-1]} - fold/ref'],
@@ -1258,8 +1351,11 @@ def plot_line_graph(
                         
                     
                     plt.figure(figsize=(16, 8))
+                    ax = plt.gca()
+                    condition_ids = tuple(str(value) for value in subset["unique_label"].tolist())
                     
                     # Bar Plot (Reporter)
+                    artists_before = artist_snapshot(ax)
                     sns.barplot(
                         data =      subset,
                         x =         'unique_label',
@@ -1270,6 +1366,7 @@ def plot_line_graph(
                         palette =   bar_palette,
                         legend =    config['bar_plot']['legend']['value']
                         )
+                    tag_new_category_bars(ax, artists_before, condition_ids)
                     
                     # # TODO: Bar Plot (OD600 or OD700)
                     # sns.barplot(
@@ -1283,7 +1380,7 @@ def plot_line_graph(
                     #     )
                     
                     # Error Bars
-                    plt.errorbar(
+                    error_container = plt.errorbar(
                         x =         range(len(subset)),
                         y =         subset[f'mean_{wavelength}'],
                         yerr =      subset[f'std_{wavelength}'],
@@ -1291,6 +1388,7 @@ def plot_line_graph(
                         capsize =   5,
                         color =     'black'
                         )
+                    tag_errorbar_artists(error_container, condition_ids)
     
                     ax = plt.gca()
                     
@@ -1298,6 +1396,7 @@ def plot_line_graph(
                     add_bar_data_labels(ax, config, fmt="%.2f")
                     
                     # Individual Data Points
+                    artists_before = artist_snapshot(ax)
                     sns.stripplot(
                         data =      ind_subset,
                         x =         'unique_label',
@@ -1309,6 +1408,7 @@ def plot_line_graph(
                         alpha =     0.6,
                         ax =        ax
                     )
+                    tag_new_category_points(ax, artists_before, condition_ids)
                     
                     # Legend
                     legend_handles = build_legend_handles(ax, subset, config, color_mapping, plot_kind="bar")
@@ -1344,7 +1444,13 @@ def plot_line_graph(
                     )
                     plt.tight_layout()
                     
-                    save_figure_pdf_and_svg(pdf, results_folder, svg_stem, page_index)
+                    save_figure_pdf_and_svg(
+                        pdf,
+                        results_folder,
+                        svg_stem,
+                        page_index,
+                        recipe_context=config.get("_plot_recipe_context"),
+                    )
                     page_index += 1
                     plt.close()
                     

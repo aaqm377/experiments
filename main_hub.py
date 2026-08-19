@@ -9,13 +9,46 @@ app = marimo.App(width="full")
 
 @app.cell
 def _():
-    import base64
     from datetime import datetime
     from pathlib import Path
 
     import marimo as mo
 
     from functions.pipeline_stages import STAGE_LABELS
+    from functions.experiment_records.record_editor import (
+        EDITABLE_ENTRY_SECTIONS,
+        EDITABLE_TEXT_SECTIONS,
+        RecordEditError,
+        RecordEntry,
+        RecordField,
+        RecordUpdate,
+        load_experiment_record,
+        merge_conclusion_evidence,
+        new_record_entry,
+        plan_record_update,
+        write_record_update,
+    )
+    from functions.experiment_records.manual_evidence import (
+        ManualEvidenceError,
+        PlotIterationSvg,
+        list_downloaded_svgs,
+        list_plot_iteration_svgs,
+        plan_manual_svg_evidence,
+        plan_plot_iteration_evidence,
+        write_manual_svg_evidence,
+    )
+    from functions.experiment_records.study_records import (
+        EDITABLE_SECTIONS as STUDY_EDITABLE_SECTIONS,
+        StudyRecordConflictError,
+        StudyRecordError,
+        StudyUpdate,
+        load_family_study,
+        plan_study_create,
+        plan_study_update,
+        source_from_dossier,
+        write_study_create,
+        write_study_update,
+    )
     from functions.main_hub import (
         pipeline_submission,
         setup_actions,
@@ -34,6 +67,11 @@ def _():
         condition_plan_table_markdown,
         empty_condition_plan,
     )
+    from functions.main_hub.family_browser import (
+        FamilyDossierError,
+        discover_family_dossiers,
+        select_family_dossier,
+    )
     from functions.main_hub.integrated_setup import (
         CONTROL_OPTIONS,
         LAYOUT_FIELDS,
@@ -45,6 +83,7 @@ def _():
         propose_setup,
         save_integrated_setup,
     )
+    from functions.main_hub.lifecycle import describe_experiment_lifecycle
     from functions.main_hub.job_manager import (
         cancel_pipeline_job,
         enqueue_pipeline_job,
@@ -62,37 +101,97 @@ def _():
     from functions.main_hub.plot_workspace import (
         build_plot_config_draft,
         compare_plot_version,
-        embedded_report_revision,
         generate_plot_svg,
         list_plot_versions,
         list_svg_plot_downloads,
         plot_versions_revision,
         plotting_params_yaml,
-        prepare_embedded_report,
     )
-    from functions.main_hub.run_hub_widget import RunHubWidget
+    from functions.main_hub.plot_previews import (
+        list_plot_previews,
+        prepare_plot_previews,
+    )
+    from functions.main_hub.plot_editor import (
+        PlotEditorError,
+        list_editable_plot_recipes,
+        nearest_bar_timepoint,
+        plot_editor_bar_timepoints,
+        plot_editor_condition_filter_message,
+        plot_editor_conditions,
+        plot_editor_defaults,
+        plot_editor_fields_from_recreation,
+        preview_plot_editor,
+        save_plot_editor_preview,
+        list_plot_editor_recreation_sources,
+        select_editable_plot_recipe,
+        select_plot_editor_recreation_source,
+    )
+    from functions.main_hub.plot_recompute import (
+        PlotRecomputeError,
+        build_plot_recompute_draft,
+        list_plot_recompute_targets,
+        plot_recompute_params_yaml,
+        select_plot_recompute_target,
+    )
+    from functions.main_hub.run_artifacts import describe_run_artifacts
+    from functions.main_hub.search import (
+        build_workspace_search_index,
+        search_workspace,
+        select_search_result,
+    )
+    from functions.main_hub.workspace import (
+        HUB_TAB_LABELS,
+        HubName,
+        WorkspaceRoute,
+        hub_from_tab_label,
+        option_label_for_value,
+    )
     from functions.main_hub.views import config as config_view
-    from functions.main_hub.views import embedded_report as embedded_report_view
+    from functions.main_hub.views import run_artifacts as run_artifacts_view
+    from functions.main_hub.views import plot_editor as plot_editor_view
+    from functions.main_hub.views import lifecycle as lifecycle_view
     from functions.main_hub.views import process as process_view
     from functions.main_hub.views import process_controls as process_controls_view
+    from functions.main_hub.views import record_editor as record_editor_view
     from functions.main_hub.views import results as results_view
     from functions.main_hub.views import setup as setup_view
     from functions.main_hub.views import setup_fields as setup_fields_view
     from functions.main_hub.views import setup_plate as setup_plate_view
     from functions.main_hub.views import setup_review as setup_review_view
     from functions.main_hub.views import setup_start as setup_start_view
+    from functions.main_hub.views import search as search_view
+    from functions.main_hub.views import study as study_view
+    from functions.main_hub.views import study_editor as study_editor_view
 
     return (
         Path,
         STAGE_LABELS,
+        EDITABLE_ENTRY_SECTIONS,
+        EDITABLE_TEXT_SECTIONS,
         CONTROL_OPTIONS,
+        FamilyDossierError,
+        HUB_TAB_LABELS,
+        HubName,
         LAYOUT_FIELDS,
         PLATE_TYPE_OPTIONS,
         REFERENCE_OPTIONS,
         SELECTION_OPTIONS,
-        RunHubWidget,
-        base64,
+        PlotEditorError,
+        PlotRecomputeError,
+        RecordEditError,
+        ManualEvidenceError,
+        PlotIterationSvg,
+        RecordEntry,
+        RecordField,
+        RecordUpdate,
+        STUDY_EDITABLE_SECTIONS,
+        StudyRecordConflictError,
+        StudyRecordError,
+        StudyUpdate,
+        WorkspaceRoute,
+        build_workspace_search_index,
         build_plot_config_draft,
+        build_plot_recompute_draft,
         build_master_config_preview,
         build_plate_setup_preview,
         build_selective_pipeline_plan,
@@ -102,34 +201,66 @@ def _():
         condition_plan_markdown,
         condition_plan_table_markdown,
         config_view,
+        describe_experiment_lifecycle,
         datetime,
         discover_config_modules,
+        discover_family_dossiers,
         discover_runs,
         enqueue_pipeline_job,
-        embedded_report_view,
-        embedded_report_revision,
+        describe_run_artifacts,
         empty_condition_plan,
         generate_plot_svg,
+        hub_from_tab_label,
         launch_template_designer,
+        lifecycle_view,
+        list_plot_previews,
         list_plot_versions,
+        list_plot_recompute_targets,
         list_svg_plot_downloads,
+        load_experiment_record,
+        load_family_study,
+        list_downloaded_svgs,
+        list_plot_iteration_svgs,
         matching_source_files,
+        merge_conclusion_evidence,
         mo,
         module_catalog_by_key,
+        new_record_entry,
         open_local_path,
+        option_label_for_value,
         parse_master_config_draft,
         pipeline_submission,
         plot_versions_revision,
         plotting_params_yaml,
-        prepare_embedded_report,
+        plot_editor_defaults,
+        plot_recompute_params_yaml,
+        plot_editor_fields_from_recreation,
+        plot_editor_view,
+        prepare_plot_previews,
+        preview_plot_editor,
+        plan_record_update,
+        plan_manual_svg_evidence,
+        plan_plot_iteration_evidence,
+        plan_study_create,
+        plan_study_update,
         prepare_well_editor_selection,
         process_view,
         process_controls_view,
+        record_editor_view,
         propose_setup,
         regenerate_report,
         read_pipeline_job_log,
         results_view,
+        run_artifacts_view,
+        list_editable_plot_recipes,
+        list_plot_editor_recreation_sources,
+        nearest_bar_timepoint,
+        plot_editor_bar_timepoints,
+        plot_editor_condition_filter_message,
+        plot_editor_conditions,
         save_integrated_setup,
+        search_view,
+        search_workspace,
         setup_actions,
         setup_fields_view,
         setup_plate_view,
@@ -137,8 +268,21 @@ def _():
         setup_session,
         setup_start_view,
         setup_view,
+        select_family_dossier,
+        select_editable_plot_recipe,
+        select_plot_editor_recreation_source,
+        select_plot_recompute_target,
+        select_search_result,
+        source_from_dossier,
         list_pipeline_jobs,
+        study_view,
+        study_editor_view,
         write_master_config,
+        save_plot_editor_preview,
+        write_manual_svg_evidence,
+        write_record_update,
+        write_study_create,
+        write_study_update,
     )
 
 
@@ -150,35 +294,120 @@ def _(mo):
 
 @app.cell
 def _(mo):
-    get_embedded_report, set_embedded_report = mo.state(
-        (None, "", None, ())
-    )
     get_plot_params_state, set_plot_params_state = mo.state((None, ""))
+    get_plot_recompute_params_state, set_plot_recompute_params_state = mo.state(
+        (None, None, "")
+    )
     get_plot_versions_state, set_plot_versions_state = mo.state(
         (None, (), ())
     )
     return (
-        get_embedded_report,
         get_plot_params_state,
+        get_plot_recompute_params_state,
         get_plot_versions_state,
-        set_embedded_report,
         set_plot_params_state,
+        set_plot_recompute_params_state,
         set_plot_versions_state,
     )
 
 
 @app.cell
 def _(mo):
-    workflow_tabs = mo.ui.tabs(
-        {
-            "1 · Set up a new run": "",
-            "2 · Process a run": "",
-            "3 · Browse results": "",
-        },
-        value="1 · Set up a new run",
-        lazy=False,
+    get_plot_editor_feedback, set_plot_editor_feedback = mo.state(
+        (None, None, None)
     )
-    return (workflow_tabs,)
+    get_plot_editor_conditions_state, set_plot_editor_conditions_state = mo.state(
+        (None, (), False)
+    )
+    get_plot_editor_bar_timepoint_state, set_plot_editor_bar_timepoint_state = mo.state(
+        (None, None)
+    )
+    return (
+        get_plot_editor_bar_timepoint_state,
+        get_plot_editor_conditions_state,
+        get_plot_editor_feedback,
+        set_plot_editor_bar_timepoint_state,
+        set_plot_editor_conditions_state,
+        set_plot_editor_feedback,
+    )
+
+
+@app.cell
+def _(mo):
+    """Track only artifact-changing jobs so plot controls do not go stale."""
+    get_plot_catalog_refresh_state, set_plot_catalog_refresh_state = mo.state(
+        (None, 0)
+    )
+    return get_plot_catalog_refresh_state, set_plot_catalog_refresh_state
+
+
+@app.cell
+def _(HUB_TAB_LABELS, HubName, get_workspace_tab, mo, set_workspace_tab):
+    workspace_tabs = mo.ui.tabs(
+        {
+            HUB_TAB_LABELS[HubName.EXPERIMENT]: "",
+            HUB_TAB_LABELS[HubName.RUN]: "",
+            HUB_TAB_LABELS[HubName.STUDY]: "",
+        },
+        value=get_workspace_tab(),
+        lazy=False,
+        on_change=set_workspace_tab,
+    )
+    return (workspace_tabs,)
+
+
+@app.cell
+def _(get_experiment_tab, mo, set_experiment_tab):
+    experiment_tabs = mo.ui.tabs(
+        {
+            "Set up a new run": "",
+            "Process a run": "",
+        },
+        value=get_experiment_tab(),
+        lazy=False,
+        on_change=set_experiment_tab,
+    )
+    return (experiment_tabs,)
+
+
+@app.cell
+def _(HUB_TAB_LABELS, HubName, mo):
+    get_experiment_tab, set_experiment_tab = mo.state("Set up a new run")
+    get_run_catalog_revision, set_run_catalog_revision = mo.state(0)
+    get_selected_run_name, set_selected_run_name = mo.state(None)
+    get_workspace_tab, set_workspace_tab = mo.state(
+        HUB_TAB_LABELS[HubName.EXPERIMENT]
+    )
+    return (
+        get_experiment_tab,
+        get_run_catalog_revision,
+        get_selected_run_name,
+        get_workspace_tab,
+        set_experiment_tab,
+        set_run_catalog_revision,
+        set_selected_run_name,
+        set_workspace_tab,
+    )
+
+
+@app.cell
+def _(mo):
+    """Persist the Study Hub family choice independently of the run choice."""
+
+    get_study_family_id, set_study_family_id = mo.state(None)
+    return get_study_family_id, set_study_family_id
+
+
+@app.cell
+def _(mo):
+    get_workspace_search_selection, set_workspace_search_selection = mo.state(None)
+    return get_workspace_search_selection, set_workspace_search_selection
+
+
+@app.cell
+def _(WorkspaceRoute, hub_from_tab_label, workspace_tabs):
+    workspace_route = WorkspaceRoute(hub=hub_from_tab_label(workspace_tabs.value))
+    return (workspace_route,)
 
 
 @app.cell
@@ -186,7 +415,10 @@ def _(mo):
     results_tabs = mo.ui.tabs(
         {
             "Run hub": "",
+            "Edit a plot": "",
+            "Experiment record": "",
             "Rerun graphs": "",
+            "Recompute data": "",
             "Compare & restore": "",
             "Runs": "",
         },
@@ -207,20 +439,32 @@ def _(mo):
 
 
 @app.cell
-def _(discover_runs, refresh_runs):
+def _(discover_runs, get_run_catalog_revision, refresh_runs):
+    """Refresh the run catalog only on its own explicit lifecycle signals."""
+
     _refresh_tick = refresh_runs.value
+    _catalog_revision = get_run_catalog_revision()
     run_records = discover_runs()
     run_rows = [record.table_row() for record in run_records]
     return run_records, run_rows
 
 
 @app.cell
-def _(mo, run_records):
+def _(
+    get_selected_run_name,
+    mo,
+    option_label_for_value,
+    run_records,
+    set_selected_run_name,
+):
     run_options = {
         f"{record.name} · {record.status}": record.name
         for record in run_records
     }
-    default_run_label = next(iter(run_options), None)
+    default_run_label = option_label_for_value(
+        run_options,
+        get_selected_run_name(),
+    )
     run_selector = mo.ui.dropdown(
         options=run_options,
         value=default_run_label,
@@ -229,6 +473,7 @@ def _(mo, run_records):
         label="Selected experiment",
         full_width=True,
         disabled=not run_options,
+        on_change=set_selected_run_name,
     )
     return (run_selector,)
 
@@ -246,7 +491,61 @@ def _(matching_source_files, run_records, run_selector):
 
 
 @app.cell
-def _(list_svg_plot_downloads, selected_run):
+def _(mo):
+    plot_catalog_reload_button = mo.ui.run_button(
+        label="Reload current plots",
+        kind="neutral",
+        full_width=True,
+    )
+    return (plot_catalog_reload_button,)
+
+
+@app.cell
+def _(job_refresh, list_pipeline_jobs, selected_run):
+    """Read completed jobs for the selected run without job-table filters."""
+    _job_refresh_tick = job_refresh.value
+    plot_catalog_jobs = (
+        list_pipeline_jobs(run_name=selected_run.name)
+        if selected_run is not None
+        else ()
+    )
+    return (plot_catalog_jobs,)
+
+
+@app.cell
+def _(
+    get_plot_catalog_refresh_state,
+    plot_catalog_jobs,
+    plot_catalog_reload_button,
+    selected_run,
+    set_plot_catalog_refresh_state,
+):
+    """Advance the catalog only after a completed Plotting job or explicit reload."""
+    _completed_plot_jobs = tuple(
+        (job.id, job.completed_at)
+        for job in plot_catalog_jobs
+        if job.status == "succeeded" and "plotting" in job.stages
+    )
+    _refresh_signature = (
+        selected_run.name if selected_run is not None else None,
+        _completed_plot_jobs,
+        plot_catalog_reload_button.value,
+    )
+    _last_signature, _revision = get_plot_catalog_refresh_state()
+    if _refresh_signature != _last_signature:
+        set_plot_catalog_refresh_state((_refresh_signature, _revision + 1))
+    return
+
+
+@app.cell
+def _(get_plot_catalog_refresh_state):
+    plot_catalog_revision = get_plot_catalog_refresh_state()[1]
+    return (plot_catalog_revision,)
+
+
+@app.cell
+def _(list_svg_plot_downloads, plot_catalog_revision, selected_run):
+    _catalog_revision = plot_catalog_revision
     svg_listing_error = None
     try:
         svg_plot_downloads = (
@@ -258,6 +557,439 @@ def _(list_svg_plot_downloads, selected_run):
         svg_listing_error = str(exc)
         svg_plot_downloads = ()
     return svg_listing_error, svg_plot_downloads
+
+
+@app.cell
+def _(list_plot_previews, selected_run, svg_plot_downloads):
+    gallery_catalog = (
+        list_plot_previews(selected_run, svg_plot_downloads)
+        if selected_run is not None
+        else ()
+    )
+    return (gallery_catalog,)
+
+
+@app.cell
+def _(gallery_catalog, mo):
+    def _options(all_label, values):
+        return {
+            all_label: "",
+            **{value: value for value in sorted(values, key=str.casefold)},
+        }
+
+    plot_gallery_search = mo.ui.text(
+        placeholder="Search title, number, key, or filter metadata",
+        label="Search plots",
+        full_width=True,
+        debounce=250,
+    )
+    _plot_set_options = _options(
+        "All plot sets",
+        {preview.plot_set for preview in gallery_catalog},
+    )
+    _condition_scope_options = _options(
+        "All condition scopes",
+        {preview.condition_scope for preview in gallery_catalog},
+    )
+    _plot_type_options = _options(
+        "All plot types",
+        {preview.plot_type for preview in gallery_catalog},
+    )
+    _data_display_options = _options(
+        "All data displays",
+        {preview.data_display for preview in gallery_catalog},
+    )
+    _axis_scale_options = _options(
+        "All Y-axis scales",
+        {preview.axis_scale for preview in gallery_catalog},
+    )
+    _normalization_options = _options(
+        "All temporal normalizations",
+        {preview.normalization_basis for preview in gallery_catalog},
+    )
+    plot_gallery_plot_set = mo.ui.dropdown(
+        options=_plot_set_options,
+        value=next(iter(_plot_set_options)),
+        label="Plot set",
+        full_width=True,
+        disabled=not gallery_catalog,
+    )
+    plot_gallery_condition_scope = mo.ui.dropdown(
+        options=_condition_scope_options,
+        value=next(iter(_condition_scope_options)),
+        label="Condition scope",
+        full_width=True,
+        disabled=not gallery_catalog,
+    )
+    plot_gallery_plot_type = mo.ui.dropdown(
+        options=_plot_type_options,
+        value=next(iter(_plot_type_options)),
+        label="Plot type",
+        full_width=True,
+        disabled=not gallery_catalog,
+    )
+    plot_gallery_data_display = mo.ui.dropdown(
+        options=_data_display_options,
+        value=next(iter(_data_display_options)),
+        label="Data display",
+        full_width=True,
+        disabled=not gallery_catalog,
+    )
+    plot_gallery_axis_scale = mo.ui.dropdown(
+        options=_axis_scale_options,
+        value=next(iter(_axis_scale_options)),
+        label="Y-axis scale",
+        full_width=True,
+        disabled=not gallery_catalog,
+    )
+    plot_gallery_normalization = mo.ui.dropdown(
+        options=_normalization_options,
+        value=next(iter(_normalization_options)),
+        label="Temporal normalization",
+        full_width=True,
+        disabled=not gallery_catalog,
+    )
+    plot_gallery_build_button = mo.ui.run_button(
+        label="Build gallery previews",
+        kind="neutral",
+        full_width=True,
+        disabled=not gallery_catalog,
+    )
+    return (
+        plot_gallery_axis_scale,
+        plot_gallery_build_button,
+        plot_gallery_condition_scope,
+        plot_gallery_data_display,
+        plot_gallery_normalization,
+        plot_gallery_plot_set,
+        plot_gallery_plot_type,
+        plot_gallery_search,
+    )
+
+
+@app.cell
+def _(
+    gallery_catalog,
+    plot_gallery_axis_scale,
+    plot_gallery_condition_scope,
+    plot_gallery_data_display,
+    plot_gallery_normalization,
+    plot_gallery_plot_set,
+    plot_gallery_plot_type,
+    plot_gallery_search,
+):
+    _gallery_query = plot_gallery_search.value.strip().casefold()
+    _filters = {
+        "plot_set": plot_gallery_plot_set.value,
+        "condition_scope": plot_gallery_condition_scope.value,
+        "plot_type": plot_gallery_plot_type.value,
+        "data_display": plot_gallery_data_display.value,
+        "axis_scale": plot_gallery_axis_scale.value,
+        "normalization_basis": plot_gallery_normalization.value,
+    }
+    gallery_filtered_catalog = tuple(
+        preview
+        for preview in gallery_catalog
+        if (not _gallery_query or _gallery_query in preview.search_text)
+        and all(
+            not expected or getattr(preview, field) == expected
+            for field, expected in _filters.items()
+        )
+    )
+    return (gallery_filtered_catalog,)
+
+
+@app.cell
+def _(
+    gallery_preview_message,
+    list_plot_previews,
+    selected_run,
+    svg_plot_downloads,
+):
+    _gallery_preview_update = gallery_preview_message
+    gallery_previews = (
+        list_plot_previews(selected_run, svg_plot_downloads)
+        if selected_run is not None
+        else ()
+    )
+    return (gallery_previews,)
+
+
+@app.cell
+def _(
+    gallery_previews,
+    plot_gallery_axis_scale,
+    plot_gallery_condition_scope,
+    plot_gallery_data_display,
+    plot_gallery_normalization,
+    plot_gallery_plot_set,
+    plot_gallery_plot_type,
+    plot_gallery_search,
+):
+    _gallery_query = plot_gallery_search.value.strip().casefold()
+    _filters = {
+        "plot_set": plot_gallery_plot_set.value,
+        "condition_scope": plot_gallery_condition_scope.value,
+        "plot_type": plot_gallery_plot_type.value,
+        "data_display": plot_gallery_data_display.value,
+        "axis_scale": plot_gallery_axis_scale.value,
+        "normalization_basis": plot_gallery_normalization.value,
+    }
+    gallery_filtered_previews = tuple(
+        preview
+        for preview in gallery_previews
+        if (not _gallery_query or _gallery_query in preview.search_text)
+        and all(
+            not expected or getattr(preview, field) == expected
+            for field, expected in _filters.items()
+        )
+    )
+    return (gallery_filtered_previews,)
+
+
+@app.cell
+def _(
+    gallery_filtered_catalog,
+    plot_gallery_build_button,
+    prepare_plot_previews,
+    selected_run,
+):
+    gallery_preview_error = None
+    gallery_preview_message = None
+    if plot_gallery_build_button.value:
+        try:
+            if selected_run is None:
+                raise ValueError("Select an experiment first.")
+            _created_count = prepare_plot_previews(
+                selected_run,
+                tuple(preview.plot.id for preview in gallery_filtered_catalog),
+            )
+            gallery_preview_message = (
+                f"Prepared {_created_count} disposable PDF-page preview(s) for the shown plots."
+                if _created_count
+                else "Gallery previews are already current or the shown plots already have SVGs."
+            )
+        except Exception as exc:
+            gallery_preview_error = str(exc)
+    return gallery_preview_error, gallery_preview_message
+
+
+@app.cell
+def _(gallery_filtered_previews, generate_plot_svg, mo, selected_run):
+    def _download_plot(plot):
+        if selected_run is None:
+            raise ValueError("Select an experiment first.")
+        return generate_plot_svg(selected_run, plot.id).read_bytes()
+
+    gallery_download_buttons = {
+        plot.id: mo.download(
+            data=lambda plot=plot: _download_plot(plot),
+            filename=plot.svg_path.name,
+            mimetype="image/svg+xml",
+            label="Download SVG",
+        )
+        for preview in gallery_filtered_previews
+        for plot in (preview.plot,)
+    }
+    return (gallery_download_buttons,)
+
+
+@app.cell
+def _(describe_run_artifacts, selected_run, svg_plot_downloads):
+    run_artifact_error = None
+    run_artifact_state = None
+    if selected_run is not None:
+        try:
+            run_artifact_state = describe_run_artifacts(
+                selected_run,
+                plot_count=len(svg_plot_downloads),
+            )
+        except Exception as exc:
+            run_artifact_error = str(exc)
+    return run_artifact_error, run_artifact_state
+
+
+@app.cell
+def _(mo, run_artifact_state, svg_plot_downloads):
+    _dataset_options = (
+        {
+            dataset.label: dataset.id
+            for dataset in run_artifact_state.datasets
+        }
+        if run_artifact_state is not None
+        else {}
+    )
+    _artifact_options = (
+        {
+            artifact.label: artifact.label
+            for artifact in run_artifact_state.artifacts
+        }
+        if run_artifact_state is not None
+        else {}
+    )
+    _plot_options = {plot.label: plot.id for plot in svg_plot_downloads}
+    artifact_selector = mo.ui.dropdown(
+        options=_artifact_options,
+        value=next(iter(_artifact_options), None),
+        allow_select_none=True,
+        searchable=True,
+        label="Run file to open",
+        full_width=True,
+        disabled=not _artifact_options,
+    )
+    dataset_selector = mo.ui.dropdown(
+        options=_dataset_options,
+        value=next(iter(_dataset_options), None),
+        allow_select_none=True,
+        searchable=True,
+        label="Workbook sheet",
+        full_width=True,
+        disabled=not _dataset_options,
+    )
+    plot_selector = mo.ui.dropdown(
+        options=_plot_options,
+        value=next(iter(_plot_options), None),
+        allow_select_none=True,
+        searchable=True,
+        label="Canonical plot",
+        full_width=True,
+        disabled=not _plot_options,
+    )
+    open_artifact_button = mo.ui.run_button(
+        label="Open selected file",
+        kind="neutral",
+        disabled=not _artifact_options,
+    )
+    open_dataset_button = mo.ui.run_button(
+        label="Open workbook",
+        kind="neutral",
+        disabled=not _dataset_options,
+    )
+    open_plate_setup_button = mo.ui.run_button(
+        label="Open plate_setup.xlsx",
+        kind="neutral",
+        disabled=(
+            run_artifact_state is None
+            or run_artifact_state.plate_setup is None
+        ),
+    )
+    plot_prepare_button = mo.ui.run_button(
+        label="Prepare SVG preview",
+        kind="neutral",
+        disabled=not _plot_options,
+    )
+    return (
+        artifact_selector,
+        dataset_selector,
+        open_artifact_button,
+        open_dataset_button,
+        open_plate_setup_button,
+        plot_prepare_button,
+        plot_selector,
+    )
+
+
+@app.cell
+def _(artifact_selector, dataset_selector, plot_selector, run_artifact_state, svg_plot_downloads):
+    selected_artifact = (
+        next(
+            (
+                artifact
+                for artifact in run_artifact_state.artifacts
+                if artifact.label == artifact_selector.value
+            ),
+            None,
+        )
+        if run_artifact_state is not None
+        else None
+    )
+    selected_dataset = (
+        next(
+            (
+                dataset
+                for dataset in run_artifact_state.datasets
+                if dataset.id == dataset_selector.value
+            ),
+            None,
+        )
+        if run_artifact_state is not None
+        else None
+    )
+    selected_svg_plot = next(
+        (plot for plot in svg_plot_downloads if plot.id == plot_selector.value),
+        None,
+    )
+    return selected_artifact, selected_dataset, selected_svg_plot
+
+
+@app.cell
+def _(generate_plot_svg, plot_prepare_button, selected_run, selected_svg_plot):
+    svg_prepare_error = None
+    svg_prepare_message = None
+    if plot_prepare_button.value:
+        try:
+            if selected_run is None or selected_svg_plot is None:
+                raise ValueError("Select a canonical plot first.")
+            _svg_path = generate_plot_svg(selected_run, selected_svg_plot.id)
+            svg_prepare_message = f"Prepared {_svg_path.name} in results/svg/."
+        except Exception as exc:
+            svg_prepare_error = str(exc)
+    return svg_prepare_error, svg_prepare_message
+
+
+@app.cell
+def _(mo, selected_svg_plot, svg_prepare_message):
+    _svg_prepare_update = svg_prepare_message
+    if selected_svg_plot is not None and selected_svg_plot.svg_path.is_file():
+        _svg_path = selected_svg_plot.svg_path
+        plot_svg_download = mo.download(
+            data=lambda: _svg_path.read_bytes(),
+            filename=_svg_path.name,
+            mimetype="image/svg+xml",
+            label="Download SVG",
+        )
+        plot_svg_preview = mo.image(_svg_path)
+    else:
+        plot_svg_download = mo.md("Prepare this graph before downloading its SVG.")
+        plot_svg_preview = mo.callout(
+            "Select a canonical plot and prepare its SVG preview. This generates only that graph in `results/svg/`.",
+            kind="info",
+        )
+    return plot_svg_download, plot_svg_preview
+
+
+@app.cell
+def _(
+    open_artifact_button,
+    open_dataset_button,
+    open_local_path,
+    open_plate_setup_button,
+    run_artifact_state,
+    selected_artifact,
+    selected_dataset,
+):
+    artifact_open_error = None
+    artifact_open_message = None
+    try:
+        if open_artifact_button.value:
+            if selected_artifact is None:
+                raise ValueError("Select a run file first.")
+            open_local_path(selected_artifact.path)
+            artifact_open_message = f"Opened {selected_artifact.label}."
+        elif open_dataset_button.value:
+            if selected_dataset is None:
+                raise ValueError("Select a workbook sheet first.")
+            open_local_path(selected_dataset.path)
+            artifact_open_message = f"Opened {selected_dataset.path.name}."
+        elif open_plate_setup_button.value:
+            if run_artifact_state is None:
+                raise ValueError("Select an experiment first.")
+            _plate_path = run_artifact_state.run.path / "plate_setup.xlsx"
+            open_local_path(_plate_path)
+            artifact_open_message = "Opened plate_setup.xlsx."
+    except Exception as exc:
+        artifact_open_error = str(exc)
+    return artifact_open_error, artifact_open_message
 
 
 @app.cell
@@ -408,6 +1140,224 @@ def _(
         except Exception as exc:
             plot_rerun_error = str(exc)
     return plot_rerun_error, plot_rerun_job
+
+
+@app.cell
+def _(list_plot_recompute_targets, selected_run):
+    plot_recompute_targets_error = None
+    try:
+        plot_recompute_targets = (
+            list_plot_recompute_targets(selected_run)
+            if selected_run is not None
+            else ()
+        )
+    except Exception as exc:
+        plot_recompute_targets_error = str(exc)
+        plot_recompute_targets = ()
+    return plot_recompute_targets, plot_recompute_targets_error
+
+
+@app.cell
+def _(mo, plot_recompute_targets, selected_run):
+    _options = {target.label: target.id for target in plot_recompute_targets}
+    plot_recompute_target_selector = mo.ui.dropdown(
+        options=_options,
+        value=next(iter(_options), None),
+        allow_select_none=True,
+        searchable=False,
+        label="Data-affecting control",
+        full_width=True,
+        disabled=selected_run is None or not _options,
+    )
+    return (plot_recompute_target_selector,)
+
+
+@app.cell
+def _(plot_recompute_target_selector, select_plot_recompute_target, selected_run):
+    plot_recompute_target = None
+    plot_recompute_target_error = None
+    if selected_run is not None:
+        try:
+            plot_recompute_target = select_plot_recompute_target(
+                selected_run, plot_recompute_target_selector.value
+            )
+        except Exception as exc:
+            plot_recompute_target_error = str(exc)
+    return plot_recompute_target, plot_recompute_target_error
+
+
+@app.cell
+def _(mo, plot_recompute_target, selected_run):
+    reload_plot_recompute_button = mo.ui.run_button(
+        label="Reload data-affecting parameters",
+        kind="neutral",
+        disabled=selected_run is None or plot_recompute_target is None,
+    )
+    return (reload_plot_recompute_button,)
+
+
+@app.cell
+def _(
+    get_plot_recompute_params_state,
+    plot_recompute_params_yaml,
+    plot_recompute_target,
+    reload_plot_recompute_button,
+    selected_run,
+    set_plot_recompute_params_state,
+):
+    plot_recompute_params_error = None
+    plot_recompute_params_state = get_plot_recompute_params_state()
+    _key = (
+        selected_run.name if selected_run is not None else None,
+        plot_recompute_target.id if plot_recompute_target is not None else None,
+    )
+    if selected_run is None or plot_recompute_target is None:
+        plot_recompute_params_state = (*_key, "")
+    elif plot_recompute_params_state[:2] != _key or reload_plot_recompute_button.value:
+        try:
+            plot_recompute_params_state = (*_key, plot_recompute_params_yaml(selected_run, plot_recompute_target))
+            set_plot_recompute_params_state(plot_recompute_params_state)
+        except Exception as exc:
+            plot_recompute_params_error = str(exc)
+            plot_recompute_params_state = (*_key, "")
+    return plot_recompute_params_error, plot_recompute_params_state
+
+
+@app.cell
+def _(mo, plot_recompute_params_state, plot_recompute_target, selected_run, set_plot_recompute_params_state):
+    _key = (
+        selected_run.name if selected_run is not None else None,
+        plot_recompute_target.id if plot_recompute_target is not None else None,
+    )
+    plot_recompute_params_editor = mo.ui.code_editor(
+        value=plot_recompute_params_state[2],
+        language="yaml",
+        min_height=320,
+        max_height=720,
+        show_copy_button=True,
+        debounce=500,
+        label=(f"Editable {plot_recompute_target.label} parameters" if plot_recompute_target else "Data-affecting parameters"),
+        disabled=selected_run is None or plot_recompute_target is None,
+        on_change=lambda value: set_plot_recompute_params_state((*_key, value)),
+    )
+    return (plot_recompute_params_editor,)
+
+
+@app.cell
+def _(build_plot_recompute_draft, plot_recompute_params_editor, plot_recompute_target, selected_run):
+    plot_recompute_draft = None
+    plot_recompute_draft_error = None
+    if selected_run is not None and plot_recompute_target is not None and plot_recompute_params_editor.value.strip():
+        try:
+            plot_recompute_draft = build_plot_recompute_draft(
+                selected_run, plot_recompute_target, plot_recompute_params_editor.value
+            )
+        except Exception as exc:
+            plot_recompute_draft_error = str(exc)
+    return plot_recompute_draft, plot_recompute_draft_error
+
+
+@app.cell
+def _(build_selective_pipeline_plan, plot_recompute_target, selected_run):
+    plot_recompute_plan = (
+        build_selective_pipeline_plan(
+            selected_run,
+            stage=plot_recompute_target.stage,
+            include_downstream=True,
+            use_recommendation=False,
+        )
+        if selected_run is not None and plot_recompute_target is not None
+        else None
+    )
+    return (plot_recompute_plan,)
+
+
+@app.cell
+def _(mo, plot_recompute_draft, plot_recompute_plan, selected_run):
+    plot_recompute_confirm = mo.ui.checkbox(
+        label="Queue this data-affecting configuration and its required recomputation",
+        disabled=(selected_run is None or plot_recompute_draft is None or not plot_recompute_draft.valid),
+    )
+    return (plot_recompute_confirm,)
+
+
+@app.cell
+def _(mo, plot_recompute_confirm, plot_recompute_draft, plot_recompute_plan, selected_run):
+    plot_recompute_queue = mo.ui.run_button(
+        label="Queue recomputation → refresh report",
+        kind="danger",
+        full_width=True,
+        disabled=(
+            selected_run is None
+            or plot_recompute_draft is None
+            or not plot_recompute_draft.valid
+            or not plot_recompute_draft.changed
+            or not plot_recompute_confirm.value
+            or plot_recompute_plan is None
+            or not plot_recompute_plan.ready
+        ),
+    )
+    return (plot_recompute_queue,)
+
+
+@app.cell
+def _(
+    enqueue_pipeline_job,
+    notify_long_jobs,
+    plot_recompute_draft,
+    plot_recompute_plan,
+    plot_recompute_queue,
+    selected_run,
+):
+    plot_recompute_error = None
+    plot_recompute_job = None
+    if plot_recompute_queue.value:
+        try:
+            if selected_run is None or plot_recompute_draft is None or plot_recompute_plan is None or not plot_recompute_plan.ready:
+                raise ValueError("Select a valid data-affecting configuration before queuing.")
+            plot_recompute_job = enqueue_pipeline_job(
+                selected_run,
+                stages=plot_recompute_plan.stages,
+                config_text=plot_recompute_draft.config_text,
+                notify_when_complete=notify_long_jobs.value,
+                change_provenance=plot_recompute_draft.provenance,
+            )
+        except Exception as exc:
+            plot_recompute_error = str(exc)
+    return plot_recompute_error, plot_recompute_job
+
+
+@app.cell
+def _(
+    mo,
+    plot_recompute_draft,
+    plot_recompute_draft_error,
+    plot_recompute_error,
+    plot_recompute_job,
+    plot_recompute_params_error,
+    plot_recompute_plan,
+    plot_recompute_target,
+    plot_recompute_target_error,
+    plot_recompute_targets_error,
+):
+    _error = plot_recompute_targets_error or plot_recompute_target_error or plot_recompute_params_error or plot_recompute_draft_error or plot_recompute_error
+    if _error:
+        plot_recompute_notice = mo.callout(_error, kind="danger")
+    elif plot_recompute_target is None:
+        plot_recompute_notice = mo.callout("This run has no configured data-affecting plot controls.", kind="info")
+    elif plot_recompute_draft is None:
+        plot_recompute_notice = mo.callout(plot_recompute_target.description, kind="info")
+    elif not plot_recompute_draft.valid:
+        plot_recompute_notice = mo.callout("Resolve the displayed master_config.yaml validation errors before queuing.", kind="danger")
+    elif plot_recompute_plan is None or not plot_recompute_plan.ready:
+        plot_recompute_notice = mo.callout(plot_recompute_plan.reason if plot_recompute_plan else "Pipeline prerequisites are unavailable.", kind="danger")
+    elif not plot_recompute_draft.changed:
+        plot_recompute_notice = mo.callout("The draft matches the current master configuration.", kind="info")
+    else:
+        plot_recompute_notice = mo.callout(plot_recompute_target.description, kind="warn")
+    plot_recompute_diff = mo.accordion({"Review master_config.yaml difference": mo.plain_text(plot_recompute_draft.diff_text)}, lazy=False) if plot_recompute_draft is not None and plot_recompute_draft.changed else mo.md("")
+    plot_recompute_feedback = mo.callout(f"Queued scientific recomputation `{plot_recompute_job.id}`. The attempt record contains its control, stage, and configuration diff." , kind="success") if plot_recompute_job is not None else mo.md("")
+    return plot_recompute_diff, plot_recompute_feedback, plot_recompute_notice
 
 
 @app.cell
@@ -1237,6 +2187,23 @@ def _(
             integrated_save_error = str(exc)
     return integrated_save_error, integrated_save_result
 
+
+@app.cell
+def _(
+    get_run_catalog_revision,
+    integrated_save_result,
+    set_experiment_tab,
+    set_run_catalog_revision,
+    set_selected_run_name,
+):
+    """Hand a successful setup directly to the selected processing workflow."""
+
+    if integrated_save_result is not None:
+        set_selected_run_name(integrated_save_result.run_path.name)
+        set_run_catalog_revision(get_run_catalog_revision() + 1)
+        set_experiment_tab("Process a run")
+    return
+
 @app.cell
 def _(discover_config_modules, module_catalog_by_key):
     config_modules = discover_config_modules()
@@ -1366,12 +2333,12 @@ def _(
 @app.cell
 def _(mo, selected_run):
     regenerate_button = mo.ui.run_button(
-        label="Regenerate run hub",
+        label="Export portable HTML report",
         kind="neutral",
         disabled=selected_run is None,
     )
     open_hub_button = mo.ui.run_button(
-        label="Open run hub",
+        label="Open portable HTML report",
         kind="success",
         disabled=selected_run is None or not selected_run.has_hub,
     )
@@ -1495,111 +2462,704 @@ def _(
 
 
 @app.cell
-def _(
-    embedded_report_view,
-    embedded_report_revision,
-    get_embedded_report,
-    job_refresh,
-    prepare_embedded_report,
-    selected_run,
-    set_embedded_report,
-    workflow_tabs,
-):
-    _embedded_refresh_tick = job_refresh.value
-    _embedded_report_state = get_embedded_report()
-    if (
-        workflow_tabs.value == "3 · Browse results"
-        and selected_run is not None
-    ):
-        _revision = embedded_report_revision(selected_run)
-        if _revision is not None and _embedded_report_state[0] != _revision:
-            set_embedded_report(
-                embedded_report_view.prepare_embedded_report_state(
-                    selected_run,
-                    _revision,
-                    prepare_embedded_report,
-                )
-            )
-        elif _revision is None and _embedded_report_state[0] is not None:
-            set_embedded_report((None, "", None, ()))
-    return
+def _(mo, selected_run):
+    plot_editor_reload_button = mo.ui.run_button(
+        label="Reload editable plots",
+        kind="neutral",
+        disabled=selected_run is None,
+    )
+    return (plot_editor_reload_button,)
 
 
 @app.cell
-def _(RunHubWidget, get_embedded_report, mo, svg_plot_downloads):
-    embedded_report_state = get_embedded_report()
-    embedded_report_error = embedded_report_state[2]
-    _download_key_counts = {}
-    for _download in svg_plot_downloads:
-        _download_key_counts[_download.key] = (
-            _download_key_counts.get(_download.key, 0) + 1
-        )
-    _card_downloads = {}
-    for _download in svg_plot_downloads:
-        _entry = {
-            "id": _download.id,
-            "filename": _download.svg_path.name,
-        }
-        _card_downloads[_download.id] = _entry
-        if _download_key_counts[_download.key] == 1:
-            _card_downloads[_download.key] = _entry
+def _(
+    list_editable_plot_recipes,
+    plot_catalog_revision,
+    plot_editor_reload_button,
+    selected_run,
+):
+    _editor_reload = plot_editor_reload_button.value
+    _catalog_revision = plot_catalog_revision
+    editable_plot_recipes = ()
+    plot_editor_listing_error = None
+    if selected_run is not None:
+        try:
+            editable_plot_recipes = list_editable_plot_recipes(selected_run)
+        except Exception as error:
+            plot_editor_listing_error = str(error)
+    return editable_plot_recipes, plot_editor_listing_error
 
-    run_hub_widget = (
-        mo.ui.anywidget(
-            RunHubWidget(
-                report_html=embedded_report_state[1],
-                downloads=_card_downloads,
-                height=1200,
-            )
-        )
-        if embedded_report_state[1]
-        else None
+
+@app.cell
+def _(editable_plot_recipes, mo):
+    plot_editor_options = {
+        plot.label: plot.id
+        for plot in editable_plot_recipes
+    }
+    plot_editor_selector = mo.ui.dropdown(
+        options=plot_editor_options,
+        # Marimo validates the initial dropdown value against the display keys
+        # of an options mapping, while ``.value`` resolves to the mapped stable
+        # recipe ID used by the selection service below.
+        value=next(iter(plot_editor_options), None),
+        allow_select_none=True,
+        searchable=True,
+        label="Canonical plot to edit",
+        full_width=True,
+        disabled=not plot_editor_options,
     )
-    embedded_run_hub = (
-        run_hub_widget
-        if run_hub_widget is not None
-        else mo.callout(
-            "This run has no experiment_hub.html yet. Queue Reporting or "
-            "regenerate the report to display it here.",
-            kind="info",
+    return (plot_editor_selector,)
+
+
+@app.cell
+def _(
+    PlotEditorError,
+    plot_editor_selector,
+    select_editable_plot_recipe,
+    selected_run,
+):
+    selected_editor_base_plot = None
+    plot_editor_selection_error = None
+    if selected_run is not None:
+        try:
+            selected_editor_base_plot = select_editable_plot_recipe(
+                selected_run,
+                plot_editor_selector.value,
+            )
+        except PlotEditorError as error:
+            plot_editor_selection_error = str(error)
+    return plot_editor_selection_error, selected_editor_base_plot
+
+
+@app.cell
+def _(PlotEditorError, plot_editor_bar_timepoints, selected_editor_base_plot, selected_run):
+    plot_editor_bar_timepoint_options = ()
+    plot_editor_bar_timepoint_error = None
+    if selected_editor_base_plot is not None and selected_run is not None:
+        try:
+            plot_editor_bar_timepoint_options = plot_editor_bar_timepoints(
+                selected_run, selected_editor_base_plot
+            )
+        except PlotEditorError as error:
+            plot_editor_bar_timepoint_error = str(error)
+    return plot_editor_bar_timepoint_error, plot_editor_bar_timepoint_options
+
+
+@app.cell
+def _(
+    get_plot_editor_bar_timepoint_state,
+    nearest_bar_timepoint,
+    plot_editor_bar_timepoint_options,
+    plot_editor_default_values,
+    plot_editor_recreation_source,
+    selected_editor_base_plot,
+    set_plot_editor_bar_timepoint_state,
+):
+    plot_editor_bar_timepoint_key = None
+    plot_editor_selected_bar_timepoint = None
+    if selected_editor_base_plot is not None and plot_editor_bar_timepoint_options:
+        plot_editor_bar_timepoint_key = (
+            selected_editor_base_plot.id,
+            selected_editor_base_plot.index_sha256,
+            (
+                plot_editor_recreation_source.id
+                if plot_editor_recreation_source is not None
+                else "canonical"
+            ),
         )
+        _saved_key, _saved_timepoint = get_plot_editor_bar_timepoint_state()
+        if _saved_key != plot_editor_bar_timepoint_key:
+            _canonical_timepoint = plot_editor_default_values.get("bar_timepoint")
+            _saved_timepoint = nearest_bar_timepoint(
+                plot_editor_bar_timepoint_options,
+                _canonical_timepoint,
+            )
+            set_plot_editor_bar_timepoint_state(
+                (plot_editor_bar_timepoint_key, _saved_timepoint)
+            )
+        plot_editor_selected_bar_timepoint = nearest_bar_timepoint(
+            plot_editor_bar_timepoint_options,
+            _saved_timepoint,
+        )
+    return plot_editor_bar_timepoint_key, plot_editor_selected_bar_timepoint
+
+
+@app.cell
+def _(
+    mo,
+    plot_editor_bar_timepoint_key,
+    plot_editor_bar_timepoint_options,
+    plot_editor_selected_bar_timepoint,
+    set_plot_editor_bar_timepoint_state,
+):
+    _options = plot_editor_bar_timepoint_options
+    _selected_index = next(
+        (
+            index
+            for index, option in enumerate(_options)
+            if option.hours == plot_editor_selected_bar_timepoint
+        ),
+        0,
+    )
+    _disabled = not _options
+    plot_editor_bar_timepoint_slider = mo.ui.slider(
+        start=0,
+        stop=max(0, len(_options) - 1),
+        step=1,
+        value=_selected_index,
+        label=(
+            f"Bar timepoint: {_options[_selected_index].label}"
+            if _options
+            else "Bar timepoint"
+        ),
+        full_width=True,
+        disabled=_disabled,
+        on_change=(
+            lambda value: set_plot_editor_bar_timepoint_state(
+                (plot_editor_bar_timepoint_key, _options[int(value)].hours)
+            )
+            if _options
+            else None
+        ),
+    )
+    plot_editor_bar_timepoint_input = mo.ui.number(
+        start=_options[0].hours if _options else 0,
+        stop=_options[-1].hours if _options else 0,
+        step=0.001,
+        value=plot_editor_selected_bar_timepoint or 0,
+        label="Type time (h); snaps to nearest measured timepoint",
+        full_width=True,
+        disabled=_disabled,
+        on_change=(
+            lambda value: set_plot_editor_bar_timepoint_state(
+                (
+                    plot_editor_bar_timepoint_key,
+                    min(_options, key=lambda option: (abs(option.hours - float(value)), option.hours)).hours,
+                )
+            )
+            if _options
+            else None
+        ),
+    )
+    return plot_editor_bar_timepoint_input, plot_editor_bar_timepoint_slider
+
+
+@app.cell
+def _(selected_editor_base_plot):
+    selected_editable_plot = selected_editor_base_plot
+    return (selected_editable_plot,)
+
+
+@app.cell
+def _(
+    list_plot_editor_recreation_sources,
+    selected_editable_plot,
+    selected_run,
+):
+    plot_editor_recreation_sources = ()
+    plot_editor_recreation_sources_error = None
+    if selected_run is not None and selected_editable_plot is not None:
+        try:
+            plot_editor_recreation_sources = list_plot_editor_recreation_sources(
+                selected_run,
+                selected_editable_plot,
+            )
+        except Exception as error:
+            plot_editor_recreation_sources_error = str(error)
+    return plot_editor_recreation_sources, plot_editor_recreation_sources_error
+
+
+@app.cell
+def _(mo, plot_editor_recreation_sources):
+    plot_editor_recreation_options = {
+        source.label: source.id for source in plot_editor_recreation_sources
+    }
+    plot_editor_recreation_selector = mo.ui.dropdown(
+        options=plot_editor_recreation_options,
+        value=None,
+        allow_select_none=True,
+        searchable=True,
+        label="Compare or recreate a stale saved edit",
+        full_width=True,
+        disabled=not plot_editor_recreation_options,
+    )
+    return (plot_editor_recreation_selector,)
+
+
+@app.cell
+def _(
+    PlotEditorError,
+    plot_editor_recreation_selector,
+    plot_editor_recreation_sources,
+    select_plot_editor_recreation_source,
+):
+    plot_editor_recreation_source = None
+    plot_editor_recreation_selection_error = None
+    try:
+        plot_editor_recreation_source = select_plot_editor_recreation_source(
+            plot_editor_recreation_sources,
+            plot_editor_recreation_selector.value,
+        )
+    except PlotEditorError as error:
+        plot_editor_recreation_selection_error = str(error)
+    return plot_editor_recreation_selection_error, plot_editor_recreation_source
+
+
+@app.cell
+def _(
+    PlotEditorError,
+    plot_editor_fields_from_recreation,
+    plot_editor_recreation_source,
+    selected_editable_plot,
+):
+    plot_editor_default_error = None
+    plot_editor_default_values = {}
+    if selected_editable_plot is not None:
+        try:
+            plot_editor_default_values = plot_editor_fields_from_recreation(
+                selected_editable_plot,
+                plot_editor_recreation_source,
+            )
+        except PlotEditorError as error:
+            plot_editor_default_error = str(error)
+    return plot_editor_default_error, plot_editor_default_values
+
+
+@app.cell
+def _(
+    get_plot_editor_conditions_state,
+    plot_editor_conditions,
+    plot_editor_default_values,
+    plot_editor_recreation_source,
+    selected_editable_plot,
+    set_plot_editor_conditions_state,
+):
+    plot_editor_available_conditions = ()
+    plot_editor_auto_fit_value = False
+    plot_editor_condition_selection = ()
+    plot_editor_condition_key = None
+    if selected_editable_plot is not None:
+        plot_editor_available_conditions = plot_editor_conditions(selected_editable_plot)
+        plot_editor_condition_key = (
+            selected_editable_plot.id,
+            selected_editable_plot.index_sha256,
+            (
+                plot_editor_recreation_source.id
+                if plot_editor_recreation_source is not None
+                else "canonical"
+            ),
+        )
+        _saved_key, _saved_selection, _saved_auto_fit = get_plot_editor_conditions_state()
+        _all_condition_ids = tuple(
+            condition.id for condition in plot_editor_available_conditions
+        )
+        if _saved_key != plot_editor_condition_key:
+            _requested_ids = tuple(
+                str(value)
+                for value in plot_editor_default_values.get(
+                    "included_conditions",
+                    _all_condition_ids,
+                )
+            )
+            _unknown_requested_ids = sorted(
+                set(_requested_ids) - set(_all_condition_ids)
+            )
+            # An incompatible recreation source is blocked before this cell; this
+            # fallback also avoids turning a changed condition set into a hidden
+            # selection when the current recipe is reloaded.
+            if _unknown_requested_ids:
+                plot_editor_condition_selection = _all_condition_ids
+            else:
+                plot_editor_condition_selection = _requested_ids
+            plot_editor_auto_fit_value = bool(
+                plot_editor_default_values.get("auto_fit_conditions", False)
+            )
+            set_plot_editor_conditions_state(
+                (
+                    plot_editor_condition_key,
+                    plot_editor_condition_selection,
+                    plot_editor_auto_fit_value,
+                )
+            )
+        else:
+            _available_ids = set(_all_condition_ids)
+            plot_editor_condition_selection = tuple(
+                condition_id
+                for condition_id in _saved_selection
+                if condition_id in _available_ids
+            )
+            plot_editor_auto_fit_value = bool(_saved_auto_fit)
+    return (
+        plot_editor_available_conditions,
+        plot_editor_auto_fit_value,
+        plot_editor_condition_key,
+        plot_editor_condition_selection,
+    )
+
+
+@app.cell
+def _(
+    mo,
+    plot_editor_available_conditions,
+    plot_editor_auto_fit_value,
+    plot_editor_condition_key,
+    plot_editor_condition_selection,
+    selected_editable_plot,
+    set_plot_editor_conditions_state,
+):
+    _disabled = selected_editable_plot is None or not plot_editor_available_conditions
+    _all_condition_ids = tuple(condition.id for condition in plot_editor_available_conditions)
+    _condition_rows = [
+        {
+            # ``unique_label`` is the stable condition identity captured by the
+            # Lum recipe and contains every reporter/control/inducer parameter
+            # needed to distinguish otherwise similar plotting labels.
+            "Condition": condition.id,
+            "Condition ID": condition.id,
+        }
+        for condition in plot_editor_available_conditions
+    ]
+
+    def _set_condition_selection(value):
+        _selected_ids = tuple(
+            str(row["Condition ID"])
+            for row in value
+            if isinstance(row, dict) and row.get("Condition ID")
+        )
+        set_plot_editor_conditions_state(
+            (plot_editor_condition_key, _selected_ids, plot_editor_auto_fit_value)
+        )
+
+    plot_editor_condition_table = mo.ui.table(
+        data=_condition_rows,
+        selection="multi" if not _disabled else None,
+        initial_selection=[
+            position
+            for position, condition in enumerate(plot_editor_available_conditions)
+            if condition.id in plot_editor_condition_selection
+        ],
+        pagination=False,
+        show_column_summaries=False,
+        show_data_types=False,
+        show_download=False,
+        show_search=False,
+        hidden_columns=["Condition ID"],
+        column_widths={"Condition": 240},
+        wrapped_columns=["Condition"],
+        max_height=300,
+        label="Included conditions — select rows to keep",
+        on_change=_set_condition_selection if not _disabled else None,
+    )
+    plot_editor_condition_select_all = mo.ui.button(
+        label="Select all",
+        kind="neutral",
+        disabled=_disabled,
+        on_click=lambda _: set_plot_editor_conditions_state(
+            (plot_editor_condition_key, _all_condition_ids, plot_editor_auto_fit_value)
+        ),
+    )
+    plot_editor_condition_clear_all = mo.ui.button(
+        label="Clear all",
+        kind="neutral",
+        disabled=_disabled,
+        on_click=lambda _: set_plot_editor_conditions_state(
+            (plot_editor_condition_key, (), plot_editor_auto_fit_value)
+        ),
+    )
+    plot_editor_auto_fit_conditions = mo.ui.checkbox(
+        value=plot_editor_auto_fit_value,
+        label="Auto-fit remaining conditions",
+        disabled=_disabled,
+        on_change=lambda value: set_plot_editor_conditions_state(
+            (plot_editor_condition_key, plot_editor_condition_selection, bool(value))
+        ),
     )
     return (
-        embedded_report_error,
-        embedded_report_state,
-        embedded_run_hub,
-        run_hub_widget,
+        plot_editor_auto_fit_conditions,
+        plot_editor_condition_clear_all,
+        plot_editor_condition_select_all,
+        plot_editor_condition_table,
     )
 
 
 @app.cell
-def _(base64, generate_plot_svg, run_hub_widget, selected_run):
-    svg_download_error = None
-    if run_hub_widget is not None and selected_run is not None:
-        _request = dict(run_hub_widget.download_request or {})
-        _response = dict(run_hub_widget.download_response or {})
-        _nonce = _request.get("nonce")
-        if _nonce and _response.get("nonce") != _nonce:
-            try:
-                _svg_path = generate_plot_svg(
-                    selected_run,
-                    str(_request.get("download_id") or ""),
-                )
-                _response = {
-                    "nonce": _nonce,
-                    "filename": _svg_path.name,
-                    "base64": base64.b64encode(_svg_path.read_bytes()).decode(
-                        "ascii"
-                    ),
-                }
-            except Exception as exc:
-                _response = {
-                    "nonce": _nonce,
-                    "error": str(exc),
-                }
-            run_hub_widget.widget.download_response = _response
-        svg_download_error = _response.get("error")
-    return (svg_download_error,)
+def _(plot_editor_condition_filter_message, selected_editable_plot):
+    plot_editor_conditions_message = (
+        plot_editor_condition_filter_message(selected_editable_plot)
+        if selected_editable_plot is not None
+        else None
+    )
+    return (plot_editor_conditions_message,)
+
+
+@app.cell
+def _(mo, plot_editor_default_values, selected_editable_plot):
+    _defaults = plot_editor_default_values
+    _disabled = selected_editable_plot is None
+    plot_editor_title = mo.ui.text(
+        value=str(_defaults.get("title", "")),
+        label="Title",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_xlabel = mo.ui.text(
+        value=str(_defaults.get("xlabel", "")),
+        label="X label",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_ylabel = mo.ui.text(
+        value=str(_defaults.get("ylabel", "")),
+        label="Y label",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_xscale = mo.ui.dropdown(
+        options=["linear", "log", "symlog", "logit"],
+        value=str(_defaults.get("xscale", "linear")),
+        label="X scale",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_yscale = mo.ui.dropdown(
+        options=["linear", "log", "symlog", "logit"],
+        value=str(_defaults.get("yscale", "linear")),
+        label="Y scale",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_xlim = mo.ui.text(
+        value=str(_defaults.get("xlim", "auto")),
+        label="X limits (auto or [low, high])",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_x_tick_rotation = mo.ui.number(
+        start=-180,
+        stop=180,
+        step=5,
+        value=float(_defaults.get("x_tick_rotation", 0)),
+        label="X-label rotation (degrees)",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_ylim = mo.ui.text(
+        value=str(_defaults.get("ylim", "auto")),
+        label="Y limits (auto or [low, high])",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_grid = mo.ui.checkbox(
+        value=bool(_defaults.get("grid", False)),
+        label="Show grid",
+        disabled=_disabled,
+    )
+    plot_editor_legend_visible = mo.ui.checkbox(
+        value=bool(_defaults.get("legend_visible", False)),
+        label="Show legend",
+        disabled=_disabled,
+    )
+    plot_editor_legend_location = mo.ui.dropdown(
+        options=[
+            "best",
+            "upper right",
+            "upper left",
+            "lower left",
+            "lower right",
+            "right",
+            "center left",
+            "center right",
+            "lower center",
+            "upper center",
+            "center",
+        ],
+        value=str(_defaults.get("legend_location", "best")),
+        label="Legend location",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_width = mo.ui.number(
+        start=2,
+        stop=30,
+        step=0.5,
+        value=float(_defaults.get("width_inches", 8)),
+        label="Width (inches)",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_height = mo.ui.number(
+        start=2,
+        stop=30,
+        step=0.5,
+        value=float(_defaults.get("height_inches", 5)),
+        label="Height (inches)",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_series = mo.ui.code_editor(
+        value=str(_defaults.get("series", "{}")),
+        language="json",
+        min_height=90,
+        max_height=200,
+        label="Optional series-style overrides (JSON)",
+        disabled=_disabled,
+    )
+    return (
+        plot_editor_grid,
+        plot_editor_height,
+        plot_editor_legend_location,
+        plot_editor_legend_visible,
+        plot_editor_series,
+        plot_editor_title,
+        plot_editor_width,
+        plot_editor_xlabel,
+        plot_editor_xlim,
+        plot_editor_xscale,
+        plot_editor_x_tick_rotation,
+        plot_editor_ylabel,
+        plot_editor_ylim,
+        plot_editor_yscale,
+    )
+
+
+@app.cell
+def _(
+    plot_editor_auto_fit_conditions,
+    plot_editor_condition_selection,
+    plot_editor_grid,
+    plot_editor_height,
+    plot_editor_legend_location,
+    plot_editor_legend_visible,
+    plot_editor_series,
+    plot_editor_title,
+    plot_editor_width,
+    plot_editor_xlabel,
+    plot_editor_xlim,
+    plot_editor_xscale,
+    plot_editor_x_tick_rotation,
+    plot_editor_selected_bar_timepoint,
+    plot_editor_ylabel,
+    plot_editor_ylim,
+    plot_editor_yscale,
+):
+    plot_editor_fields = {
+        "title": plot_editor_title.value,
+        "xlabel": plot_editor_xlabel.value,
+        "ylabel": plot_editor_ylabel.value,
+        "xscale": plot_editor_xscale.value,
+        "yscale": plot_editor_yscale.value,
+        "xlim": plot_editor_xlim.value,
+        "x_tick_rotation": plot_editor_x_tick_rotation.value,
+        "bar_timepoint": plot_editor_selected_bar_timepoint,
+        "ylim": plot_editor_ylim.value,
+        "grid": plot_editor_grid.value,
+        "legend_visible": plot_editor_legend_visible.value,
+        "legend_location": plot_editor_legend_location.value,
+        "width_inches": plot_editor_width.value,
+        "height_inches": plot_editor_height.value,
+        "series": plot_editor_series.value,
+        "included_conditions": plot_editor_condition_selection,
+        "auto_fit_conditions": plot_editor_auto_fit_conditions.value,
+    }
+    return (plot_editor_fields,)
+
+
+@app.cell
+def _(
+    PlotEditorError,
+    plot_editor_fields,
+    preview_plot_editor,
+    selected_editable_plot,
+    selected_run,
+):
+    plot_editor_preview = None
+    plot_editor_preview_error = None
+    if selected_editable_plot is not None:
+        try:
+            plot_editor_preview = preview_plot_editor(
+                selected_run,
+                selected_editable_plot,
+                plot_editor_fields,
+            )
+        except PlotEditorError as error:
+            plot_editor_preview_error = str(error)
+    return plot_editor_preview, plot_editor_preview_error
+
+
+@app.cell
+def _(mo, plot_editor_preview, selected_editable_plot):
+    plot_editor_save_confirm = mo.ui.checkbox(
+        label="Save this visual correction as a new immutable iteration",
+        disabled=selected_editable_plot is None or plot_editor_preview is None,
+    )
+    return (plot_editor_save_confirm,)
+
+
+@app.cell
+def _(
+    mo,
+    plot_editor_preview,
+    plot_editor_save_confirm,
+    selected_editable_plot,
+):
+    plot_editor_save_button = mo.ui.run_button(
+        label="Save plot iteration",
+        kind="success",
+        full_width=True,
+        disabled=(
+            selected_editable_plot is None
+            or plot_editor_preview is None
+            or not plot_editor_preview.changed
+            or not plot_editor_save_confirm.value
+        ),
+    )
+    return (plot_editor_save_button,)
+
+
+@app.cell
+def _(
+    PlotEditorError,
+    get_plot_editor_feedback,
+    plot_editor_preview,
+    plot_editor_save_button,
+    save_plot_editor_preview,
+    selected_editable_plot,
+    selected_run,
+    set_plot_editor_feedback,
+):
+    _feedback_key = (
+        (selected_run.name, selected_editable_plot.id)
+        if selected_run is not None and selected_editable_plot is not None
+        else None
+    )
+    _feedback = get_plot_editor_feedback()
+    if _feedback[0] != _feedback_key:
+        plot_editor_save_error = None
+        plot_editor_save_message = None
+        set_plot_editor_feedback((_feedback_key, None, None))
+    else:
+        plot_editor_save_error = _feedback[1]
+        plot_editor_save_message = _feedback[2]
+    if plot_editor_save_button.value:
+        try:
+            if selected_run is None or plot_editor_preview is None:
+                raise PlotEditorError("Select a valid plot preview before saving.")
+            _saved_iteration = save_plot_editor_preview(
+                selected_run,
+                plot_editor_preview,
+            )
+            plot_editor_save_message = (
+                f"Saved {_saved_iteration.iteration} for "
+                f"{_saved_iteration.identity.plot_key}."
+            )
+            plot_editor_save_error = None
+        except PlotEditorError as error:
+            plot_editor_save_error = str(error)
+            plot_editor_save_message = None
+        set_plot_editor_feedback(
+            (_feedback_key, plot_editor_save_error, plot_editor_save_message)
+        )
+    return plot_editor_save_error, plot_editor_save_message
 
 
 @app.cell
@@ -1678,13 +3238,45 @@ def _(plot_version_selector, plot_versions):
 
 
 @app.cell
-def _(compare_plot_version, selected_plot_version, selected_run):
-    plot_comparisons = (
-        compare_plot_version(selected_run, selected_plot_version.id)
-        if selected_run is not None and selected_plot_version is not None
-        else ()
+def _(get_plot_versions_state, selected_plot_version, selected_run):
+    """Reject a previous run's cached snapshot during a run handoff."""
+
+    plot_version_state = get_plot_versions_state()
+    selected_plot_version_is_current = (
+        selected_run is not None
+        and selected_plot_version is not None
+        and plot_version_state[0] == selected_run.name
+        and selected_plot_version.run_name == selected_run.name
+        and any(
+            version.id == selected_plot_version.id
+            for version in plot_version_state[2]
+        )
     )
-    return (plot_comparisons,)
+    return (selected_plot_version_is_current,)
+
+
+@app.cell
+def _(
+    compare_plot_version,
+    selected_plot_version,
+    selected_plot_version_is_current,
+    selected_run,
+):
+    plot_comparison_error = None
+    plot_comparisons = ()
+    if selected_plot_version_is_current:
+        try:
+            plot_comparisons = compare_plot_version(
+                selected_run,
+                selected_plot_version.id,
+            )
+        except (FileNotFoundError, ValueError) as error:
+            plot_comparison_error = (
+                "The selected graph version is no longer available. "
+                "Reload the version list and choose another version. "
+                f"Details: {error}"
+            )
+    return plot_comparison_error, plot_comparisons
 
 
 @app.cell
@@ -1743,6 +3335,7 @@ def _(
     mo,
     restore_plot_version_confirm,
     selected_plot_version,
+    selected_plot_version_is_current,
     selected_run,
 ):
     queue_plot_restore_button = mo.ui.run_button(
@@ -1752,6 +3345,7 @@ def _(
         disabled=(
             selected_run is None
             or selected_plot_version is None
+            or not selected_plot_version_is_current
             or not restore_plot_version_confirm.value
         ),
     )
@@ -1764,13 +3358,18 @@ def _(
     notify_long_jobs,
     queue_plot_restore_button,
     selected_plot_version,
+    selected_plot_version_is_current,
     selected_run,
 ):
     plot_restore_error = None
     plot_restore_job = None
     if queue_plot_restore_button.value:
         try:
-            if selected_run is None or selected_plot_version is None:
+            if (
+                selected_run is None
+                or selected_plot_version is None
+                or not selected_plot_version_is_current
+            ):
                 raise ValueError("Select a run and previous graph version.")
             plot_restore_job = enqueue_pipeline_job(
                 selected_run,
@@ -1844,8 +3443,8 @@ def _(mo, regenerate_button, regenerate_report, selected_run):
             if selected_run is None:
                 raise ValueError("Select an experiment first.")
             with mo.status.spinner(
-                title=f"Regenerating {selected_run.name}",
-                subtitle="Reading the persisted artifacts without rerunning analysis.",
+                title=f"Exporting {selected_run.name}",
+                subtitle="Writing a portable report from persisted artifacts without rerunning analysis.",
             ):
                 report_result = regenerate_report(selected_run)
         except Exception as exc:
@@ -1867,7 +3466,7 @@ def _(
             if selected_run is None:
                 raise ValueError("Select an experiment first.")
             open_local_path(selected_run.hub_path)
-            open_message = f"Opened {selected_run.hub_path.name}."
+            open_message = f"Opened portable report {selected_run.hub_path.name}."
         except Exception as exc:
             open_error = str(exc)
     elif open_folder_button.value:
@@ -2259,6 +3858,63 @@ def _(job_management_panel, pipeline_execution_panel, process_view):
 
 
 @app.cell
+def _(describe_experiment_lifecycle, pipeline_plan, selected_run):
+    experiment_lifecycle = describe_experiment_lifecycle(
+        selected_run,
+        pipeline_plan,
+    )
+    return (experiment_lifecycle,)
+
+
+@app.cell
+def _(experiment_lifecycle, mo):
+    lifecycle_open_process = mo.ui.run_button(
+        label="Open Process workspace",
+        kind="neutral",
+        disabled=not experiment_lifecycle.setup_complete,
+    )
+    lifecycle_open_results = mo.ui.run_button(
+        label="Review results in Run Hub",
+        kind="success",
+        disabled=not experiment_lifecycle.results_available,
+    )
+    return lifecycle_open_process, lifecycle_open_results
+
+
+@app.cell
+def _(
+    HUB_TAB_LABELS,
+    HubName,
+    lifecycle_open_process,
+    lifecycle_open_results,
+    set_experiment_tab,
+    set_workspace_tab,
+):
+    if lifecycle_open_process.value:
+        set_experiment_tab("Process a run")
+    if lifecycle_open_results.value:
+        set_workspace_tab(HUB_TAB_LABELS[HubName.RUN])
+    return
+
+
+@app.cell
+def _(
+    experiment_lifecycle,
+    lifecycle_open_process,
+    lifecycle_open_results,
+    lifecycle_view,
+):
+    experiment_lifecycle_panel = lifecycle_view.render_experiment_lifecycle(
+        experiment_lifecycle,
+        lifecycle_view.LifecycleControls(
+            open_results=lifecycle_open_results,
+            process=lifecycle_open_process,
+        ),
+    )
+    return (experiment_lifecycle_panel,)
+
+
+@app.cell
 def _(
     open_error,
     open_message,
@@ -2277,20 +3933,106 @@ def _(
 
 @app.cell
 def _(
-    embedded_report_error,
-    embedded_run_hub,
-    results_view,
-    svg_download_error,
-    svg_listing_error,
+    gallery_download_buttons,
+    gallery_catalog,
+    gallery_filtered_previews,
+    gallery_preview_error,
+    gallery_preview_message,
+    mo,
+    plot_gallery_axis_scale,
+    plot_gallery_build_button,
+    plot_gallery_condition_scope,
+    plot_gallery_data_display,
+    plot_gallery_normalization,
+    plot_gallery_plot_set,
+    plot_gallery_plot_type,
+    plot_gallery_search,
+    plot_catalog_reload_button,
+    run_artifacts_view,
 ):
-    embedded_report_panel = results_view.render_run_hub(
-        results_view.RunHubState(
-            error=embedded_report_error,
-            report=embedded_run_hub,
-            svg_error=svg_listing_error or svg_download_error,
-        )
+    gallery_feedback = (
+        mo.callout(gallery_preview_error, kind="danger")
+        if gallery_preview_error
+        else mo.callout(gallery_preview_message, kind="success")
+        if gallery_preview_message
+        else mo.md("")
     )
-    return (embedded_report_panel,)
+    plot_gallery_panel = run_artifacts_view.render_plot_gallery(
+        gallery_filtered_previews,
+        controls=run_artifacts_view.PlotGalleryControls(
+            axis_scale=plot_gallery_axis_scale,
+            build_previews=plot_gallery_build_button,
+            condition_scope=plot_gallery_condition_scope,
+            data_display=plot_gallery_data_display,
+            normalization_basis=plot_gallery_normalization,
+            plot_set=plot_gallery_plot_set,
+            plot_type=plot_gallery_plot_type,
+            reload=plot_catalog_reload_button,
+            search=plot_gallery_search,
+        ),
+        download_buttons=gallery_download_buttons,
+        feedback=gallery_feedback,
+        total_count=len(gallery_catalog),
+    )
+    return (plot_gallery_panel,)
+
+
+@app.cell
+def _(
+    artifact_open_error,
+    artifact_open_message,
+    mo,
+    open_artifact_button,
+    open_dataset_button,
+    open_plate_setup_button,
+    plot_prepare_button,
+    plot_gallery_panel,
+    plot_selector,
+    plot_svg_download,
+    plot_svg_preview,
+    run_artifact_error,
+    run_artifact_state,
+    run_artifacts_view,
+    selected_dataset,
+    selected_svg_plot,
+    svg_listing_error,
+    svg_prepare_error,
+    svg_prepare_message,
+    artifact_selector,
+    dataset_selector,
+):
+    _feedback = []
+    if run_artifact_error:
+        _feedback.append(mo.callout(run_artifact_error, kind="danger"))
+    if svg_listing_error:
+        _feedback.append(mo.callout(svg_listing_error, kind="danger"))
+    if svg_prepare_error:
+        _feedback.append(mo.callout(svg_prepare_error, kind="danger"))
+    elif svg_prepare_message:
+        _feedback.append(mo.callout(svg_prepare_message, kind="success"))
+    if artifact_open_error:
+        _feedback.append(mo.callout(artifact_open_error, kind="danger"))
+    elif artifact_open_message:
+        _feedback.append(mo.callout(artifact_open_message, kind="success"))
+    run_artifacts_panel = run_artifacts_view.render_run_artifacts(
+        state=run_artifact_state,
+        controls=run_artifacts_view.RunArtifactsControls(
+            artifact_selector=artifact_selector,
+            dataset_selector=dataset_selector,
+            open_artifact=open_artifact_button,
+            open_dataset=open_dataset_button,
+            open_plate_setup=open_plate_setup_button,
+            plot_download=plot_svg_download,
+            plot_prepare=plot_prepare_button,
+            plot_selector=plot_selector,
+        ),
+        selected_dataset=selected_dataset,
+        selected_plot=selected_svg_plot,
+        plot_gallery=plot_gallery_panel,
+        plot_preview=plot_svg_preview,
+        feedback=mo.vstack(_feedback, gap=0.5) if _feedback else mo.md(""),
+    )
+    return (run_artifacts_panel,)
 
 
 @app.cell
@@ -2331,6 +4073,7 @@ def _(
 @app.cell
 def _(
     comparison_plot_selector,
+    plot_comparison_error,
     plot_comparison_view,
     plot_restore_error,
     plot_restore_job,
@@ -2343,6 +4086,7 @@ def _(
 ):
     plot_compare_panel = results_view.render_plot_compare(
         results_view.PlotCompareState(
+            comparison_error=plot_comparison_error,
             comparison_view=plot_comparison_view,
             restore_error=plot_restore_error,
             restore_job=plot_restore_job,
@@ -2360,14 +4104,904 @@ def _(
 
 
 @app.cell
+def _(mo):
+    get_record_editor_draft, set_record_editor_draft = mo.state((None, {}, {}))
+    get_record_save_feedback, set_record_save_feedback = mo.state((None, None, None))
+    get_record_saved_revision, set_record_saved_revision = mo.state(0)
+    return (
+        get_record_editor_draft,
+        get_record_save_feedback,
+        get_record_saved_revision,
+        set_record_editor_draft,
+        set_record_save_feedback,
+        set_record_saved_revision,
+    )
+
+
+@app.cell
+def _(mo):
+    record_reload_button = mo.ui.run_button(
+        label="Reload record from disk",
+        kind="neutral",
+    )
+    return (record_reload_button,)
+
+
+@app.cell
+def _(
+    RecordEditError,
+    get_record_saved_revision,
+    load_experiment_record,
+    record_reload_button,
+    selected_run,
+):
+    record_loaded_revision = get_record_saved_revision()
+    record_document = None
+    record_load_error = None
+    if selected_run is not None:
+        try:
+            record_document = load_experiment_record(selected_run.path)
+        except RecordEditError as error:
+            record_load_error = str(error)
+    return record_document, record_load_error, record_loaded_revision
+
+
+@app.cell
+def _(
+    list_downloaded_svgs,
+    list_plot_iteration_svgs,
+    record_reload_button,
+    selected_run,
+):
+    _record_svg_reload = record_reload_button.value
+    record_svg_sources = ()
+    record_iteration_sources = ()
+    record_svg_sources_error = None
+    if selected_run is not None:
+        try:
+            record_svg_sources = list_downloaded_svgs(selected_run.path)
+            record_iteration_sources = list_plot_iteration_svgs(selected_run.path)
+        except Exception as error:
+            record_svg_sources_error = str(error)
+    return record_iteration_sources, record_svg_sources, record_svg_sources_error
+
+
+@app.cell
+def _(mo):
+    get_record_evidence_feedback, set_record_evidence_feedback = mo.state(
+        (None, None, None)
+    )
+    return get_record_evidence_feedback, set_record_evidence_feedback
+
+
+@app.cell
+def _(
+    EDITABLE_ENTRY_SECTIONS,
+    EDITABLE_TEXT_SECTIONS,
+    get_record_editor_draft,
+    record_document,
+    set_record_editor_draft,
+):
+    if record_document is None:
+        record_draft_key = None
+        record_text_drafts = {}
+        record_entry_drafts = {}
+    else:
+        record_draft_key = (
+            str(record_document.canonical_note_path),
+            record_document.source_sha256,
+        )
+        record_draft_state = get_record_editor_draft()
+        if record_draft_state[0] != record_draft_key:
+            record_text_drafts = {
+                section.name: section.content
+                for section in record_document.sections
+                if section.name in EDITABLE_TEXT_SECTIONS
+            }
+            record_entry_drafts = {
+                section.name: record_document.entries_for(section.name)
+                for section in record_document.sections
+                if section.name in EDITABLE_ENTRY_SECTIONS
+            }
+            set_record_editor_draft(
+                (record_draft_key, record_text_drafts, record_entry_drafts)
+            )
+        else:
+            record_text_drafts = record_draft_state[1]
+            record_entry_drafts = record_draft_state[2]
+    return record_draft_key, record_entry_drafts, record_text_drafts
+
+
+@app.cell
+def _(EDITABLE_TEXT_SECTIONS, mo, record_document):
+    record_narrative_options = {
+        section.name: section.name
+        for section in (record_document.sections if record_document else ())
+        if section.name in EDITABLE_TEXT_SECTIONS
+    }
+    record_narrative_section = mo.ui.dropdown(
+        options=record_narrative_options,
+        value=next(iter(record_narrative_options), None),
+        allow_select_none=True,
+        label="Narrative section",
+        full_width=True,
+        disabled=not record_narrative_options,
+    )
+    return (record_narrative_section,)
+
+
+@app.cell
+def _(
+    mo,
+    record_draft_key,
+    record_entry_drafts,
+    record_narrative_section,
+    record_text_drafts,
+    set_record_editor_draft,
+):
+    record_narrative_name = record_narrative_section.value
+    record_narrative_value = record_text_drafts.get(record_narrative_name, "")
+
+    def set_narrative_value(value):
+        updated_text = dict(record_text_drafts)
+        if record_narrative_name is not None:
+            updated_text[record_narrative_name] = value
+        set_record_editor_draft(
+            (record_draft_key, updated_text, record_entry_drafts)
+        )
+
+    record_narrative_editor = mo.ui.code_editor(
+        value=record_narrative_value,
+        language="markdown",
+        min_height=220,
+        max_height=500,
+        show_copy_button=True,
+        debounce=500,
+        label="Editable record prose",
+        disabled=record_narrative_name is None,
+        on_change=set_narrative_value,
+    )
+    return record_narrative_editor, record_narrative_name
+
+
+@app.cell
+def _(EDITABLE_ENTRY_SECTIONS, mo, record_document):
+    _record_entry_section_options = {
+        section.name: section.name
+        for section in (record_document.sections if record_document else ())
+        if section.name in EDITABLE_ENTRY_SECTIONS
+    }
+    record_entry_section = mo.ui.dropdown(
+        options=_record_entry_section_options,
+        value=next(iter(_record_entry_section_options), None),
+        allow_select_none=True,
+        label="Structured section",
+        full_width=True,
+        disabled=not _record_entry_section_options,
+    )
+    return (record_entry_section,)
+
+
+@app.cell
+def _(mo, record_entry_drafts, record_entry_section):
+    record_entry_section_name = record_entry_section.value
+    record_section_entries = record_entry_drafts.get(record_entry_section_name, ())
+    _record_entry_id_options = {
+        f"{entry.id} — {entry.title}": entry.id
+        for entry in record_section_entries
+    }
+    record_entry_selector = mo.ui.dropdown(
+        options=_record_entry_id_options,
+        value=next(iter(_record_entry_id_options), None),
+        allow_select_none=True,
+        label="Entry to edit",
+        full_width=True,
+        disabled=record_entry_section_name is None or not _record_entry_id_options,
+    )
+    return (
+        record_entry_section_name,
+        record_entry_selector,
+        record_section_entries,
+    )
+
+
+@app.cell
+def _(record_entry_selector, record_section_entries):
+    record_selected_entry = next(
+        (
+            entry
+            for entry in record_section_entries
+            if entry.id == record_entry_selector.value
+        ),
+        None,
+    )
+    return (
+        record_selected_entry,
+    )
+
+
+@app.cell
+def _(mo, record_document, record_selected_entry):
+    if (
+        record_selected_entry is None
+        or record_selected_entry.section != "Conclusions"
+    ):
+        record_conclusion_evidence = None
+        record_conclusion_evidence_panel = mo.md("")
+    elif not record_document.figures:
+        record_conclusion_evidence = None
+        record_conclusion_evidence_panel = mo.callout(
+            "No F0X evidence is available yet. Curate a downloaded SVG below, "
+            "then reload the record before linking it to this conclusion.",
+            kind="info",
+        )
+    else:
+        _current_evidence = next(
+            (
+                field.value
+                for field in record_selected_entry.fields
+                if field.name == "Evidence"
+            ),
+            "",
+        )
+        _selected_figures = tuple(
+            figure.id
+            for figure in record_document.figures
+            if figure.id in _current_evidence
+        )
+        record_conclusion_evidence = mo.ui.multiselect(
+            options={
+                f"{figure.id} — {figure.caption}": figure.id
+                for figure in record_document.figures
+            },
+            value=_selected_figures,
+            label="Evidence figures for this conclusion",
+            full_width=True,
+        )
+        record_conclusion_evidence_panel = record_conclusion_evidence
+    return record_conclusion_evidence, record_conclusion_evidence_panel
+
+
+@app.cell
+def _(mo, record_selected_entry):
+    if record_selected_entry is None:
+        record_entry_form = None
+        record_entry_form_panel = mo.callout(
+            "Select an entry, or create one for the selected structured section.",
+            kind="info",
+        )
+    else:
+        form_widgets = {
+            "entry_id": mo.ui.text(
+                value=record_selected_entry.id,
+                label="ID",
+                full_width=True,
+            ),
+            "entry_title": mo.ui.text(
+                value=record_selected_entry.title,
+                label="Title",
+                full_width=True,
+            ),
+            "entry_notes": mo.ui.text_area(
+                value=record_selected_entry.notes,
+                label="Optional notes",
+                full_width=True,
+            ),
+        }
+        field_lines = []
+        for index, field in enumerate(record_selected_entry.fields):
+            key = f"field_{index}"
+            form_widgets[key] = mo.ui.text(
+                value=field.value,
+                label=(
+                    "Evidence details · F0X IDs come from the checklist above"
+                    if (
+                        record_selected_entry.section == "Conclusions"
+                        and field.name == "Evidence"
+                    )
+                    else field.name
+                ),
+                full_width=True,
+            )
+            field_lines.append(f"{{{key}}}")
+        form_template = "\n".join(
+            ["{entry_id}", "{entry_title}", *field_lines, "{entry_notes}"]
+        )
+        record_entry_form = mo.md(form_template).batch(**form_widgets).form(
+            label="Apply entry changes",
+            submit_button_label="Apply entry changes",
+        )
+        record_entry_form_panel = record_entry_form
+    return record_entry_form, record_entry_form_panel
+
+
+@app.cell
+def _(record_entry_form):
+    record_entry_form_value = (
+        record_entry_form.value if record_entry_form is not None else None
+    )
+    return (record_entry_form_value,)
+
+
+@app.cell
+def _(
+    RecordEntry,
+    RecordField,
+    merge_conclusion_evidence,
+    record_draft_key,
+    record_entry_drafts,
+    record_entry_form_value,
+    record_entry_section_name,
+    record_conclusion_evidence,
+    record_selected_entry,
+    record_text_drafts,
+    set_record_editor_draft,
+):
+    if record_entry_form_value is not None and record_selected_entry is not None:
+        updated_entry = RecordEntry(
+            id=str(record_entry_form_value["entry_id"]).strip(),
+            section=record_entry_section_name,
+            title=str(record_entry_form_value["entry_title"]).strip(),
+            fields=tuple(
+                RecordField(
+                    field.name,
+                    merge_conclusion_evidence(
+                        str(record_entry_form_value[f"field_{index}"]).strip(),
+                        tuple(record_conclusion_evidence.value)
+                        if record_conclusion_evidence is not None
+                        else (),
+                    )
+                    if (
+                        record_entry_section_name == "Conclusions"
+                        and field.name == "Evidence"
+                    )
+                    else str(record_entry_form_value[f"field_{index}"]).strip(),
+                )
+                for index, field in enumerate(record_selected_entry.fields)
+            ),
+            notes=str(record_entry_form_value["entry_notes"]).strip(),
+        )
+        updated_entries = tuple(
+            updated_entry if entry.id == record_selected_entry.id else entry
+            for entry in record_entry_drafts[record_entry_section_name]
+        )
+        _record_applied_drafts = dict(record_entry_drafts)
+        _record_applied_drafts[record_entry_section_name] = updated_entries
+        set_record_editor_draft(
+            (record_draft_key, record_text_drafts, _record_applied_drafts)
+        )
+    return
+
+
+@app.cell
+def _(mo, record_iteration_sources, record_svg_sources, record_svg_sources_error):
+    record_svg_options = {
+        f"Downloaded SVG · {source.title} · {source.relative_path.as_posix()}": (
+            f"svg:{source.relative_path.as_posix()}"
+        )
+        for source in record_svg_sources
+    }
+    record_svg_options.update(
+        {
+            f"Saved iteration · {source.title} · {source.output_stem}/{source.plot_key} "
+            f"· {source.baseline_id}": f"iteration:{source.relative_path.as_posix()}"
+            for source in record_iteration_sources
+        }
+    )
+    record_svg_source = mo.ui.dropdown(
+        options=record_svg_options,
+        value=next(iter(record_svg_options), None),
+        allow_select_none=True,
+        searchable=True,
+        label="Evidence source",
+        full_width=True,
+        disabled=not record_svg_options,
+    )
+    record_svg_source_notice = (
+        mo.callout(record_svg_sources_error, kind="danger")
+        if record_svg_sources_error
+        else mo.callout(
+            "Download a graph from the Run Hub or save an edited plot iteration; "
+            "it will appear here as an evidence source.",
+            kind="info",
+        )
+        if not record_svg_options
+        else mo.md("")
+    )
+    return record_svg_options, record_svg_source, record_svg_source_notice
+
+
+@app.cell
+def _(mo, record_iteration_sources, record_svg_source, record_svg_sources):
+    record_selected_evidence_source = next(
+        (
+            source
+            for source in record_svg_sources
+            if record_svg_source.value == f"svg:{source.relative_path.as_posix()}"
+        ),
+        None,
+    )
+    if record_selected_evidence_source is None:
+        record_selected_evidence_source = next(
+            (
+                source
+                for source in record_iteration_sources
+                if record_svg_source.value == f"iteration:{source.relative_path.as_posix()}"
+            ),
+            None,
+        )
+    record_svg_caption = mo.ui.text(
+        value=(
+            record_selected_evidence_source.title
+            if record_selected_evidence_source is not None
+            else ""
+        ),
+        label="F0X caption",
+        full_width=True,
+        disabled=record_selected_evidence_source is None,
+    )
+    return record_selected_evidence_source, record_svg_caption
+
+
+@app.cell
+def _(mo, record_document, record_selected_evidence_source):
+    record_svg_evidence_add_button = mo.ui.run_button(
+        label="Create F0X evidence from selected source",
+        kind="neutral",
+        disabled=record_document is None or record_selected_evidence_source is None,
+    )
+    return (record_svg_evidence_add_button,)
+
+
+@app.cell
+def _(
+    ManualEvidenceError,
+    PlotIterationSvg,
+    get_record_evidence_feedback,
+    get_record_saved_revision,
+    plan_manual_svg_evidence,
+    plan_plot_iteration_evidence,
+    record_document,
+    record_selected_evidence_source,
+    record_svg_caption,
+    record_svg_evidence_add_button,
+    selected_run,
+    set_record_evidence_feedback,
+    set_record_saved_revision,
+    write_manual_svg_evidence,
+):
+    record_evidence_feedback = get_record_evidence_feedback()
+    record_evidence_key = (
+        str(record_document.canonical_note_path)
+        if record_document is not None
+        else None
+    )
+    if record_evidence_feedback[0] != record_evidence_key:
+        record_evidence_error = None
+        record_evidence_message = None
+        set_record_evidence_feedback((record_evidence_key, None, None))
+    else:
+        record_evidence_error = record_evidence_feedback[1]
+        record_evidence_message = record_evidence_feedback[2]
+    if (
+        record_svg_evidence_add_button.value
+        and record_document is not None
+        and record_selected_evidence_source is not None
+        and selected_run is not None
+    ):
+        try:
+            if isinstance(record_selected_evidence_source, PlotIterationSvg):
+                evidence_plan = plan_plot_iteration_evidence(
+                    record_document,
+                    source_run_path=selected_run.path,
+                    source=record_selected_evidence_source,
+                    caption=record_svg_caption.value,
+                )
+            else:
+                evidence_plan = plan_manual_svg_evidence(
+                    record_document,
+                    source_run_path=selected_run.path,
+                    source_relative_path=record_selected_evidence_source.relative_path,
+                    caption=record_svg_caption.value,
+                )
+            snapshot = write_manual_svg_evidence(evidence_plan)
+            record_evidence_error = None
+            record_evidence_message = (
+                f"Created {evidence_plan.figure_id} from {snapshot.name}. "
+                "Reloaded evidence is now available to cite in Conclusions."
+            )
+            set_record_evidence_feedback(
+                (record_evidence_key, record_evidence_error, record_evidence_message)
+            )
+            set_record_saved_revision(get_record_saved_revision() + 1)
+        except ManualEvidenceError as error:
+            record_evidence_error = str(error)
+            record_evidence_message = None
+            set_record_evidence_feedback(
+                (record_evidence_key, record_evidence_error, record_evidence_message)
+            )
+    return record_evidence_error, record_evidence_message
+
+
+@app.cell
+def _(mo, record_entry_section_name, record_selected_entry):
+    record_entry_add_button = mo.ui.run_button(
+        label="Add entry",
+        kind="neutral",
+        disabled=record_entry_section_name is None,
+    )
+    record_entry_remove_button = mo.ui.run_button(
+        label="Remove selected entry",
+        kind="warn",
+        disabled=record_selected_entry is None,
+    )
+    return record_entry_add_button, record_entry_remove_button
+
+
+@app.cell
+def _(
+    new_record_entry,
+    record_draft_key,
+    record_entry_add_button,
+    record_entry_drafts,
+    record_entry_section_name,
+    record_text_drafts,
+    set_record_editor_draft,
+):
+    if record_entry_add_button.value and record_entry_section_name is not None:
+        entry_ids = tuple(
+            entry.id
+            for entries in record_entry_drafts.values()
+            for entry in entries
+        )
+        _record_added_drafts = dict(record_entry_drafts)
+        _record_added_drafts[record_entry_section_name] = (
+            *record_entry_drafts[record_entry_section_name],
+            new_record_entry(record_entry_section_name, entry_ids),
+        )
+        set_record_editor_draft(
+            (record_draft_key, record_text_drafts, _record_added_drafts)
+        )
+    return
+
+
+@app.cell
+def _(
+    record_draft_key,
+    record_entry_drafts,
+    record_entry_remove_button,
+    record_entry_section_name,
+    record_selected_entry,
+    record_text_drafts,
+    set_record_editor_draft,
+):
+    if (
+        record_entry_remove_button.value
+        and record_entry_section_name is not None
+        and record_selected_entry is not None
+    ):
+        _record_removed_drafts = dict(record_entry_drafts)
+        _record_removed_drafts[record_entry_section_name] = tuple(
+            entry
+            for entry in record_entry_drafts[record_entry_section_name]
+            if entry.id != record_selected_entry.id
+        )
+        set_record_editor_draft(
+            (record_draft_key, record_text_drafts, _record_removed_drafts)
+        )
+    return
+
+
+@app.cell
+def _(
+    RecordEditError,
+    RecordUpdate,
+    plan_record_update,
+    record_document,
+    record_entry_drafts,
+    record_text_drafts,
+):
+    record_update_plan = None
+    record_plan_error = None
+    if record_document is not None:
+        text_updates = {
+            name: value
+            for name, value in record_text_drafts.items()
+            if value != record_document.section(name).content
+        }
+        entry_updates = {
+            name: tuple(entries)
+            for name, entries in record_entry_drafts.items()
+            if tuple(entries) != record_document.entries_for(name)
+        }
+        try:
+            record_update_plan = plan_record_update(
+                record_document,
+                RecordUpdate(
+                    text_by_section=text_updates,
+                    entries_by_section=entry_updates,
+                ),
+            )
+        except RecordEditError as error:
+            record_plan_error = str(error)
+    return record_plan_error, record_update_plan
+
+
+@app.cell
+def _(mo, record_update_plan):
+    record_save_confirm = mo.ui.checkbox(
+        label=(
+            "I reviewed the proposed Markdown diff and want to save this "
+            "canonical experiment record."
+        ),
+        disabled=(
+            record_update_plan is None
+            or not record_update_plan.changed
+            or not record_update_plan.valid
+        ),
+    )
+    return (record_save_confirm,)
+
+
+@app.cell
+def _(mo, record_plan_error, record_save_confirm, record_update_plan):
+    record_save_button = mo.ui.run_button(
+        label="Save validated experiment record",
+        kind="success",
+        full_width=True,
+        disabled=(
+            record_plan_error is not None
+            or record_update_plan is None
+            or not record_update_plan.changed
+            or not record_update_plan.valid
+            or not record_save_confirm.value
+        ),
+    )
+    return (record_save_button,)
+
+
+@app.cell
+def _(
+    RecordEditError,
+    get_record_save_feedback,
+    get_record_saved_revision,
+    record_document,
+    record_save_button,
+    record_update_plan,
+    set_record_save_feedback,
+    set_record_saved_revision,
+    write_record_update,
+):
+    record_feedback = get_record_save_feedback()
+    record_path_key = (
+        str(record_document.canonical_note_path)
+        if record_document is not None
+        else None
+    )
+    if record_feedback[0] != record_path_key:
+        record_save_error = None
+        record_save_message = None
+        set_record_save_feedback((record_path_key, None, None))
+    else:
+        record_save_error = record_feedback[1]
+        record_save_message = record_feedback[2]
+    if record_save_button.value and record_update_plan is not None:
+        try:
+            saved_path = write_record_update(record_update_plan)
+            record_save_message = (
+                f"Saved canonical record: {saved_path}" if saved_path else "No changes to save."
+            )
+            record_save_error = None
+            set_record_save_feedback(
+                (record_path_key, record_save_error, record_save_message)
+            )
+            set_record_saved_revision(get_record_saved_revision() + 1)
+        except RecordEditError as error:
+            record_save_error = str(error)
+            record_save_message = None
+            set_record_save_feedback(
+                (record_path_key, record_save_error, record_save_message)
+            )
+    return record_save_error, record_save_message
+
+
+@app.cell
+def _(
+    mo,
+    record_conclusion_evidence_panel,
+    record_entry_add_button,
+    record_entry_form_panel,
+    record_entry_remove_button,
+    record_entry_section,
+    record_entry_selector,
+    record_load_error,
+    record_narrative_editor,
+    record_narrative_section,
+    record_plan_error,
+    record_reload_button,
+    record_save_button,
+    record_save_confirm,
+    record_save_error,
+    record_save_message,
+    record_update_plan,
+    record_document,
+    record_editor_view,
+    record_evidence_error,
+    record_evidence_message,
+    record_svg_caption,
+    record_svg_evidence_add_button,
+    record_svg_source,
+    record_svg_source_notice,
+):
+    record_editor_panel = record_editor_view.render_record_editor(
+        record_editor_view.RecordEditorState(
+            error=record_load_error,
+            evidence_error=record_evidence_error,
+            evidence_message=record_evidence_message,
+            plan_error=record_plan_error,
+            record=record_document,
+            plan=record_update_plan,
+            save_error=record_save_error,
+            save_message=record_save_message,
+        ),
+        record_editor_view.RecordEditorControls(
+            conclusion_evidence=record_conclusion_evidence_panel,
+            evidence_add=record_svg_evidence_add_button,
+            evidence_caption=record_svg_caption,
+            evidence_source=mo.vstack([record_svg_source_notice, record_svg_source]),
+            entry_add=record_entry_add_button,
+            entry_form=record_entry_form_panel,
+            entry_remove=record_entry_remove_button,
+            entry_section=record_entry_section,
+            entry_selector=record_entry_selector,
+            narrative_editor=record_narrative_editor,
+            narrative_section=record_narrative_section,
+            reload=record_reload_button,
+            save=record_save_button,
+            save_confirm=record_save_confirm,
+        ),
+    )
+    return (record_editor_panel,)
+
+
+@app.cell
+def _(
+    notify_long_jobs,
+    plot_recompute_confirm,
+    plot_recompute_diff,
+    plot_recompute_feedback,
+    plot_recompute_notice,
+    plot_recompute_params_editor,
+    plot_recompute_queue,
+    plot_recompute_target_selector,
+    reload_plot_recompute_button,
+    results_view,
+):
+    plot_recompute_panel = results_view.render_plot_recompute(
+        target_selector=plot_recompute_target_selector,
+        reload=reload_plot_recompute_button,
+        editor=plot_recompute_params_editor,
+        notice=plot_recompute_notice,
+        diff=plot_recompute_diff,
+        notify_long_jobs=notify_long_jobs,
+        confirm=plot_recompute_confirm,
+        queue=plot_recompute_queue,
+        feedback=plot_recompute_feedback,
+    )
+    return (plot_recompute_panel,)
+
+
+@app.cell
+def _(
+    editable_plot_recipes,
+    plot_editor_auto_fit_conditions,
+    plot_editor_bar_timepoint_error,
+    plot_editor_bar_timepoint_input,
+    plot_editor_bar_timepoint_slider,
+    plot_editor_condition_clear_all,
+    plot_editor_condition_select_all,
+    plot_editor_condition_table,
+    plot_editor_conditions_message,
+    plot_editor_default_error,
+    plot_editor_grid,
+    plot_editor_height,
+    plot_editor_legend_location,
+    plot_editor_legend_visible,
+    plot_editor_listing_error,
+    plot_editor_preview,
+    plot_editor_preview_error,
+    plot_editor_recreation_selection_error,
+    plot_editor_recreation_selector,
+    plot_editor_recreation_source,
+    plot_editor_recreation_sources_error,
+    plot_editor_reload_button,
+    plot_editor_save_button,
+    plot_editor_save_confirm,
+    plot_editor_save_error,
+    plot_editor_save_message,
+    plot_editor_selection_error,
+    plot_editor_selector,
+    plot_editor_series,
+    plot_editor_title,
+    plot_editor_view,
+    plot_editor_width,
+    plot_editor_xlabel,
+    plot_editor_xlim,
+    plot_editor_xscale,
+    plot_editor_x_tick_rotation,
+    plot_editor_ylabel,
+    plot_editor_ylim,
+    plot_editor_yscale,
+    selected_editable_plot,
+):
+    plot_editor_error = (
+        plot_editor_listing_error
+        or plot_editor_selection_error
+        or plot_editor_bar_timepoint_error
+        or plot_editor_default_error
+        or plot_editor_recreation_selection_error
+        or plot_editor_recreation_sources_error
+        or plot_editor_preview_error
+    )
+    plot_editor_panel = plot_editor_view.render_plot_editor(
+        plot_editor_view.PlotEditorState(
+            condition_filter_message=plot_editor_conditions_message,
+            error=plot_editor_error,
+            plot=selected_editable_plot,
+            plot_count=len(editable_plot_recipes),
+            preview=plot_editor_preview,
+            recreation_error=(
+                plot_editor_recreation_source.reuse_error
+                if plot_editor_recreation_source is not None
+                else None
+            ),
+            recreation_source=plot_editor_recreation_source,
+            save_error=plot_editor_save_error,
+            save_message=plot_editor_save_message,
+        ),
+        plot_editor_view.PlotEditorControls(
+            auto_fit_conditions=plot_editor_auto_fit_conditions,
+            bar_timepoint_input=plot_editor_bar_timepoint_input,
+            bar_timepoint_slider=plot_editor_bar_timepoint_slider,
+            condition_clear_all=plot_editor_condition_clear_all,
+            condition_select_all=plot_editor_condition_select_all,
+            condition_table=plot_editor_condition_table,
+            confirm_save=plot_editor_save_confirm,
+            figure_height=plot_editor_height,
+            figure_width=plot_editor_width,
+            grid=plot_editor_grid,
+            legend_location=plot_editor_legend_location,
+            legend_visible=plot_editor_legend_visible,
+            plot_selector=plot_editor_selector,
+            recreation_selector=plot_editor_recreation_selector,
+            reload=plot_editor_reload_button,
+            save=plot_editor_save_button,
+            series_styles=plot_editor_series,
+            title=plot_editor_title,
+            xlabel=plot_editor_xlabel,
+            xlim=plot_editor_xlim,
+            xscale=plot_editor_xscale,
+            x_tick_rotation=plot_editor_x_tick_rotation,
+            ylabel=plot_editor_ylabel,
+            ylim=plot_editor_ylim,
+            yscale=plot_editor_yscale,
+        ),
+    )
+    return (plot_editor_panel,)
+
+
+@app.cell
 def _(
     browse_notice,
-    embedded_report_panel,
+    run_artifacts_panel,
     open_folder_button,
     open_hub_button,
+    plot_editor_panel,
     plot_compare_panel,
+    plot_recompute_panel,
     plot_rerun_panel,
     regenerate_button,
+    record_editor_panel,
     report_error,
     report_result,
     results_view,
@@ -2389,9 +5023,12 @@ def _(
             tabs=results_tabs,
         ),
         results_view.ResultsPanels(
+            experiment_record=record_editor_panel,
+            plot_editor=plot_editor_panel,
             plot_compare=plot_compare_panel,
+            plot_recompute=plot_recompute_panel,
             plot_rerun=plot_rerun_panel,
-            run_hub=embedded_report_panel,
+            run_hub=run_artifacts_panel,
             runs=run_table,
         ),
     )
@@ -2400,29 +5037,766 @@ def _(
 
 @app.cell
 def _(
-    browse_panel,
+    experiment_tabs,
+    experiment_lifecycle_panel,
     mo,
     process_panel,
+    setup_panel,
+):
+    experiment_panels = {
+        "Set up a new run": setup_panel,
+        "Process a run": process_panel,
+    }
+    active_experiment_panel = experiment_panels.get(
+        experiment_tabs.value,
+        setup_panel,
+    )
+    experiment_hub_panel = mo.vstack(
+        [
+            mo.md(
+                "## Experiment Hub\n"
+                "Create, configure, and process experiment runs through one "
+                "setup-to-review lifecycle."
+            ),
+            experiment_lifecycle_panel,
+            experiment_tabs,
+            active_experiment_panel,
+        ],
+        gap=1,
+    )
+    return (experiment_hub_panel,)
+
+
+@app.cell
+def _(mo):
+    study_reload_button = mo.ui.run_button(
+        label="Reload family dossiers",
+        kind="neutral",
+    )
+    return (study_reload_button,)
+
+
+@app.cell
+def _(FamilyDossierError, discover_family_dossiers, study_reload_button):
+    """Read the Stage 9 ledgers only when this notebook cell is refreshed."""
+
+    reload_request = study_reload_button.value
+    try:
+        study_dossiers = discover_family_dossiers()
+        study_dossier_error = None
+    except FamilyDossierError as error:
+        study_dossiers = ()
+        study_dossier_error = str(error)
+    return study_dossier_error, study_dossiers
+
+
+@app.cell
+def _(StudyRecordError, source_from_dossier, study_dossiers):
+    """Build searchable study sources from the already validated dossier list."""
+
+    workspace_search_sources = []
+    workspace_search_source_errors = []
+    for dossier in study_dossiers:
+        try:
+            workspace_search_sources.append(
+                source_from_dossier(
+                    family_id=dossier.family_id,
+                    title=dossier.title,
+                    dossier_path=dossier.path,
+                    run_ids=dossier.run_ids,
+                )
+            )
+        except StudyRecordError as error:
+            workspace_search_source_errors.append(str(error))
+    return tuple(workspace_search_source_errors), tuple(workspace_search_sources)
+
+
+@app.cell
+def _(StudyRecordError, load_family_study, workspace_search_sources):
+    workspace_search_studies = []
+    workspace_search_study_errors = []
+    for source in workspace_search_sources:
+        try:
+            study = load_family_study(source)
+            if study is not None:
+                workspace_search_studies.append(study)
+        except StudyRecordError as error:
+            workspace_search_study_errors.append(str(error))
+    return tuple(workspace_search_study_errors), tuple(workspace_search_studies)
+
+
+@app.cell
+def _(build_workspace_search_index, run_records, study_dossiers, workspace_search_studies):
+    workspace_search_index = build_workspace_search_index(
+        run_records,
+        study_dossiers,
+        workspace_search_studies,
+    )
+    return (workspace_search_index,)
+
+
+@app.cell
+def _(mo):
+    workspace_search_input = mo.ui.text(
+        placeholder="Run ID, family, importer, conclusion, figure, or study text",
+        label="Search runs, family dossiers, and family studies",
+        full_width=True,
+        debounce=300,
+    )
+    return (workspace_search_input,)
+
+
+@app.cell
+def _(search_workspace, workspace_search_index, workspace_search_input):
+    workspace_search_results = search_workspace(
+        workspace_search_index,
+        workspace_search_input.value,
+    )
+    return (workspace_search_results,)
+
+
+@app.cell
+def _(
+    get_workspace_search_selection,
+    mo,
+    option_label_for_value,
+    set_workspace_search_selection,
+    workspace_search_results,
+):
+    workspace_search_options = {
+        f"{result.label} — {result.detail}": result.key
+        for result in workspace_search_results
+    }
+    workspace_search_selector = mo.ui.dropdown(
+        options=workspace_search_options,
+        value=option_label_for_value(
+            workspace_search_options,
+            get_workspace_search_selection(),
+        ),
+        allow_select_none=True,
+        searchable=True,
+        label="Open search result",
+        full_width=True,
+        disabled=not workspace_search_options,
+        on_change=set_workspace_search_selection,
+    )
+    return (workspace_search_selector,)
+
+
+@app.cell
+def _(select_search_result, workspace_search_results, workspace_search_selector):
+    selected_workspace_search_result = select_search_result(
+        workspace_search_results,
+        workspace_search_selector.value,
+    )
+    return (selected_workspace_search_result,)
+
+
+@app.cell
+def _(mo, selected_workspace_search_result):
+    workspace_search_open_button = mo.ui.run_button(
+        label="Open selected result",
+        kind="success",
+        disabled=selected_workspace_search_result is None,
+    )
+    return (workspace_search_open_button,)
+
+
+@app.cell
+def _(
+    HUB_TAB_LABELS,
+    HubName,
+    selected_workspace_search_result,
+    set_selected_run_name,
+    set_study_family_id,
+    set_workspace_tab,
+    workspace_search_open_button,
+):
+    if (
+        workspace_search_open_button.value
+        and selected_workspace_search_result is not None
+    ):
+        if selected_workspace_search_result.kind == "Run":
+            set_selected_run_name(selected_workspace_search_result.target_id)
+            set_workspace_tab(HUB_TAB_LABELS[HubName.RUN])
+        else:
+            set_study_family_id(selected_workspace_search_result.target_id)
+            set_workspace_tab(HUB_TAB_LABELS[HubName.STUDY])
+    return
+
+
+@app.cell
+def _(
+    mo,
+    search_view,
+    workspace_search_input,
+    workspace_search_open_button,
+    workspace_search_results,
+    workspace_search_selector,
+    workspace_search_source_errors,
+    workspace_search_study_errors,
+):
+    workspace_search_content = search_view.render_workspace_search(
+        search_view.WorkspaceSearchState(
+            query=workspace_search_input.value,
+            results=workspace_search_results,
+        ),
+        search_view.WorkspaceSearchControls(
+            open_result=workspace_search_open_button,
+            result_selector=workspace_search_selector,
+            search=workspace_search_input,
+        ),
+    )
+    workspace_search_errors = (
+        *workspace_search_source_errors,
+        *workspace_search_study_errors,
+    )
+    workspace_search_panel = mo.accordion(
+        {
+            "Search all workspace records": mo.vstack(
+                [
+                    mo.callout("\n".join(workspace_search_errors), kind="warn")
+                    if workspace_search_errors
+                    else mo.md(""),
+                    workspace_search_content,
+                ],
+                gap=0.75,
+            )
+        },
+        lazy=False,
+    )
+    return (workspace_search_panel,)
+
+
+@app.cell
+def _(
+    get_study_family_id,
+    mo,
+    option_label_for_value,
+    set_study_family_id,
+    study_dossiers,
+):
+    study_dossier_options = {
+        (
+            f"{dossier.title} ({dossier.family_id}) · "
+            f"{len(dossier.run_ids)} runs · "
+            f"{'interpreted' if dossier.has_curated_interpretation else 'needs interpretation'}"
+        ): dossier.family_id
+        for dossier in study_dossiers
+    }
+    study_dossier_selector = mo.ui.dropdown(
+        options=study_dossier_options,
+        value=option_label_for_value(
+            study_dossier_options,
+            get_study_family_id(),
+        ),
+        allow_select_none=False,
+        searchable=True,
+        label="Family dossier",
+        full_width=True,
+        disabled=not study_dossier_options,
+        on_change=set_study_family_id,
+    )
+    return (study_dossier_selector,)
+
+
+@app.cell
+def _(select_family_dossier, study_dossier_selector, study_dossiers):
+    selected_study_dossier = select_family_dossier(
+        study_dossiers,
+        study_dossier_selector.value,
+    )
+    return (selected_study_dossier,)
+
+
+@app.cell
+def _(mo, run_records, selected_study_dossier):
+    known_run_statuses = {record.name: record.status for record in run_records}
+    study_run_options = {
+        f"{run_id} · {known_run_statuses.get(run_id, 'not available')}": run_id
+        for run_id in (
+            selected_study_dossier.run_ids
+            if selected_study_dossier is not None
+            else ()
+        )
+    }
+    study_run_selector = mo.ui.dropdown(
+        options=study_run_options,
+        value=next(iter(study_run_options), None),
+        allow_select_none=False,
+        searchable=True,
+        label="Source run",
+        full_width=True,
+        disabled=not study_run_options,
+    )
+    return known_run_statuses, study_run_selector
+
+
+@app.cell
+def _(known_run_statuses, mo, selected_study_dossier, study_run_selector):
+    study_open_dossier_button = mo.ui.run_button(
+        label="Open source Markdown",
+        kind="neutral",
+        disabled=selected_study_dossier is None,
+    )
+    study_open_run_button = mo.ui.run_button(
+        label="Open selected run in Run Hub",
+        kind="success",
+        disabled=(
+            study_run_selector.value is None
+            or study_run_selector.value not in known_run_statuses
+        ),
+    )
+    return (
+        study_open_dossier_button,
+        study_open_run_button,
+        study_run_selector,
+    )
+
+
+@app.cell
+def _(
+    HUB_TAB_LABELS,
+    HubName,
+    open_local_path,
+    selected_study_dossier,
+    set_selected_run_name,
+    set_workspace_tab,
+    study_open_dossier_button,
+    study_open_run_button,
+    study_run_selector,
+):
+    study_action_error = None
+    study_action_message = None
+    if study_open_dossier_button.value:
+        try:
+            if selected_study_dossier is None:
+                raise ValueError("Select a family dossier first.")
+            open_local_path(selected_study_dossier.path)
+            study_action_message = (
+                f"Opened {selected_study_dossier.path.name}."
+            )
+        except Exception as error:
+            study_action_error = str(error)
+    elif study_open_run_button.value:
+        selected_source_run = study_run_selector.value
+        if selected_source_run is None:
+            study_action_error = "Select an available source run first."
+        else:
+            set_selected_run_name(selected_source_run)
+            set_workspace_tab(HUB_TAB_LABELS[HubName.RUN])
+            study_action_message = (
+                f"Opened {selected_source_run} in Run Hub."
+            )
+    return study_action_error, study_action_message
+
+
+@app.cell
+def _(mo, study_action_error, study_action_message):
+    if study_action_error is not None:
+        study_action_feedback = mo.callout(study_action_error, kind="danger")
+    elif study_action_message is not None:
+        study_action_feedback = mo.callout(study_action_message, kind="success")
+    else:
+        study_action_feedback = mo.md("")
+    return (study_action_feedback,)
+
+
+@app.cell
+def _(
+    selected_study_dossier,
+    study_action_feedback,
+    study_dossier_error,
+    study_dossier_selector,
+    study_dossiers,
+    study_open_dossier_button,
+    study_open_run_button,
+    study_reload_button,
+    study_run_selector,
+    study_view,
+):
+    study_hub_panel = study_view.render_study_hub(
+        study_view.StudyHubState(
+            error=study_dossier_error,
+            dossiers=study_dossiers,
+            selected=selected_study_dossier,
+        ),
+        study_view.StudyHubControls(
+            dossier_selector=study_dossier_selector,
+            open_dossier=study_open_dossier_button,
+            open_run=study_open_run_button,
+            reload=study_reload_button,
+            run_selector=study_run_selector,
+            feedback=study_action_feedback,
+        ),
+    )
+    return (study_hub_panel,)
+
+
+@app.cell
+def _(mo):
+    get_study_editor_draft, set_study_editor_draft = mo.state((None, {}))
+    get_study_editor_feedback, set_study_editor_feedback = mo.state(
+        (None, None, None)
+    )
+    get_study_editor_revision, set_study_editor_revision = mo.state(0)
+    return (
+        get_study_editor_draft,
+        get_study_editor_feedback,
+        get_study_editor_revision,
+        set_study_editor_draft,
+        set_study_editor_feedback,
+        set_study_editor_revision,
+    )
+
+
+@app.cell
+def _(StudyRecordError, selected_study_dossier, source_from_dossier):
+    selected_study_source = None
+    study_source_error = None
+    if selected_study_dossier is not None:
+        try:
+            selected_study_source = source_from_dossier(
+                family_id=selected_study_dossier.family_id,
+                title=selected_study_dossier.title,
+                dossier_path=selected_study_dossier.path,
+                run_ids=selected_study_dossier.run_ids,
+            )
+        except StudyRecordError as error:
+            study_source_error = str(error)
+    return selected_study_source, study_source_error
+
+
+@app.cell
+def _(mo):
+    study_record_reload_button = mo.ui.run_button(
+        label="Reload family study from disk",
+        kind="neutral",
+    )
+    return (study_record_reload_button,)
+
+
+@app.cell
+def _(
+    StudyRecordError,
+    get_study_editor_revision,
+    load_family_study,
+    selected_study_source,
+    study_record_reload_button,
+):
+    study_reload_request = study_record_reload_button.value
+    study_loaded_revision = get_study_editor_revision()
+    study_record = None
+    study_record_error = None
+    if selected_study_source is not None:
+        try:
+            study_record = load_family_study(selected_study_source)
+        except StudyRecordError as error:
+            study_record_error = str(error)
+    return study_loaded_revision, study_record, study_record_error
+
+
+@app.cell
+def _(
+    STUDY_EDITABLE_SECTIONS,
+    get_study_editor_draft,
+    set_study_editor_draft,
+    study_record,
+):
+    if study_record is None:
+        study_draft_key = None
+        study_draft_sections = {}
+    else:
+        study_draft_key = (str(study_record.path), study_record.source_sha256)
+        stored_study_draft = get_study_editor_draft()
+        if stored_study_draft[0] != study_draft_key:
+            study_draft_sections = {
+                name: study_record.section(name).content
+                for name in STUDY_EDITABLE_SECTIONS
+            }
+            set_study_editor_draft((study_draft_key, study_draft_sections))
+        else:
+            study_draft_sections = stored_study_draft[1]
+    return study_draft_key, study_draft_sections
+
+
+@app.cell
+def _(STUDY_EDITABLE_SECTIONS, mo, study_record):
+    study_section_options = {
+        name: name for name in STUDY_EDITABLE_SECTIONS if study_record is not None
+    }
+    study_section_selector = mo.ui.dropdown(
+        options=study_section_options,
+        value=next(iter(study_section_options), None),
+        allow_select_none=True,
+        label="Study section",
+        full_width=True,
+        disabled=not study_section_options,
+    )
+    return (study_section_selector,)
+
+
+@app.cell
+def _(
+    mo,
+    set_study_editor_draft,
+    study_draft_key,
+    study_draft_sections,
+    study_section_selector,
+):
+    selected_study_section = study_section_selector.value
+    study_section_content = study_draft_sections.get(selected_study_section, "")
+
+    def set_study_section_content(value):
+        updated_sections = dict(study_draft_sections)
+        if selected_study_section is not None:
+            updated_sections[selected_study_section] = value
+        set_study_editor_draft((study_draft_key, updated_sections))
+
+    study_section_editor = mo.ui.code_editor(
+        value=study_section_content,
+        language="markdown",
+        min_height=260,
+        max_height=620,
+        show_copy_button=True,
+        debounce=500,
+        label="Curator-owned Markdown",
+        disabled=selected_study_section is None,
+        on_change=set_study_section_content,
+    )
+    return study_section_editor, selected_study_section
+
+
+@app.cell
+def _(mo, study_record):
+    study_refresh_source = mo.ui.checkbox(
+        label="Refresh generated source context from the current family dossier in this save",
+        disabled=study_record is None,
+    )
+    return (study_refresh_source,)
+
+
+@app.cell
+def _(
+    StudyRecordError,
+    StudyUpdate,
+    plan_study_create,
+    plan_study_update,
+    selected_study_source,
+    study_draft_sections,
+    study_record,
+    study_refresh_source,
+):
+    study_create_plan = None
+    study_update_plan = None
+    study_plan_error = None
+    try:
+        if selected_study_source is not None and study_record is None:
+            study_create_plan = plan_study_create(selected_study_source)
+        elif study_record is not None:
+            study_text_updates = {
+                name: content
+                for name, content in study_draft_sections.items()
+                if content != study_record.section(name).content
+            }
+            study_update_plan = plan_study_update(
+                study_record,
+                StudyUpdate(
+                    text_by_section=study_text_updates,
+                    refresh_source=study_refresh_source.value,
+                ),
+            )
+    except StudyRecordError as error:
+        study_plan_error = str(error)
+    return study_create_plan, study_plan_error, study_update_plan
+
+
+@app.cell
+def _(mo, study_create_plan):
+    study_create_confirm = mo.ui.checkbox(
+        label="I reviewed the initial study template and want to create it.",
+        disabled=study_create_plan is None,
+    )
+    return (study_create_confirm,)
+
+
+@app.cell
+def _(mo, study_create_confirm, study_create_plan):
+    study_create_button = mo.ui.run_button(
+        label="Create family study",
+        kind="success",
+        disabled=study_create_plan is None or not study_create_confirm.value,
+    )
+    return (study_create_button,)
+
+
+@app.cell
+def _(mo, study_plan_error, study_update_plan):
+    study_save_confirm = mo.ui.checkbox(
+        label="I reviewed the proposed study diff and want to save it.",
+        disabled=(
+            study_plan_error is not None
+            or study_update_plan is None
+            or not study_update_plan.changed
+        ),
+    )
+    return (study_save_confirm,)
+
+
+@app.cell
+def _(mo, study_plan_error, study_save_confirm, study_update_plan):
+    study_save_button = mo.ui.run_button(
+        label="Save family study",
+        kind="success",
+        full_width=True,
+        disabled=(
+            study_plan_error is not None
+            or study_update_plan is None
+            or not study_update_plan.changed
+            or not study_save_confirm.value
+        ),
+    )
+    return (study_save_button,)
+
+
+@app.cell
+def _(
+    StudyRecordError,
+    get_study_editor_feedback,
+    get_study_editor_revision,
+    selected_study_source,
+    set_study_editor_feedback,
+    set_study_editor_revision,
+    study_create_button,
+    study_create_plan,
+    study_save_button,
+    study_update_plan,
+    write_study_create,
+    write_study_update,
+):
+    study_feedback_key = (
+        selected_study_source.family_id if selected_study_source is not None else None
+    )
+    stored_study_feedback = get_study_editor_feedback()
+    if stored_study_feedback[0] == study_feedback_key:
+        study_save_error = stored_study_feedback[1]
+        study_save_message = stored_study_feedback[2]
+    else:
+        study_save_error = None
+        study_save_message = None
+        set_study_editor_feedback((study_feedback_key, None, None))
+
+    try:
+        if study_create_button.value and study_create_plan is not None:
+            path = write_study_create(study_create_plan)
+            study_save_error = None
+            study_save_message = f"Created family study: {path}."
+            set_study_editor_revision(get_study_editor_revision() + 1)
+        elif study_save_button.value and study_update_plan is not None:
+            path = write_study_update(study_update_plan)
+            study_save_error = None
+            study_save_message = (
+                f"Saved family study: {path}." if path else "No study changes to save."
+            )
+            set_study_editor_revision(get_study_editor_revision() + 1)
+    except StudyRecordError as error:
+        study_save_error = str(error)
+        study_save_message = None
+    if study_create_button.value or study_save_button.value:
+        set_study_editor_feedback(
+            (study_feedback_key, study_save_error, study_save_message)
+        )
+    return study_save_error, study_save_message
+
+
+@app.cell
+def _(
+    study_create_button,
+    study_create_confirm,
+    study_create_plan,
+    study_plan_error,
+    study_record,
+    study_record_error,
+    study_record_reload_button,
+    study_refresh_source,
+    study_save_button,
+    study_save_confirm,
+    study_save_error,
+    study_save_message,
+    study_section_editor,
+    study_section_selector,
+    study_source_error,
+    study_update_plan,
+    study_editor_view,
+):
+    combined_study_error = study_source_error or study_record_error or study_plan_error
+    study_editor_panel = study_editor_view.render_study_editor(
+        study_editor_view.StudyEditorState(
+            error=combined_study_error,
+            study=study_record,
+            create_plan=study_create_plan,
+            update_plan=study_update_plan,
+            save_error=study_save_error,
+            save_message=study_save_message,
+        ),
+        study_editor_view.StudyEditorControls(
+            create=study_create_button,
+            create_confirm=study_create_confirm,
+            editor=study_section_editor,
+            refresh_source=study_refresh_source,
+            reload=study_record_reload_button,
+            save=study_save_button,
+            save_confirm=study_save_confirm,
+            section=study_section_selector,
+        ),
+    )
+    return (study_editor_panel,)
+
+
+@app.cell
+def _(mo, study_editor_panel, study_hub_panel):
+    study_workspace_panel = mo.vstack(
+        [
+            study_hub_panel,
+            mo.accordion(
+                {"Create or edit the selected family study": study_editor_panel},
+                lazy=False,
+            ),
+        ],
+        gap=1,
+    )
+    return (study_workspace_panel,)
+
+
+@app.cell
+def _(
+    HubName,
+    browse_panel,
+    experiment_hub_panel,
+    mo,
     refresh_runs,
     run_selector,
     selected_summary,
-    setup_panel,
-    workflow_tabs,
+    study_workspace_panel,
+    workspace_search_panel,
+    workspace_route,
+    workspace_tabs,
 ):
-    workflow_panels = {
-        "1 · Set up a new run": setup_panel,
-        "2 · Process a run": process_panel,
-        "3 · Browse results": browse_panel,
+    hub_panels = {
+        HubName.EXPERIMENT: experiment_hub_panel,
+        HubName.RUN: browse_panel,
+        HubName.STUDY: study_workspace_panel,
     }
-    active_panel = workflow_panels.get(workflow_tabs.value, setup_panel)
+    active_panel = hub_panels[workspace_route.hub]
 
     mo.vstack(
         [
             mo.md(
                 "# Experiment main hub\n"
-                "Choose a starting point, keep the selected run visible, and use the "
-                "run-local HTML hub as the durable output."
+                "Use one workspace to set up and process runs, inspect run-level "
+                "results, and synthesize experimental families."
             ),
+            workspace_search_panel,
             mo.hstack(
                 [run_selector, refresh_runs],
                 widths=[1, 0],
@@ -2431,7 +5805,7 @@ def _(
                 gap=1,
             ),
             selected_summary,
-            workflow_tabs,
+            workspace_tabs,
             active_panel,
         ],
         gap=1.25,
