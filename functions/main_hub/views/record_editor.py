@@ -191,9 +191,10 @@ def render_record_editor(
             controls.entry_form,
             mo.md("#### Curated evidence"),
             mo.md(
-                "Choose an already-downloaded SVG or a saved `v1+` plot iteration "
-                "from the selected run. This creates the next immutable `F0X.svg` "
-                "snapshot; iteration provenance is copied into the record."
+                "Choose an already-downloaded SVG, a saved `v1+` plot iteration, "
+                "or an exported immutable `IFNN.svg` fit from the selected run. "
+                "This creates the next immutable `F0X.svg` snapshot and copies its "
+                "source provenance into the record."
             ),
             mo.hstack([controls.evidence_source, controls.evidence_caption], widths=[2, 3], align="end", wrap=True, gap=1),
             controls.evidence_add,

@@ -28,6 +28,8 @@ class InteractiveCurveFitState:
     readiness: CurveFitReadiness | None
     selection: CurveFitTimeSelection | None
     series: CurveFitSeries | None
+    export_error: str | None
+    export_message: str | None
     save_error: str | None
     save_id: str | None
 
@@ -39,6 +41,9 @@ class InteractiveCurveFitControls:
     model_selector: Any
     output_selector: Any
     rationale: Any
+    export_fit: Any
+    export_format: Any
+    export_record: Any
     save_confirm: Any
     save_fit: Any
     reload: Any
@@ -330,6 +335,14 @@ def _save_notice(state: InteractiveCurveFitState) -> Any:
     return mo.md("")
 
 
+def _export_notice(state: InteractiveCurveFitState) -> Any:
+    if state.export_error:
+        return mo.callout(state.export_error, kind="danger")
+    if state.export_message:
+        return mo.callout(state.export_message, kind="success")
+    return mo.md("")
+
+
 def render_interactive_curve_fit(
     state: InteractiveCurveFitState,
     controls: InteractiveCurveFitControls,
@@ -361,6 +374,15 @@ def render_interactive_curve_fit(
                         controls.save_confirm,
                         controls.save_fit,
                         _save_notice(state),
+                        mo.md("#### Export saved fit"),
+                        mo.md(
+                            "Export an immutable saved `IFNN` fit as SVG or PNG. "
+                            "An exported SVG can then be promoted to `F0X` evidence in Experiment record."
+                        ),
+                        controls.export_record,
+                        controls.export_format,
+                        controls.export_fit,
+                        _export_notice(state),
                     ],
                     gap=0.75,
                 ).style({"min-width": "300px", "max-width": "360px"}),

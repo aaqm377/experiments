@@ -326,6 +326,8 @@ class MainHubResultsViewTests(unittest.TestCase):
                 readiness=None,
                 selection=None,
                 series=None,
+                export_error=None,
+                export_message=None,
                 save_error=None,
                 save_id=None,
             ),
@@ -335,6 +337,9 @@ class MainHubResultsViewTests(unittest.TestCase):
                 model_selector=_marker("MODEL"),
                 output_selector=_marker("OUTPUT"),
                 rationale=_marker("RATIONALE"),
+                export_fit=_marker("EXPORT-FIT"),
+                export_format=_marker("EXPORT-FORMAT"),
+                export_record=_marker("EXPORT-RECORD"),
                 save_confirm=_marker("SAVE-CONFIRM"),
                 save_fit=_marker("SAVE-FIT"),
                 reload=_marker("RELOAD"),
@@ -351,6 +356,9 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("RATIONALE", panel.text)
         self.assertIn("SAVE-CONFIRM", panel.text)
         self.assertIn("SAVE-FIT", panel.text)
+        self.assertIn("EXPORT-FIT", panel.text)
+        self.assertIn("EXPORT-FORMAT", panel.text)
+        self.assertIn("EXPORT-RECORD", panel.text)
 
     def test_interactive_curve_fit_view_renders_a_successful_fit_and_saved_id(self):
         panel = render_interactive_curve_fit(
@@ -385,6 +393,8 @@ class MainHubResultsViewTests(unittest.TestCase):
                 readiness=None,
                 selection=None,
                 series=None,
+                export_error=None,
+                export_message="Exported IF01 as IF01.svg.",
                 save_error=None,
                 save_id="IF01",
             ),
@@ -394,6 +404,9 @@ class MainHubResultsViewTests(unittest.TestCase):
                 model_selector=_marker("MODEL"),
                 output_selector=_marker("OUTPUT"),
                 rationale=_marker("RATIONALE"),
+                export_fit=_marker("EXPORT-FIT"),
+                export_format=_marker("EXPORT-FORMAT"),
+                export_record=_marker("EXPORT-RECORD"),
                 save_confirm=_marker("SAVE-CONFIRM"),
                 save_fit=_marker("SAVE-FIT"),
                 reload=_marker("RELOAD"),
@@ -405,6 +418,7 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("Fit result", panel.text)
         self.assertIn("IF01", panel.text)
         self.assertIn("Range rationale", panel.text)
+        self.assertIn("Exported IF01", panel.text)
 
     def test_plot_editor_renders_unsaved_preview_and_save_controls(self):
         panel = render_plot_editor(

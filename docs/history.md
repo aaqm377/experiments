@@ -17,6 +17,8 @@ Each session entry should include:
 
 - `functions/main_hub/interactive_curve_fit.py`
 - `functions/main_hub/interactive_fit_records.py`
+- `functions/experiment_records/interactive_fit_evidence.py`
+- `functions/experiment_records/manual_evidence.py`
 - `functions/main_hub/views/interactive_curve_fit.py`
 - `functions/main_hub/views/results.py`
 - `main_hub.py`
@@ -25,6 +27,7 @@ Each session entry should include:
 - `requirements-main-hub.txt`
 - `tests/test_interactive_curve_fit.py`
 - `tests/test_interactive_fit_records.py`
+- `tests/test_interactive_fit_evidence.py`
 - `tests/test_main_hub_views.py`
 - `docs/engineering/interactive-curve-fit.md`
 - `docs/engineering/main-hub.md`
@@ -67,6 +70,13 @@ Each session entry should include:
   chart settings, rationale, timestamp, and configuration/code revisions.
   It never writes raw data, finalized workbooks, canonical figures, existing
   results, or `master_config.yaml`.
+- Completed Stage 8 of the Interactive Curve Fit workflow. Approved `IFNN`
+  records can now be explicitly exported to SVG or PNG from their own saved
+  payload, with an immutable derivative sidecar. A verified `IFNN.svg` can be
+  selected in Experiment record and promoted to the next `F0X` snapshot; the
+  evidence manifest/gallery preserve its fit, export, model, and source-data
+  provenance. This does not alter a canonical pipeline curve-fit
+  configuration.
 
 ## 2026-08-19
 

@@ -25,9 +25,13 @@ The repository is organized around a small set of stable responsibilities.
   range rationale. `functions/main_hub/interactive_fit_records.py` owns the
   locked, atomic creation of approved `results/interactive_fits/IFNN.json`
   artifacts, including selected-data, configuration, code, and chart
-  provenance. Its Plotly view separates selected/excluded observations and
-  displays fitted diagnostics. Interactive-fit artifacts remain separate from
-  visual `plot_iterations/` and canonical pipeline outputs.
+  provenance. `functions/experiment_records/interactive_fit_evidence.py`
+  renders exact IF payloads into separately tracked SVG/PNG derivatives and
+  verifies their sidecars before an SVG can be promoted through the standard
+  F0X evidence transaction. Its Plotly view separates selected/excluded
+  observations and displays fitted diagnostics. Interactive-fit artifacts
+  remain separate from visual `plot_iterations/` and canonical pipeline
+  outputs.
   See `docs/engineering/interactive-curve-fit.md`.
 - `functions/plotting/` handles figure generation and plot-specific conventions.
 - `functions/plotting/plot_recipes.py` captures portable, JSON-safe recipes

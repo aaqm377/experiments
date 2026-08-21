@@ -450,7 +450,11 @@ automatically promotes interpretations into scientific conclusions.
   `interactive_fit_records.py` service saves only explicitly approved fits as
   immutable, run-local `results/interactive_fits/IFNN.json` records with
   selected-data, model, diagnostic, chart, code, and configuration provenance.
-  It never changes canonical pipeline artifacts.
+  It never changes canonical pipeline artifacts. Saved fits can be explicitly
+  rendered as verified `IFNN.svg` or `IFNN.png` derivatives; only the SVG can
+  then be explicitly curated as an `F0X` evidence snapshot in Experiment
+  record. Canonical pipeline curve-fit configuration is not modified by either
+  action.
 - `functions/main_hub/views/results.py` renders results-workspace composition, plotting reruns, version comparison, and the run list from explicit immutable state/control objects. It performs no filesystem, process, job, or notebook-state mutations.
 - `functions/main_hub/views/record_editor.py` renders the Run Hub record
   overview, controlled narrative/entry editing interface, evidence inventory,

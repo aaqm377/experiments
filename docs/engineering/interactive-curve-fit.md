@@ -2,7 +2,7 @@
 
 ## Status
 
-**Stages 1–7 complete.** This document fixes the data and provenance contract
+**Stages 1–8 complete.** This document fixes the data and provenance contract
 for the Run Hub **Interactive Curve Fit** workspace. Stage 2 extracted the
 framework-free shared fit core, Stage 3 provides its read-only finalized-data
 catalog, Stage 4 provides selectors and a horizontal-brush time-series view,
@@ -254,6 +254,35 @@ new `results/interactive_fits/` directory. It never writes raw data,
 iterations, or `master_config.yaml`. This makes an interactive fit a reviewed
 analysis record rather than a silent replacement for the configured pipeline.
 
+## Stage 8 export and evidence promotion
+
+The **Export saved fit** controls list only validated `IFNN.json` records and
+create an SVG or PNG derivative in the same `results/interactive_fits/`
+folder. The renderer uses only the exact selected aggregate values, standard
+deviations, fitted curve, title, and axis settings embedded in the saved
+record; it does not reread or alter raw workbooks, finalized results, or
+pipeline figures. Each export has a companion sidecar that records the source
+`IFNN.json` path/hash, data fingerprint, condition/source column, model, output
+format, artifact hash, and export timestamp. Existing export files are never
+overwritten.
+
+Only a verified `IFNN.svg` export can be selected under **Experiment record →
+Curated evidence**. When explicitly promoted, it becomes the next immutable
+`F0X.svg` snapshot. The evidence manifest and generated Markdown gallery retain
+the `IFNN` ID, original-fit record hash/path, export sidecar hash/path,
+model, and selected-data fingerprint. This gives conclusions an exact,
+reviewable chain:
+
+```text
+IFNN.json (approved fit) → IFNN.svg (verified export) → F0X.svg (curated evidence)
+```
+
+PNG exports are presentation artifacts only and are deliberately not evidence
+sources, because the existing curated-evidence gallery uses SVG snapshots.
+Promoting an interactive fit into a canonical pipeline curve-fit configuration
+remains out of scope and must be a future, separate configuration-review
+workflow.
+
 The likely feature slice is:
 
 ```text
@@ -261,6 +290,8 @@ functions/data_analysis/fit_core.py            shared fitting core
 functions/data_analysis/curve_fit.py           pipeline dataframe/export adapter
 functions/main_hub/interactive_curve_fit.py   catalog, selection snapping, in-memory calculation
 functions/main_hub/interactive_fit_records.py immutable interactive-fit IDs, provenance, atomic JSON save
+functions/experiment_records/interactive_fit_evidence.py
+                                                IF export rendering, export verification, evidence eligibility
 functions/main_hub/views/interactive_curve_fit.py
                                                 stateless Plotly/Marimo presentation
 main_hub.py                                   visible widgets and reactive wiring

@@ -30,13 +30,21 @@ def _():
         write_record_update,
     )
     from functions.experiment_records.manual_evidence import (
+        InteractiveFitSvg,
         ManualEvidenceError,
         PlotIterationSvg,
         list_downloaded_svgs,
         list_plot_iteration_svgs,
+        plan_interactive_fit_evidence,
         plan_manual_svg_evidence,
         plan_plot_iteration_evidence,
         write_manual_svg_evidence,
+    )
+    from functions.experiment_records.interactive_fit_evidence import (
+        InteractiveFitEvidenceError,
+        export_interactive_fit,
+        list_interactive_fit_records,
+        list_interactive_fit_svgs,
     )
     from functions.experiment_records.study_records import (
         EDITABLE_SECTIONS as STUDY_EDITABLE_SECTIONS,
@@ -186,7 +194,9 @@ def _():
         CONTROL_OPTIONS,
         CurveFitCatalogError,
         calculate_curve_fit,
+        InteractiveFitEvidenceError,
         InteractiveFitRecordError,
+        InteractiveFitSvg,
         FamilyDossierError,
         HUB_TAB_LABELS,
         HubName,
@@ -241,6 +251,8 @@ def _():
         load_curve_fit_series,
         load_family_study,
         list_downloaded_svgs,
+        list_interactive_fit_records,
+        list_interactive_fit_svgs,
         list_plot_iteration_svgs,
         matching_source_files,
         merge_conclusion_evidence,
@@ -260,6 +272,7 @@ def _():
         prepare_plot_previews,
         preview_plot_editor,
         plan_record_update,
+        plan_interactive_fit_evidence,
         plan_manual_svg_evidence,
         plan_plot_iteration_evidence,
         plan_study_create,
@@ -280,6 +293,7 @@ def _():
         plot_editor_condition_filter_message,
         plot_editor_conditions,
         plotly_x_range,
+        export_interactive_fit,
         save_integrated_setup,
         search_view,
         search_workspace,
@@ -2796,6 +2810,108 @@ def _(
 
 @app.cell
 def _(
+    interactive_curve_fit_save_button,
+    list_interactive_fit_records,
+    selected_run,
+):
+    _fit_record_reload = interactive_curve_fit_save_button.value
+    interactive_curve_fit_saved_records = ()
+    interactive_curve_fit_saved_records_error = None
+    if selected_run is not None:
+        try:
+            interactive_curve_fit_saved_records = list_interactive_fit_records(
+                selected_run.path
+            )
+        except Exception as error:
+            interactive_curve_fit_saved_records_error = str(error)
+    return interactive_curve_fit_saved_records, interactive_curve_fit_saved_records_error
+
+
+@app.cell
+def _(interactive_curve_fit_saved_records, mo):
+    _fit_record_options = {
+        record.title: record.relative_path.as_posix()
+        for record in interactive_curve_fit_saved_records
+    }
+    interactive_curve_fit_export_record = mo.ui.dropdown(
+        options=_fit_record_options,
+        value=next(iter(_fit_record_options), None),
+        allow_select_none=True,
+        searchable=True,
+        label="Saved interactive fit",
+        full_width=True,
+        disabled=not _fit_record_options,
+    )
+    interactive_curve_fit_export_format = mo.ui.radio(
+        options={"SVG (.svg)": "svg", "PNG (.png)": "png"},
+        value="SVG (.svg)",
+        label="Export format",
+        inline=True,
+        disabled=not _fit_record_options,
+    )
+    return interactive_curve_fit_export_format, interactive_curve_fit_export_record
+
+
+@app.cell
+def _(
+    interactive_curve_fit_export_record,
+    interactive_curve_fit_saved_records,
+):
+    interactive_curve_fit_selected_export_record = next(
+        (
+            record
+            for record in interactive_curve_fit_saved_records
+            if record.relative_path.as_posix()
+            == interactive_curve_fit_export_record.value
+        ),
+        None,
+    )
+    return (interactive_curve_fit_selected_export_record,)
+
+
+@app.cell
+def _(interactive_curve_fit_selected_export_record, mo):
+    interactive_curve_fit_export_button = mo.ui.run_button(
+        label="Export saved fit",
+        kind="neutral",
+        full_width=True,
+        disabled=interactive_curve_fit_selected_export_record is None,
+    )
+    return (interactive_curve_fit_export_button,)
+
+
+@app.cell
+def _(
+    InteractiveFitEvidenceError,
+    export_interactive_fit,
+    interactive_curve_fit_export_button,
+    interactive_curve_fit_export_format,
+    interactive_curve_fit_selected_export_record,
+    selected_run,
+):
+    interactive_curve_fit_export_error = None
+    interactive_curve_fit_export_message = None
+    if interactive_curve_fit_export_button.value:
+        if selected_run is None or interactive_curve_fit_selected_export_record is None:
+            interactive_curve_fit_export_error = "Select a saved interactive fit before exporting."
+        else:
+            try:
+                exported_fit = export_interactive_fit(
+                    selected_run.path,
+                    interactive_curve_fit_selected_export_record,
+                    output_format=interactive_curve_fit_export_format.value,
+                )
+                interactive_curve_fit_export_message = (
+                    f"Exported {exported_fit.fit_id} as {exported_fit.relative_path.name}. "
+                    "Use Experiment record to promote its verified SVG to F0X evidence."
+                )
+            except InteractiveFitEvidenceError as error:
+                interactive_curve_fit_export_error = str(error)
+    return interactive_curve_fit_export_error, interactive_curve_fit_export_message
+
+
+@app.cell
+def _(
     interactive_curve_fit_computation,
     interactive_curve_fit_condition,
     interactive_curve_fit_output,
@@ -2838,10 +2954,16 @@ def _(
     interactive_curve_fit_readiness,
     interactive_curve_fit_rationale,
     interactive_curve_fit_reload_button,
+    interactive_curve_fit_export_button,
+    interactive_curve_fit_export_error,
+    interactive_curve_fit_export_format,
+    interactive_curve_fit_export_message,
+    interactive_curve_fit_export_record,
     interactive_curve_fit_save_button,
     interactive_curve_fit_save_confirm,
     interactive_curve_fit_save_error,
     interactive_curve_fit_save_result,
+    interactive_curve_fit_saved_records_error,
     interactive_curve_fit_selection,
     interactive_curve_fit_series,
     interactive_curve_fit_series_error,
@@ -2859,6 +2981,11 @@ def _(
             readiness=interactive_curve_fit_readiness,
             selection=interactive_curve_fit_selection,
             series=interactive_curve_fit_series,
+            export_error=(
+                interactive_curve_fit_saved_records_error
+                or interactive_curve_fit_export_error
+            ),
+            export_message=interactive_curve_fit_export_message,
             save_error=interactive_curve_fit_save_error,
             save_id=(
                 interactive_curve_fit_save_result.id
@@ -2872,6 +2999,9 @@ def _(
             model_selector=interactive_curve_fit_model_selector,
             output_selector=interactive_curve_fit_output_selector,
             rationale=interactive_curve_fit_rationale,
+            export_fit=interactive_curve_fit_export_button,
+            export_format=interactive_curve_fit_export_format,
+            export_record=interactive_curve_fit_export_record,
             save_confirm=interactive_curve_fit_save_confirm,
             save_fit=interactive_curve_fit_save_button,
             reload=interactive_curve_fit_reload_button,
@@ -4570,6 +4700,7 @@ def _(
 @app.cell
 def _(
     list_downloaded_svgs,
+    list_interactive_fit_svgs,
     list_plot_iteration_svgs,
     record_reload_button,
     selected_run,
@@ -4577,14 +4708,21 @@ def _(
     _record_svg_reload = record_reload_button.value
     record_svg_sources = ()
     record_iteration_sources = ()
+    record_interactive_fit_sources = ()
     record_svg_sources_error = None
     if selected_run is not None:
         try:
             record_svg_sources = list_downloaded_svgs(selected_run.path)
             record_iteration_sources = list_plot_iteration_svgs(selected_run.path)
+            record_interactive_fit_sources = list_interactive_fit_svgs(selected_run.path)
         except Exception as error:
             record_svg_sources_error = str(error)
-    return record_iteration_sources, record_svg_sources, record_svg_sources_error
+    return (
+        record_interactive_fit_sources,
+        record_iteration_sources,
+        record_svg_sources,
+        record_svg_sources_error,
+    )
 
 
 @app.cell
@@ -4895,7 +5033,13 @@ def _(
 
 
 @app.cell
-def _(mo, record_iteration_sources, record_svg_sources, record_svg_sources_error):
+def _(
+    mo,
+    record_interactive_fit_sources,
+    record_iteration_sources,
+    record_svg_sources,
+    record_svg_sources_error,
+):
     record_svg_options = {
         f"Downloaded SVG · {source.title} · {source.relative_path.as_posix()}": (
             f"svg:{source.relative_path.as_posix()}"
@@ -4907,6 +5051,14 @@ def _(mo, record_iteration_sources, record_svg_sources, record_svg_sources_error
             f"Saved iteration · {source.title} · {source.output_stem}/{source.plot_key} "
             f"· {source.baseline_id}": f"iteration:{source.relative_path.as_posix()}"
             for source in record_iteration_sources
+        }
+    )
+    record_svg_options.update(
+        {
+            f"Interactive fit · {source.title} · {source.relative_path.as_posix()}": (
+                f"fit:{source.relative_path.as_posix()}"
+            )
+            for source in record_interactive_fit_sources
         }
     )
     record_svg_source = mo.ui.dropdown(
@@ -4922,8 +5074,8 @@ def _(mo, record_iteration_sources, record_svg_sources, record_svg_sources_error
         mo.callout(record_svg_sources_error, kind="danger")
         if record_svg_sources_error
         else mo.callout(
-            "Download a graph from the Run Hub or save an edited plot iteration; "
-            "it will appear here as an evidence source.",
+            "Download a graph, save an edited plot iteration, or export a saved "
+            "interactive fit as SVG; it will appear here as an evidence source.",
             kind="info",
         )
         if not record_svg_options
@@ -4933,7 +5085,13 @@ def _(mo, record_iteration_sources, record_svg_sources, record_svg_sources_error
 
 
 @app.cell
-def _(mo, record_iteration_sources, record_svg_source, record_svg_sources):
+def _(
+    mo,
+    record_interactive_fit_sources,
+    record_iteration_sources,
+    record_svg_source,
+    record_svg_sources,
+):
     record_selected_evidence_source = next(
         (
             source
@@ -4948,6 +5106,15 @@ def _(mo, record_iteration_sources, record_svg_source, record_svg_sources):
                 source
                 for source in record_iteration_sources
                 if record_svg_source.value == f"iteration:{source.relative_path.as_posix()}"
+            ),
+            None,
+        )
+    if record_selected_evidence_source is None:
+        record_selected_evidence_source = next(
+            (
+                source
+                for source in record_interactive_fit_sources
+                if record_svg_source.value == f"fit:{source.relative_path.as_posix()}"
             ),
             None,
         )
@@ -4976,10 +5143,12 @@ def _(mo, record_document, record_selected_evidence_source):
 
 @app.cell
 def _(
+    InteractiveFitSvg,
     ManualEvidenceError,
     PlotIterationSvg,
     get_record_evidence_feedback,
     get_record_saved_revision,
+    plan_interactive_fit_evidence,
     plan_manual_svg_evidence,
     plan_plot_iteration_evidence,
     record_document,
@@ -5013,6 +5182,13 @@ def _(
         try:
             if isinstance(record_selected_evidence_source, PlotIterationSvg):
                 evidence_plan = plan_plot_iteration_evidence(
+                    record_document,
+                    source_run_path=selected_run.path,
+                    source=record_selected_evidence_source,
+                    caption=record_svg_caption.value,
+                )
+            elif isinstance(record_selected_evidence_source, InteractiveFitSvg):
+                evidence_plan = plan_interactive_fit_evidence(
                     record_document,
                     source_run_path=selected_run.path,
                     source=record_selected_evidence_source,

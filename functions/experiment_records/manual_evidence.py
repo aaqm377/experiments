@@ -22,6 +22,7 @@ from xml.etree import ElementTree
 
 import yaml
 
+from .interactive_fit_evidence import InteractiveFitSvg
 from .record_editor import ExperimentRecord
 from .research_records import CURATED_END_MARKER, CURATED_START_MARKER
 
@@ -73,6 +74,7 @@ class ManualEvidencePlan:
     source_metadata: Mapping[str, object]
     source_sidecar_path: Path | None
     source_sidecar_sha256: str | None
+    source_dependency_paths: tuple[tuple[Path, str], ...]
     figure_id: str
     caption: str
     snapshot_path: Path
@@ -268,6 +270,16 @@ def _gallery(manifest: dict[str, Any], *, note_directory: Path) -> str:
                     f"- Saved visual overrides: `{overrides_text}`",
                 ]
             )
+        elif isinstance(source, Mapping) and source.get("kind") == "interactive_fit":
+            blocks.extend(
+                [
+                    "",
+                    "- Interactive-fit source: "
+                    f"`{source.get('fit_id')}` / model `{source.get('model_id')}`",
+                    f"- Source data fingerprint: `{source.get('data_fingerprint')}`",
+                    f"- Immutable fit record: `{source.get('record_path')}`",
+                ]
+            )
     blocks.extend(["", CURATED_END_MARKER])
     return "\n".join(blocks)
 
@@ -291,6 +303,7 @@ def _plan_evidence(
     source_metadata: Mapping[str, object],
     source_sidecar_path: Path | None = None,
     source_sidecar_sha256: str | None = None,
+    source_dependency_paths: tuple[tuple[Path, str], ...] = (),
 ) -> ManualEvidencePlan:
     """Build one atomic evidence plan from a validated source SVG."""
     run_id = source_run.name
@@ -351,6 +364,7 @@ def _plan_evidence(
         source_metadata=dict(source_metadata),
         source_sidecar_path=source_sidecar_path,
         source_sidecar_sha256=source_sidecar_sha256,
+        source_dependency_paths=source_dependency_paths,
         figure_id=figure_id,
         caption=caption,
         snapshot_path=snapshot,
@@ -434,6 +448,54 @@ def plan_plot_iteration_evidence(
     )
 
 
+def plan_interactive_fit_evidence(
+    record: ExperimentRecord,
+    *,
+    source_run_path: Path | str,
+    source: InteractiveFitSvg,
+    caption: str,
+) -> ManualEvidencePlan:
+    """Preflight curating one exact exported ``IFNN.svg`` as the next F0X."""
+    source_run = Path(source_run_path).expanduser().resolve()
+    artifact_path = (source_run / source.relative_path).resolve()
+    sidecar_path = (source_run / source.sidecar_relative_path).resolve()
+    record_path = (source_run / source.record_relative_path).resolve()
+    root = (source_run / "results" / "interactive_fits").resolve()
+    try:
+        artifact_path.relative_to(root)
+        sidecar_path.relative_to(root)
+        record_path.relative_to(root)
+    except ValueError as error:
+        raise ManualEvidenceError("Selected interactive fit must be inside results/interactive_fits/") from error
+    if not artifact_path.is_file() or _sha256_file(artifact_path) != source.artifact_sha256:
+        raise ManualEvidenceError("Selected interactive-fit SVG changed after it was listed; reload before curating evidence")
+    if not sidecar_path.is_file() or _sha256_file(sidecar_path) != source.sidecar_sha256:
+        raise ManualEvidenceError("Selected interactive-fit export sidecar changed after it was listed; reload before curating evidence")
+    if not record_path.is_file() or _sha256_file(record_path) != source.record_sha256:
+        raise ManualEvidenceError("Selected interactive-fit record changed after it was listed; reload before curating evidence")
+    manifest_directory = _manifest_path(record).parent
+    metadata = {
+        "kind": "interactive_fit",
+        "fit_id": source.fit_id,
+        "model_id": source.model_id,
+        "data_fingerprint": source.data_fingerprint,
+        "record_path": _portable_path(record_path, manifest_directory),
+        "record_sha256": source.record_sha256,
+        "export_sidecar_path": _portable_path(sidecar_path, manifest_directory),
+        "export_sidecar_sha256": source.sidecar_sha256,
+    }
+    return _plan_evidence(
+        record,
+        source_run=source_run,
+        source=artifact_path,
+        caption=caption,
+        source_metadata=metadata,
+        source_sidecar_path=sidecar_path,
+        source_sidecar_sha256=source.sidecar_sha256,
+        source_dependency_paths=((record_path, source.record_sha256),),
+    )
+
+
 def _atomic_text(path: Path, text: str) -> None:
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{path.stem}.", suffix=path.suffix, dir=path.parent, text=True
@@ -470,6 +532,14 @@ def write_manual_svg_evidence(plan: ManualEvidencePlan) -> Path:
         raise ManualEvidenceError(
             "Selected iteration sidecar changed after it was selected; reload before curating evidence"
         )
+    for dependency_path, dependency_sha256 in plan.source_dependency_paths:
+        if (
+            not dependency_path.is_file()
+            or _sha256_file(dependency_path) != dependency_sha256
+        ):
+            raise ManualEvidenceError(
+                "Selected evidence provenance changed after it was selected; reload before curating evidence"
+            )
     if plan.snapshot_path.exists():
         raise ManualEvidenceError(f"Evidence snapshot already exists: {plan.snapshot_path}")
 
