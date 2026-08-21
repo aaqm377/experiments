@@ -16,8 +16,16 @@ Each session entry should include:
 ### Files Changed
 
 - `functions/main_hub/interactive_curve_fit.py`
+- `functions/main_hub/views/interactive_curve_fit.py`
+- `functions/main_hub/views/results.py`
+- `main_hub.py`
+- `pixi.toml`
+- `pixi.lock`
+- `requirements-main-hub.txt`
 - `tests/test_interactive_curve_fit.py`
+- `tests/test_main_hub_views.py`
 - `docs/engineering/interactive-curve-fit.md`
+- `docs/engineering/main-hub.md`
 - `docs/architecture.md`
 - `docs/history.md`
 
@@ -28,6 +36,11 @@ Each session entry should include:
   `unique_label` base conditions and labeled raw/normalized mean outputs with
   their exact columns, pairs replicate and SD data, and reports model/range
   compatibility before fitting. It does not add UI or write artifacts.
+- Completed Stage 4 of the Interactive Curve Fit workflow. Run Hub now offers
+  complete-condition, finalized-output, and model selection beside a Plotly
+  time-series chart of replicate points and aggregate mean/SD. Its horizontal
+  brush snaps inclusively to persisted timepoints and updates readiness
+  feedback without fitting, saving, or changing any pipeline artifact.
 
 ## 2026-08-19
 

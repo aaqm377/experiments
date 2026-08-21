@@ -2,11 +2,11 @@
 
 ## Status
 
-**Planned — Stages 1–3 defined.** This document fixes the data and provenance
-contract for a future Run Hub **Interactive Curve Fit** workspace. Stage 2 has
-extracted the framework-free shared fit core, and Stage 3 provides its
-read-only finalized-data catalog. Neither adds a user interface, changes
-pipeline output, or changes `master_config.yaml`.
+**Stages 1–4 complete.** This document fixes the data and provenance contract
+for the Run Hub **Interactive Curve Fit** workspace. Stage 2 extracted the
+framework-free shared fit core, Stage 3 provides its read-only finalized-data
+catalog, and Stage 4 provides selectors and a horizontal-brush time-series
+view. The workspace does not change pipeline output or `master_config.yaml`.
 
 ## Purpose
 
@@ -158,23 +158,41 @@ read-only catalog service for one selected run:
 
 The service never falls back to a transform cache or raw workbooks. If a run
 lacks suitable persisted final data, it returns an actionable error telling the
-user to run Transform first. Stage 4 will consume this typed catalog to create
-the selectors and the interactive time-range brush.
+user to run Transform first.
+
+## Stage 4 interactive selection view
+
+Run Hub now includes an **Interactive Curve Fit** tab. It reads the selected
+run's typed catalog and offers complete `unique_label` base-condition,
+finalized-output, and shared-model selectors. Its Plotly chart always renders
+the selected condition's individual replicate markers and grouped mean, with
+standard-deviation bars when available.
+
+The chart uses a horizontal box brush. A selected interval is passed through
+the catalog service, which inclusively snaps it to the exact persisted
+aggregate timepoints. Until a brush is made, all measured timepoints remain
+selected. The tab reports model/readiness feedback for that snapped selection;
+it deliberately has no optimizer, save action, or artifact write yet. Those
+are later stages, so changing this view cannot alter pipeline output, canonical
+figures, or `master_config.yaml`.
+
+Plotly is a Hub-only UI dependency (declared in the `hub` Pixi feature and
+`requirements-main-hub.txt`). The catalog, series loader, and selection
+snapping remain framework-free so their behavior is covered by ordinary unit
+tests.
 
 The likely feature slice is:
 
 ```text
 functions/data_analysis/fit_core.py            shared fitting core
 functions/data_analysis/curve_fit.py           pipeline dataframe/export adapter
-functions/main_hub/interactive_curve_fit.py   finalized-data catalog, later requests/persistence
+functions/main_hub/interactive_curve_fit.py   catalog, series loading, selection snapping, later persistence
 functions/main_hub/views/interactive_curve_fit.py
-                                                stateless Run Hub presentation
+                                                stateless Plotly/Marimo presentation
 main_hub.py                                   visible widgets and reactive wiring
 ```
 
-Exact filenames may change during Stage 2 if extracting the curve-fit domain
-would otherwise introduce a circular dependency. No feature module may import
-`main_hub.py`.
+No feature module may import `main_hub.py`.
 
 ## Acceptance criteria for Stage 1
 

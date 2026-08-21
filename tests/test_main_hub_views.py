@@ -34,6 +34,11 @@ from functions.main_hub.views.plot_editor import (
     PlotEditorState,
     render_plot_editor,
 )
+from functions.main_hub.views.interactive_curve_fit import (
+    InteractiveCurveFitControls,
+    InteractiveCurveFitState,
+    render_interactive_curve_fit,
+)
 
 
 def _marker(label: str):
@@ -240,6 +245,7 @@ class MainHubResultsViewTests(unittest.TestCase):
         tabs = mo.ui.tabs(
             {
                 "Run hub": "",
+                "Interactive Curve Fit": "",
                 "Rerun graphs": "",
                 "Compare & restore": "",
                 "Runs": "",
@@ -261,6 +267,7 @@ class MainHubResultsViewTests(unittest.TestCase):
             ),
             ResultsPanels(
                 experiment_record=_marker("RECORD-PANEL"),
+                interactive_curve_fit=_marker("INTERACTIVE-FIT-PANEL"),
                 plot_editor=_marker("PLOT-EDITOR-PANEL"),
                 plot_compare=_marker("COMPARE-PANEL"),
                 plot_recompute=_marker("RECOMPUTE-PANEL"),
@@ -273,6 +280,63 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("RERUN-PANEL", panel.text)
         self.assertNotIn("RUN-HUB-PANEL", panel.text)
         self.assertIn("BROWSE-NOTICE", panel.text)
+
+    def test_results_workspace_renders_interactive_curve_fit_tab(self):
+        tabs = mo.ui.tabs(
+            {"Run hub": "", "Interactive Curve Fit": ""},
+            value="Interactive Curve Fit",
+        )
+        panel = render_results_workspace(
+            ResultsWorkspaceState(
+                active_tab="Interactive Curve Fit",
+                browse_notice=_marker("BROWSE-NOTICE"),
+                report_error=None,
+                report_result=None,
+            ),
+            ResultsWorkspaceControls(
+                open_folder=_marker("OPEN-FOLDER"),
+                open_hub=_marker("OPEN-HUB"),
+                regenerate=_marker("REGENERATE"),
+                tabs=tabs,
+            ),
+            ResultsPanels(
+                experiment_record=_marker("RECORD-PANEL"),
+                interactive_curve_fit=_marker("INTERACTIVE-FIT-PANEL"),
+                plot_editor=_marker("PLOT-EDITOR-PANEL"),
+                plot_compare=_marker("COMPARE-PANEL"),
+                plot_recompute=_marker("RECOMPUTE-PANEL"),
+                plot_rerun=_marker("RERUN-PANEL"),
+                run_hub=_marker("RUN-HUB-PANEL"),
+                runs=_marker("RUNS-PANEL"),
+            ),
+        )
+
+        self.assertIn("INTERACTIVE-FIT-PANEL", panel.text)
+        self.assertNotIn("RUN-HUB-PANEL", panel.text)
+
+    def test_interactive_curve_fit_view_explains_brush_selection(self):
+        panel = render_interactive_curve_fit(
+            InteractiveCurveFitState(
+                catalog=object(),
+                condition=None,
+                error=None,
+                output=None,
+                readiness=None,
+                selection=None,
+                series=None,
+            ),
+            InteractiveCurveFitControls(
+                condition_selector=_marker("CONDITION"),
+                model_selector=_marker("MODEL"),
+                output_selector=_marker("OUTPUT"),
+                reload=_marker("RELOAD"),
+                time_series_plot=_marker("TIME-SERIES-PLOT"),
+            ),
+        )
+
+        self.assertIn("Interactive Curve Fit", panel.text)
+        self.assertIn("Drag horizontally", panel.text)
+        self.assertIn("TIME-SERIES-PLOT", panel.text)
 
     def test_plot_editor_renders_unsaved_preview_and_save_controls(self):
         panel = render_plot_editor(

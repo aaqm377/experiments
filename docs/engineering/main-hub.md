@@ -437,6 +437,12 @@ automatically promotes interpretations into scientific conclusions.
 - `functions/main_hub/views/process.py` renders pipeline readiness, source-selection context, queue feedback, background-job tables, selected-attempt details, and Process-workspace composition from explicit immutable state/control objects. Enqueue, cancel, refresh, and selection state remain notebook responsibilities.
 - `functions/main_hub/views/process_controls.py` creates source-role, execution-scope, and selected-job controls while accepting notebook-owned callbacks explicitly.
 - `functions/main_hub/views/run_artifacts.py` renders native Run Hub summary, canonical plot, plate, workbook, source-table, and artifact sections from explicit read-only state and controls.
+- `functions/main_hub/interactive_curve_fit.py` reads selected-run finalized
+  time-series data into a framework-free condition/output catalog, loads the
+  corresponding replicate and aggregate series, and snaps horizontal brush
+  intervals to persisted timepoints. `views/interactive_curve_fit.py` renders
+  the Run Hub selection-only Plotly view; fitting and saving are intentionally
+  deferred, so this tab cannot change pipeline artifacts.
 - `functions/main_hub/views/results.py` renders results-workspace composition, plotting reruns, version comparison, and the run list from explicit immutable state/control objects. It performs no filesystem, process, job, or notebook-state mutations.
 - `functions/main_hub/views/record_editor.py` renders the Run Hub record
   overview, controlled narrative/entry editing interface, evidence inventory,

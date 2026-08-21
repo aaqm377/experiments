@@ -10,6 +10,9 @@ from functions.main_hub.interactive_curve_fit import (
     CurveFitCatalogError,
     curve_fit_catalog_readiness,
     load_curve_fit_catalog,
+    load_curve_fit_series,
+    plotly_x_range,
+    snap_curve_fit_time_selection,
 )
 
 
@@ -145,6 +148,32 @@ class InteractiveCurveFitCatalogTests(unittest.TestCase):
 
             with self.assertRaisesRegex(CurveFitCatalogError, "final_data.xlsx"):
                 load_curve_fit_catalog(run)
+
+    def test_series_loads_replicates_and_snaps_a_horizontal_brush(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            run = Path(temp_dir) / "260821_fit_series_r1"
+            self._write_standard_time_series(run)
+            catalog = load_curve_fit_catalog(run)
+            series = load_curve_fit_series(
+                catalog,
+                condition_id="control\nreporter",
+                output_id="time:mean_Luminescence",
+            )
+
+        self.assertEqual(series.aggregate_timepoints, (0.0, 1.0, 2.0))
+        self.assertEqual(series.aggregate_values, (10.0, 8.0, 5.0))
+        self.assertEqual(series.standard_deviations, (0.3, 0.2, 0.4))
+        self.assertEqual(series.replicate_timepoints, (0.0, 1.0, 2.0))
+        self.assertEqual(plotly_x_range({"x": [0.2, 1.8]}), (0.2, 1.8))
+        self.assertIsNone(plotly_x_range({"y": [0.2, 1.8]}))
+        self.assertEqual(
+            snap_curve_fit_time_selection(series, (0.2, 1.8)).timepoints,
+            (1.0,),
+        )
+        self.assertEqual(
+            snap_curve_fit_time_selection(series, None).timepoints,
+            (0.0, 1.0, 2.0),
+        )
 
 
 if __name__ == "__main__":

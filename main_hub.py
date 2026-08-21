@@ -14,6 +14,7 @@ def _():
 
     import marimo as mo
 
+    from functions.data_analysis.fit_core import supported_fit_families
     from functions.pipeline_stages import STAGE_LABELS
     from functions.experiment_records.record_editor import (
         EDITABLE_ENTRY_SECTIONS,
@@ -84,6 +85,14 @@ def _():
         save_integrated_setup,
     )
     from functions.main_hub.lifecycle import describe_experiment_lifecycle
+    from functions.main_hub.interactive_curve_fit import (
+        CurveFitCatalogError,
+        curve_fit_catalog_readiness,
+        load_curve_fit_catalog,
+        load_curve_fit_series,
+        plotly_x_range,
+        snap_curve_fit_time_selection,
+    )
     from functions.main_hub.job_manager import (
         cancel_pipeline_job,
         enqueue_pipeline_job,
@@ -147,6 +156,7 @@ def _():
         option_label_for_value,
     )
     from functions.main_hub.views import config as config_view
+    from functions.main_hub.views import interactive_curve_fit as interactive_curve_fit_view
     from functions.main_hub.views import run_artifacts as run_artifacts_view
     from functions.main_hub.views import plot_editor as plot_editor_view
     from functions.main_hub.views import lifecycle as lifecycle_view
@@ -169,6 +179,7 @@ def _():
         EDITABLE_ENTRY_SECTIONS,
         EDITABLE_TEXT_SECTIONS,
         CONTROL_OPTIONS,
+        CurveFitCatalogError,
         FamilyDossierError,
         HUB_TAB_LABELS,
         HubName,
@@ -190,6 +201,7 @@ def _():
         StudyUpdate,
         WorkspaceRoute,
         build_workspace_search_index,
+        curve_fit_catalog_readiness,
         build_plot_config_draft,
         build_plot_recompute_draft,
         build_master_config_preview,
@@ -218,6 +230,8 @@ def _():
         list_plot_recompute_targets,
         list_svg_plot_downloads,
         load_experiment_record,
+        load_curve_fit_catalog,
+        load_curve_fit_series,
         load_family_study,
         list_downloaded_svgs,
         list_plot_iteration_svgs,
@@ -258,6 +272,7 @@ def _():
         plot_editor_bar_timepoints,
         plot_editor_condition_filter_message,
         plot_editor_conditions,
+        plotly_x_range,
         save_integrated_setup,
         search_view,
         search_workspace,
@@ -274,9 +289,12 @@ def _():
         select_plot_recompute_target,
         select_search_result,
         source_from_dossier,
+        snap_curve_fit_time_selection,
+        supported_fit_families,
         list_pipeline_jobs,
         study_view,
         study_editor_view,
+        interactive_curve_fit_view,
         write_master_config,
         save_plot_editor_preview,
         write_manual_svg_evidence,
@@ -416,6 +434,7 @@ def _(mo):
         {
             "Run hub": "",
             "Edit a plot": "",
+            "Interactive Curve Fit": "",
             "Experiment record": "",
             "Rerun graphs": "",
             "Recompute data": "",
@@ -2459,6 +2478,249 @@ def _(
     )
     pipeline_job_rows = [job.table_row() for job in pipeline_jobs]
     return pipeline_job_rows, pipeline_jobs
+
+
+@app.cell
+def _(mo, selected_run):
+    interactive_curve_fit_reload_button = mo.ui.run_button(
+        label="Reload finalized time-series data",
+        kind="neutral",
+        disabled=selected_run is None,
+    )
+    return (interactive_curve_fit_reload_button,)
+
+
+@app.cell
+def _(
+    CurveFitCatalogError,
+    interactive_curve_fit_reload_button,
+    load_curve_fit_catalog,
+    selected_run,
+):
+    _catalog_reload_request = interactive_curve_fit_reload_button.value
+    interactive_curve_fit_catalog = None
+    interactive_curve_fit_catalog_error = None
+    if selected_run is not None:
+        try:
+            interactive_curve_fit_catalog = load_curve_fit_catalog(selected_run)
+        except CurveFitCatalogError as error:
+            interactive_curve_fit_catalog_error = str(error)
+    return interactive_curve_fit_catalog, interactive_curve_fit_catalog_error
+
+
+@app.cell
+def _(interactive_curve_fit_catalog, mo, supported_fit_families):
+    _conditions = (
+        {
+            condition.label: condition.id
+            for condition in interactive_curve_fit_catalog.conditions
+        }
+        if interactive_curve_fit_catalog is not None
+        else {}
+    )
+    _outputs = (
+        {
+            output.label: output.id
+            for output in interactive_curve_fit_catalog.outputs
+        }
+        if interactive_curve_fit_catalog is not None
+        else {}
+    )
+    _models = {
+        family.replace("_", " ").title(): family
+        for family in supported_fit_families()
+    }
+    interactive_curve_fit_condition_selector = mo.ui.dropdown(
+        options=_conditions,
+        value=next(iter(_conditions), None),
+        allow_select_none=True,
+        searchable=True,
+        label="Base condition (full unique_label)",
+        full_width=True,
+        disabled=not _conditions,
+    )
+    interactive_curve_fit_output_selector = mo.ui.dropdown(
+        options=_outputs,
+        value=next(iter(_outputs), None),
+        allow_select_none=True,
+        searchable=True,
+        label="Finalized output column",
+        full_width=True,
+        disabled=not _outputs,
+    )
+    interactive_curve_fit_model_selector = mo.ui.dropdown(
+        options=_models,
+        value=next(iter(_models), None),
+        allow_select_none=False,
+        label="Curve-fit model",
+        full_width=True,
+        disabled=not _models,
+    )
+    return (
+        interactive_curve_fit_condition_selector,
+        interactive_curve_fit_model_selector,
+        interactive_curve_fit_output_selector,
+    )
+
+
+@app.cell
+def _(
+    interactive_curve_fit_catalog,
+    interactive_curve_fit_condition_selector,
+    interactive_curve_fit_output_selector,
+):
+    interactive_curve_fit_condition = (
+        interactive_curve_fit_catalog.condition(
+            interactive_curve_fit_condition_selector.value
+        )
+        if interactive_curve_fit_catalog is not None
+        else None
+    )
+    interactive_curve_fit_output = (
+        interactive_curve_fit_catalog.output(interactive_curve_fit_output_selector.value)
+        if interactive_curve_fit_catalog is not None
+        else None
+    )
+    return interactive_curve_fit_condition, interactive_curve_fit_output
+
+
+@app.cell
+def _(
+    CurveFitCatalogError,
+    interactive_curve_fit_catalog,
+    interactive_curve_fit_condition,
+    interactive_curve_fit_output,
+    load_curve_fit_series,
+):
+    interactive_curve_fit_series = None
+    interactive_curve_fit_series_error = None
+    if (
+        interactive_curve_fit_catalog is not None
+        and interactive_curve_fit_condition is not None
+        and interactive_curve_fit_output is not None
+    ):
+        try:
+            interactive_curve_fit_series = load_curve_fit_series(
+                interactive_curve_fit_catalog,
+                condition_id=interactive_curve_fit_condition.id,
+                output_id=interactive_curve_fit_output.id,
+            )
+        except CurveFitCatalogError as error:
+            interactive_curve_fit_series_error = str(error)
+    return interactive_curve_fit_series, interactive_curve_fit_series_error
+
+
+@app.cell
+def _(
+    interactive_curve_fit_condition,
+    interactive_curve_fit_output,
+    interactive_curve_fit_series,
+    interactive_curve_fit_view,
+    mo,
+):
+    interactive_curve_fit_time_series_plot = None
+    if (
+        interactive_curve_fit_series is not None
+        and interactive_curve_fit_condition is not None
+        and interactive_curve_fit_output is not None
+    ):
+        interactive_curve_fit_time_series_plot = mo.ui.plotly(
+            interactive_curve_fit_view.build_time_series_figure(
+                interactive_curve_fit_series,
+                condition=interactive_curve_fit_condition,
+                output=interactive_curve_fit_output,
+            ),
+            config={"displaylogo": False, "responsive": True},
+            label="Time-series range selection",
+        )
+    return (interactive_curve_fit_time_series_plot,)
+
+
+@app.cell
+def _(
+    interactive_curve_fit_series,
+    interactive_curve_fit_time_series_plot,
+    plotly_x_range,
+    snap_curve_fit_time_selection,
+):
+    interactive_curve_fit_selection = (
+        snap_curve_fit_time_selection(
+            interactive_curve_fit_series,
+            plotly_x_range(interactive_curve_fit_time_series_plot.ranges),
+        )
+        if (
+            interactive_curve_fit_series is not None
+            and interactive_curve_fit_time_series_plot is not None
+        )
+        else None
+    )
+    return (interactive_curve_fit_selection,)
+
+
+@app.cell
+def _(
+    curve_fit_catalog_readiness,
+    interactive_curve_fit_catalog,
+    interactive_curve_fit_condition,
+    interactive_curve_fit_model_selector,
+    interactive_curve_fit_output,
+    interactive_curve_fit_selection,
+):
+    interactive_curve_fit_readiness = (
+        curve_fit_catalog_readiness(
+            interactive_curve_fit_catalog,
+            condition_id=interactive_curve_fit_condition.id,
+            output_id=interactive_curve_fit_output.id,
+            fit_family=interactive_curve_fit_model_selector.value,
+            timepoints=interactive_curve_fit_selection.timepoints,
+        )
+        if (
+            interactive_curve_fit_catalog is not None
+            and interactive_curve_fit_condition is not None
+            and interactive_curve_fit_output is not None
+            and interactive_curve_fit_selection is not None
+        )
+        else None
+    )
+    return (interactive_curve_fit_readiness,)
+
+
+@app.cell
+def _(
+    interactive_curve_fit_catalog,
+    interactive_curve_fit_catalog_error,
+    interactive_curve_fit_condition,
+    interactive_curve_fit_condition_selector,
+    interactive_curve_fit_model_selector,
+    interactive_curve_fit_output,
+    interactive_curve_fit_output_selector,
+    interactive_curve_fit_readiness,
+    interactive_curve_fit_reload_button,
+    interactive_curve_fit_selection,
+    interactive_curve_fit_series,
+    interactive_curve_fit_series_error,
+    interactive_curve_fit_time_series_plot,
+    interactive_curve_fit_view,
+):
+    interactive_curve_fit_panel = interactive_curve_fit_view.render_interactive_curve_fit(
+        interactive_curve_fit_view.InteractiveCurveFitState(
+            catalog=interactive_curve_fit_catalog,
+            condition=interactive_curve_fit_condition,
+            error=interactive_curve_fit_catalog_error or interactive_curve_fit_series_error,
+            output=interactive_curve_fit_output,
+            readiness=interactive_curve_fit_readiness,
+            selection=interactive_curve_fit_selection,
+            series=interactive_curve_fit_series,
+        ),
+        interactive_curve_fit_view.InteractiveCurveFitControls(
+            condition_selector=interactive_curve_fit_condition_selector,
+            model_selector=interactive_curve_fit_model_selector,
+            output_selector=interactive_curve_fit_output_selector,
+            reload=interactive_curve_fit_reload_button,
+            time_series_plot=interactive_curve_fit_time_series_plot,
+        ),
+    )
+    return (interactive_curve_fit_panel,)
 
 
 @app.cell
@@ -4993,6 +5255,7 @@ def _(
 @app.cell
 def _(
     browse_notice,
+    interactive_curve_fit_panel,
     run_artifacts_panel,
     open_folder_button,
     open_hub_button,
@@ -5024,6 +5287,7 @@ def _(
         ),
         results_view.ResultsPanels(
             experiment_record=record_editor_panel,
+            interactive_curve_fit=interactive_curve_fit_panel,
             plot_editor=plot_editor_panel,
             plot_compare=plot_compare_panel,
             plot_recompute=plot_recompute_panel,

@@ -63,6 +63,7 @@ class ResultsPanels:
     plot_recompute: Any
     run_hub: Any
     runs: Any
+    interactive_curve_fit: Any = None
 
 
 @dataclass(frozen=True)
@@ -370,6 +371,7 @@ def render_results_workspace(
     available_panels = {
         "Run hub": panels.run_hub,
         "Edit a plot": panels.plot_editor,
+        "Interactive Curve Fit": panels.interactive_curve_fit,
         "Experiment record": panels.experiment_record,
         "Rerun graphs": panels.plot_rerun,
         "Recompute data": panels.plot_recompute,

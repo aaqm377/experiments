@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Mapping
 
 import numpy as np
 import pandas as pd
@@ -66,6 +66,31 @@ class CurveFitReadiness:
     timepoints: tuple[float, ...]
     compatible: bool
     message: str
+
+
+@dataclass(frozen=True)
+class CurveFitSeries:
+    """Persisted aggregate and replicate observations for one catalog choice."""
+
+    condition_id: str
+    output_id: str
+    aggregate_timepoints: tuple[float, ...]
+    aggregate_values: tuple[float, ...]
+    standard_deviations: tuple[float | None, ...]
+    replicate_timepoints: tuple[float, ...]
+    replicate_values: tuple[float, ...]
+
+
+@dataclass(frozen=True)
+class CurveFitTimeSelection:
+    """An inclusive horizontal brush snapped to measured aggregate timepoints."""
+
+    requested_range: tuple[float, float] | None
+    timepoints: tuple[float, ...]
+
+    @property
+    def is_empty(self) -> bool:
+        return not self.timepoints
 
 
 @dataclass(frozen=True)
@@ -300,6 +325,118 @@ def load_curve_fit_catalog(run: RunRecord | str | Path) -> CurveFitDataCatalog:
         outputs=output_tuple,
         availability=_availability(grouped, conditions, output_tuple),
         warnings=tuple(warnings),
+    )
+
+
+def load_curve_fit_series(
+    catalog: CurveFitDataCatalog,
+    *,
+    condition_id: str,
+    output_id: str,
+) -> CurveFitSeries:
+    """Load display observations for one compatible condition/output choice."""
+    condition = catalog.condition(condition_id)
+    output = catalog.output(output_id)
+    if condition is None:
+        raise CurveFitCatalogError("Selected base condition is not in this run's catalog.")
+    if output is None:
+        raise CurveFitCatalogError("Selected output is not in this run's catalog.")
+    if not output.compatible or output.replicate_column is None:
+        raise CurveFitCatalogError(
+            output.message or "Selected output lacks compatible replicate display data."
+        )
+
+    try:
+        with pd.ExcelFile(catalog.workbook_path) as workbook:
+            grouped = pd.read_excel(workbook, sheet_name=catalog.grouped_sheet)
+            final = pd.read_excel(workbook, sheet_name=catalog.final_sheet)
+    except Exception as exc:
+        raise CurveFitCatalogError(
+            f"Could not reload finalized time-series data from {catalog.workbook_path.name}: {exc}"
+        ) from exc
+
+    grouped_rows = grouped.loc[
+        grouped["unique_label"].astype(str).eq(condition.id),
+        ["time", output.aggregate_column, *([output.std_column] if output.std_column else [])],
+    ].copy()
+    grouped_rows["time"] = pd.to_numeric(grouped_rows["time"], errors="coerce")
+    grouped_rows[output.aggregate_column] = pd.to_numeric(
+        grouped_rows[output.aggregate_column], errors="coerce"
+    )
+    grouped_rows = grouped_rows.dropna(subset=["time", output.aggregate_column]).sort_values("time")
+    if grouped_rows.empty:
+        raise CurveFitCatalogError(
+            "Selected condition/output has no usable aggregate time-series observations."
+        )
+
+    if output.std_column:
+        std_values = pd.to_numeric(grouped_rows[output.std_column], errors="coerce")
+        standard_deviations = tuple(
+            float(value) if pd.notna(value) and float(value) >= 0 else None
+            for value in std_values
+        )
+    else:
+        standard_deviations = (None,) * len(grouped_rows)
+
+    replicate_rows = final.loc[
+        final["unique_label"].astype(str).eq(condition.id),
+        ["time", output.replicate_column],
+    ].copy()
+    replicate_rows["time"] = pd.to_numeric(replicate_rows["time"], errors="coerce")
+    replicate_rows[output.replicate_column] = pd.to_numeric(
+        replicate_rows[output.replicate_column], errors="coerce"
+    )
+    replicate_rows = replicate_rows.dropna(subset=["time", output.replicate_column]).sort_values("time")
+    if replicate_rows.empty:
+        raise CurveFitCatalogError(
+            "Selected condition/output has no usable replicate time-series observations."
+        )
+
+    return CurveFitSeries(
+        condition_id=condition.id,
+        output_id=output.id,
+        aggregate_timepoints=tuple(float(value) for value in grouped_rows["time"]),
+        aggregate_values=tuple(float(value) for value in grouped_rows[output.aggregate_column]),
+        standard_deviations=standard_deviations,
+        replicate_timepoints=tuple(float(value) for value in replicate_rows["time"]),
+        replicate_values=tuple(float(value) for value in replicate_rows[output.replicate_column]),
+    )
+
+
+def plotly_x_range(ranges: object) -> tuple[float, float] | None:
+    """Read a horizontal Plotly brush range without depending on Marimo widgets."""
+    if not isinstance(ranges, Mapping):
+        return None
+    for key in ("x", "xaxis"):
+        value = ranges.get(key)
+        if not isinstance(value, (list, tuple)) or len(value) != 2:
+            continue
+        try:
+            start, end = (float(value[0]), float(value[1]))
+        except (TypeError, ValueError):
+            continue
+        if np.isfinite(start) and np.isfinite(end):
+            return min(start, end), max(start, end)
+    return None
+
+
+def snap_curve_fit_time_selection(
+    series: CurveFitSeries,
+    requested_range: tuple[float, float] | None,
+) -> CurveFitTimeSelection:
+    """Snap an inclusive horizontal brush to measured aggregate timepoints."""
+    measured = tuple(sorted(set(series.aggregate_timepoints)))
+    if requested_range is None:
+        return CurveFitTimeSelection(requested_range=None, timepoints=measured)
+    start, end = sorted((float(requested_range[0]), float(requested_range[1])))
+    tolerance = 1e-9
+    return CurveFitTimeSelection(
+        requested_range=(start, end),
+        timepoints=tuple(
+            timepoint
+            for timepoint in measured
+            if start - tolerance <= timepoint <= end + tolerance
+        ),
     )
 
 

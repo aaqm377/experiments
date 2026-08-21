@@ -26,6 +26,7 @@ records = "python -m functions.experiment_records"
 [feature.hub.pypi-dependencies]
 marimo = "==0.23.14"
 anywidget = "==0.11.0"
+plotly = "==5.24.1"
 
 [feature.hub.tasks]
 main-hub = "marimo run main_hub.py"
