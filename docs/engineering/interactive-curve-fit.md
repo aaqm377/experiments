@@ -1,0 +1,165 @@
+# Interactive Curve Fit
+
+## Status
+
+**Planned — Stages 1–2 defined.** This document fixes the data and provenance
+contract for a future Run Hub **Interactive Curve Fit** workspace. Stage 2 has
+extracted the framework-free shared fit core; it does not add a user interface,
+change pipeline output, or change `master_config.yaml`.
+
+## Purpose
+
+The workspace will let a scientist choose one experimental condition and one
+pipeline-produced time-series output, brush a time interval, calculate a
+declared curve-fit model, inspect the result, and explicitly save that result
+as a reproducible interactive analysis artifact.
+
+It is intentionally distinct from **Edit a plot**. Plot editing is a
+visual-only recreation of an existing canonical plot; changing a fit model or
+the observations used for a fit is an analysis decision.
+
+## Stage 1 decisions
+
+### Condition identity
+
+The condition selector uses the complete transformed `unique_label` value as
+its stable identity. Short display labels may be shown alongside it, but are
+not used for selection, persistence, or artifact matching. This preserves all
+condition parameters when multiple conditions share a shorter name.
+
+### Data-source exposure
+
+The workspace exposes every compatible numeric output produced by the selected
+run's finalized time-series workbooks. It does not expose arbitrary raw
+workbook columns or recompute transformations in the browser.
+
+For a standard time-series run, source records are discovered from:
+
+| Role | Workbook sheet | Examples |
+| --- | --- | --- |
+| Replicate display | `final_data.xlsx` / `final_combined_df` | `OD600`, `Luminescence`, `Luminescence/OD600`, `Luminescence_norm0` |
+| Aggregate fit source | `final_data.xlsx` / `grouped_df` | `mean_OD600`, `mean_Luminescence`, `mean_Luminescence_norm0` |
+| Aggregate uncertainty | `final_data.xlsx` / `grouped_df` | `std_OD600`, `std_Luminescence`, `std_Luminescence_norm0` |
+
+The source catalog must pair an aggregate `mean_<readout>` with its replicate
+`<readout>` and, when present, `std_<readout>` counterpart. Every selector
+option displays both a human-readable description and the exact persisted
+column name. For example: `Luminescence — time-zero normalized
+(mean_Luminescence_norm0)`.
+
+The first implementation will display individual replicate points plus the
+matching grouped mean and standard deviation, and fit the grouped mean. A
+future per-well fitting mode is a distinct analysis mode and must not reuse an
+aggregate-fit artifact identifier.
+
+### Time and selection semantics
+
+`time` is a numeric elapsed-hours axis from finalized pipeline data. A brush
+selection denotes one contiguous interval, snaps to the exact recorded
+timepoints, and persists both its inclusive endpoints and the exact selected
+timepoint values. The preview visually distinguishes selected from excluded
+observations. A non-contiguous point selection is out of scope for the first
+version because it is harder to interpret and reproduce.
+
+### Fit families and validation
+
+The initial model selector reuses the existing curve-fit registry:
+
+- single exponential decay;
+- linear;
+- logarithmic;
+- Hill;
+- sinusoidal.
+
+Each family retains its existing initial-guess, bounds, domain validation, and
+minimum-point requirements. The workspace must reject invalid selections
+before fitting, including insufficient selected observations, non-positive
+times for logarithmic fits, negative times for Hill fits, unavailable source
+columns, and numerical convergence failures.
+
+Fitting happens only after an explicit **Calculate fit** action. Dragging or
+changing selectors prepares a preview request but does not repeatedly invoke
+an optimizer.
+
+### Interpretation and saved output
+
+An in-memory result must show the model equation, selected condition and
+source, selected timepoints, parameters and standard errors, RMSE, MASE, R²,
+point count, and family-specific derived values such as half-life. An optional
+scientist note records the rationale for the selected time interval.
+
+A later explicit save creates an immutable interactive-fit artifact. It must
+record at least the run ID, `unique_label`, source workbook/sheet/columns,
+selected values and timepoints, model and settings, fit result and diagnostics,
+source-data fingerprint, code/configuration fingerprints, chart settings,
+note, and timestamp. Saved interactive fits receive an independent identifier
+such as `IF01`; they do not alter canonical PDFs, regular analysis workbooks,
+raw data, `master_config.yaml`, or `plot_iterations/`.
+
+An approved saved artifact may later be exported and curated as `F0X` evidence
+through an explicit evidence workflow. Promoting it into a canonical pipeline
+analysis remains a separate future action that produces and reviews a full
+configuration draft.
+
+## Responsibility map
+
+| Boundary | Owns | Inputs | Outputs | Side effects | Depends on |
+| --- | --- | --- | --- | --- | --- |
+| Curve-fit domain | model registry, selection validation, fitting, diagnostics | numeric x/y arrays, fit-family ID | typed fit result and smooth curve | none | NumPy, SciPy |
+| Time-series catalog | compatible source discovery and aggregate/replicate/SD pairing | run path, finalized workbook | typed condition and output choices | workbook reads | pandas, run artifacts |
+| Interactive-fit service | request assembly, fingerprints, save validation and immutable artifact writes | catalog source, selected condition/range/model, note | preview or saved record | explicit artifact save only | domain, catalog, filesystem |
+| Run Hub view | controls, interactive brush chart, result display | explicit view model and widgets | rendered Marimo elements | none | Marimo and selected interactive chart adapter |
+| `main_hub.py` | reactive widget ownership and explicit calculate/save triggers | widget values | service calls and rendered tab | no hidden fitting state | view and service |
+
+Dependency direction is:
+
+```text
+Run Hub Marimo widgets / interactive chart
+              -> interactive-fit service
+                 -> time-series catalog + curve-fit domain
+```
+
+The curve-fit domain must not import Marimo, notebook state, or filesystem
+services. The notebook must not own fit math, workbook parsing, or mutable
+artifact state.
+
+## Implementation boundaries
+
+`functions/data_analysis/fit_core.py` is the mathematical source of truth. It
+owns the fit-family registry, model functions, aliases, validation, fitting,
+diagnostics, and smooth-curve generation. Both the configured pipeline and a
+future interactive workspace call that core.
+
+`functions/data_analysis/curve_fit.py` remains the pipeline adapter: it
+resolves pipeline configuration, prepares/group dataframes, writes analysis
+workbooks, and renders static diagnostic pages. Its static diagnostic-PDF
+renderer remains separate because an interactive chart needs a different
+presentation adapter and should not be extracted merely because the renderer
+is long.
+
+The likely feature slice is:
+
+```text
+functions/data_analysis/fit_core.py            shared fitting core
+functions/data_analysis/curve_fit.py           pipeline dataframe/export adapter
+functions/main_hub/interactive_curve_fit.py   catalog, requests, persistence
+functions/main_hub/views/interactive_curve_fit.py
+                                                stateless Run Hub presentation
+main_hub.py                                   visible widgets and reactive wiring
+```
+
+Exact filenames may change during Stage 2 if extracting the curve-fit domain
+would otherwise introduce a circular dependency. No feature module may import
+`main_hub.py`.
+
+## Acceptance criteria for Stage 1
+
+- `unique_label` is the sole persisted condition identity.
+- All compatible finalized raw and normalized output columns are discoverable
+  and displayed with exact source-column names.
+- The default fit target is the grouped mean; replicate points and compatible
+  standard deviations remain visible for interpretation.
+- A saved fit can reproduce its exact selected data and model independently of
+  the live UI.
+- The interactive workflow cannot silently change a pipeline baseline or a
+  canonical plot.

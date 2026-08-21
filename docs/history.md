@@ -17,10 +17,12 @@ Each session entry should include:
 
 - `main_hub.py`
 - `functions/main_hub/views/run_artifacts.py`
+- `functions/main_hub/plot_workspace.py`
 - `functions/main_hub/run_artifacts.py`
 - `tests/test_main_hub.py`
 - `tests/test_main_hub_views.py`
 - `tests/test_run_artifacts.py`
+- `tests/test_plot_workspace.py`
 - `docs/engineering/main-hub.md`
 - `docs/engineering/interactive-plot-iterations.md`
 - `functions/main_hub/plot_editor.py`
@@ -43,6 +45,12 @@ Each session entry should include:
 - `tests/test_plot_workspace.py`
 - `docs/engineering/plotting.md`
 - `docs/engineering/master-main-modularization-audit.md`
+- `docs/engineering/interactive-curve-fit.md`
+- `functions/data_analysis/fit_core.py`
+- `functions/data_analysis/curve_fit.py`
+- `tests/test_fit_core.py`
+- `docs/index.md`
+- `docs/architecture.md`
 - `docs/history.md`
 
 ### Summary
@@ -80,6 +88,19 @@ Each session entry should include:
 - Updated Run Hub's read-only Plate Setup section to render the actual
   worksheet grid, including full Selection colors, contrast-safe annotations,
   and the same well dimensions as the portable HTML report.
+- Added generator-specific Canonical Plot identifiers (`F`, `L`, `Li`, `B`,
+  `M`, `C`, or fallback `P`) and made each thumbnail open its individual plot
+  in a separate browser tab without exporting an SVG or moving the gallery.
+- Defined the Stage 1 contract for a separate Interactive Curve Fit Run Hub
+  workspace: `unique_label` condition identity, exposure of all compatible
+  finalized raw and normalized outputs with exact source-column names,
+  aggregate-mean fitting with replicate/SD interpretation, snapped contiguous
+  time selection, and immutable interactive-fit provenance separate from
+  canonical plots and visual iterations.
+- Extracted the Stage 2 framework-free shared fit core. The configured
+  `curve_fit.py` pipeline adapter and future Run Hub now share the same five
+  fit families, aliases, validation, optimizer behavior, diagnostics, and
+  smooth-curve generation; direct core tests characterize that contract.
 
 ## 2026-08-18
 

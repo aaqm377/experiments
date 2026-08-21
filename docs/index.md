@@ -17,6 +17,9 @@ records under `experiment_data/` directly navigable in Obsidian.
 - `docs/engineering/plotting.md` describes the plotting layer.
 - `docs/engineering/interactive-plot-iterations.md` defines the planned
   provenance and versioning contract for per-plot Run Hub edits.
+- `docs/engineering/interactive-curve-fit.md` defines the separate
+  data-selection, fitting, and provenance contract for the planned Run Hub
+  interactive curve-fit workspace.
 - `docs/engineering/master-main-modularization-audit.md` maps the current
   `master_main.py` pipeline and proposes a staged, composable plotting and
   pipeline architecture.
