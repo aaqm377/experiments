@@ -293,8 +293,8 @@ def _fit_summary(computation: CurveFitComputedResult | None) -> Any:
         )
     return mo.md(
         "#### Fit result\n\n"
-        f"**Model:** `{computation.fit_family}`  \\n"
-        f"**Equation:** {computation.equation}  \\n"
+        f"**Model:** `{computation.fit_family}`  \n"
+        f"**Equation:** {computation.equation}  \n"
         f"**Fitted range:** {min(computation.timepoints):g}–{max(computation.timepoints):g} h "
         f"({len(computation.timepoints)} aggregate points)\n\n"
         "| Diagnostic | Value |\n| --- | ---: |\n"

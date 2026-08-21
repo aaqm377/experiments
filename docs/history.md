@@ -48,6 +48,9 @@ Each session entry should include:
   fitted range, and reports the model equation, parameter uncertainty, RMSE,
   MASE, R², point count, and applicable derived metrics. Results remain
   in-memory and never change pipeline artifacts.
+- Corrected the Interactive Curve Fit Markdown summary so model, equation, and
+  fitted-range fields render as separate lines rather than displaying literal
+  `\\n` text.
 
 ## 2026-08-19
 
