@@ -12,7 +12,7 @@ import os
 import re
 import shutil
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Mapping
@@ -113,20 +113,40 @@ class SvgPlotDownload:
     output_stem: str
     svg_path: Path
     index_path: Path | None
+    generator_code: str = "P"
+    generator_number: int | None = None
 
     @property
     def label(self) -> str:
+        number = self.generator_number if self.generator_number is not None else self.page
         return (
-            f"{_numbered_plot_title(self.title, self.page)} · "
+            f"{_numbered_plot_title(self.title, self.generator_code, number)} · "
             f"{self.output_stem} page {self.page}"
         )
 
 
-def _numbered_plot_title(title: str, number: int) -> str:
-    """Prefix a human-facing plot title without duplicating indexed titles."""
-    if re.match(r"^\(\d+\)\s+", title):
-        return title
-    return f"({number}) {title}"
+def _numbered_plot_title(title: str, generator_code: str, number: int) -> str:
+    """Prefix a title with its generator-specific browse identifier."""
+    clean_title = re.sub(r"^\([A-Za-z]*\d+\)\s+", "", title)
+    return f"({generator_code}{number}) {clean_title}"
+
+
+def _plot_generator_code(output_stem: str) -> str:
+    """Return a compact, stable browse prefix for a plot-producing family."""
+    stem = output_stem.casefold()
+    if "curve_fit" in stem or "fit" in stem:
+        return "F"
+    if "lum" in stem or "luminescence" in stem:
+        return "L"
+    if "line" in stem:
+        return "Li"
+    if "bar" in stem:
+        return "B"
+    if "mic" in stem:
+        return "M"
+    if "cfu" in stem:
+        return "C"
+    return "P"
 
 
 def _record(run: RunRecord | str | Path) -> RunRecord:
@@ -430,7 +450,20 @@ def list_svg_plot_downloads(
             item.title.casefold(),
         )
     )
-    return tuple(downloads)
+    generator_counts: dict[str, int] = {}
+    numbered_downloads = []
+    for item in downloads:
+        generator_code = _plot_generator_code(item.output_stem)
+        generator_number = generator_counts.get(generator_code, 0) + 1
+        generator_counts[generator_code] = generator_number
+        numbered_downloads.append(
+            replace(
+                item,
+                generator_code=generator_code,
+                generator_number=generator_number,
+            )
+        )
+    return tuple(numbered_downloads)
 
 
 def generate_plot_svg(

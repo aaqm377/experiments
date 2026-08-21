@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from html import escape
+import re
 from typing import Any
 
 import marimo as mo
@@ -160,6 +161,30 @@ def render_plot_gallery(
     total_count: int,
 ) -> Any:
     """Render a responsive browse-first gallery without bulk SVG export."""
+    def _image(preview: Any) -> Any:
+        if not preview.available:
+            return mo.callout(
+                "No thumbnail is cached yet. Build gallery previews to render a small JPEG from this plot's PDF page; no SVG is created.",
+                kind="info",
+            )
+        thumbnail = mo.image(
+            preview.path,
+            width="100%",
+            rounded=True,
+            alt=preview.plot.label,
+            style={"cursor": "zoom-in"},
+        )
+        source_match = re.search(r"src=['\"]([^'\"]+)", thumbnail.text)
+        if source_match is None:
+            return thumbnail
+        source = escape(source_match.group(1), quote=True)
+        return mo.Html(
+            '<a href="'
+            f'{source}" target="_blank" rel="noopener" '
+            'title="Open this plot in a separate tab" '
+            'style="display:block;">'
+            f"{thumbnail.text}</a>"
+        )
     if not previews:
         return mo.vstack(
             [
@@ -195,19 +220,7 @@ def render_plot_gallery(
     cards = []
     for preview in previews:
         plot = preview.plot
-        image = (
-            mo.image(
-                preview.path,
-                width="100%",
-                rounded=True,
-                alt=plot.label,
-            )
-            if preview.available
-            else mo.callout(
-                "No thumbnail is cached yet. Build gallery previews to render a small JPEG from this plot's PDF page; no SVG is created.",
-                kind="info",
-            )
-        )
+        image = _image(preview)
         source = (
             "Canonical SVG"
             if preview.kind == "svg"

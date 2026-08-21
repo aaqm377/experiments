@@ -140,7 +140,7 @@ class MainHubResultsViewTests(unittest.TestCase):
             kind="svg",
             plot=SimpleNamespace(
                 id="lum:01_signal",
-                label="(1) Signal over time · lum page 1",
+                label="(L1) Signal over time · lum page 1",
             ),
         )
         panel = render_plot_gallery(
@@ -167,6 +167,8 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("PLOT-SET", panel.text)
         self.assertIn("NORMALIZATION", panel.text)
         self.assertIn("RELOAD-PLOTS", panel.text)
+        self.assertIn('target="_blank"', panel.text)
+        self.assertIn("Open this plot in a separate tab", panel.text)
 
     def test_plot_rerun_renders_changed_draft_and_queued_attempt(self):
         panel = render_plot_rerun(

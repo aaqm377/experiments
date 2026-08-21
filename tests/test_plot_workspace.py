@@ -215,7 +215,7 @@ class PlotWorkspaceTests(unittest.TestCase):
             self.assertEqual(len(downloads), 1)
             self.assertEqual(downloads[0].key, "01_mean_intensity_linear_y")
             self.assertTrue(
-                downloads[0].label.startswith("(1) Mean Intensity - Linear Y")
+                downloads[0].label.startswith("(L1) Mean Intensity - Linear Y")
             )
 
             def _exporter(*args):
@@ -410,7 +410,7 @@ class PlotWorkspaceTests(unittest.TestCase):
                 generate_plot_svg(run, downloads[0].id),
                 downloads[0].svg_path,
             )
-            self.assertTrue(downloads[0].label.startswith("(1) "))
+            self.assertTrue(downloads[0].label.startswith("(L1) "))
 
     def test_unnumbered_legacy_svg_receives_next_browse_number(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -423,7 +423,52 @@ class PlotWorkspaceTests(unittest.TestCase):
             downloads = list_svg_plot_downloads(run)
 
             self.assertEqual([download.page for download in downloads], [1, 2])
-            self.assertTrue(downloads[1].label.startswith("(2) Quality Control"))
+            self.assertTrue(downloads[1].label.startswith("(L2) Quality Control"))
+
+    def test_generator_prefixes_keep_plot_families_distinct(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            expected_codes = {
+                "bar_graphs": "B",
+                "curve_fit_plots": "F",
+                "line_graphs": "Li",
+                "lum_graphs": "L",
+                "mic_graphs": "M",
+            }
+            for output_stem in expected_codes:
+                folder = run / "results" / "svg" / output_stem
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / "plot_index.json").write_text(
+                    json.dumps(
+                        {
+                            "output_stem": output_stem,
+                            "pdf_relative_path": f"{output_stem}.pdf",
+                            "plots": [
+                                {
+                                    "key": "01_example",
+                                    "page": 1,
+                                    "title": "Example plot",
+                                    "svg_relative_path": (
+                                        f"svg/{output_stem}/01_example.svg"
+                                    ),
+                                }
+                            ],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+
+            downloads = list_svg_plot_downloads(run)
+            for output_stem, code in expected_codes.items():
+                label = next(
+                    download.label
+                    for download in downloads
+                    if download.output_stem == output_stem
+                    and download.key == "01_example"
+                )
+                self.assertTrue(
+                    label.startswith(f"({code}1) Example plot")
+                )
 
     def test_analysis_svg_outside_plotting_svg_root_is_downloadable(self):
         with tempfile.TemporaryDirectory() as tmpdir:
