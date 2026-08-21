@@ -19,9 +19,10 @@ The repository is organized around a small set of stable responsibilities.
   pipeline adapter in `curve_fit.py` and the Interactive Curve Fit workspace
   share that core. `functions/main_hub/interactive_curve_fit.py` owns its
   read-only finalized time-series catalog, per-selection replicate/aggregate
-  series loading, model-readiness checks, and exact-timepoint brush snapping;
-  `views/interactive_curve_fit.py` renders the separate Run Hub selection
-  surface. Later stages add requests and immutable interactive-fit artifacts
+  series loading, model-readiness checks, exact-timepoint brush snapping, and
+  explicit in-memory fits over the selected aggregate mean. Its Plotly view
+  separates selected/excluded observations and displays fitted diagnostics;
+  later stages add immutable interactive-fit artifacts
   separately from visual `plot_iterations/` and canonical pipeline outputs.
   See `docs/engineering/interactive-curve-fit.md`.
 - `functions/plotting/` handles figure generation and plot-specific conventions.

@@ -2,11 +2,12 @@
 
 ## Status
 
-**Stages 1–4 complete.** This document fixes the data and provenance contract
+**Stages 1–5 complete.** This document fixes the data and provenance contract
 for the Run Hub **Interactive Curve Fit** workspace. Stage 2 extracted the
 framework-free shared fit core, Stage 3 provides its read-only finalized-data
-catalog, and Stage 4 provides selectors and a horizontal-brush time-series
-view. The workspace does not change pipeline output or `master_config.yaml`.
+catalog, Stage 4 provides selectors and a horizontal-brush time-series view,
+and Stage 5 provides an explicit in-memory calculation and diagnostics view.
+The workspace does not change pipeline output or `master_config.yaml`.
 
 ## Purpose
 
@@ -181,12 +182,33 @@ Plotly is a Hub-only UI dependency (declared in the `hub` Pixi feature and
 snapping remain framework-free so their behavior is covered by ordinary unit
 tests.
 
+## Stage 5 explicit fit calculation and explanation
+
+**Calculate fit** is enabled only for a model-compatible snapped selection.
+It calls the shared `fit_core.fit_model_family(...)` once, using the selected
+aggregate mean values—the same default fitting source as the configured
+pipeline. Adjusting the condition, output, model, or brush never invokes an
+optimizer; it clears the displayed calculation until the user makes another
+explicit request.
+
+The in-memory result preserves the selected timepoints and their aggregate
+values, compatible standard deviations, declared model/equation, fitted curve,
+parameters and parameter standard errors, RMSE, MASE, R², point count, and
+family-specific derived values such as exponential-decay half-life. Its result
+chart shows selected observations in color, excluded observations muted, SD
+bars where available, a shaded fitted interval, and the overlay only over that
+selected interval. Standard deviations remain display uncertainty rather than
+silently changing the shared pipeline's unweighted fitting behavior.
+
+No calculation is written to disk in this stage. Persisting and curating an
+interactive fit is a later explicit artifact workflow.
+
 The likely feature slice is:
 
 ```text
 functions/data_analysis/fit_core.py            shared fitting core
 functions/data_analysis/curve_fit.py           pipeline dataframe/export adapter
-functions/main_hub/interactive_curve_fit.py   catalog, series loading, selection snapping, later persistence
+functions/main_hub/interactive_curve_fit.py   catalog, selection snapping, in-memory calculation, later persistence
 functions/main_hub/views/interactive_curve_fit.py
                                                 stateless Plotly/Marimo presentation
 main_hub.py                                   visible widgets and reactive wiring

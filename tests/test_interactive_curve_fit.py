@@ -8,6 +8,7 @@ import pandas as pd
 
 from functions.main_hub.interactive_curve_fit import (
     CurveFitCatalogError,
+    calculate_curve_fit,
     curve_fit_catalog_readiness,
     load_curve_fit_catalog,
     load_curve_fit_series,
@@ -174,6 +175,51 @@ class InteractiveCurveFitCatalogTests(unittest.TestCase):
             snap_curve_fit_time_selection(series, None).timepoints,
             (0.0, 1.0, 2.0),
         )
+
+    def test_calculation_uses_only_selected_aggregate_points_and_range(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            run = Path(temp_dir) / "260821_fit_calculation_r1"
+            self._write_standard_time_series(run)
+            catalog = load_curve_fit_catalog(run)
+            series = load_curve_fit_series(
+                catalog,
+                condition_id="control\nreporter",
+                output_id="time:mean_Luminescence",
+            )
+
+        selection = snap_curve_fit_time_selection(series, (1.0, 2.0))
+        computation = calculate_curve_fit(series, selection, fit_family="linear")
+
+        self.assertTrue(computation.succeeded)
+        self.assertEqual(computation.timepoints, (1.0, 2.0))
+        self.assertEqual(computation.aggregate_values, (8.0, 5.0))
+        self.assertEqual(computation.standard_deviations, (0.2, 0.4))
+        self.assertEqual(computation.fit_result["n_points"], 2)
+        self.assertAlmostEqual(computation.fit_result["m"], -3.0)
+        self.assertAlmostEqual(computation.fit_result["b"], 11.0)
+        self.assertEqual(computation.curve_timepoints[0], 1.0)
+        self.assertEqual(computation.curve_timepoints[-1], 2.0)
+
+    def test_calculation_returns_model_domain_error_without_writing(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            run = Path(temp_dir) / "260821_fit_calculation_error_r1"
+            self._write_standard_time_series(run)
+            catalog = load_curve_fit_catalog(run)
+            series = load_curve_fit_series(
+                catalog,
+                condition_id="control\nreporter",
+                output_id="time:mean_Luminescence",
+            )
+
+        computation = calculate_curve_fit(
+            series,
+            snap_curve_fit_time_selection(series, None),
+            fit_family="logarithmic",
+        )
+
+        self.assertFalse(computation.succeeded)
+        self.assertIn("greater than 0", computation.error)
+        self.assertEqual(computation.curve_timepoints, ())
 
 
 if __name__ == "__main__":

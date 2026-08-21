@@ -87,6 +87,7 @@ def _():
     from functions.main_hub.lifecycle import describe_experiment_lifecycle
     from functions.main_hub.interactive_curve_fit import (
         CurveFitCatalogError,
+        calculate_curve_fit,
         curve_fit_catalog_readiness,
         load_curve_fit_catalog,
         load_curve_fit_series,
@@ -180,6 +181,7 @@ def _():
         EDITABLE_TEXT_SECTIONS,
         CONTROL_OPTIONS,
         CurveFitCatalogError,
+        calculate_curve_fit,
         FamilyDossierError,
         HUB_TAB_LABELS,
         HubName,
@@ -2686,9 +2688,75 @@ def _(
 
 
 @app.cell
+def _(interactive_curve_fit_readiness, mo):
+    interactive_curve_fit_calculate_button = mo.ui.run_button(
+        label="Calculate fit",
+        kind="success",
+        full_width=True,
+        disabled=(
+            interactive_curve_fit_readiness is None
+            or not interactive_curve_fit_readiness.compatible
+        ),
+    )
+    return (interactive_curve_fit_calculate_button,)
+
+
+@app.cell
+def _(
+    calculate_curve_fit,
+    interactive_curve_fit_calculate_button,
+    interactive_curve_fit_model_selector,
+    interactive_curve_fit_selection,
+    interactive_curve_fit_series,
+):
+    interactive_curve_fit_computation = None
+    if interactive_curve_fit_calculate_button.value:
+        if interactive_curve_fit_series is None or interactive_curve_fit_selection is None:
+            raise ValueError("Select a compatible condition, output, and time range before fitting.")
+        interactive_curve_fit_computation = calculate_curve_fit(
+            interactive_curve_fit_series,
+            interactive_curve_fit_selection,
+            fit_family=interactive_curve_fit_model_selector.value,
+        )
+    return (interactive_curve_fit_computation,)
+
+
+@app.cell
+def _(
+    interactive_curve_fit_computation,
+    interactive_curve_fit_condition,
+    interactive_curve_fit_output,
+    interactive_curve_fit_series,
+    interactive_curve_fit_view,
+    mo,
+):
+    interactive_curve_fit_fit_plot = None
+    if (
+        interactive_curve_fit_computation is not None
+        and interactive_curve_fit_computation.succeeded
+        and interactive_curve_fit_series is not None
+        and interactive_curve_fit_condition is not None
+        and interactive_curve_fit_output is not None
+    ):
+        interactive_curve_fit_fit_plot = mo.ui.plotly(
+            interactive_curve_fit_view.build_fitted_time_series_figure(
+                interactive_curve_fit_series,
+                interactive_curve_fit_computation,
+                condition=interactive_curve_fit_condition,
+                output=interactive_curve_fit_output,
+            ),
+            config={"displaylogo": False, "responsive": True},
+            label="Calculated fit result",
+        )
+    return (interactive_curve_fit_fit_plot,)
+
+
+@app.cell
 def _(
     interactive_curve_fit_catalog,
     interactive_curve_fit_catalog_error,
+    interactive_curve_fit_calculate_button,
+    interactive_curve_fit_computation,
     interactive_curve_fit_condition,
     interactive_curve_fit_condition_selector,
     interactive_curve_fit_model_selector,
@@ -2699,12 +2767,14 @@ def _(
     interactive_curve_fit_selection,
     interactive_curve_fit_series,
     interactive_curve_fit_series_error,
+    interactive_curve_fit_fit_plot,
     interactive_curve_fit_time_series_plot,
     interactive_curve_fit_view,
 ):
     interactive_curve_fit_panel = interactive_curve_fit_view.render_interactive_curve_fit(
         interactive_curve_fit_view.InteractiveCurveFitState(
             catalog=interactive_curve_fit_catalog,
+            computation=interactive_curve_fit_computation,
             condition=interactive_curve_fit_condition,
             error=interactive_curve_fit_catalog_error or interactive_curve_fit_series_error,
             output=interactive_curve_fit_output,
@@ -2713,10 +2783,12 @@ def _(
             series=interactive_curve_fit_series,
         ),
         interactive_curve_fit_view.InteractiveCurveFitControls(
+            calculate_fit=interactive_curve_fit_calculate_button,
             condition_selector=interactive_curve_fit_condition_selector,
             model_selector=interactive_curve_fit_model_selector,
             output_selector=interactive_curve_fit_output_selector,
             reload=interactive_curve_fit_reload_button,
+            fit_plot=interactive_curve_fit_fit_plot,
             time_series_plot=interactive_curve_fit_time_series_plot,
         ),
     )

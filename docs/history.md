@@ -41,6 +41,13 @@ Each session entry should include:
   time-series chart of replicate points and aggregate mean/SD. Its horizontal
   brush snaps inclusively to persisted timepoints and updates readiness
   feedback without fitting, saving, or changing any pipeline artifact.
+- Completed Stage 5 of the Interactive Curve Fit workflow. **Calculate fit**
+  now explicitly fits only the snapped aggregate range through the shared
+  pipeline fit core, retaining standard deviations for display. The resulting
+  chart colors selected versus excluded observations, limits the overlay to the
+  fitted range, and reports the model equation, parameter uncertainty, RMSE,
+  MASE, R², point count, and applicable derived metrics. Results remain
+  in-memory and never change pipeline artifacts.
 
 ## 2026-08-19
 

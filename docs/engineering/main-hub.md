@@ -440,9 +440,12 @@ automatically promotes interpretations into scientific conclusions.
 - `functions/main_hub/interactive_curve_fit.py` reads selected-run finalized
   time-series data into a framework-free condition/output catalog, loads the
   corresponding replicate and aggregate series, and snaps horizontal brush
-  intervals to persisted timepoints. `views/interactive_curve_fit.py` renders
-  the Run Hub selection-only Plotly view; fitting and saving are intentionally
-  deferred, so this tab cannot change pipeline artifacts.
+  intervals to persisted timepoints. It calculates an in-memory fit through the
+  shared `fit_core` only when the user clicks **Calculate fit**; no UI change
+  implicitly runs an optimizer. `views/interactive_curve_fit.py` renders the
+  input and selected/excluded-result Plotly views with diagnostics and
+  parameter uncertainty. Saving remains deferred, so this tab cannot change
+  pipeline artifacts.
 - `functions/main_hub/views/results.py` renders results-workspace composition, plotting reruns, version comparison, and the run list from explicit immutable state/control objects. It performs no filesystem, process, job, or notebook-state mutations.
 - `functions/main_hub/views/record_editor.py` renders the Run Hub record
   overview, controlled narrative/entry editing interface, evidence inventory,

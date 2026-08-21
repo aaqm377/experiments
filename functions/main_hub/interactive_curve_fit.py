@@ -14,7 +14,12 @@ from typing import Iterable, Mapping
 import numpy as np
 import pandas as pd
 
-from functions.data_analysis.fit_core import fit_family_spec, resolve_fit_family
+from functions.data_analysis.fit_core import (
+    build_fit_curve,
+    fit_family_spec,
+    fit_model_family,
+    resolve_fit_family,
+)
 
 from .controller import RunRecord, describe_run
 
@@ -91,6 +96,27 @@ class CurveFitTimeSelection:
     @property
     def is_empty(self) -> bool:
         return not self.timepoints
+
+
+@dataclass(frozen=True)
+class CurveFitComputedResult:
+    """One in-memory fit over an explicitly selected aggregate time interval."""
+
+    condition_id: str
+    output_id: str
+    fit_family: str
+    equation: str
+    timepoints: tuple[float, ...]
+    aggregate_values: tuple[float, ...]
+    standard_deviations: tuple[float | None, ...]
+    fit_result: Mapping[str, float | int] | None
+    curve_timepoints: tuple[float, ...]
+    curve_values: tuple[float, ...]
+    error: str | None
+
+    @property
+    def succeeded(self) -> bool:
+        return self.error is None and self.fit_result is not None
 
 
 @dataclass(frozen=True)
@@ -437,6 +463,99 @@ def snap_curve_fit_time_selection(
             for timepoint in measured
             if start - tolerance <= timepoint <= end + tolerance
         ),
+    )
+
+
+def calculate_curve_fit(
+    series: CurveFitSeries,
+    selection: CurveFitTimeSelection,
+    *,
+    fit_family: str,
+) -> CurveFitComputedResult:
+    """Fit one selected aggregate range without writing an analysis artifact.
+
+    The configured pipeline fits the grouped mean series. This service uses the
+    same source and shared fit core, while preserving individual standard
+    deviations for display only. Weighting is intentionally unchanged from the
+    configured pipeline.
+    """
+    canonical_family = resolve_fit_family(fit_family)
+    try:
+        spec = fit_family_spec(canonical_family)
+    except NotImplementedError as exc:
+        return CurveFitComputedResult(
+            condition_id=series.condition_id,
+            output_id=series.output_id,
+            fit_family=canonical_family,
+            equation="",
+            timepoints=(),
+            aggregate_values=(),
+            standard_deviations=(),
+            fit_result=None,
+            curve_timepoints=(),
+            curve_values=(),
+            error=str(exc),
+        )
+
+    selected_times = tuple(sorted(set(float(value) for value in selection.timepoints)))
+    selected_mask = np.asarray(
+        [
+            any(np.isclose(timepoint, selected, rtol=0.0, atol=1e-9) for selected in selected_times)
+            for timepoint in series.aggregate_timepoints
+        ],
+        dtype=bool,
+    )
+    selected_x = np.asarray(series.aggregate_timepoints, dtype=float)[selected_mask]
+    selected_y = np.asarray(series.aggregate_values, dtype=float)[selected_mask]
+    selected_std = tuple(
+        standard_deviation
+        for standard_deviation, include in zip(series.standard_deviations, selected_mask)
+        if include
+    )
+    selected_timepoints = tuple(float(value) for value in selected_x)
+    selected_values = tuple(float(value) for value in selected_y)
+
+    if not len(selected_x):
+        error = "Select at least one measured aggregate timepoint before calculating a fit."
+    elif len(selected_x) < spec.min_points:
+        error = f"{canonical_family} requires at least {spec.min_points} data points."
+    else:
+        try:
+            fit_result = fit_model_family(selected_x, selected_y, canonical_family)
+            curve = build_fit_curve(
+                fit_result,
+                canonical_family,
+                x_min=float(selected_x.min()),
+                x_max=float(selected_x.max()),
+            )
+            return CurveFitComputedResult(
+                condition_id=series.condition_id,
+                output_id=series.output_id,
+                fit_family=canonical_family,
+                equation=spec.equation,
+                timepoints=selected_timepoints,
+                aggregate_values=selected_values,
+                standard_deviations=selected_std,
+                fit_result={key: value.item() if isinstance(value, np.generic) else value for key, value in fit_result.items()},
+                curve_timepoints=tuple(float(value) for value in curve["x"]),
+                curve_values=tuple(float(value) for value in curve["y"]),
+                error=None,
+            )
+        except Exception as exc:
+            error = str(exc)
+
+    return CurveFitComputedResult(
+        condition_id=series.condition_id,
+        output_id=series.output_id,
+        fit_family=canonical_family,
+        equation=spec.equation,
+        timepoints=selected_timepoints,
+        aggregate_values=selected_values,
+        standard_deviations=selected_std,
+        fit_result=None,
+        curve_timepoints=(),
+        curve_values=(),
+        error=error,
     )
 
 

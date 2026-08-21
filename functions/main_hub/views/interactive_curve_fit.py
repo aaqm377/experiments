@@ -8,6 +8,7 @@ from typing import Any
 import marimo as mo
 
 from functions.main_hub.interactive_curve_fit import (
+    CurveFitComputedResult,
     CurveFitCondition,
     CurveFitDataCatalog,
     CurveFitOutput,
@@ -20,6 +21,7 @@ from functions.main_hub.interactive_curve_fit import (
 @dataclass(frozen=True)
 class InteractiveCurveFitState:
     catalog: CurveFitDataCatalog | None
+    computation: CurveFitComputedResult | None
     condition: CurveFitCondition | None
     error: str | None
     output: CurveFitOutput | None
@@ -30,10 +32,12 @@ class InteractiveCurveFitState:
 
 @dataclass(frozen=True)
 class InteractiveCurveFitControls:
+    calculate_fit: Any
     condition_selector: Any
     model_selector: Any
     output_selector: Any
     reload: Any
+    fit_plot: Any
     time_series_plot: Any
 
 
@@ -97,6 +101,125 @@ def build_time_series_figure(
     return figure
 
 
+def _point_mask(timepoints: tuple[float, ...], selected: tuple[float, ...]) -> list[bool]:
+    return [
+        any(abs(timepoint - selected_timepoint) <= 1e-9 for selected_timepoint in selected)
+        for timepoint in timepoints
+    ]
+
+
+def build_fitted_time_series_figure(
+    series: CurveFitSeries,
+    computation: CurveFitComputedResult,
+    *,
+    condition: CurveFitCondition,
+    output: CurveFitOutput,
+):
+    """Render a reviewed fit with selected and excluded observations distinct."""
+    import plotly.graph_objects as go
+
+    selected_times = computation.timepoints
+    aggregate_selected = _point_mask(series.aggregate_timepoints, selected_times)
+    replicate_selected = _point_mask(series.replicate_timepoints, selected_times)
+
+    figure = go.Figure()
+    for included, label, color, opacity in (
+        (False, "Excluded replicate points", "#9ca3af", 0.3),
+        (True, "Selected replicate points", "#4b5563", 0.7),
+    ):
+        x_values = [
+            timepoint
+            for timepoint, is_selected in zip(series.replicate_timepoints, replicate_selected)
+            if is_selected is included
+        ]
+        y_values = [
+            value
+            for value, is_selected in zip(series.replicate_values, replicate_selected)
+            if is_selected is included
+        ]
+        if x_values:
+            figure.add_trace(
+                go.Scatter(
+                    x=x_values,
+                    y=y_values,
+                    mode="markers",
+                    name=label,
+                    marker={"color": color, "size": 7, "opacity": opacity},
+                    hovertemplate="Time: %{x:.4g} h<br>Value: %{y:.5g}<extra>Replicate</extra>",
+                )
+            )
+
+    for included, label, color in (
+        (False, "Excluded aggregate mean", "#9ca3af"),
+        (True, "Selected aggregate mean", "#1f77b4"),
+    ):
+        indices = [
+            index
+            for index, is_selected in enumerate(aggregate_selected)
+            if is_selected is included
+        ]
+        if not indices:
+            continue
+        standard_deviations = [series.standard_deviations[index] for index in indices]
+        has_error = any(value is not None for value in standard_deviations)
+        figure.add_trace(
+            go.Scatter(
+                x=[series.aggregate_timepoints[index] for index in indices],
+                y=[series.aggregate_values[index] for index in indices],
+                mode="lines+markers",
+                name=label,
+                line={"color": color, "width": 2.5 if included else 1.5, "dash": "solid" if included else "dot"},
+                marker={"color": color, "size": 9, "opacity": 1.0 if included else 0.45},
+                error_y=(
+                    {
+                        "type": "data",
+                        "array": [value if value is not None else 0.0 for value in standard_deviations],
+                        "visible": True,
+                        "color": color,
+                        "thickness": 1.2,
+                        "width": 4,
+                    }
+                    if has_error
+                    else None
+                ),
+                hovertemplate="Time: %{x:.4g} h<br>Mean: %{y:.5g}<extra>Aggregate</extra>",
+            )
+        )
+
+    if computation.succeeded:
+        figure.add_trace(
+            go.Scatter(
+                x=computation.curve_timepoints,
+                y=computation.curve_values,
+                mode="lines",
+                name="Fitted curve (selected range)",
+                line={"color": "#d62728", "width": 3},
+                hovertemplate="Time: %{x:.4g} h<br>Fit: %{y:.5g}<extra>Fit</extra>",
+            )
+        )
+    if computation.timepoints:
+        figure.add_vrect(
+            x0=min(computation.timepoints),
+            x1=max(computation.timepoints),
+            fillcolor="#1f77b4",
+            opacity=0.08,
+            line_width=0,
+            annotation_text="Fitted range",
+            annotation_position="top left",
+        )
+    figure.update_layout(
+        title={"text": f"Fit result — {condition.label} — {output.label}", "x": 0.01},
+        xaxis={"title": "Elapsed time (h)"},
+        yaxis={"title": output.aggregate_column},
+        hovermode="closest",
+        legend={"orientation": "h", "y": -0.2},
+        margin={"l": 70, "r": 30, "t": 70, "b": 90},
+        height=560,
+        template="plotly_white",
+    )
+    return figure
+
+
 def _selection_notice(state: InteractiveCurveFitState) -> Any:
     if state.selection is None:
         return mo.callout("Choose a condition and compatible output to inspect timepoints.", kind="info")
@@ -125,11 +248,71 @@ def _readiness_notice(readiness: CurveFitReadiness | None) -> Any:
     )
 
 
+def _format_number(value: object) -> str:
+    try:
+        numeric_value = float(value)
+    except (TypeError, ValueError):
+        return "not available"
+    if numeric_value != numeric_value:
+        return "not estimable"
+    return f"{numeric_value:.6g}"
+
+
+def _fit_summary(computation: CurveFitComputedResult | None) -> Any:
+    if computation is None:
+        return mo.callout(
+            "Choose a compatible range, then click **Calculate fit**. Changing inputs alone never runs the optimizer.",
+            kind="info",
+        )
+    if not computation.succeeded or computation.fit_result is None:
+        return mo.callout(
+            f"Fit could not be calculated: {computation.error or 'Unknown fit error.'}",
+            kind="danger",
+        )
+
+    result = computation.fit_result
+    parameter_names = {
+        "single_exponential_decay": ("A", "k", "C"),
+        "linear": ("m", "b"),
+        "logarithmic": ("A", "B"),
+        "hill": ("bottom", "top", "ec50", "hill_coefficient"),
+        "sinusoidal": ("amplitude", "angular_frequency", "phase", "offset"),
+    }.get(computation.fit_family, ())
+    parameter_rows = "\n".join(
+        f"| {name} | {_format_number(result.get(name))} ± {_format_number(result.get(f'{name}_std_err'))} |"
+        for name in parameter_names
+    )
+    derived_rows = ""
+    if "t_half" in result:
+        derived_rows = (
+            "\n\n#### Derived metrics\n\n"
+            "| Metric | Value |\n| --- | ---: |\n"
+            f"| Initial value | {_format_number(result.get('initial_value'))} |\n"
+            f"| Half value | {_format_number(result.get('half_value'))} |\n"
+            f"| Half-life (h) | {_format_number(result.get('t_half'))} |"
+        )
+    return mo.md(
+        "#### Fit result\n\n"
+        f"**Model:** `{computation.fit_family}`  \\n"
+        f"**Equation:** {computation.equation}  \\n"
+        f"**Fitted range:** {min(computation.timepoints):g}–{max(computation.timepoints):g} h "
+        f"({len(computation.timepoints)} aggregate points)\n\n"
+        "| Diagnostic | Value |\n| --- | ---: |\n"
+        f"| RMSE | {_format_number(result.get('rmse'))} |\n"
+        f"| MASE | {_format_number(result.get('MASE'))} |\n"
+        f"| R² | {_format_number(result.get('r_squared'))} |\n"
+        f"| Point count | {_format_number(result.get('n_points'))} |\n\n"
+        "#### Parameters\n\n"
+        "| Parameter | Estimate ± standard error |\n| --- | ---: |\n"
+        f"{parameter_rows}{derived_rows}"
+    )
+
+
 def render_interactive_curve_fit(
     state: InteractiveCurveFitState,
     controls: InteractiveCurveFitControls,
 ) -> Any:
-    """Render the Stage 4 selection and horizontal-brush analysis surface."""
+    """Render the Stage 5 selection, explicit-fit, and diagnostics surface."""
     if state.error:
         body = mo.callout(state.error, kind="danger")
     elif state.catalog is None:
@@ -149,6 +332,8 @@ def render_interactive_curve_fit(
                         controls.reload,
                         _selection_notice(state),
                         _readiness_notice(state.readiness),
+                        controls.calculate_fit,
+                        _fit_summary(state.computation),
                     ],
                     gap=0.75,
                 ).style({"min-width": "300px", "max-width": "360px"}),
@@ -159,6 +344,7 @@ def render_interactive_curve_fit(
                             "Drag horizontally across the aggregate series. The selected interval is snapped to exact measured timepoints."
                         ),
                         controls.time_series_plot,
+                        controls.fit_plot if controls.fit_plot is not None else mo.md(""),
                     ],
                     gap=0.5,
                 ),
@@ -173,7 +359,7 @@ def render_interactive_curve_fit(
             mo.md(
                 "### Interactive Curve Fit\n"
                 "Choose a complete base condition, a finalized raw or normalized output, and a fit model. "
-                "This Stage 4 surface only selects data; it does not calculate or save a fit yet."
+                "A fit uses only the snapped aggregate range after you explicitly click **Calculate fit**; it is not saved yet."
             ),
             body,
         ],

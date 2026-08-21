@@ -318,6 +318,7 @@ class MainHubResultsViewTests(unittest.TestCase):
         panel = render_interactive_curve_fit(
             InteractiveCurveFitState(
                 catalog=object(),
+                computation=None,
                 condition=None,
                 error=None,
                 output=None,
@@ -326,10 +327,12 @@ class MainHubResultsViewTests(unittest.TestCase):
                 series=None,
             ),
             InteractiveCurveFitControls(
+                calculate_fit=_marker("CALCULATE-FIT"),
                 condition_selector=_marker("CONDITION"),
                 model_selector=_marker("MODEL"),
                 output_selector=_marker("OUTPUT"),
                 reload=_marker("RELOAD"),
+                fit_plot=_marker("FIT-PLOT"),
                 time_series_plot=_marker("TIME-SERIES-PLOT"),
             ),
         )
@@ -337,6 +340,8 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("Interactive Curve Fit", panel.text)
         self.assertIn("Drag horizontally", panel.text)
         self.assertIn("TIME-SERIES-PLOT", panel.text)
+        self.assertIn("CALCULATE-FIT", panel.text)
+        self.assertIn("FIT-PLOT", panel.text)
 
     def test_plot_editor_renders_unsaved_preview_and_save_controls(self):
         panel = render_plot_editor(
