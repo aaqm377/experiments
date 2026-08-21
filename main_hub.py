@@ -2689,6 +2689,12 @@ def _(
 
 @app.cell
 def _(interactive_curve_fit_readiness, mo):
+    interactive_curve_fit_rationale = mo.ui.text_area(
+        label="Selected-range rationale (optional)",
+        placeholder="Why is this time interval appropriate for this model?",
+        rows=3,
+        full_width=True,
+    )
     interactive_curve_fit_calculate_button = mo.ui.run_button(
         label="Calculate fit",
         kind="success",
@@ -2698,7 +2704,7 @@ def _(interactive_curve_fit_readiness, mo):
             or not interactive_curve_fit_readiness.compatible
         ),
     )
-    return (interactive_curve_fit_calculate_button,)
+    return interactive_curve_fit_calculate_button, interactive_curve_fit_rationale
 
 
 @app.cell
@@ -2706,6 +2712,7 @@ def _(
     calculate_curve_fit,
     interactive_curve_fit_calculate_button,
     interactive_curve_fit_model_selector,
+    interactive_curve_fit_rationale,
     interactive_curve_fit_selection,
     interactive_curve_fit_series,
 ):
@@ -2717,6 +2724,7 @@ def _(
             interactive_curve_fit_series,
             interactive_curve_fit_selection,
             fit_family=interactive_curve_fit_model_selector.value,
+            rationale=interactive_curve_fit_rationale.value,
         )
     return (interactive_curve_fit_computation,)
 
@@ -2763,6 +2771,7 @@ def _(
     interactive_curve_fit_output,
     interactive_curve_fit_output_selector,
     interactive_curve_fit_readiness,
+    interactive_curve_fit_rationale,
     interactive_curve_fit_reload_button,
     interactive_curve_fit_selection,
     interactive_curve_fit_series,
@@ -2787,6 +2796,7 @@ def _(
             condition_selector=interactive_curve_fit_condition_selector,
             model_selector=interactive_curve_fit_model_selector,
             output_selector=interactive_curve_fit_output_selector,
+            rationale=interactive_curve_fit_rationale,
             reload=interactive_curve_fit_reload_button,
             fit_plot=interactive_curve_fit_fit_plot,
             time_series_plot=interactive_curve_fit_time_series_plot,

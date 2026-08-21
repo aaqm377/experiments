@@ -20,9 +20,11 @@ The repository is organized around a small set of stable responsibilities.
   share that core. `functions/main_hub/interactive_curve_fit.py` owns its
   read-only finalized time-series catalog, per-selection replicate/aggregate
   series loading, model-readiness checks, exact-timepoint brush snapping, and
-  explicit in-memory fits over the selected aggregate mean. Its Plotly view
-  separates selected/excluded observations and displays fitted diagnostics;
-  later stages add immutable interactive-fit artifacts
+  explicit in-memory fits over the selected aggregate mean. It also owns the
+  pre-fit domain/point-count gate, model-assumption text, and the transient
+  range rationale. Its Plotly view separates selected/excluded observations
+  and displays fitted diagnostics; later stages add immutable interactive-fit
+  artifacts
   separately from visual `plot_iterations/` and canonical pipeline outputs.
   See `docs/engineering/interactive-curve-fit.md`.
 - `functions/plotting/` handles figure generation and plot-specific conventions.

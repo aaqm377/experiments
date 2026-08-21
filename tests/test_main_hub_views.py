@@ -331,6 +331,7 @@ class MainHubResultsViewTests(unittest.TestCase):
                 condition_selector=_marker("CONDITION"),
                 model_selector=_marker("MODEL"),
                 output_selector=_marker("OUTPUT"),
+                rationale=_marker("RATIONALE"),
                 reload=_marker("RELOAD"),
                 fit_plot=_marker("FIT-PLOT"),
                 time_series_plot=_marker("TIME-SERIES-PLOT"),
@@ -342,6 +343,7 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("TIME-SERIES-PLOT", panel.text)
         self.assertIn("CALCULATE-FIT", panel.text)
         self.assertIn("FIT-PLOT", panel.text)
+        self.assertIn("RATIONALE", panel.text)
 
     def test_plot_editor_renders_unsaved_preview_and_save_controls(self):
         panel = render_plot_editor(

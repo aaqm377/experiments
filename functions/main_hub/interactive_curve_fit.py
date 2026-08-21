@@ -113,6 +113,7 @@ class CurveFitComputedResult:
     curve_timepoints: tuple[float, ...]
     curve_values: tuple[float, ...]
     error: str | None
+    rationale: str | None
 
     @property
     def succeeded(self) -> bool:
@@ -161,6 +162,14 @@ _NON_OUTPUT_COLUMNS = {
     "mean_replicate",
 }
 
+_FIT_MODEL_ASSUMPTIONS = {
+    "single_exponential_decay": "a nonnegative decaying exponential with a nonnegative baseline is appropriate.",
+    "linear": "the selected response is adequately described by a straight-line trend.",
+    "logarithmic": "all selected times are greater than zero and a logarithmic time response is appropriate.",
+    "hill": "all selected times are nonnegative and a sigmoidal Hill response is appropriate.",
+    "sinusoidal": "the selected response has a repeatable periodic component.",
+}
+
 
 def _record(run: RunRecord | str | Path) -> RunRecord:
     return run if isinstance(run, RunRecord) else describe_run(run)
@@ -200,6 +209,15 @@ def _normalization_label(readout: str) -> str:
     if "_norm" in lowered:
         return "Normalized"
     return "Raw pipeline output"
+
+
+def fit_model_assumption(fit_family: str) -> str:
+    """Return the user-facing assumption for one registered model family."""
+    canonical_family = resolve_fit_family(fit_family)
+    return _FIT_MODEL_ASSUMPTIONS.get(
+        canonical_family,
+        "the selected data satisfy the model's declared mathematical constraints.",
+    )
 
 
 def _output_candidates(grouped: pd.DataFrame) -> tuple[str, ...]:
@@ -471,6 +489,7 @@ def calculate_curve_fit(
     selection: CurveFitTimeSelection,
     *,
     fit_family: str,
+    rationale: str | None = None,
 ) -> CurveFitComputedResult:
     """Fit one selected aggregate range without writing an analysis artifact.
 
@@ -480,6 +499,7 @@ def calculate_curve_fit(
     configured pipeline.
     """
     canonical_family = resolve_fit_family(fit_family)
+    clean_rationale = rationale.strip() if rationale and rationale.strip() else None
     try:
         spec = fit_family_spec(canonical_family)
     except NotImplementedError as exc:
@@ -495,6 +515,7 @@ def calculate_curve_fit(
             curve_timepoints=(),
             curve_values=(),
             error=str(exc),
+            rationale=clean_rationale,
         )
 
     selected_times = tuple(sorted(set(float(value) for value in selection.timepoints)))
@@ -540,9 +561,18 @@ def calculate_curve_fit(
                 curve_timepoints=tuple(float(value) for value in curve["x"]),
                 curve_values=tuple(float(value) for value in curve["y"]),
                 error=None,
+                rationale=clean_rationale,
             )
+        except RuntimeError as exc:
+            error = (
+                f"{canonical_family} could not converge for the selected range. "
+                "Try a simpler model, a different time interval, or inspect the aggregate series. "
+                f"Detail: {exc}"
+            )
+        except ValueError as exc:
+            error = f"{canonical_family} is unsuitable for the selected range: {exc}"
         except Exception as exc:
-            error = str(exc)
+            error = f"{canonical_family} failed while fitting the selected range: {exc}"
 
     return CurveFitComputedResult(
         condition_id=series.condition_id,
@@ -556,6 +586,7 @@ def calculate_curve_fit(
         curve_timepoints=(),
         curve_values=(),
         error=error,
+        rationale=clean_rationale,
     )
 
 
@@ -638,5 +669,6 @@ def curve_fit_catalog_readiness(
         canonical_family,
         requested_times,
         True,
-        f"{len(requested_times)} measured timepoints are compatible with {canonical_family}.",
+        f"{len(requested_times)} measured timepoints are compatible with {canonical_family}. "
+        f"Model assumption: {fit_model_assumption(canonical_family)}",
     )

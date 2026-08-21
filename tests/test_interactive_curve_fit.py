@@ -3,6 +3,7 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import pandas as pd
 
@@ -10,6 +11,7 @@ from functions.main_hub.interactive_curve_fit import (
     CurveFitCatalogError,
     calculate_curve_fit,
     curve_fit_catalog_readiness,
+    fit_model_assumption,
     load_curve_fit_catalog,
     load_curve_fit_series,
     plotly_x_range,
@@ -103,6 +105,8 @@ class InteractiveCurveFitCatalogTests(unittest.TestCase):
 
         self.assertTrue(linear.compatible)
         self.assertEqual(linear.fit_family, "linear")
+        self.assertIn("Model assumption", linear.message)
+        self.assertIn("straight-line", fit_model_assumption("linear"))
         self.assertFalse(logarithmic.compatible)
         self.assertIn("greater than 0", logarithmic.message)
         self.assertFalse(short_hill.compatible)
@@ -188,7 +192,12 @@ class InteractiveCurveFitCatalogTests(unittest.TestCase):
             )
 
         selection = snap_curve_fit_time_selection(series, (1.0, 2.0))
-        computation = calculate_curve_fit(series, selection, fit_family="linear")
+        computation = calculate_curve_fit(
+            series,
+            selection,
+            fit_family="linear",
+            rationale="The response is stable after the initial transition.",
+        )
 
         self.assertTrue(computation.succeeded)
         self.assertEqual(computation.timepoints, (1.0, 2.0))
@@ -199,6 +208,10 @@ class InteractiveCurveFitCatalogTests(unittest.TestCase):
         self.assertAlmostEqual(computation.fit_result["b"], 11.0)
         self.assertEqual(computation.curve_timepoints[0], 1.0)
         self.assertEqual(computation.curve_timepoints[-1], 2.0)
+        self.assertEqual(
+            computation.rationale,
+            "The response is stable after the initial transition.",
+        )
 
     def test_calculation_returns_model_domain_error_without_writing(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -220,6 +233,31 @@ class InteractiveCurveFitCatalogTests(unittest.TestCase):
         self.assertFalse(computation.succeeded)
         self.assertIn("greater than 0", computation.error)
         self.assertEqual(computation.curve_timepoints, ())
+
+    def test_calculation_explains_convergence_failure(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            run = Path(temp_dir) / "260821_fit_convergence_error_r1"
+            self._write_standard_time_series(run)
+            catalog = load_curve_fit_catalog(run)
+            series = load_curve_fit_series(
+                catalog,
+                condition_id="control\nreporter",
+                output_id="time:mean_Luminescence",
+            )
+
+        with patch(
+            "functions.main_hub.interactive_curve_fit.fit_model_family",
+            side_effect=RuntimeError("maximum function evaluations exceeded"),
+        ):
+            computation = calculate_curve_fit(
+                series,
+                snap_curve_fit_time_selection(series, None),
+                fit_family="linear",
+            )
+
+        self.assertFalse(computation.succeeded)
+        self.assertIn("could not converge", computation.error)
+        self.assertIn("different time interval", computation.error)
 
 
 if __name__ == "__main__":

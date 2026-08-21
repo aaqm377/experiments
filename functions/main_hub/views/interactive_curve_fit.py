@@ -36,6 +36,7 @@ class InteractiveCurveFitControls:
     condition_selector: Any
     model_selector: Any
     output_selector: Any
+    rationale: Any
     reload: Any
     fit_plot: Any
     time_series_plot: Any
@@ -291,6 +292,11 @@ def _fit_summary(computation: CurveFitComputedResult | None) -> Any:
             f"| Half value | {_format_number(result.get('half_value'))} |\n"
             f"| Half-life (h) | {_format_number(result.get('t_half'))} |"
         )
+    rationale = (
+        f"\n\n**Range rationale:** {computation.rationale}"
+        if computation.rationale
+        else ""
+    )
     return mo.md(
         "#### Fit result\n\n"
         f"**Model:** `{computation.fit_family}`  \n"
@@ -304,7 +310,7 @@ def _fit_summary(computation: CurveFitComputedResult | None) -> Any:
         f"| Point count | {_format_number(result.get('n_points'))} |\n\n"
         "#### Parameters\n\n"
         "| Parameter | Estimate ± standard error |\n| --- | ---: |\n"
-        f"{parameter_rows}{derived_rows}"
+        f"{parameter_rows}{derived_rows}{rationale}"
     )
 
 
@@ -329,6 +335,7 @@ def render_interactive_curve_fit(
                         controls.condition_selector,
                         controls.output_selector,
                         controls.model_selector,
+                        controls.rationale,
                         controls.reload,
                         _selection_notice(state),
                         _readiness_notice(state.readiness),

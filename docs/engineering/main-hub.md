@@ -444,8 +444,10 @@ automatically promotes interpretations into scientific conclusions.
   shared `fit_core` only when the user clicks **Calculate fit**; no UI change
   implicitly runs an optimizer. `views/interactive_curve_fit.py` renders the
   input and selected/excluded-result Plotly views with diagnostics and
-  parameter uncertainty. Saving remains deferred, so this tab cannot change
-  pipeline artifacts.
+  parameter uncertainty. Its readiness gate blocks too-short/domain-invalid
+  ranges and states each model assumption, while an optional range-rationale
+  note is carried only in the in-memory result. Saving remains deferred, so
+  this tab cannot change pipeline artifacts.
 - `functions/main_hub/views/results.py` renders results-workspace composition, plotting reruns, version comparison, and the run list from explicit immutable state/control objects. It performs no filesystem, process, job, or notebook-state mutations.
 - `functions/main_hub/views/record_editor.py` renders the Run Hub record
   overview, controlled narrative/entry editing interface, evidence inventory,

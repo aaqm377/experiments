@@ -51,6 +51,12 @@ Each session entry should include:
 - Corrected the Interactive Curve Fit Markdown summary so model, equation, and
   fitted-range fields render as separate lines rather than displaying literal
   `\\n` text.
+- Completed Stage 6 of the Interactive Curve Fit workflow. The existing
+  readiness gate now names the selected model assumption and keeps fitting
+  unavailable for too-short or domain-invalid ranges. Convergence and model
+  suitability failures receive actionable messages, and the optional
+  selected-range rationale is displayed with its in-memory fit but is not yet
+  persisted.
 
 ## 2026-08-19
 

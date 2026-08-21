@@ -2,12 +2,13 @@
 
 ## Status
 
-**Stages 1–5 complete.** This document fixes the data and provenance contract
+**Stages 1–6 complete.** This document fixes the data and provenance contract
 for the Run Hub **Interactive Curve Fit** workspace. Stage 2 extracted the
 framework-free shared fit core, Stage 3 provides its read-only finalized-data
 catalog, Stage 4 provides selectors and a horizontal-brush time-series view,
-and Stage 5 provides an explicit in-memory calculation and diagnostics view.
-The workspace does not change pipeline output or `master_config.yaml`.
+Stage 5 provides an explicit in-memory calculation and diagnostics view, and
+Stage 6 validates choices and captures a range rationale. The workspace does
+not change pipeline output or `master_config.yaml`.
 
 ## Purpose
 
@@ -202,6 +203,25 @@ silently changing the shared pipeline's unweighted fitting behavior.
 
 No calculation is written to disk in this stage. Persisting and curating an
 interactive fit is a later explicit artifact workflow.
+
+## Stage 6 validation and range rationale
+
+The model-readiness gate is the single pre-fit validation source. It disables
+**Calculate fit** and gives a direct reason when a brush contains too few
+measured points, contains an unmeasured timepoint, or violates a model domain
+(for example, time zero in a logarithmic fit). Compatible choices also state
+the scientific/mathematical assumption of the selected model so the user can
+judge whether it is appropriate before fitting.
+
+Unexpected numerical failures are retained as an in-memory failed result with
+actionable guidance: convergence failures suggest a simpler model, a different
+range, or inspection of the aggregate series; domain failures identify the
+unsuitable model/range constraint. No failed calculation writes an artifact.
+
+The optional **Selected-range rationale** field lets the scientist record why
+the selected interval was used. Its trimmed value is captured in the current
+in-memory computation and shown in the fit summary. It remains unsaved until a
+later interactive-fit artifact stage explicitly persists it with provenance.
 
 The likely feature slice is:
 
