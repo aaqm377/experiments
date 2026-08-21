@@ -2,7 +2,7 @@
 
 ## Status
 
-**Stages 1–8 complete.** This document fixes the data and provenance contract
+**Stages 1–9 complete.** This document fixes the data and provenance contract
 for the Run Hub **Interactive Curve Fit** workspace. Stage 2 extracted the
 framework-free shared fit core, Stage 3 provides its read-only finalized-data
 catalog, Stage 4 provides selectors and a horizontal-brush time-series view,
@@ -288,6 +288,37 @@ sources, because the existing curated-evidence gallery uses SVG snapshots.
 Promoting an interactive fit into a canonical pipeline curve-fit configuration
 remains out of scope and must be a future, separate configuration-review
 workflow.
+
+## Stage 9 validation and rollout
+
+The Interactive Curve Fit workflow is validated as an additive, legacy-safe
+Run Hub capability. Its focused tests cover all of the following:
+
+- an inclusive horizontal brush snapping only to exact persisted timepoints;
+- all five registered model families, with their interactive parameter and
+  R² results compared directly to the configured pipeline adapter on the same
+  persisted grouped-mean series;
+- minimum-point, domain, unavailable-output, and convergence failures;
+- immutable `IFNN` persistence and rejection of a save when the selection has
+  changed after calculation;
+- SVG/PNG export integrity and `IFNN.svg → F0X.svg` provenance promotion; and
+- stale derivative detection: an SVG/PNG sidecar is no longer listed or
+  eligible for evidence if its source `IFNN.json` hash has changed.
+
+An `IFNN` record deliberately remains a historical, immutable analysis
+snapshot when later pipeline data or configuration changes. It embeds the
+source-workbook and `master_config.yaml` hashes needed to recognize that
+historical context; it is never silently rebound to current data. In contrast,
+an altered fit record is rejected by its derivative sidecar hash chain so an
+export can never masquerade as a different saved fit.
+
+Runs that do not expose a persisted compatible time-series pair fail without
+falling back to raw data or caches. The UI reports whether `final_data.xlsx`
+is absent (run Transform), the expected finalized sheet pair is unavailable,
+the required `time`/`unique_label` columns are absent, no numeric
+`mean_<readout>` columns exist, or a selected output lacks replicate display
+data. This leaves legacy runs usable elsewhere in Run Hub while making the
+Interactive Curve Fit prerequisite explicit.
 
 The likely feature slice is:
 

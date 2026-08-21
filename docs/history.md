@@ -81,6 +81,13 @@ Each session entry should include:
   saved model equation, available fit diagnostics, and fitted parameter
   estimates with standard errors, consistent with the configured curve-fit
   diagnostic convention.
+- Completed Stage 9 validation and rollout for Interactive Curve Fit. The
+  focused suite now compares each registered interactive model family against
+  the configured pipeline fit on the same grouped-mean data, and verifies
+  actionable failures for legacy workbook layouts, incomplete finalized data,
+  missing compatible outputs, and replicate-display incompatibility. Existing
+  tests retain coverage for selection snapping, invalid ranges, persistence,
+  stale derivative rejection, export integrity, and evidence promotion.
 
 ## 2026-08-19
 
