@@ -266,6 +266,12 @@ pipeline figures. Each export has a companion sidecar that records the source
 format, artifact hash, and export timestamp. Existing export files are never
 overwritten.
 
+Each exported chart uses the same compact legend convention as configured
+curve-fit diagnostics: its legend title contains the saved model equation,
+available R²/MASE/RMSE diagnostics, and every fitted parameter estimate with
+its standard error when estimable. These values come from the immutable fit
+record, rather than being recalculated during export.
+
 Only a verified `IFNN.svg` export can be selected under **Experiment record →
 Curated evidence**. When explicitly promoted, it becomes the next immutable
 `F0X.svg` snapshot. The evidence manifest and generated Markdown gallery retain

@@ -77,6 +77,10 @@ Each session entry should include:
   evidence manifest/gallery preserve its fit, export, model, and source-data
   provenance. This does not alter a canonical pipeline curve-fit
   configuration.
+- Updated interactive-fit SVG/PNG exports so the legend title retains the
+  saved model equation, available fit diagnostics, and fitted parameter
+  estimates with standard errors, consistent with the configured curve-fit
+  diagnostic convention.
 
 ## 2026-08-19
 

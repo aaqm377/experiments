@@ -10,6 +10,7 @@ import yaml
 
 from functions.experiment_records.interactive_fit_evidence import (
     export_interactive_fit,
+    fit_legend_annotation,
     list_interactive_fit_exports,
     list_interactive_fit_records,
     list_interactive_fit_svgs,
@@ -56,9 +57,12 @@ class InteractiveFitEvidenceTests(unittest.TestCase):
             "model": {
                 "id": "linear",
                 "equation": "y = m * x + b",
-                "parameters": {},
+                "parameters": {
+                    "m": {"estimate": 2.0, "standard_error": 0.1},
+                    "b": {"estimate": 0.0, "standard_error": 0.2},
+                },
             },
-            "diagnostics": {"rmse": 0.1, "r_squared": 0.98, "n_points": 3},
+            "diagnostics": {"rmse": 0.1, "MASE": 0.05, "r_squared": 0.98, "n_points": 3},
             "curve": {
                 "timepoints": [1.0, 1.5, 2.0],
                 "values": [2.0, 3.0, 4.0],
@@ -74,6 +78,19 @@ class InteractiveFitEvidenceTests(unittest.TestCase):
         }
         fit_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         return run, fit_path
+
+    def test_legend_annotation_includes_equation_diagnostics_and_parameters(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            run, _ = self._run_with_fit(Path(temporary))
+            payload = list_interactive_fit_records(run)[0].payload
+
+            annotation = fit_legend_annotation(payload)
+
+            self.assertIn("y = m * x + b", annotation)
+            self.assertIn("R² = 0.98", annotation)
+            self.assertIn("MASE", annotation)
+            self.assertIn("m = 2 ± 0.1", annotation)
+            self.assertIn("b = 0 ± 0.2", annotation)
 
     def test_exports_saved_record_as_verified_svg_and_png_without_mutating_it(self):
         with tempfile.TemporaryDirectory() as temporary:

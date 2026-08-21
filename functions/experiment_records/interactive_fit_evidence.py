@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import tempfile
@@ -219,6 +220,40 @@ def _values(value: object, *, field: str) -> list[float]:
         raise InteractiveFitEvidenceError(f"Saved interactive fit has non-numeric {field} values") from error
 
 
+def _format_number(value: object) -> str | None:
+    try:
+        numeric_value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return f"{numeric_value:.4g}" if math.isfinite(numeric_value) else None
+
+
+def fit_legend_annotation(payload: Mapping[str, object]) -> str:
+    """Format the saved model/diagnostics as the exported-fit legend title."""
+    model = payload.get("model")
+    diagnostics = payload.get("diagnostics")
+    if not isinstance(model, Mapping):
+        return "Saved interactive fit"
+    equation = model.get("equation")
+    lines = [str(equation)] if isinstance(equation, str) and equation else ["Saved interactive fit"]
+    if isinstance(diagnostics, Mapping):
+        for key, label in (("r_squared", "R²"), ("MASE", "MASE"), ("rmse", "RMSE")):
+            formatted = _format_number(diagnostics.get(key))
+            if formatted is not None:
+                lines.append(f"{label} = {formatted}")
+    parameters = model.get("parameters")
+    if isinstance(parameters, Mapping):
+        for name, parameter in parameters.items():
+            details = parameter if isinstance(parameter, Mapping) else {}
+            estimate = _format_number(details.get("estimate"))
+            if estimate is None:
+                continue
+            standard_error = _format_number(details.get("standard_error"))
+            suffix = f" ± {standard_error}" if standard_error is not None else ""
+            lines.append(f"{name} = {estimate}{suffix}")
+    return "\n".join(lines)
+
+
 def _render_export(record: InteractiveFitRecord, path: Path, output_format: str) -> None:
     """Render only values embedded in a saved fit record to one derivative file."""
     import matplotlib.pyplot as plt
@@ -228,6 +263,7 @@ def _render_export(record: InteractiveFitRecord, path: Path, output_format: str)
     selection = payload["selection"]
     curve = payload.get("curve")
     settings = payload.get("chart_settings")
+    legend_annotation = fit_legend_annotation(payload)
     source = source if isinstance(source, Mapping) else {}
     selection = selection if isinstance(selection, Mapping) else {}
     curve = curve if isinstance(curve, Mapping) else {}
@@ -267,7 +303,7 @@ def _render_export(record: InteractiveFitRecord, path: Path, output_format: str)
     axis.set_xlabel(str(settings.get("x_axis", "Elapsed time (h)")))
     axis.set_ylabel(str(settings.get("y_axis", source.get("aggregate_column", "Value"))))
     axis.grid(True, axis="both", alpha=0.3)
-    axis.legend(loc="best")
+    axis.legend(loc="best", title=legend_annotation, title_fontsize=8, fontsize=8)
     figure.tight_layout()
     figure.savefig(path, format=output_format, dpi=200)
     plt.close(figure)
