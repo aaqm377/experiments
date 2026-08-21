@@ -28,6 +28,8 @@ class InteractiveCurveFitState:
     readiness: CurveFitReadiness | None
     selection: CurveFitTimeSelection | None
     series: CurveFitSeries | None
+    save_error: str | None
+    save_id: str | None
 
 
 @dataclass(frozen=True)
@@ -37,6 +39,8 @@ class InteractiveCurveFitControls:
     model_selector: Any
     output_selector: Any
     rationale: Any
+    save_confirm: Any
+    save_fit: Any
     reload: Any
     fit_plot: Any
     time_series_plot: Any
@@ -314,6 +318,18 @@ def _fit_summary(computation: CurveFitComputedResult | None) -> Any:
     )
 
 
+def _save_notice(state: InteractiveCurveFitState) -> Any:
+    if state.save_error:
+        return mo.callout(state.save_error, kind="danger")
+    if state.save_id:
+        return mo.callout(
+            f"Saved approved immutable interactive-fit record **{state.save_id}** in "
+            "`results/interactive_fits/`. The pipeline data and canonical outputs were not changed.",
+            kind="success",
+        )
+    return mo.md("")
+
+
 def render_interactive_curve_fit(
     state: InteractiveCurveFitState,
     controls: InteractiveCurveFitControls,
@@ -341,6 +357,10 @@ def render_interactive_curve_fit(
                         _readiness_notice(state.readiness),
                         controls.calculate_fit,
                         _fit_summary(state.computation),
+                        mo.md("#### Save approved fit"),
+                        controls.save_confirm,
+                        controls.save_fit,
+                        _save_notice(state),
                     ],
                     gap=0.75,
                 ).style({"min-width": "300px", "max-width": "360px"}),

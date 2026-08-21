@@ -16,6 +16,7 @@ Each session entry should include:
 ### Files Changed
 
 - `functions/main_hub/interactive_curve_fit.py`
+- `functions/main_hub/interactive_fit_records.py`
 - `functions/main_hub/views/interactive_curve_fit.py`
 - `functions/main_hub/views/results.py`
 - `main_hub.py`
@@ -23,6 +24,7 @@ Each session entry should include:
 - `pixi.lock`
 - `requirements-main-hub.txt`
 - `tests/test_interactive_curve_fit.py`
+- `tests/test_interactive_fit_records.py`
 - `tests/test_main_hub_views.py`
 - `docs/engineering/interactive-curve-fit.md`
 - `docs/engineering/main-hub.md`
@@ -57,6 +59,14 @@ Each session entry should include:
   suitability failures receive actionable messages, and the optional
   selected-range rationale is displayed with its in-memory fit but is not yet
   persisted.
+- Completed Stage 7 of the Interactive Curve Fit workflow. A successful fit
+  now requires explicit review before it can be saved as a new immutable
+  run-local `results/interactive_fits/IFNN.json` record. Each artifact locks
+  its identifier and atomically records the exact selected input values and
+  fingerprint, source columns/workbook, model/parameters/diagnostics/curve,
+  chart settings, rationale, timestamp, and configuration/code revisions.
+  It never writes raw data, finalized workbooks, canonical figures, existing
+  results, or `master_config.yaml`.
 
 ## 2026-08-19
 

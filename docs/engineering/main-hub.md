@@ -446,8 +446,11 @@ automatically promotes interpretations into scientific conclusions.
   input and selected/excluded-result Plotly views with diagnostics and
   parameter uncertainty. Its readiness gate blocks too-short/domain-invalid
   ranges and states each model assumption, while an optional range-rationale
-  note is carried only in the in-memory result. Saving remains deferred, so
-  this tab cannot change pipeline artifacts.
+  note is carried in the current calculation. The separate
+  `interactive_fit_records.py` service saves only explicitly approved fits as
+  immutable, run-local `results/interactive_fits/IFNN.json` records with
+  selected-data, model, diagnostic, chart, code, and configuration provenance.
+  It never changes canonical pipeline artifacts.
 - `functions/main_hub/views/results.py` renders results-workspace composition, plotting reruns, version comparison, and the run list from explicit immutable state/control objects. It performs no filesystem, process, job, or notebook-state mutations.
 - `functions/main_hub/views/record_editor.py` renders the Run Hub record
   overview, controlled narrative/entry editing interface, evidence inventory,

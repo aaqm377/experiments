@@ -39,6 +39,7 @@ from functions.main_hub.views.interactive_curve_fit import (
     InteractiveCurveFitState,
     render_interactive_curve_fit,
 )
+from functions.main_hub.interactive_curve_fit import CurveFitComputedResult
 
 
 def _marker(label: str):
@@ -325,6 +326,8 @@ class MainHubResultsViewTests(unittest.TestCase):
                 readiness=None,
                 selection=None,
                 series=None,
+                save_error=None,
+                save_id=None,
             ),
             InteractiveCurveFitControls(
                 calculate_fit=_marker("CALCULATE-FIT"),
@@ -332,6 +335,8 @@ class MainHubResultsViewTests(unittest.TestCase):
                 model_selector=_marker("MODEL"),
                 output_selector=_marker("OUTPUT"),
                 rationale=_marker("RATIONALE"),
+                save_confirm=_marker("SAVE-CONFIRM"),
+                save_fit=_marker("SAVE-FIT"),
                 reload=_marker("RELOAD"),
                 fit_plot=_marker("FIT-PLOT"),
                 time_series_plot=_marker("TIME-SERIES-PLOT"),
@@ -344,6 +349,62 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("CALCULATE-FIT", panel.text)
         self.assertIn("FIT-PLOT", panel.text)
         self.assertIn("RATIONALE", panel.text)
+        self.assertIn("SAVE-CONFIRM", panel.text)
+        self.assertIn("SAVE-FIT", panel.text)
+
+    def test_interactive_curve_fit_view_renders_a_successful_fit_and_saved_id(self):
+        panel = render_interactive_curve_fit(
+            InteractiveCurveFitState(
+                catalog=object(),
+                computation=CurveFitComputedResult(
+                    condition_id="condition",
+                    output_id="output",
+                    fit_family="linear",
+                    equation="y = m x + b",
+                    timepoints=(1.0, 2.0),
+                    aggregate_values=(4.0, 6.0),
+                    standard_deviations=(0.2, 0.3),
+                    fit_result={
+                        "m": 2.0,
+                        "m_std_err": 0.1,
+                        "b": 2.0,
+                        "b_std_err": 0.1,
+                        "rmse": 0.0,
+                        "MASE": 0.0,
+                        "r_squared": 1.0,
+                        "n_points": 2,
+                    },
+                    curve_timepoints=(1.0, 2.0),
+                    curve_values=(4.0, 6.0),
+                    error=None,
+                    rationale="Use the stable response interval.",
+                ),
+                condition=None,
+                error=None,
+                output=None,
+                readiness=None,
+                selection=None,
+                series=None,
+                save_error=None,
+                save_id="IF01",
+            ),
+            InteractiveCurveFitControls(
+                calculate_fit=_marker("CALCULATE-FIT"),
+                condition_selector=_marker("CONDITION"),
+                model_selector=_marker("MODEL"),
+                output_selector=_marker("OUTPUT"),
+                rationale=_marker("RATIONALE"),
+                save_confirm=_marker("SAVE-CONFIRM"),
+                save_fit=_marker("SAVE-FIT"),
+                reload=_marker("RELOAD"),
+                fit_plot=_marker("FIT-PLOT"),
+                time_series_plot=_marker("TIME-SERIES-PLOT"),
+            ),
+        )
+
+        self.assertIn("Fit result", panel.text)
+        self.assertIn("IF01", panel.text)
+        self.assertIn("Range rationale", panel.text)
 
     def test_plot_editor_renders_unsaved_preview_and_save_controls(self):
         panel = render_plot_editor(

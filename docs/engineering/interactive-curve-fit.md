@@ -2,13 +2,14 @@
 
 ## Status
 
-**Stages 1–6 complete.** This document fixes the data and provenance contract
+**Stages 1–7 complete.** This document fixes the data and provenance contract
 for the Run Hub **Interactive Curve Fit** workspace. Stage 2 extracted the
 framework-free shared fit core, Stage 3 provides its read-only finalized-data
 catalog, Stage 4 provides selectors and a horizontal-brush time-series view,
 Stage 5 provides an explicit in-memory calculation and diagnostics view, and
-Stage 6 validates choices and captures a range rationale. The workspace does
-not change pipeline output or `master_config.yaml`.
+Stage 6 validates choices and captures a range rationale, and Stage 7 saves a
+reviewed calculation as a separate immutable artifact. The workspace does not
+change pipeline output or `master_config.yaml`.
 
 ## Purpose
 
@@ -220,15 +221,46 @@ unsuitable model/range constraint. No failed calculation writes an artifact.
 
 The optional **Selected-range rationale** field lets the scientist record why
 the selected interval was used. Its trimmed value is captured in the current
-in-memory computation and shown in the fit summary. It remains unsaved until a
-later interactive-fit artifact stage explicitly persists it with provenance.
+in-memory computation and shown in the fit summary.
+
+## Stage 7 immutable approved-fit records
+
+After a successful calculation, the Run Hub requires an explicit review
+checkbox before enabling **Save approved fit as IF0X**. Saving creates exactly
+one new JSON artifact at:
+
+```text
+experiment_data/<run>/results/interactive_fits/IFNN.json
+```
+
+`IFNN` is a run-local, monotonic identifier (`IF01`, `IF02`, and so on). The
+save service holds a run-local file lock, chooses the next identifier, and
+atomically creates the JSON file. An existing record is never rewritten. A
+calculation cannot be saved if its exact selected timepoints no longer match
+the current brush selection.
+
+Each artifact is self-describing. It records the full `unique_label`
+condition ID; source workbook hash, sheets, and aggregate/replicate/SD column
+names; requested interval; exact selected timepoints, values, and SDs; a
+fingerprint of those selected inputs; model/equation/initial guesses/parameter
+estimates and uncertainty; diagnostics and fitted curve; chart-display
+settings; optional range rationale; UTC timestamp; and the current Git,
+`master_config.yaml`, and source-workbook revisions.
+
+The service is isolated in
+`functions/main_hub/interactive_fit_records.py`. Its only write target is the
+new `results/interactive_fits/` directory. It never writes raw data,
+`final_data.xlsx`, pipeline analysis results, canonical PDFs/SVGs, plot
+iterations, or `master_config.yaml`. This makes an interactive fit a reviewed
+analysis record rather than a silent replacement for the configured pipeline.
 
 The likely feature slice is:
 
 ```text
 functions/data_analysis/fit_core.py            shared fitting core
 functions/data_analysis/curve_fit.py           pipeline dataframe/export adapter
-functions/main_hub/interactive_curve_fit.py   catalog, selection snapping, in-memory calculation, later persistence
+functions/main_hub/interactive_curve_fit.py   catalog, selection snapping, in-memory calculation
+functions/main_hub/interactive_fit_records.py immutable interactive-fit IDs, provenance, atomic JSON save
 functions/main_hub/views/interactive_curve_fit.py
                                                 stateless Plotly/Marimo presentation
 main_hub.py                                   visible widgets and reactive wiring

@@ -94,6 +94,10 @@ def _():
         plotly_x_range,
         snap_curve_fit_time_selection,
     )
+    from functions.main_hub.interactive_fit_records import (
+        InteractiveFitRecordError,
+        save_interactive_fit_record,
+    )
     from functions.main_hub.job_manager import (
         cancel_pipeline_job,
         enqueue_pipeline_job,
@@ -182,6 +186,7 @@ def _():
         CONTROL_OPTIONS,
         CurveFitCatalogError,
         calculate_curve_fit,
+        InteractiveFitRecordError,
         FamilyDossierError,
         HUB_TAB_LABELS,
         HubName,
@@ -278,6 +283,7 @@ def _():
         save_integrated_setup,
         search_view,
         search_workspace,
+        save_interactive_fit_record,
         setup_actions,
         setup_fields_view,
         setup_plate_view,
@@ -2730,6 +2736,65 @@ def _(
 
 
 @app.cell
+def _(interactive_curve_fit_computation, mo):
+    interactive_curve_fit_save_confirm = mo.ui.checkbox(
+        label="I reviewed this fit and approve saving an immutable analysis record.",
+        disabled=(
+            interactive_curve_fit_computation is None
+            or not interactive_curve_fit_computation.succeeded
+        ),
+    )
+    return (interactive_curve_fit_save_confirm,)
+
+
+@app.cell
+def _(interactive_curve_fit_computation, interactive_curve_fit_save_confirm, mo):
+    interactive_curve_fit_save_button = mo.ui.run_button(
+        label="Save approved fit as IF0X",
+        kind="success",
+        full_width=True,
+        disabled=(
+            interactive_curve_fit_computation is None
+            or not interactive_curve_fit_computation.succeeded
+            or not interactive_curve_fit_save_confirm.value
+        ),
+    )
+    return (interactive_curve_fit_save_button,)
+
+
+@app.cell
+def _(
+    InteractiveFitRecordError,
+    interactive_curve_fit_catalog,
+    interactive_curve_fit_computation,
+    interactive_curve_fit_save_button,
+    interactive_curve_fit_selection,
+    save_interactive_fit_record,
+):
+    interactive_curve_fit_save_error = None
+    interactive_curve_fit_save_result = None
+    if interactive_curve_fit_save_button.value:
+        if (
+            interactive_curve_fit_catalog is None
+            or interactive_curve_fit_computation is None
+            or interactive_curve_fit_selection is None
+        ):
+            interactive_curve_fit_save_error = (
+                "Calculate a successful fit from a selected finalized-data range before saving."
+            )
+        else:
+            try:
+                interactive_curve_fit_save_result = save_interactive_fit_record(
+                    interactive_curve_fit_catalog,
+                    interactive_curve_fit_computation,
+                    interactive_curve_fit_selection,
+                )
+            except InteractiveFitRecordError as error:
+                interactive_curve_fit_save_error = str(error)
+    return interactive_curve_fit_save_error, interactive_curve_fit_save_result
+
+
+@app.cell
 def _(
     interactive_curve_fit_computation,
     interactive_curve_fit_condition,
@@ -2773,6 +2838,10 @@ def _(
     interactive_curve_fit_readiness,
     interactive_curve_fit_rationale,
     interactive_curve_fit_reload_button,
+    interactive_curve_fit_save_button,
+    interactive_curve_fit_save_confirm,
+    interactive_curve_fit_save_error,
+    interactive_curve_fit_save_result,
     interactive_curve_fit_selection,
     interactive_curve_fit_series,
     interactive_curve_fit_series_error,
@@ -2790,6 +2859,12 @@ def _(
             readiness=interactive_curve_fit_readiness,
             selection=interactive_curve_fit_selection,
             series=interactive_curve_fit_series,
+            save_error=interactive_curve_fit_save_error,
+            save_id=(
+                interactive_curve_fit_save_result.id
+                if interactive_curve_fit_save_result is not None
+                else None
+            ),
         ),
         interactive_curve_fit_view.InteractiveCurveFitControls(
             calculate_fit=interactive_curve_fit_calculate_button,
@@ -2797,6 +2872,8 @@ def _(
             model_selector=interactive_curve_fit_model_selector,
             output_selector=interactive_curve_fit_output_selector,
             rationale=interactive_curve_fit_rationale,
+            save_confirm=interactive_curve_fit_save_confirm,
+            save_fit=interactive_curve_fit_save_button,
             reload=interactive_curve_fit_reload_button,
             fit_plot=interactive_curve_fit_fit_plot,
             time_series_plot=interactive_curve_fit_time_series_plot,
