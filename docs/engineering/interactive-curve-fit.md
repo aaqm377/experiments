@@ -2,10 +2,11 @@
 
 ## Status
 
-**Planned — Stages 1–2 defined.** This document fixes the data and provenance
+**Planned — Stages 1–3 defined.** This document fixes the data and provenance
 contract for a future Run Hub **Interactive Curve Fit** workspace. Stage 2 has
-extracted the framework-free shared fit core; it does not add a user interface,
-change pipeline output, or change `master_config.yaml`.
+extracted the framework-free shared fit core, and Stage 3 provides its
+read-only finalized-data catalog. Neither adds a user interface, changes
+pipeline output, or changes `master_config.yaml`.
 
 ## Purpose
 
@@ -137,12 +138,35 @@ renderer remains separate because an interactive chart needs a different
 presentation adapter and should not be extracted merely because the renderer
 is long.
 
+## Stage 3 finalized-data catalog
+
+`functions/main_hub/interactive_curve_fit.py` now provides the framework-free,
+read-only catalog service for one selected run:
+
+- `load_curve_fit_catalog(run)` reads only `results/final_data.xlsx` and
+  resolves either the standard `grouped_df`/`final_combined_df` sheets or the
+  explicit `time_grouped_df`/`time_final_combined_df` pair of a mixed run.
+- It exposes each complete `unique_label` as a `CurveFitCondition` and every
+  numeric `mean_<readout>` as a `CurveFitOutput` in persisted column order.
+- Each output explicitly records its matching replicate `<readout>` and
+  optional `std_<readout>` columns, normalization classification, and a clear
+  incompatibility message when replicate display data is unavailable.
+- `curve_fit_catalog_readiness(...)` combines the selected condition, output,
+  measured timepoints, and requested model family. It reports insufficient
+  timepoints, unmeasured selections, and model-domain restrictions before any
+  optimizer is run.
+
+The service never falls back to a transform cache or raw workbooks. If a run
+lacks suitable persisted final data, it returns an actionable error telling the
+user to run Transform first. Stage 4 will consume this typed catalog to create
+the selectors and the interactive time-range brush.
+
 The likely feature slice is:
 
 ```text
 functions/data_analysis/fit_core.py            shared fitting core
 functions/data_analysis/curve_fit.py           pipeline dataframe/export adapter
-functions/main_hub/interactive_curve_fit.py   catalog, requests, persistence
+functions/main_hub/interactive_curve_fit.py   finalized-data catalog, later requests/persistence
 functions/main_hub/views/interactive_curve_fit.py
                                                 stateless Run Hub presentation
 main_hub.py                                   visible widgets and reactive wiring

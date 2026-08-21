@@ -11,6 +11,24 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-08-21
+
+### Files Changed
+
+- `functions/main_hub/interactive_curve_fit.py`
+- `tests/test_interactive_curve_fit.py`
+- `docs/engineering/interactive-curve-fit.md`
+- `docs/architecture.md`
+- `docs/history.md`
+
+### Summary
+
+- Completed Stage 3 of the Interactive Curve Fit workflow. The new read-only
+  Run Hub catalog discovers only finalized time-series data, lists full
+  `unique_label` base conditions and labeled raw/normalized mean outputs with
+  their exact columns, pairs replicate and SD data, and reports model/range
+  compatibility before fitting. It does not add UI or write artifacts.
+
 ## 2026-08-19
 
 ### Files Changed

@@ -17,10 +17,11 @@ The repository is organized around a small set of stable responsibilities.
 - `functions/data_analysis/fit_core.py` owns framework-free curve-fit models,
   family validation, diagnostics, and smooth-curve generation. The configured
   pipeline adapter in `curve_fit.py` and the planned Interactive Curve Fit
-  workspace share that core; a later Run Hub service will
-  catalog finalized time-series outputs and persist explicit interactive-fit
-  artifacts separately from visual `plot_iterations/` and canonical pipeline
-  outputs. See `docs/engineering/interactive-curve-fit.md`.
+  workspace share that core. `functions/main_hub/interactive_curve_fit.py`
+  currently owns its read-only finalized time-series catalog and model-readiness
+  checks; later stages add requests and immutable interactive-fit artifacts
+  separately from visual `plot_iterations/` and canonical pipeline outputs.
+  See `docs/engineering/interactive-curve-fit.md`.
 - `functions/plotting/` handles figure generation and plot-specific conventions.
 - `functions/plotting/plot_recipes.py` captures portable, JSON-safe recipes
   from canonical Matplotlib figures for future per-plot interactive editing,

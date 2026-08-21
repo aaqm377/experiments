@@ -1,0 +1,386 @@
+"""Read-only finalized-data catalog for the planned Interactive Curve Fit tab.
+
+The catalog is intentionally separate from Marimo state and from the pipeline
+curve-fit adapter.  It discovers only persisted time-series transform outputs;
+it neither recalculates data nor writes results.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable
+
+import numpy as np
+import pandas as pd
+
+from functions.data_analysis.fit_core import fit_family_spec, resolve_fit_family
+
+from .controller import RunRecord, describe_run
+
+
+class CurveFitCatalogError(ValueError):
+    """Raised when finalized time-series data cannot form an analysis catalog."""
+
+
+@dataclass(frozen=True)
+class CurveFitCondition:
+    """One stable base condition available in finalized time-series data."""
+
+    id: str
+    label: str
+
+
+@dataclass(frozen=True)
+class CurveFitOutput:
+    """One aggregate output and its paired replicate/uncertainty columns."""
+
+    id: str
+    label: str
+    source_name: str
+    aggregate_column: str
+    replicate_column: str | None
+    std_column: str | None
+    normalization: str
+    compatible: bool
+    message: str | None
+
+
+@dataclass(frozen=True)
+class CurveFitAvailability:
+    """Usable aggregate timepoints for one condition/output pair."""
+
+    condition_id: str
+    output_id: str
+    timepoints: tuple[float, ...]
+    aggregate_rows: int
+
+
+@dataclass(frozen=True)
+class CurveFitReadiness:
+    """Whether an output can be fit by a requested model over a time range."""
+
+    condition_id: str
+    output_id: str
+    fit_family: str
+    timepoints: tuple[float, ...]
+    compatible: bool
+    message: str
+
+
+@dataclass(frozen=True)
+class CurveFitDataCatalog:
+    """A read-only catalog of finalized time-series fit inputs for one run."""
+
+    run: RunRecord
+    workbook_path: Path
+    grouped_sheet: str
+    final_sheet: str
+    source_name: str
+    conditions: tuple[CurveFitCondition, ...]
+    outputs: tuple[CurveFitOutput, ...]
+    availability: tuple[CurveFitAvailability, ...]
+    warnings: tuple[str, ...]
+
+    def output(self, output_id: str) -> CurveFitOutput | None:
+        return next((item for item in self.outputs if item.id == output_id), None)
+
+    def condition(self, condition_id: str) -> CurveFitCondition | None:
+        return next((item for item in self.conditions if item.id == condition_id), None)
+
+    def availability_for(
+        self,
+        condition_id: str,
+        output_id: str,
+    ) -> CurveFitAvailability | None:
+        return next(
+            (
+                item
+                for item in self.availability
+                if item.condition_id == condition_id and item.output_id == output_id
+            ),
+            None,
+        )
+
+
+_REQUIRED_COLUMNS = {"time", "unique_label"}
+_NON_OUTPUT_COLUMNS = {
+    "mean_time",
+    "mean_count",
+    "mean_replicate",
+}
+
+
+def _record(run: RunRecord | str | Path) -> RunRecord:
+    return run if isinstance(run, RunRecord) else describe_run(run)
+
+
+def _numeric_series(frame: pd.DataFrame, column: str) -> pd.Series:
+    return pd.to_numeric(frame[column], errors="coerce")
+
+
+def _has_numeric_values(frame: pd.DataFrame, column: str) -> bool:
+    return column in frame.columns and _numeric_series(frame, column).notna().any()
+
+
+def _time_sheet_pair(workbook: pd.ExcelFile) -> tuple[str, str, str]:
+    """Find the persisted grouped/final pair for time-series output only."""
+    sheets = set(workbook.sheet_names)
+    if {"time_grouped_df", "time_final_combined_df"}.issubset(sheets):
+        return "time_grouped_df", "time_final_combined_df", "time"
+    if {"grouped_df", "final_combined_df"}.issubset(sheets):
+        # A single-source transform writes these names and represents time data
+        # when it contains the required elapsed-time column.
+        return "grouped_df", "final_combined_df", "time"
+    raise CurveFitCatalogError(
+        "Interactive Curve Fit requires finalized time-series sheets "
+        "('grouped_df'/'final_combined_df' or their 'time_' equivalents)."
+    )
+
+
+def _normalization_label(readout: str) -> str:
+    lowered = readout.casefold()
+    if "fold/ref" in lowered:
+        return "Reference-fold normalized"
+    if "_norm0" in lowered:
+        return "Time-zero normalized"
+    if "_normmax" in lowered or "_norm_max" in lowered:
+        return "Maximum normalized"
+    if "_norm" in lowered:
+        return "Normalized"
+    return "Raw pipeline output"
+
+
+def _output_candidates(grouped: pd.DataFrame) -> tuple[str, ...]:
+    """Return aggregate measurement columns in their persisted sheet order."""
+    return tuple(
+        column
+        for column in grouped.columns
+        if column.startswith("mean_")
+        and column not in _NON_OUTPUT_COLUMNS
+        and _has_numeric_values(grouped, column)
+    )
+
+
+def _paired_columns(
+    grouped: pd.DataFrame,
+    final: pd.DataFrame,
+    aggregate_column: str,
+) -> tuple[str, str | None, str | None, str | None]:
+    """Return readout/replicate/SD columns and any display-readiness warning."""
+    readout = aggregate_column.removeprefix("mean_")
+    replicate_column = readout if _has_numeric_values(final, readout) else None
+    std_candidate = f"std_{readout}"
+    std_column = std_candidate if _has_numeric_values(grouped, std_candidate) else None
+    message = None
+    if replicate_column is None:
+        message = (
+            f"Cannot display replicate points because finalized individual data "
+            f"does not contain numeric column '{readout}'."
+        )
+    return readout, replicate_column, std_column, message
+
+
+def _condition_rows(grouped: pd.DataFrame) -> tuple[CurveFitCondition, ...]:
+    values = grouped["unique_label"].dropna().astype(str)
+    values = values[values.str.strip().ne("")]
+    return tuple(
+        CurveFitCondition(id=value, label=value)
+        for value in dict.fromkeys(values.tolist())
+    )
+
+
+def _availability(
+    grouped: pd.DataFrame,
+    conditions: tuple[CurveFitCondition, ...],
+    outputs: tuple[CurveFitOutput, ...],
+) -> tuple[CurveFitAvailability, ...]:
+    availability: list[CurveFitAvailability] = []
+    labels = grouped["unique_label"].astype(str)
+    numeric_time = _numeric_series(grouped, "time")
+    for output in outputs:
+        numeric_values = _numeric_series(grouped, output.aggregate_column)
+        for condition in conditions:
+            mask = (labels == condition.id) & numeric_time.notna() & numeric_values.notna()
+            times = tuple(sorted(set(float(value) for value in numeric_time.loc[mask])))
+            availability.append(
+                CurveFitAvailability(
+                    condition_id=condition.id,
+                    output_id=output.id,
+                    timepoints=times,
+                    aggregate_rows=int(mask.sum()),
+                )
+            )
+    return tuple(availability)
+
+
+def load_curve_fit_catalog(run: RunRecord | str | Path) -> CurveFitDataCatalog:
+    """Load one run's compatible finalized time-series condition/output catalog.
+
+    This is deliberately a persisted-artifact reader. A missing or unsuitable
+    final workbook produces an explanatory error instead of falling back to a
+    transform cache or to raw input workbooks.
+    """
+    record = _record(run)
+    workbook_path = record.path / "results" / "final_data.xlsx"
+    if not workbook_path.is_file():
+        raise CurveFitCatalogError(
+            "Interactive Curve Fit requires results/final_data.xlsx. "
+            "Run Transform first."
+        )
+
+    try:
+        with pd.ExcelFile(workbook_path) as workbook:
+            grouped_sheet, final_sheet, source_name = _time_sheet_pair(workbook)
+            grouped = pd.read_excel(workbook, sheet_name=grouped_sheet)
+            final = pd.read_excel(workbook, sheet_name=final_sheet)
+    except CurveFitCatalogError:
+        raise
+    except Exception as exc:
+        raise CurveFitCatalogError(
+            f"Could not read finalized time-series data from {workbook_path.name}: {exc}"
+        ) from exc
+
+    missing_grouped = sorted(_REQUIRED_COLUMNS - set(grouped.columns))
+    missing_final = sorted(_REQUIRED_COLUMNS - set(final.columns))
+    if missing_grouped or missing_final:
+        missing = []
+        if missing_grouped:
+            missing.append(f"{grouped_sheet}: {', '.join(missing_grouped)}")
+        if missing_final:
+            missing.append(f"{final_sheet}: {', '.join(missing_final)}")
+        raise CurveFitCatalogError(
+            "Interactive Curve Fit requires time and unique_label columns in finalized data ("
+            + "; ".join(missing)
+            + ")."
+        )
+
+    conditions = _condition_rows(grouped)
+    if not conditions:
+        raise CurveFitCatalogError(
+            f"{grouped_sheet} has no non-empty unique_label values for base-condition selection."
+        )
+
+    outputs: list[CurveFitOutput] = []
+    warnings: list[str] = []
+    for aggregate_column in _output_candidates(grouped):
+        readout, replicate_column, std_column, message = _paired_columns(
+            grouped,
+            final,
+            aggregate_column,
+        )
+        output = CurveFitOutput(
+            id=f"{source_name}:{aggregate_column}",
+            label=f"{readout} — {_normalization_label(readout)} ({aggregate_column})",
+            source_name=source_name,
+            aggregate_column=aggregate_column,
+            replicate_column=replicate_column,
+            std_column=std_column,
+            normalization=_normalization_label(readout),
+            compatible=replicate_column is not None,
+            message=message,
+        )
+        outputs.append(output)
+        if message:
+            warnings.append(f"{aggregate_column}: {message}")
+
+    if not outputs:
+        raise CurveFitCatalogError(
+            f"{grouped_sheet} has no numeric mean_<readout> columns for curve fitting."
+        )
+
+    output_tuple = tuple(outputs)
+    return CurveFitDataCatalog(
+        run=record,
+        workbook_path=workbook_path,
+        grouped_sheet=grouped_sheet,
+        final_sheet=final_sheet,
+        source_name=source_name,
+        conditions=conditions,
+        outputs=output_tuple,
+        availability=_availability(grouped, conditions, output_tuple),
+        warnings=tuple(warnings),
+    )
+
+
+def curve_fit_catalog_readiness(
+    catalog: CurveFitDataCatalog,
+    *,
+    condition_id: str,
+    output_id: str,
+    fit_family: str,
+    timepoints: Iterable[float] | None = None,
+) -> CurveFitReadiness:
+    """Describe whether a selected catalog source is suitable for a fit family.
+
+    When ``timepoints`` is supplied, it must be an exact subset of the catalog's
+    measured timepoints. Stage 4 will pass the snapped brush selection here.
+    """
+    output = catalog.output(output_id)
+    if output is None:
+        return CurveFitReadiness(
+            condition_id, output_id, fit_family, (), False, "Selected output is not in this run's catalog."
+        )
+    if catalog.condition(condition_id) is None:
+        return CurveFitReadiness(
+            condition_id, output_id, fit_family, (), False, "Selected base condition is not in this run's catalog."
+        )
+    if not output.compatible:
+        return CurveFitReadiness(
+            condition_id,
+            output_id,
+            fit_family,
+            (),
+            False,
+            output.message or "Selected output is incompatible with interactive curve fitting.",
+        )
+
+    available = catalog.availability_for(condition_id, output_id)
+    available_times = available.timepoints if available is not None else ()
+    requested_times = available_times if timepoints is None else tuple(
+        sorted(set(float(value) for value in timepoints))
+    )
+    unavailable = sorted(set(requested_times) - set(available_times))
+    if unavailable:
+        return CurveFitReadiness(
+            condition_id,
+            output_id,
+            fit_family,
+            requested_times,
+            False,
+            "Selected timepoints are not measured for this condition/output: "
+            + ", ".join(f"{value:g}" for value in unavailable),
+        )
+
+    canonical_family = resolve_fit_family(fit_family)
+    try:
+        spec = fit_family_spec(canonical_family)
+    except NotImplementedError as exc:
+        return CurveFitReadiness(
+            condition_id, output_id, canonical_family, requested_times, False, str(exc)
+        )
+    if len(requested_times) < spec.min_points:
+        return CurveFitReadiness(
+            condition_id,
+            output_id,
+            canonical_family,
+            requested_times,
+            False,
+            f"{canonical_family} requires at least {spec.min_points} measured timepoints; "
+            f"{len(requested_times)} are available.",
+        )
+    try:
+        if spec.validate is not None:
+            spec.validate(np.asarray(requested_times, dtype=float), np.zeros(len(requested_times)))
+    except ValueError as exc:
+        return CurveFitReadiness(
+            condition_id, output_id, canonical_family, requested_times, False, str(exc)
+        )
+    return CurveFitReadiness(
+        condition_id,
+        output_id,
+        canonical_family,
+        requested_times,
+        True,
+        f"{len(requested_times)} measured timepoints are compatible with {canonical_family}.",
+    )
