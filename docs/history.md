@@ -11,6 +11,19 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-08-25
+
+### Files Changed
+
+- `README.md`
+- `docs/history.md`
+
+### Summary
+
+- Added a root README that summarizes the experiment-processing pipeline,
+  local Main Hub, run layout, Pixi commands, documentation entry points, and
+  version-control boundary for generated experiment data.
+
 ## 2026-08-21
 
 ### Files Changed
