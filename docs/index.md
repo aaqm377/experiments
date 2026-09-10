@@ -27,6 +27,8 @@ records under `experiment_data/` directly navigable in Obsidian.
 - `docs/engineering/experiment-records.md` defines the versioned, user-editable
   run-local research record, its machine-readable entries, and the
   curated-evidence contract.
+- `docs/references/experiment-record-entry-guide.md` explains how to fill every
+  research-record entry type, with field definitions and worked examples.
 - `docs/engineering/main-hub.md` describes the local interactive workflow launcher.
 - `docs/engineering/gen-template.md` describes folder generation.
 - `docs/experiments/index.md` tracks experiment-level summaries.

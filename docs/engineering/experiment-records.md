@@ -113,6 +113,9 @@ experiment identity.
 
 ## Markdown Sections
 
+For author-facing field explanations and examples for every entry type, see
+[How to Fill Out an Experiment Record](../references/experiment-record-entry-guide.md).
+
 Every note contains one H1 equal to `frontmatter.title` and these H2 sections
 exactly once in this order:
 

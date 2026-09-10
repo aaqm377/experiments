@@ -17,6 +17,9 @@ Each session entry should include:
 
 - `main_hub.py`
 - `docs/engineering/main-hub.md`
+- `docs/references/experiment-record-entry-guide.md`
+- `docs/engineering/experiment-records.md`
+- `docs/index.md`
 - `docs/history.md`
 
 ### Summary
@@ -24,6 +27,9 @@ Each session entry should include:
 - Fixed the plot editor's empty condition table raising `Column 'Condition ID'
   not found in table` and blocking dependent Hub cells. Column-specific
   visibility, width, and wrapping settings now apply only to populated tables.
+- Added a linked authoring guide for every structured research-record entry,
+  including exact fields, fictional examples, numbering/status conventions,
+  curated figures, prose sections, and generated-content boundaries.
 
 ## 2026-08-25
 
