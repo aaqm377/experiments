@@ -3394,9 +3394,10 @@ def _(
         show_data_types=False,
         show_download=False,
         show_search=False,
-        hidden_columns=["Condition ID"],
-        column_widths={"Condition": 240},
-        wrapped_columns=["Condition"],
+        # Empty row lists have no schema for column-specific settings.
+        hidden_columns=["Condition ID"] if _condition_rows else None,
+        column_widths={"Condition": 240} if _condition_rows else None,
+        wrapped_columns=["Condition"] if _condition_rows else None,
         max_height=300,
         label="Included conditions — select rows to keep",
         on_change=_set_condition_selection if not _disabled else None,

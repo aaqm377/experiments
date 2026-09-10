@@ -11,6 +11,20 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-09-10
+
+### Files Changed
+
+- `main_hub.py`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Fixed the plot editor's empty condition table raising `Column 'Condition ID'
+  not found in table` and blocking dependent Hub cells. Column-specific
+  visibility, width, and wrapping settings now apply only to populated tables.
+
 ## 2026-08-25
 
 ### Files Changed
