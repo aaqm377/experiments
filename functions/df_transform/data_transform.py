@@ -19,6 +19,8 @@ import sys
 import tempfile
 import numpy as np
 
+from functions.readouts import order_readouts_by_od
+
 
 _PARAMETER_METADATA_COLUMNS = (
     "parameter_1",
@@ -256,6 +258,10 @@ def df_transform_data(
     config,
     write_output: bool = True,
 ) -> Tuple[pd.DataFrame, pd.DataFrame, list]:
+
+    # Ensure OD600/OD700 is the normalization denominator regardless of the
+    # order in which readouts appeared in the source workbook.
+    wavelength_list = order_readouts_by_od(wavelength_list)
 
     # Ensure we're working on our own copy, not a view
     final_combined_df = final_combined_df.copy()

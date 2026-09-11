@@ -18,6 +18,16 @@ Each session entry should include:
 - `master_main.py`
 - `docs/engineering/data-flow.md`
 - `docs/history.md`
+- `functions/readouts.py`
+- `functions/df_transform/data_transform.py`
+- `functions/data_analysis/curve_fit.py`
+- `functions/plotting/bar_graph.py`
+- `functions/plotting/line_graph.py`
+- `functions/plotting/CFU_graph.py`
+- `functions/plotting/MIC_graph.py`
+- `functions/plotting/lum_graph.py`
+- `functions/plotting/zzlegacy/bar_graph.py`
+- `tests/test_readouts.py`
 
 ### Summary
 
@@ -27,6 +37,10 @@ Each session entry should include:
   `MPLBACKEND` override.
 - Reran `260911_redmap_test_r1`; Import, Transform, Analysis, Plotting, and
   Reporting all completed successfully.
+- Made OD600/OD700 selection independent of plate-reader read order. Reporter
+  ratios now use OD600 when present, otherwise OD700, across the transform and
+  graph modules. Implicit curve fitting now prefers a non-OD measurement when
+  several numeric readouts are available.
 
 ## 2026-09-10
 

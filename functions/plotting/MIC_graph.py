@@ -23,6 +23,8 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
 
+from functions.readouts import order_readouts_by_od
+
 
 from .plotting_functions import (
     build_color_mapping,
@@ -51,6 +53,7 @@ def plot_mic_graph(
                    config) ->                           None:
     
     #%% Plotting Setup
+    wavelength_list = order_readouts_by_od(wavelength_list)
     
     # Drop Blank conditions from plotting
     grouped = grouped[grouped['condition_reporter'] != 'Blank'].copy()

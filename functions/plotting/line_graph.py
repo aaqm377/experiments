@@ -26,6 +26,8 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
 
+from functions.readouts import order_readouts_by_od
+
 
 from .plotting_functions import (
     build_color_mapping,
@@ -148,6 +150,7 @@ def plot_line_graph(
                    config) ->                           None:
     
     #%% Plotting Setup
+    wavelength_list = order_readouts_by_od(wavelength_list)
     # Keep this runtime-only metadata out of master_config.yaml. It gives the
     # Run Hub a reliable recipe family and explains which edits require a
     # Transform rerun instead of an immutable visual iteration.

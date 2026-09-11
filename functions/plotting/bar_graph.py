@@ -26,6 +26,8 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
 
+from functions.readouts import order_readouts_by_od
+
 
 from .plotting_functions import (
     build_color_mapping,
@@ -175,6 +177,7 @@ def plot_bar_graph(
                    config) ->                           None:
     
     #%% Plotting Setup
+    wavelength_list = order_readouts_by_od(wavelength_list)
     
     config = dict(config)
     # Drop Blank conditions from plotting

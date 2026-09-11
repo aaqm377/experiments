@@ -54,6 +54,7 @@ from functions.plotting.plot_recipes import (
     tag_errorbar_artists,
     tag_new_condition_artists,
 )
+from functions.readouts import is_optical_density_readout
 
 
 _DEFAULT_X_COLUMN = "time"
@@ -242,7 +243,17 @@ def _candidate_target_columns(config: dict, grouped_df: pd.DataFrame, final_df: 
             if pd.api.types.is_numeric_dtype(df[col]):
                 candidates.append(col)
 
-    return list(dict.fromkeys(candidates))
+    candidates = list(dict.fromkeys(candidates))
+    # When no target was configured, retain the historical intent of fitting a
+    # biological readout rather than the OD denominator. OD is still available
+    # when it is the only measured value or the user explicitly requests it.
+    non_od_candidates = [
+        column for column in candidates if not is_optical_density_readout(column)
+    ]
+    od_candidates = [
+        column for column in candidates if is_optical_density_readout(column)
+    ]
+    return non_od_candidates + od_candidates
 
 
 def _resolve_target_columns(

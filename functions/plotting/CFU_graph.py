@@ -22,6 +22,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
+
+from functions.readouts import order_readouts_by_od
 import matplotlib.patches as mpatches
 
 from .plotting_functions import save_figure_pdf_and_svg
@@ -57,7 +59,7 @@ def plot_CFU_graph(
                    wavelength_list: list,
                    norm_string: list,
                    config) ->                           None:
-    
+    wavelength_list = order_readouts_by_od(wavelength_list)
     
     # Close all open plots
     plt.close('all')

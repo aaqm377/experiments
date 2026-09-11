@@ -30,6 +30,8 @@ import pandas as pd
 import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
 
+from functions.readouts import order_readouts_by_od
+
 from .plotting_functions import (
     build_color_mapping,
     build_bar_style_dict,
@@ -995,7 +997,9 @@ def plot_lum_graph(
     snap_final_combined_df = (
         snap_final_combined_df.copy() if isinstance(snap_final_combined_df, pd.DataFrame) else None
     )
-    wavelength_list = _infer_wavelength_list(grouped, wavelength_bundle)
+    wavelength_list = order_readouts_by_od(
+        _infer_wavelength_list(grouped, wavelength_bundle)
+    )
     normalized_readout_list = _infer_reference_normalized_readouts(
         grouped,
         norm_string_bundle,
