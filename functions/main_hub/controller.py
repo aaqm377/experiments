@@ -283,7 +283,12 @@ def copy_source_files(
     experiment_root: str | Path = EXPERIMENT_ROOT,
     overwrite: bool = True,
 ) -> tuple[Path, ...]:
-    """Copy selected source files using the established data-run naming rule."""
+    """Copy selected source files into ``raw_data`` without obscuring their names.
+
+    Two-source importers assign scientific roles to the selected workbooks.
+    Retaining their original filenames makes those roles auditable in both the
+    Main Hub job log and the import configuration.
+    """
     record = run if isinstance(run, RunRecord) else describe_run(run)
     root = Path(experiment_root).expanduser().resolve()
     if not _is_within(record.path, root):
@@ -298,8 +303,7 @@ def copy_source_files(
 
     raw_folder = record.path / "raw_data"
     raw_folder.mkdir(parents=True, exist_ok=True)
-    destinations = [raw_folder / f"{record.name}.xlsx"]
-    destinations.extend(raw_folder / source.name for source in sources[1:])
+    destinations = [raw_folder / source.name for source in sources]
     if len(set(destinations)) != len(destinations):
         raise ValueError("Selected source files resolve to duplicate destinations.")
 

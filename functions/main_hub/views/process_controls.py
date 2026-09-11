@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Sequence
@@ -26,6 +27,11 @@ class SelectedJobControls:
     selected_job: Any
 
 
+def _looks_like_od_reference(path: Path) -> bool:
+    """Return whether a filename clearly identifies an OD600/OD700 export."""
+    return bool(re.search(r"(?:^|[^a-z0-9])od(?:600|700)(?:[^a-z0-9]|$)", path.stem.casefold()))
+
+
 def build_process_controls(
     drive_source_files: Sequence[Path],
     selected_run: Any,
@@ -45,10 +51,20 @@ def build_process_controls(
             raw_labels.append(label)
 
     if selected_run is not None and selected_run.requires_two_sources:
+        candidate_labels = drive_labels if len(drive_labels) >= 2 else raw_labels
+        od_label = next(
+            (
+                label for label in candidate_labels
+                if _looks_like_od_reference(Path(source_options[label]))
+            ),
+            None,
+        )
+        # A generic filename is not enough evidence to assign the OD role.
+        # Leave it unselected so confirmation requires an intentional choice.
         default_pair = (
-            drive_labels[:2]
-            if len(drive_labels) >= 2
-            else raw_labels[:2]
+            (od_label, next((label for label in candidate_labels if label != od_label), None))
+            if od_label is not None
+            else ()
         )
     else:
         default_pair = (drive_labels or raw_labels)[:1]

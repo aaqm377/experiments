@@ -28,6 +28,11 @@ The goal is to make each stage legible and easy to validate in isolation.
   modules use that readout as the denominator for reporter normalization,
   regardless of the workbook's read order. OD600 takes precedence if a run
   includes both OD600 and OD700.
+- Two-source importers require the first source to resolve to OD600 or OD700.
+  Pin repeatable source roles with `data_import.params.od_reference_file` and
+  `second_source_file`; process distinct reporter plate reads as distinct runs
+  sharing the same OD reference. Non-positive OD values after blank correction
+  produce missing reporter/OD ratios, never infinity.
 - Keep the configuration expressive enough that a run can be reproduced from the folder alone.
 - Keep reporting artifact-driven so a completed historical run can rebuild its hub without rerunning the scientific pipeline.
 - If a date prefix matches multiple runs or source files, the data-run helper should ask for an explicit selection before copying data.

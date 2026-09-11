@@ -158,6 +158,23 @@ def _normalize_columns(
     return normalized, created_columns
 
 
+def _safe_od_ratio(
+    numerator: pd.Series,
+    denominator: pd.Series,
+) -> tuple[pd.Series, int]:
+    """Divide by OD while retaining invalid denominators as missing values.
+
+    Blank correction can legitimately leave a zero or negative OD value. Such
+    wells cannot support a meaningful per-cell reporter ratio, so they must not
+    become positive/negative infinity in exported data or plots.
+    """
+    numerator_values = pd.to_numeric(numerator, errors="coerce")
+    denominator_values = pd.to_numeric(denominator, errors="coerce")
+    invalid_denominator = denominator_values.isna() | (denominator_values <= 0)
+    ratio = numerator_values.div(denominator_values.mask(invalid_denominator))
+    return ratio.replace([np.inf, -np.inf], np.nan), int(invalid_denominator.sum())
+
+
 def _build_grouped_stats(
     df: pd.DataFrame,
     group_cols: list[str],
@@ -425,9 +442,21 @@ def df_transform_data(
     # Create wavelength/OD columns before generating their per-series
     # normalized companions. Otherwise _normalize_columns skips these targets
     # because they do not exist yet.
+    invalid_od_wells = 0
     for wavelength, normalized_wavelength in zip(wavelength_list[1:], norm_string):
-        final_combined_df[normalized_wavelength] = (
-            final_combined_df[wavelength] / final_combined_df[wavelength_list[0]]
+        ratio, invalid_count = _safe_od_ratio(
+            final_combined_df[wavelength],
+            final_combined_df[wavelength_list[0]],
+        )
+        final_combined_df[normalized_wavelength] = ratio
+        invalid_od_wells = max(invalid_od_wells, invalid_count)
+
+    if invalid_od_wells:
+        print(
+            "Warning: "
+            f"{invalid_od_wells} well(s) have a non-positive or missing "
+            f"{wavelength_list[0]} after blank correction; their OD-normalized "
+            "values were set to NaN."
         )
 
     # Add normalized columns for all raw and OD-normalized values we can export.
@@ -483,7 +512,10 @@ def df_transform_data(
             
         
         if i > 0: # For wavelength readings that include more than OD
-            final_combined_df[norm_string[i-1]] = final_combined_df[wavelength_list[i]]/final_combined_df[wavelength_list[0]]
+            final_combined_df[norm_string[i-1]], _ = _safe_od_ratio(
+                final_combined_df[wavelength_list[i]],
+                final_combined_df[wavelength_list[0]],
+            )
             grouped = _build_grouped_stats(
                 final_combined_df,
                 ['time',

@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 
 from .template_compat import read_template_metadata
+from functions.readouts import is_optical_density_readout
 
 def extract_2_wavelengths_timeseries_data(
                                           file_path: str,
@@ -324,19 +325,38 @@ def extract_wavelength_2_source_timeseries_data(
     if not raw_data_candidates:
         raise ValueError(f"No .xlsx files found in raw_data directory: {raw_data_dir}")
 
-    print("Select the OD/reference source first.")
-    od_reference_path = _choose_from_terminal(
-        "Choose the OD/reference .xlsx file from raw_data:",
-        raw_data_candidates,
-        allow_multiple=False,
-    )[0]
+    def _configured_source(key: str, candidates: list[Path]) -> Path | None:
+        configured = config.get(key)
+        if configured in (None, ""):
+            return None
+        if not isinstance(configured, str):
+            raise ValueError(f"{key} must be a workbook filename.")
+        resolved = raw_data_dir / configured
+        if resolved not in candidates:
+            available = ", ".join(path.name for path in candidates)
+            raise ValueError(
+                f"Configured {key} '{configured}' is not available in raw_data. "
+                f"Available files: {available}"
+            )
+        return resolved
+
+    od_reference_path = _configured_source("od_reference_file", raw_data_candidates)
+    if od_reference_path is None:
+        print("Select the OD/reference source first.")
+        od_reference_path = _choose_from_terminal(
+            "Choose the OD/reference .xlsx file from raw_data:",
+            raw_data_candidates,
+            allow_multiple=False,
+        )[0]
 
     second_candidates = _list_xlsx_files(raw_data_dir, exclude={od_reference_path})
-    second_source_path = _choose_from_terminal(
-        "Choose the second wavelength .xlsx file from raw_data:",
-        second_candidates,
-        allow_multiple=False,
-    )[0]
+    second_source_path = _configured_source("second_source_file", second_candidates)
+    if second_source_path is None:
+        second_source_path = _choose_from_terminal(
+            "Choose the second wavelength .xlsx file from raw_data:",
+            second_candidates,
+            allow_multiple=False,
+        )[0]
 
     od_reference_file = str(od_reference_path)
     second_source_file = str(second_source_path)
@@ -357,6 +377,13 @@ def extract_wavelength_2_source_timeseries_data(
 
     od_wavelength = od_wavelength_list[0]
     second_wavelength = second_wavelength_list[0]
+
+    if not is_optical_density_readout(od_wavelength):
+        raise ValueError(
+            "The OD/reference source resolved to "
+            f"'{od_wavelength}', not OD600 or OD700. Select the OD workbook "
+            "as the first source."
+        )
 
     if od_wavelength == second_wavelength:
         raise ValueError(

@@ -41,6 +41,10 @@ Each session entry should include:
   ratios now use OD600 when present, otherwise OD700, across the transform and
   graph modules. Implicit curve fitting now prefers a non-OD measurement when
   several numeric readouts are available.
+- Made two-source OD normalization reproducible and safe: source filenames are
+  retained by Main Hub, importers reject a non-OD reference source, configs can
+  pin both source roles, and ratios with missing/non-positive blank-corrected
+  OD are recorded as missing rather than infinite.
 
 ## 2026-09-10
 

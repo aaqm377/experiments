@@ -163,11 +163,11 @@ The selected run is matched to `.xlsx` files in:
 /Users/andres/Library/CloudStorage/GoogleDrive-aaqm@bu.edu/My Drive/Dunlop Lab - aaqm/Data
 ```
 
-The match uses the run's leading `YYMMDD` date. The selected primary file is copied to `raw_data/<run-folder-name>.xlsx`; a selected secondary file keeps its original filename. Existing same-named raw files are replaced only after the confirmation control is checked and the queued worker begins its attempt.
+The match uses the run's leading `YYMMDD` date. Every selected workbook keeps its original filename in `raw_data/`, so the Main Hub job log and `master_config.yaml` remain auditable. Existing same-named raw files are replaced only after the confirmation control is checked and the queued worker begins its attempt.
 
 When Import is in the selected plan, a selected date-matched Drive workbook counts as a pending raw input during Main Hub preflight. This lets a run such as `260811_mag_test_r4` queue Import without a workbook already present in `raw_data/`; the worker copies the selected Drive workbook immediately before `master_main.py` starts and the pipeline then performs its normal on-disk validation.
 
-For importers that prompt for two source roles, the hub converts the selected primary and secondary files into the numbered terminal responses expected by the importer. It then calls:
+For importers that prompt for two source roles, the hub converts the selected primary and secondary files into the numbered terminal responses expected by the importer. A filename explicitly containing `OD600` or `OD700` is preferred as the primary default; otherwise no two-source default is assigned. The primary source must resolve to `OD600` or `OD700`; a non-OD workbook is rejected with an actionable error. For repeatable two-source runs, set `od_reference_file` and `second_source_file` under `data_import.params` to pin the exact filenames and eliminate the prompt. It then calls:
 
 ```shell
 python master_main.py --folder <selected-run>

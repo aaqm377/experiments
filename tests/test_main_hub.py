@@ -116,7 +116,7 @@ class MainHubControllerTests(unittest.TestCase):
             self.assertEqual(record.minimum_raw_files, 2)
             self.assertEqual(record.status, "Needs raw data")
 
-    def test_matching_and_copying_sources_use_data_run_naming(self):
+    def test_matching_and_copying_sources_preserve_source_filenames(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
             experiment_root = root / "experiment_data"
@@ -143,10 +143,7 @@ class MainHubControllerTests(unittest.TestCase):
             )
 
             self.assertEqual(matches, (secondary.resolve(), primary.resolve()))
-            self.assertEqual(
-                copied[0].name,
-                "260721_copy_test_r1.xlsx",
-            )
+            self.assertEqual(copied[0].name, secondary.name)
             self.assertEqual(copied[0].read_bytes(), b"secondary")
             self.assertEqual(copied[1].name, primary.name)
             self.assertEqual(copied[1].read_bytes(), b"primary")

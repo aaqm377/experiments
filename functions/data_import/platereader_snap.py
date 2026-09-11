@@ -20,6 +20,7 @@ import os
 from pathlib import Path
 
 from .template_compat import read_template_metadata
+from functions.readouts import is_optical_density_readout
 
 
 def _format_plate_column_label(value) -> str:
@@ -379,6 +380,13 @@ def extract_wavelength_2_source_snap_data(
 
     od_wavelength = od_wavelength_list[0]
     second_wavelength = second_wavelength_list[0]
+
+    if not is_optical_density_readout(od_wavelength):
+        raise ValueError(
+            "The OD/reference source resolved to "
+            f"'{od_wavelength}', not OD600 or OD700. Select the OD workbook "
+            "as the first source."
+        )
 
     if od_wavelength == second_wavelength:
         raise ValueError(

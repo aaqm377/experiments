@@ -96,6 +96,24 @@ class ReadoutOrderingTests(unittest.TestCase):
         self.assertEqual(final["Luminescence/OD600"].tolist(), [50.0, 50.0])
         self.assertIn("mean_Luminescence/OD600", grouped.columns)
 
+    def test_transform_marks_nonpositive_blank_corrected_od_as_missing(self):
+        row = {
+            "position": "A1", "time": 0.0, "condition": "test",
+            "reporter": "nluc", "selection": "none", "parameter_1": "none",
+            "parameter_1_value": 0, "parameter_1_units": "",
+            "parameter_2": "none", "parameter_2_value": 0,
+            "parameter_2_units": "", "replicate": 1,
+            "control": "experimental", "reference": "ref",
+            "Luminescence": 100.0, "OD600": 0.0,
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _, final, _ = df_transform_data(
+                tmpdir, pd.DataFrame([row]), ["OD600", "Luminescence"],
+                {"plotting_label": {"condition": True}}, write_output=False,
+            )
+
+        self.assertTrue(pd.isna(final.loc[0, "Luminescence/OD600"]))
+
 
 if __name__ == "__main__":
     unittest.main()
