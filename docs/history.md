@@ -11,6 +11,23 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-09-11
+
+### Files Changed
+
+- `master_main.py`
+- `docs/engineering/data-flow.md`
+- `docs/history.md`
+
+### Summary
+
+- Fixed background Main Hub pipeline runs aborting during Data Analysis when
+  Matplotlib tried to start the unavailable macOS Qt GUI backend. Pipeline runs
+  now default to the headless `Agg` backend, while honoring an explicit
+  `MPLBACKEND` override.
+- Reran `260911_redmap_test_r1`; Import, Transform, Analysis, Plotting, and
+  Reporting all completed successfully.
+
 ## 2026-09-10
 
 ### Files Changed

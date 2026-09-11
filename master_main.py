@@ -58,10 +58,11 @@ script_dir = os.path.dirname(os.path.abspath(__file__))
 if script_dir not in sys.path:
     sys.path.append(script_dir)  # <-- changed from insert(0, ...)
 
-# Optional: force a Qt backend if you use matplotlib anywhere
+# Pipeline runs write files and do not display figures. Use a headless backend
+# by default so Main Hub workers do not try to start a macOS/Qt GUI session.
 try:
     import matplotlib
-    matplotlib.use("Qt5Agg")  # avoids TkAgg
+    matplotlib.use(os.environ.get("MPLBACKEND", "Agg"))
 except Exception:
     pass
 

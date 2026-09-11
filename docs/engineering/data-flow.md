@@ -33,6 +33,10 @@ The goal is to make each stage legible and easy to validate in isolation.
 - Configuration or input changes mark the affected stage and only its actual downstream consumers stale. Plotting depends on Transform, not Analysis, so analysis-only changes do not force plotting reruns.
 - Selective Transform requires a current Import cache. Selective Analysis or Plotting requires a current Transform cache. Reporting reads persisted artifacts and remains independently runnable.
 - Main-hub pipeline submissions are persisted under `.main_hub_jobs/` and executed outside the Marimo process. Two different runs may execute concurrently; jobs for one run remain serialized.
+- `master_main.py` selects Matplotlib's headless `Agg` backend by default because
+  pipeline stages write plots to files and do not display figures. An explicit
+  `MPLBACKEND` value can override this for an interactive workflow; background
+  Main Hub jobs should retain the default.
 - A queued Import stores its ordered source selection and copies external Drive files only when its worker starts, preventing later queued submissions for the same run from changing an active attempt's raw inputs.
 - Each background attempt retains its own JSON state and searchable console log. Stage progress comes from machine-readable events emitted by `master_main.py`.
 - Cancellation targets the worker process group so an active pipeline child stops with it. Jobs running for at least 60 seconds may send a macOS completion notification.
