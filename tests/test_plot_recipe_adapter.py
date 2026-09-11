@@ -139,6 +139,18 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         )
         rendered.figure.clear()
 
+    def test_auto_ylim_uses_a_fresh_tick_grid(self):
+        recipe = self._recipe()
+        recipe["axes"]["y"]["limits"] = [0, 20]
+        recipe["axes"]["y"]["ticks"] = [0, 5, 10, 15, 20]
+
+        rendered = render_plot_recipe(recipe, {"ylim": "auto"})
+        axes = rendered.figure.axes[0]
+
+        self.assertLess(axes.get_ylim()[1], 10)
+        self.assertLess(max(axes.get_yticks()), 10)
+        rendered.figure.clear()
+
     def test_bar_preview_preserves_error_caps_and_grid_layering(self):
         figure, axes = plt.subplots()
         axes.set_axisbelow(True)

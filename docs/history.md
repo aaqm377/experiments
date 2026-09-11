@@ -48,6 +48,8 @@ Each session entry should include:
 - Fixed automatic bar-chart limits to leave label headroom above bars. The
   auto range remains data-faithful; log scaling is appropriate for genuine
   multi-order-of-magnitude reporter ranges.
+- Fixed Main Hub plot-editor auto-fit to regenerate y-axis tick labels and
+  horizontal grid lines instead of replaying the canonical plot's stale grid.
 
 ## 2026-09-10
 

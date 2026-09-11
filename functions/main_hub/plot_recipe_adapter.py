@@ -885,8 +885,16 @@ def render_plot_recipe(
     axes.relim()
     axes.autoscale_view()
     if not auto_fit_conditions:
-        _apply_recipe_ticks(axes, x_recipe, "x")
-        _apply_recipe_ticks(axes, y_recipe, "y")
+        # An explicit auto limit needs a matching auto tick locator. Replaying
+        # canonical ticks after autoscaling expands the view or leaves a stale
+        # grid from the old range (for example, 0–125,000 on a new 0–600,000
+        # axis).
+        x_limits = normalized.get("xlim", x_recipe.get("limits", "auto"))
+        y_limits = normalized.get("ylim", y_recipe.get("limits", "auto"))
+        if x_limits != "auto":
+            _apply_recipe_ticks(axes, x_recipe, "x")
+        if y_limits != "auto":
+            _apply_recipe_ticks(axes, y_recipe, "y")
     _apply_filtered_bar_ticks(axes, series, x_recipe, active_conditions)
     rotation = normalized.get("x_tick_rotation", x_recipe.get("tick_label_rotation"))
     if rotation is not None:
