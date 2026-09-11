@@ -45,6 +45,9 @@ Each session entry should include:
   retained by Main Hub, importers reject a non-OD reference source, configs can
   pin both source roles, and ratios with missing/non-positive blank-corrected
   OD are recorded as missing rather than infinite.
+- Fixed automatic bar-chart limits to leave label headroom above bars. The
+  auto range remains data-faithful; log scaling is appropriate for genuine
+  multi-order-of-magnitude reporter ranges.
 
 ## 2026-09-10
 

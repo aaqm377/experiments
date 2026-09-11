@@ -80,13 +80,20 @@ def _apply_x_axis_labels(ax, labels, config) -> None:
 
 
 def _apply_bar_axes(ax, config, *, apply_ylim: bool = True) -> None:
-    """Apply shared bar-plot y-axis scale and optional limits."""
+    """Apply shared bar-plot y-axis scale and optional limits.
+
+    Matplotlib's autoscaling considers bars and error bars but not the text
+    annotations created by ``bar_label``. Reserve a small proportional margin
+    when limits are automatic so value labels remain legible above the bars.
+    """
     bar_config = config["bar_plot"]
     ax.set_yscale(bar_config.get("yaxis", "linear"))
 
     ylim = bar_config.get("ylim")
     if apply_ylim and ylim is not None and ylim != "auto":
         ax.set_ylim(ylim)
+    elif ylim is None or ylim == "auto":
+        ax.margins(y=0.10)
 
 
 def _plot_fold_reference_page(

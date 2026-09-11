@@ -33,6 +33,9 @@ The goal is to make each stage legible and easy to validate in isolation.
   `second_source_file`; process distinct reporter plate reads as distinct runs
   sharing the same OD reference. Non-positive OD values after blank correction
   produce missing reporter/OD ratios, never infinity.
+- Automatic bar-chart limits reserve proportional headroom for value labels.
+  They still span the full data range; use a log y-axis when real values differ
+  by several orders of magnitude and low-signal conditions must remain readable.
 - Keep the configuration expressive enough that a run can be reproduced from the folder alone.
 - Keep reporting artifact-driven so a completed historical run can rebuild its hub without rerunning the scientific pipeline.
 - If a date prefix matches multiple runs or source files, the data-run helper should ask for an explicit selection before copying data.

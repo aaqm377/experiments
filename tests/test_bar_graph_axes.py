@@ -8,10 +8,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
+import matplotlib.pyplot as plt
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from functions.plotting.bar_graph import plot_bar_graph
+from functions.plotting.bar_graph import _apply_bar_axes, plot_bar_graph
 from functions.plotting.plotting_functions import targeted_svg_export
 from functions.main_hub.plot_recipe_adapter import (
     recipe_supports_condition_filter,
@@ -73,6 +74,15 @@ def _grouped_row(unique_label, plotting_label, condition, od, lum):
 
 
 class BarGraphAxesTests(unittest.TestCase):
+    def test_auto_ylim_reserves_headroom_for_bar_value_labels(self):
+        figure, axes = plt.subplots()
+        axes.bar([0], [10])
+        _apply_bar_axes(axes, {"bar_plot": {"ylim": "auto", "yaxis": "linear"}})
+        _, upper = axes.get_ylim()
+        plt.close(figure)
+
+        self.assertGreater(upper, 10.5)
+
     def test_single_wavelength_run_writes_only_applicable_pages(self):
         grouped = pd.DataFrame(
             [
