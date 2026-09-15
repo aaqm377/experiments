@@ -31,6 +31,23 @@ The migration must preserve every run's existing visible labels by copying its
 current `df_transform.params.plotting_label` mapping into its new Step 4
 `bar_plot.x_label_fields` mapping before the old setting is removed.
 
+## Completed first migration pass (2026-09-15)
+
+- Added `plotting.params.bar_plot.x_label_fields` to all 18 dated run-local
+  configurations from `260515` onward. It mirrors each run's legacy
+  `df_transform.params.plotting_label` choice, so its canonical plot baseline
+  remains visually stable.
+- Preserved `df_transform.params.plotting_label` as the compatibility fallback.
+  Removing it from the transform contract remains a later, separately tested
+  cleanup rather than part of this regeneration.
+- Pinned the seven mixed snap/time runs to their verified OD snapshot and
+  luminescence timeseries workbooks. The three-folder candidates in the
+  `260617` and `260703` raw-data directories were intentionally not selected;
+  the explicit `_od600.xlsx` and `_lum.xlsx` files completed successfully.
+- Reran all listed runs through every enabled pipeline stage. Each completed
+  with regenerated `final_data.xlsx`, plot output/baseline, and
+  `experiment_hub.html`.
+
 ## Run-configuration migration and rerun order
 
 All listed runs have `template.xlsx` and at least one raw workbook. Each

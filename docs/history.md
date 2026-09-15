@@ -44,6 +44,9 @@ Each session entry should include:
   keys retain the existing interactive selection flow.
 - Corrected the pipeline dispatcher to preserve mixed import bundles instead
   of treating them as the single-source `(dataframe, wavelength_list)` tuple.
+- Migrated and reran all 18 experiment folders dated `260515` through `260911`.
+  Each completed its enabled Import, Transform, Analysis, Plotting, and
+  Reporting stages using its new plot-label selection and regenerated results.
 
 ## 2026-09-11
 
