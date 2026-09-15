@@ -54,6 +54,10 @@ Each session entry should include:
 - Migrated the same plot-label mapping into 36 dated run-local configurations
   from `250701` through `260416`. Those older configurations were validated
   but intentionally not rerun.
+- Backfilled non-empty generated condition-plan blocks into the 16 run-local
+  experiment notes from `260515` through `260811` that did not already have
+  one. Each table was deduplicated from its persisted nonblank plate-layout
+  conditions; the authored plans in `260804` and `260911` were preserved.
 
 ## 2026-09-11
 
