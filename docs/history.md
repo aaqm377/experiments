@@ -24,6 +24,9 @@ Each session entry should include:
 - Made the Conclusions evidence selector resilient to stale `FNN` references.
   It now initializes from the selector's display keys and ignores figures no
   longer present in the curated manifest, rather than crashing Main Hub.
+- Added the verified plotting-label migration and rerun roadmap. It names the
+  code boundaries, all dated runs from `260515` onward, raw-input readiness,
+  source-pairing gates, and per-run regeneration checks.
 
 ## 2026-09-11
 
