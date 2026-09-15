@@ -47,6 +47,9 @@ Each session entry should include:
 - Migrated and reran all 18 experiment folders dated `260515` through `260911`.
   Each completed its enabled Import, Transform, Analysis, Plotting, and
   Reporting stages using its new plot-label selection and regenerated results.
+- Migrated the same plot-label mapping into 36 dated run-local configurations
+  from `250701` through `260416`. Those older configurations were validated
+  but intentionally not rerun.
 
 ## 2026-09-11
 

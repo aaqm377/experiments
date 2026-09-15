@@ -33,6 +33,10 @@ current `df_transform.params.plotting_label` mapping into its new Step 4
 
 ## Completed first migration pass (2026-09-15)
 
+- Added the same `bar_plot.x_label_fields` compatibility mapping to all 36
+  dated run-local configurations before `260515` (from `250701` through
+  `260416`). Those historical runs were configuration-validated only and were
+  deliberately not rerun.
 - Added `plotting.params.bar_plot.x_label_fields` to all 18 dated run-local
   configurations from `260515` onward. It mirrors each run's legacy
   `df_transform.params.plotting_label` choice, so its canonical plot baseline
@@ -44,7 +48,7 @@ current `df_transform.params.plotting_label` mapping into its new Step 4
   luminescence timeseries workbooks. The three-folder candidates in the
   `260617` and `260703` raw-data directories were intentionally not selected;
   the explicit `_od600.xlsx` and `_lum.xlsx` files completed successfully.
-- Reran all listed runs through every enabled pipeline stage. Each completed
+- Reran all 18 listed `260515`-and-later runs through every enabled pipeline stage. Each completed
   with regenerated `final_data.xlsx`, plot output/baseline, and
   `experiment_hub.html`.
 
