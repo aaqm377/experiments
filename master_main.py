@@ -629,11 +629,17 @@ def main():
             f"{import_module}",
         )
         import_result = import_func(data_file, config['data_import']['params'])
-        from functions.readouts import order_wavelength_payload
+        if import_module == "extract_mix_data":
+            if not isinstance(import_result, dict):
+                raise TypeError(
+                    "extract_mix_data must return a source bundle with 'snap' and 'time' entries."
+                )
+        else:
+            from functions.readouts import order_wavelength_payload
 
-        imported_df, wavelength_payload = import_result
-        wavelength_payload = order_wavelength_payload(wavelength_payload)
-        import_result = (imported_df, wavelength_payload)
+            imported_df, wavelength_payload = import_result
+            wavelength_payload = order_wavelength_payload(wavelength_payload)
+            import_result = (imported_df, wavelength_payload)
         import_cache = save_stage_cache(
             experiment_path,
             "data_import",

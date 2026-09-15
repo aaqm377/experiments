@@ -16,6 +16,7 @@ Each session entry should include:
 ### Files Changed
 
 - `main_hub.py`
+- `master_main.py`
 - `functions/data_import/platereader_mix.py`
 - `functions/data_import/platereader_mix.yaml`
 - `docs/engineering/main-hub.md`
@@ -41,6 +42,8 @@ Each session entry should include:
   and `time_source_file` configuration keys. Pinned source files are validated
   against `raw_data/`; the snap source must resolve to OD600 or OD700. Omitted
   keys retain the existing interactive selection flow.
+- Corrected the pipeline dispatcher to preserve mixed import bundles instead
+  of treating them as the single-source `(dataframe, wavelength_list)` tuple.
 
 ## 2026-09-11
 
