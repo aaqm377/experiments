@@ -14,12 +14,14 @@ from .integrated_setup import (
     remove_setup_plate,
     resize_setup_plates,
 )
+from .condition_planning import condition_plan_editor_rows, load_condition_plan_from_note
 
 
 @dataclass(frozen=True)
 class SetupInitializationResult:
     draft: SetupDraft
     config_text: str
+    condition_plan_rows: tuple[dict[str, str], ...]
     message: str
 
 
@@ -64,9 +66,17 @@ def initialize_setup(
             default_plate_type=default_plate_type,
         )
         config_text = ""
+    source_path = draft.source_path
+    note_path = source_path / f"{source_path.name}.md" if source_path else None
+    persisted_plan = (
+        load_condition_plan_from_note(note_path)
+        if note_path is not None and note_path.is_file()
+        else ()
+    )
     return SetupInitializationResult(
         draft=draft,
         config_text=config_text,
+        condition_plan_rows=tuple(condition_plan_editor_rows(persisted_plan)),
         message=(
             f"Loaded {draft.experiment_name} for "
             f"{'in-place editing' if draft.mode == 'edit' else 'setup'}."

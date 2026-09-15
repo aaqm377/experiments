@@ -1,8 +1,12 @@
 from __future__ import annotations
 
 import unittest
+import tempfile
 from types import SimpleNamespace
+from pathlib import Path
+from unittest.mock import patch
 
+from functions.main_hub.condition_planning import write_condition_plan_to_note
 from functions.main_hub.integrated_setup import create_setup_draft, propose_setup
 from functions.main_hub.setup_session import (
     add_setup_plate,
@@ -64,6 +68,66 @@ class SetupSessionTests(unittest.TestCase):
                 plate_count=1,
                 default_plate_type="Exposure",
             )
+
+    def test_clone_and_edit_initialization_refill_saved_condition_plan(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = Path(tmpdir) / "260701_plan_test_r1"
+            source.mkdir()
+            note = source / f"{source.name}.md"
+            note.write_text("# Run\n\n## Plate setup\n", encoding="utf-8")
+            write_condition_plan_to_note(
+                note,
+                [{"Condition": "induced", "Reporter": "RFP"}],
+            )
+            base = _draft()
+            cloned = type(base)(
+                experiment_name="260702_plan_test_r2",
+                mode="clone",
+                source_path=source,
+                plate_format=base.plate_format,
+                plate_types=base.plate_types,
+                records=base.records,
+            )
+            edited = type(base)(
+                experiment_name=source.name,
+                mode="edit",
+                source_path=source,
+                plate_format=base.plate_format,
+                plate_types=base.plate_types,
+                records=base.records,
+            )
+            with patch(
+                "functions.main_hub.setup_session.create_setup_draft",
+                return_value=cloned,
+            ):
+                clone_result = initialize_setup(
+                    mode="clone",
+                    edit_source=None,
+                    proposal=SimpleNamespace(),
+                    plate_format=6,
+                    plate_count=1,
+                    default_plate_type="Exposure",
+                )
+            with patch(
+                "functions.main_hub.setup_session.load_existing_setup_draft",
+                return_value=edited,
+            ), patch(
+                "functions.main_hub.setup_session.load_existing_master_config",
+                return_value="data_file: 260701_plan_test_r1.xlsx\n",
+            ):
+                edit_result = initialize_setup(
+                    mode="edit",
+                    edit_source=str(source),
+                    proposal=None,
+                    plate_format=6,
+                    plate_count=1,
+                    default_plate_type="Exposure",
+                )
+
+            for result in (clone_result, edit_result):
+                self.assertEqual(result.condition_plan_rows[0]["Condition"], "induced")
+                self.assertEqual(result.condition_plan_rows[0]["Reporter"], "RFP")
+                self.assertEqual(len(result.condition_plan_rows), 6)
 
     def test_add_and_remove_plate_return_selection_and_messages(self):
         added = add_setup_plate(_draft(), plate_type="Readout")

@@ -30,6 +30,20 @@ def empty_condition_plan(row_count: int = 6) -> list[dict[str, str]]:
     return [dict.fromkeys(CONDITION_PLAN_COLUMNS, "") for _ in range(row_count)]
 
 
+def condition_plan_editor_rows(
+    value: Any,
+    *,
+    minimum_rows: int = 6,
+) -> list[dict[str, str]]:
+    """Return persisted plan rows padded for the editable setup table."""
+
+    if minimum_rows < 1:
+        raise ValueError("Condition plans require at least one editable row.")
+    rows = [dict(row) for row in normalize_condition_plan(value)]
+    rows.extend(empty_condition_plan(max(0, minimum_rows - len(rows))))
+    return rows
+
+
 def _row_records(value: Any) -> Iterable[Mapping[str, Any]]:
     if value is None:
         return ()
@@ -76,6 +90,67 @@ def _markdown_value(value: str) -> str:
         .replace("\r\n", "<br>")
         .replace("\n", "<br>")
     )
+
+
+def _split_markdown_row(line: str) -> tuple[str, ...]:
+    """Split one generated Markdown table row while honoring escaped pipes."""
+
+    stripped = line.strip()
+    if not (stripped.startswith("|") and stripped.endswith("|")):
+        raise ValueError("Condition-plan table rows must start and end with '|'.")
+    values: list[str] = []
+    current: list[str] = []
+    escaped = False
+    for character in stripped[1:-1]:
+        if escaped:
+            current.append(character)
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        elif character == "|":
+            values.append("".join(current).strip())
+            current = []
+        else:
+            current.append(character)
+    if escaped:
+        current.append("\\")
+    values.append("".join(current).strip())
+    return tuple(values)
+
+
+def load_condition_plan_from_note(note_path: Path | str) -> tuple[dict[str, str], ...]:
+    """Read the generated condition-plan block from a canonical experiment note."""
+
+    path = Path(note_path).resolve()
+    text = path.read_text(encoding="utf-8")
+    start_count = text.count(CONDITION_PLAN_START_MARKER)
+    end_count = text.count(CONDITION_PLAN_END_MARKER)
+    if start_count == 0 and end_count == 0:
+        return ()
+    if start_count != 1 or end_count != 1:
+        raise ValueError(f"Invalid condition-plan markers in {path}")
+    start = text.index(CONDITION_PLAN_START_MARKER) + len(CONDITION_PLAN_START_MARKER)
+    end = text.index(CONDITION_PLAN_END_MARKER, start)
+    table_lines = [
+        line for line in text[start:end].splitlines() if line.strip().startswith("|")
+    ]
+    if len(table_lines) < 2:
+        return ()
+    header = _split_markdown_row(table_lines[0])
+    if header != CONDITION_PLAN_COLUMNS:
+        raise ValueError(f"Unexpected condition-plan columns in {path}")
+    rows = []
+    for line in table_lines[2:]:
+        values = _split_markdown_row(line)
+        if len(values) != len(CONDITION_PLAN_COLUMNS):
+            raise ValueError(f"Invalid condition-plan row in {path}")
+        rows.append(
+            {
+                column: value.replace("<br>", "\n")
+                for column, value in zip(CONDITION_PLAN_COLUMNS, values)
+            }
+        )
+    return normalize_condition_plan(rows)
 
 
 def condition_plan_table_markdown(value: Any) -> str:

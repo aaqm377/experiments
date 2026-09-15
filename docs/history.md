@@ -24,6 +24,10 @@ Each session entry should include:
 
 ### Summary
 
+- Made the Set Up Experimental condition plan durable. Non-empty plans reload
+  from the canonical experiment note when a run is cloned or edited, and the
+  table is padded back to its editable six-row minimum. Markdown and CSV
+  downloads are now shown only after at least one condition row is filled.
 - Made the Conclusions evidence selector resilient to stale `FNN` references.
   It now initializes from the selector's display keys and ignores figures no
   longer present in the curated manifest, rather than crashing Main Hub.

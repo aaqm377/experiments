@@ -75,6 +75,7 @@ def _():
         condition_plan_markdown,
         condition_plan_table_markdown,
         empty_condition_plan,
+        normalize_condition_plan,
     )
     from functions.main_hub.family_browser import (
         FamilyDossierError,
@@ -238,6 +239,7 @@ def _():
         enqueue_pipeline_job,
         describe_run_artifacts,
         empty_condition_plan,
+        normalize_condition_plan,
         generate_plot_svg,
         hub_from_tab_label,
         launch_template_designer,
@@ -1508,7 +1510,7 @@ def _(mo):
 
 
 @app.cell
-def _(mo):
+def _(empty_condition_plan, mo):
     get_setup_checked_fields, set_setup_checked_fields = mo.state(())
     get_setup_clipboard, set_setup_clipboard = mo.state(None)
     get_setup_clipboard_feedback, set_setup_clipboard_feedback = mo.state(None)
@@ -1520,6 +1522,9 @@ def _(mo):
     )
     get_setup_plate, set_setup_plate = mo.state(1)
     get_setup_selection, set_setup_selection = mo.state(())
+    get_setup_condition_plan, set_setup_condition_plan = mo.state(
+        empty_condition_plan(6)
+    )
     return (
         get_setup_checked_fields,
         get_setup_clipboard,
@@ -1529,6 +1534,7 @@ def _(mo):
         get_setup_keyboard_nonce,
         get_setup_plate,
         get_setup_selection,
+        get_setup_condition_plan,
         set_setup_checked_fields,
         set_setup_clipboard,
         set_setup_clipboard_feedback,
@@ -1537,13 +1543,14 @@ def _(mo):
         set_setup_keyboard_nonce,
         set_setup_plate,
         set_setup_selection,
+        set_setup_condition_plan,
     )
 
 
 @app.cell
-def _(empty_condition_plan, mo):
+def _(get_setup_condition_plan, mo):
     experimental_condition_plan_editor = mo.ui.data_editor(
-        data=empty_condition_plan(6),
+        data=get_setup_condition_plan(),
         label="Editable experimental conditions",
         editable_columns="all",
     )
@@ -1637,6 +1644,7 @@ def _(
     integrated_setup_draft,
     integrated_setup_proposal,
     mo,
+    normalize_condition_plan,
 ):
     condition_plan_name = (
         integrated_setup_draft.experiment_name
@@ -1657,23 +1665,28 @@ def _(
     def _condition_plan_csv_export():
         return condition_plan_csv(experimental_condition_plan_editor.value)
 
-    condition_plan_markdown_download = mo.download(
-        data=_condition_plan_markdown_export,
-        filename=f"{condition_plan_name}_condition_plan.md",
-        mimetype="text/markdown",
-        label="Download Markdown",
-    )
-    condition_plan_csv_download = mo.download(
-        data=_condition_plan_csv_export,
-        filename=f"{condition_plan_name}_condition_plan.csv",
-        mimetype="text/csv",
-        label="Download CSV",
-    )
-    condition_plan_downloads = mo.hstack(
-        [condition_plan_markdown_download, condition_plan_csv_download],
-        widths="equal",
-        gap=1,
-    )
+    if normalize_condition_plan(experimental_condition_plan_editor.value):
+        condition_plan_markdown_download = mo.download(
+            data=_condition_plan_markdown_export,
+            filename=f"{condition_plan_name}_condition_plan.md",
+            mimetype="text/markdown",
+            label="Download Markdown",
+        )
+        condition_plan_csv_download = mo.download(
+            data=_condition_plan_csv_export,
+            filename=f"{condition_plan_name}_condition_plan.csv",
+            mimetype="text/csv",
+            label="Download CSV",
+        )
+        condition_plan_downloads = mo.hstack(
+            [condition_plan_markdown_download, condition_plan_csv_download],
+            widths="equal",
+            gap=1,
+        )
+    else:
+        condition_plan_downloads = mo.md(
+            "Fill at least one condition row to enable Markdown and CSV downloads."
+        )
     condition_plan_preview = mo.md(
         condition_plan_table_markdown(
             experimental_condition_plan_editor.value
@@ -1718,6 +1731,7 @@ def _(
     set_setup_draft,
     set_setup_plate,
     set_setup_selection,
+    set_setup_condition_plan,
     setup_initialization_error,
     setup_initialization_result,
 ):
@@ -1730,6 +1744,7 @@ def _(
         set_setup_clipboard_feedback(None)
         set_setup_plate(1)
         set_setup_selection(())
+        set_setup_condition_plan(setup_initialization_result.condition_plan_rows)
         integrated_initialize_message = setup_initialization_result.message
     return integrated_initialize_error, integrated_initialize_message
 
