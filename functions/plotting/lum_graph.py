@@ -27,6 +27,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
+from .plot_labels import configured_x_label_fields, frame_x_labels, label_metadata
 import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
 
@@ -349,7 +350,10 @@ def _recipe_conditions(data: pd.DataFrame | None) -> list[dict[str, str]]:
             label = str(raw_label) if pd.notna(raw_label) else condition_id
         else:
             label = condition_id
-        conditions.append({"id": condition_id, "label": label})
+        condition = {"id": condition_id, "label": label}
+        if not rows.empty:
+            condition["label_metadata"] = label_metadata(rows.iloc[0])
+        conditions.append(condition)
     return conditions
 
 
@@ -725,7 +729,10 @@ def _plot_condition_bar(
             leg.remove()
 
     ax.set_xticks(range(len(subset)))
-    ax.set_xticklabels(subset["plotting_label"], rotation=config["bar_plot"]["xtick_rotation"])
+    ax.set_xticklabels(
+        frame_x_labels(subset, configured_x_label_fields(config)),
+        rotation=config["bar_plot"]["xtick_rotation"],
+    )
     _apply_bar_axes(ax, config, ylim=ylim, yaxis=yaxis)
 
     plt.title(title, size=config["bar_plot"]["axes_titlesize"])

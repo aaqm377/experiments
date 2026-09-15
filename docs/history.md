@@ -30,6 +30,8 @@ Each session entry should include:
 - Added the first Step 4 label seam: plotting can now compose bar x labels
   from canonical metadata while retaining transformed labels as a fallback for
   historical configurations and artifacts.
+- Extended the same compatibility path to Lum graph bar pages and their
+  recipe metadata, preserving current output while enabling plot-local labels.
 
 ## 2026-09-11
 
