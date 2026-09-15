@@ -248,6 +248,9 @@ reviews a unified diff and explicitly confirms the atomic save.
 Concurrent changes made through Obsidian are detected and require a reload.
 Existing validation warnings are retained visibly but do not block unrelated
 record maintenance unless the proposed change introduces a new issue.
+An `FNN` reference left behind after a figure is removed is shown only as a
+validation issue; it is ignored by the checklist until the record is repaired,
+so it cannot prevent the editor from loading.
 
 The native **Canonical plots** section is a browse-first, three-column gallery of stable graph identities recorded in `results/**/plot_index.json` and existing SVGs from older runs that predate an index. Every card starts with a generator-specific browse identifier rather than an ambiguous bare page number: `F` for curve fit, `L` for Lum, `Li` for Line, `B` for Bar, `M` for MIC, `C` for CFU, and `P` for an unclassified legacy producer. The number increments within that generator family, while the output stem and original PDF page remain in the label for provenance. Clicking a card's thumbnail opens that one already available SVG or single-page preview in a separate browser tab, preserving the gallery's scroll position and without creating files; downloading remains the explicit action that creates an SVG. The gallery matches the portable HTML report's combined filters: text search, Plot set, Condition scope, Plot type, Data display, Y-axis scale, and Temporal normalization. These classifications are read from the indexed filename/path and persisted final-data condition metadata; filters only change the visible cards and scope **Build gallery previews** to the currently shown plots. The download returns an existing graph immediately or renders only that indexed page into its declared `results/svg/<output_stem>/` folder; it never bulk-exports the run.
 

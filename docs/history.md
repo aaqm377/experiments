@@ -11,6 +11,20 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-09-15
+
+### Files Changed
+
+- `main_hub.py`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Made the Conclusions evidence selector resilient to stale `FNN` references.
+  It now initializes from the selector's display keys and ignores figures no
+  longer present in the curated manifest, rather than crashing Main Hub.
+
 ## 2026-09-11
 
 ### Files Changed

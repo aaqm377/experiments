@@ -4904,16 +4904,21 @@ def _(mo, record_document, record_selected_entry):
             ),
             "",
         )
-        _selected_figures = tuple(
-            figure.id
+        _figure_options = {
+            f"{figure.id} — {figure.caption}": figure.id
             for figure in record_document.figures
-            if figure.id in _current_evidence
+        }
+        # ``mo.ui.multiselect`` receives display-option keys as its initial
+        # value, not their mapped FNN values. Ignore stale figure references
+        # (for example F01 after its manifest entry was removed) so they do
+        # not prevent the record editor or its ancestors from rendering.
+        _selected_figures = tuple(
+            label
+            for label, figure_id in _figure_options.items()
+            if figure_id in _current_evidence
         )
         record_conclusion_evidence = mo.ui.multiselect(
-            options={
-                f"{figure.id} — {figure.caption}": figure.id
-                for figure in record_document.figures
-            },
+            options=_figure_options,
             value=_selected_figures,
             label="Evidence figures for this conclusion",
             full_width=True,
