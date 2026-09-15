@@ -112,6 +112,14 @@ class MainHubConditionPlanningTests(unittest.TestCase):
             self.assertEqual(editor_rows[0]["Reporter"], "RFP")
             self.assertTrue(all(not any(row.values()) for row in editor_rows[1:]))
 
+    def test_editor_rows_keep_plans_larger_than_the_minimum(self):
+        rows = [{"Condition": f"condition-{index}"} for index in range(7)]
+
+        editor_rows = condition_plan_editor_rows(rows)
+
+        self.assertEqual(len(editor_rows), 7)
+        self.assertEqual(editor_rows[-1]["Condition"], "condition-6")
+
 
 if __name__ == "__main__":
     unittest.main()

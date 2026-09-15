@@ -28,6 +28,8 @@ Each session entry should include:
   from the canonical experiment note when a run is cloned or edited, and the
   table is padded back to its editable six-row minimum. Markdown and CSV
   downloads are now shown only after at least one condition row is filled.
+- Fixed condition-plan reload for runs with more than six rows; these retain
+  all existing rows rather than trying to create an invalid zero-row pad.
 - Made the Conclusions evidence selector resilient to stale `FNN` references.
   It now initializes from the selector's display keys and ignores figures no
   longer present in the curated manifest, rather than crashing Main Hub.

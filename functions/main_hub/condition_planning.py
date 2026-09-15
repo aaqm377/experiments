@@ -40,7 +40,9 @@ def condition_plan_editor_rows(
     if minimum_rows < 1:
         raise ValueError("Condition plans require at least one editable row.")
     rows = [dict(row) for row in normalize_condition_plan(value)]
-    rows.extend(empty_condition_plan(max(0, minimum_rows - len(rows))))
+    padding = minimum_rows - len(rows)
+    if padding > 0:
+        rows.extend(empty_condition_plan(padding))
     return rows
 
 
