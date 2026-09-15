@@ -20,6 +20,7 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Polygon
 
 from functions.plotting.plot_recipes import PLOT_RECIPE_VERSION, validate_plot_recipe
+from functions.plotting.plot_labels import X_LABEL_FIELDS, format_x_label, normalize_x_label_fields
 
 
 _SCALES = {"linear", "log", "symlog", "logit"}
@@ -80,6 +81,7 @@ _OVERRIDE_FIELDS = {
     "figure",
     "series",
     "x_tick_rotation",
+    "x_label_fields",
     "bar_timepoint",
     "included_conditions",
     "auto_fit_conditions",
@@ -351,6 +353,18 @@ def normalize_plot_recipe_overrides(
                 "x_tick_rotation must be between -360 and 360 degrees."
             )
         normalized["x_tick_rotation"] = rotation
+    if "x_label_fields" in raw:
+        fields = normalize_x_label_fields(raw["x_label_fields"])
+        if fields is None or not isinstance(raw["x_label_fields"], Mapping):
+            raise PlotRecipeAdapterError("x_label_fields must be a field-to-boolean mapping.")
+        unknown = set(raw["x_label_fields"]) - set(X_LABEL_FIELDS)
+        if unknown:
+            raise PlotRecipeAdapterError(
+                "Unsupported x_label_fields: " + ", ".join(sorted(unknown)) + "."
+            )
+        if not any(fields.values()):
+            raise PlotRecipeAdapterError("Select at least one x-label field.")
+        normalized["x_label_fields"] = fields
     if "bar_timepoint" in raw:
         normalized["bar_timepoint"] = _number(
             raw["bar_timepoint"], field="bar_timepoint", minimum=0
@@ -763,6 +777,51 @@ def _apply_filtered_bar_ticks(
         )
 
 
+def _apply_bar_label_fields(
+    axes,
+    recipe: Mapping[str, object],
+    series: Sequence[object],
+    fields: Mapping[str, bool],
+    active_conditions: set[str] | None,
+) -> None:
+    """Replace bar tick text from captured condition metadata only."""
+    raw_conditions = recipe.get("conditions")
+    if not isinstance(raw_conditions, Sequence) or isinstance(raw_conditions, (str, bytes)):
+        return
+    metadata_by_id = {
+        str(item.get("id")): item.get("label_metadata")
+        for item in raw_conditions
+        if isinstance(item, Mapping) and isinstance(item.get("label_metadata"), Mapping)
+    }
+    selected: list[tuple[float, str]] = []
+    seen = set()
+    for raw_series in series:
+        if not isinstance(raw_series, Mapping) or raw_series.get("mark") != "bar":
+            continue
+        values = raw_series.get("values")
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+            continue
+        for value in values:
+            if not isinstance(value, Mapping):
+                continue
+            condition_id = str(value.get("condition_id") or "")
+            x = value.get("x")
+            metadata = metadata_by_id.get(condition_id)
+            if (
+                not condition_id
+                or active_conditions is not None and condition_id not in active_conditions
+                or not isinstance(x, Real)
+                or isinstance(x, bool)
+                or not isinstance(metadata, Mapping)
+                or float(x) in seen
+            ):
+                continue
+            seen.add(float(x))
+            selected.append((float(x), format_x_label(metadata, fields)))
+    if selected:
+        axes.set_xticks([item[0] for item in selected], [item[1] for item in selected])
+
+
 def _legend_handles(
     legend_recipe: Mapping[str, object],
     active_conditions: set[str] | None,
@@ -896,6 +955,15 @@ def render_plot_recipe(
         if y_limits != "auto":
             _apply_recipe_ticks(axes, y_recipe, "y")
     _apply_filtered_bar_ticks(axes, series, x_recipe, active_conditions)
+    x_label_fields = normalized.get("x_label_fields")
+    if isinstance(x_label_fields, Mapping):
+        _apply_bar_label_fields(
+            axes,
+            recipe,
+            series,
+            x_label_fields,
+            active_conditions,
+        )
     rotation = normalized.get("x_tick_rotation", x_recipe.get("tick_label_rotation"))
     if rotation is not None:
         for label in axes.get_xticklabels():

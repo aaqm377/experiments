@@ -27,6 +27,9 @@ Each session entry should include:
 - Added the verified plotting-label migration and rerun roadmap. It names the
   code boundaries, all dated runs from `260515` onward, raw-input readiness,
   source-pairing gates, and per-run regeneration checks.
+- Added the first Step 4 label seam: plotting can now compose bar x labels
+  from canonical metadata while retaining transformed labels as a fallback for
+  historical configurations and artifacts.
 
 ## 2026-09-11
 

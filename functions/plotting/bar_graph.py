@@ -27,6 +27,7 @@ import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
 
 from functions.readouts import order_readouts_by_od
+from .plot_labels import configured_x_label_fields, frame_x_labels
 
 
 from .plotting_functions import (
@@ -77,6 +78,11 @@ def _apply_x_axis_labels(ax, labels, config) -> None:
         ax.set_xlabel(config["bar_plot"].get("xlabel"))
     else:
         ax.set_xlabel("")
+
+
+def _plot_x_labels(frame, config):
+    """Return Step 4 labels, with the legacy transformed label as fallback."""
+    return frame_x_labels(frame, configured_x_label_fields(config))
 
 
 def _apply_bar_axes(ax, config, *, apply_ylim: bool = True) -> None:
@@ -154,7 +160,7 @@ def _plot_fold_reference_page(
     )
     tag_new_category_points(ax, artists_before, condition_ids)
     _plot_legend(ax, grouped, config, color_mapping, show_legend=True)
-    _apply_x_axis_labels(ax, grouped["plotting_label"], config)
+    _apply_x_axis_labels(ax, _plot_x_labels(grouped, config), config)
     if apply_full_axes:
         _apply_bar_axes(ax, config)
     else:
@@ -406,7 +412,7 @@ def plot_bar_graph(
                 leg.remove()
             
         # Figure Customizations
-        _apply_x_axis_labels(ax, grouped['plotting_label'], config)
+        _apply_x_axis_labels(ax, _plot_x_labels(grouped, config), config)
         _apply_bar_axes(ax, config, apply_ylim=False)
 
         plt.title(f'{wavelength_list[0]} per Condition',
@@ -519,7 +525,7 @@ def plot_bar_graph(
                 leg.remove()
             
         # Figure Customizations
-        _apply_x_axis_labels(ax, grouped['plotting_label'], config)
+        _apply_x_axis_labels(ax, _plot_x_labels(grouped, config), config)
         _apply_bar_axes(ax, config)
 
         plt.title(f'{wavelength_list[1]} per Condition', size = config['bar_plot']['axes_titlesize'])
@@ -609,7 +615,7 @@ def plot_bar_graph(
                 leg.remove()
             
         # Figure Customizations
-        _apply_x_axis_labels(ax, grouped['plotting_label'], config)
+        _apply_x_axis_labels(ax, _plot_x_labels(grouped, config), config)
         _apply_bar_axes(ax, config)
        
         plt.title(f'{norm_string[0]} per Condition', size = config['bar_plot']['axes_titlesize'])

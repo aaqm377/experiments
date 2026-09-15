@@ -18,6 +18,8 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Polygon, Rectangle
 import numpy as np
 
+from .plot_labels import label_metadata
+
 
 PLOT_RECIPE_VERSION = 1
 
@@ -70,7 +72,12 @@ def condition_recipe_context(
             # ``unique_label`` is the transform-owned, full condition identity
             # (not a display label). Keeping it verbatim lets producer-created
             # artists and custom legend handles refer to the same stable ID.
-            conditions.append({"id": label, "label": label})
+            condition = {"id": label, "label": label}
+            if "unique_label" in getattr(frame, "columns", ()):
+                matching = frame[frame["unique_label"].astype(str) == label]
+                if not matching.empty:
+                    condition["label_metadata"] = label_metadata(matching.iloc[0])
+            conditions.append(condition)
     return {
         "plot_family": str(plot_family),
         "condition_identity": {
