@@ -3495,6 +3495,16 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         full_width=True,
         disabled=_disabled,
     )
+    plot_editor_x_label_fields = mo.ui.multiselect(
+        options=["condition", "reporter", "condition_reporter", "parameter_1", "parameter_2"],
+        value=[
+            field for field, selected in _defaults.get("x_label_fields", {}).items()
+            if selected
+        ],
+        label="Bar x-label fields",
+        full_width=True,
+        disabled=_disabled,
+    )
     plot_editor_ylim = mo.ui.text(
         value=str(_defaults.get("ylim", "auto")),
         label="Y limits (auto or [low, high])",
@@ -3568,6 +3578,7 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         plot_editor_xlim,
         plot_editor_xscale,
         plot_editor_x_tick_rotation,
+        plot_editor_x_label_fields,
         plot_editor_ylabel,
         plot_editor_ylim,
         plot_editor_yscale,
@@ -3589,6 +3600,7 @@ def _(
     plot_editor_xlim,
     plot_editor_xscale,
     plot_editor_x_tick_rotation,
+    plot_editor_x_label_fields,
     plot_editor_selected_bar_timepoint,
     plot_editor_ylabel,
     plot_editor_ylim,
@@ -3602,6 +3614,10 @@ def _(
         "yscale": plot_editor_yscale.value,
         "xlim": plot_editor_xlim.value,
         "x_tick_rotation": plot_editor_x_tick_rotation.value,
+        "x_label_fields": {
+            field: field in plot_editor_x_label_fields.value
+            for field in ("condition", "reporter", "condition_reporter", "parameter_1", "parameter_2")
+        },
         "bar_timepoint": plot_editor_selected_bar_timepoint,
         "ylim": plot_editor_ylim.value,
         "grid": plot_editor_grid.value,
@@ -5532,6 +5548,7 @@ def _(
     plot_editor_xlim,
     plot_editor_xscale,
     plot_editor_x_tick_rotation,
+    plot_editor_x_label_fields,
     plot_editor_ylabel,
     plot_editor_ylim,
     plot_editor_yscale,
@@ -5585,6 +5602,7 @@ def _(
             xlim=plot_editor_xlim,
             xscale=plot_editor_xscale,
             x_tick_rotation=plot_editor_x_tick_rotation,
+            x_label_fields=plot_editor_x_label_fields,
             ylabel=plot_editor_ylabel,
             ylim=plot_editor_ylim,
             yscale=plot_editor_yscale,

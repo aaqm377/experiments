@@ -44,6 +44,7 @@ def condition_recipe_context(
     label_columns: Sequence[str] = ("unique_label", "plotting_label", "condition_reporter"),
     plot_family: str,
     recompute_controls: Mapping[str, str] | None = None,
+    x_label_fields: Mapping[str, bool] | None = None,
 ) -> dict[str, object]:
     """Build explicit, stable condition metadata for a producer-owned recipe.
 
@@ -89,6 +90,7 @@ def condition_recipe_context(
             str(name): str(stage)
             for name, stage in dict(recompute_controls or {}).items()
         },
+        "x_label_fields": _json_value(dict(x_label_fields or {})),
     }
 
 

@@ -31,6 +31,7 @@ from functions.main_hub.plot_recipe_adapter import (
     recipe_supports_condition_filter,
     render_plot_recipe_svg,
 )
+from functions.plotting.plot_labels import X_LABEL_FIELDS, normalize_x_label_fields
 
 
 PLOT_INDEX_NAME = "plot_index.json"
@@ -545,6 +546,8 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         raise PlotEditorError("The selected recipe has invalid axes metadata.")
     legend = axes.get("legend") if isinstance(axes.get("legend"), Mapping) else {}
     figure = plot.recipe.get("figure") if isinstance(plot.recipe.get("figure"), Mapping) else {}
+    source = plot.recipe.get("source") if isinstance(plot.recipe.get("source"), Mapping) else {}
+    x_label_fields = normalize_x_label_fields(source.get("x_label_fields")) or {}
     return {
         "title": str(axes.get("title", plot.title)),
         "xlabel": str(x_axis.get("label", "")),
@@ -563,6 +566,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "bar_timepoint": _bar_timepoint_hours(plot),
         "included_conditions": tuple(condition.id for condition in plot_editor_conditions(plot)),
         "auto_fit_conditions": False,
+        "x_label_fields": x_label_fields,
     }
 
 
@@ -686,6 +690,8 @@ def plot_editor_fields_from_recreation(
         fields["x_tick_rotation"] = float(overrides["x_tick_rotation"])
     if "bar_timepoint" in overrides:
         fields["bar_timepoint"] = float(overrides["bar_timepoint"])
+    if isinstance(overrides.get("x_label_fields"), Mapping):
+        fields["x_label_fields"] = dict(overrides["x_label_fields"])
     for name in ("xlim", "ylim"):
         if name in overrides:
             fields[name] = _limit_text(overrides[name])
@@ -759,6 +765,14 @@ def build_plot_editor_overrides(
         overrides["grid"] = bool(fields["grid"])
     if float(fields["x_tick_rotation"]) != defaults["x_tick_rotation"]:
         overrides["x_tick_rotation"] = float(fields["x_tick_rotation"])
+    fields_selection = normalize_x_label_fields(fields["x_label_fields"])
+    if fields_selection is None:
+        raise PlotEditorError("X-label fields must be a checklist mapping.")
+    baseline_selection = normalize_x_label_fields(defaults["x_label_fields"])
+    # Old recipes did not capture a checklist. An empty legacy selection means
+    # "preserve recorded tick labels", not "replace labels with blanks".
+    if any(fields_selection.values()) and fields_selection != baseline_selection:
+        overrides["x_label_fields"] = fields_selection
     default_timepoint = defaults["bar_timepoint"]
     requested_timepoint = fields["bar_timepoint"]
     if default_timepoint is None:

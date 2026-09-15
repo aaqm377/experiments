@@ -32,6 +32,9 @@ Each session entry should include:
   historical configurations and artifacts.
 - Extended the same compatibility path to Lum graph bar pages and their
   recipe metadata, preserving current output while enabling plot-local labels.
+- Added the Run Hub Plot Editor x-label checklist. It saves a plot-local,
+  immutable visual override and remains compatible with recipes created before
+  label metadata was captured.
 
 ## 2026-09-11
 

@@ -201,6 +201,7 @@ def plot_bar_graph(
     config["_plot_recipe_context"] = condition_recipe_context(
         grouped,
         plot_family="bar",
+        x_label_fields=configured_x_label_fields(config),
         recompute_controls={
             "normalization": "df_transform",
             "aggregation": "df_transform",

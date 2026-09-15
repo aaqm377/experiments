@@ -50,6 +50,7 @@ class PlotEditorControls:
     bar_timepoint_slider: Any = None
     recreation_selector: Any = None
     x_tick_rotation: Any = None
+    x_label_fields: Any = None
 
 
 def _feedback(state: PlotEditorState) -> Any:
@@ -182,6 +183,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 controls.bar_timepoint_input,
                 controls.xlabel,
                 controls.x_tick_rotation,
+                controls.x_label_fields,
                 controls.ylabel,
                 controls.xscale,
                 controls.xlim,
