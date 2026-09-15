@@ -23,16 +23,17 @@
         # ---------------------------------
 
         # Mixed importer: one snap workbook for OD600 and one timeseries workbook
-        # for luminescence. Each source is selected from raw_data/ and parsed
-        # independently before being passed to df_transform_mix_data.
+        # for luminescence. Set both filenames to make a run reproducible without
+        # prompts; omit either setting to select that source interactively.
         module_type:        'extract_mix_data'
+        snap_source_file:  '<OD600 snapshot workbook>.xlsx'
+        time_source_file:  '<luminescence timeseries workbook>.xlsx'
 
         # ---------------------------------
 
 
 # ====================================================================================================
 # ====================================================================================================
-
 
 
 

@@ -16,6 +16,8 @@ Each session entry should include:
 ### Files Changed
 
 - `main_hub.py`
+- `functions/data_import/platereader_mix.py`
+- `functions/data_import/platereader_mix.yaml`
 - `docs/engineering/main-hub.md`
 - `docs/history.md`
 
@@ -35,6 +37,10 @@ Each session entry should include:
 - Added the Run Hub Plot Editor x-label checklist. It saves a plot-local,
   immutable visual override and remains compatible with recipes created before
   label metadata was captured.
+- Made the mixed snap/timeseries importer accept optional `snap_source_file`
+  and `time_source_file` configuration keys. Pinned source files are validated
+  against `raw_data/`; the snap source must resolve to OD600 or OD700. Omitted
+  keys retain the existing interactive selection flow.
 
 ## 2026-09-11
 

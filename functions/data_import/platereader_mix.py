@@ -20,6 +20,7 @@ from typing import Any, Dict
 
 from functions.data_import.platereader_snap import extract_2_wavelengths_snap_data
 from functions.data_import.platereader_timeseries import extract_2_wavelengths_timeseries_data
+from functions.readouts import is_optical_density_readout
 
 
 def _list_xlsx_files(folder: Path, exclude: set[Path] | None = None) -> list[Path]:
@@ -67,6 +68,29 @@ def _resolve_raw_data_dir(file_path: str | Path | None) -> Path:
     return raw_data_dir
 
 
+def _configured_source(
+    config: dict[str, Any],
+    key: str,
+    candidates: list[Path],
+) -> Path | None:
+    """Resolve an optional, run-configured raw workbook filename."""
+
+    configured = config.get(key)
+    if configured in (None, ""):
+        return None
+    if not isinstance(configured, str):
+        raise ValueError(f"{key} must be a workbook filename.")
+
+    resolved = next((path for path in candidates if path.name == configured), None)
+    if resolved is None:
+        available = ", ".join(path.name for path in candidates)
+        raise ValueError(
+            f"Configured {key} '{configured}' is not available in raw_data. "
+            f"Available files: {available}"
+        )
+    return resolved
+
+
 def _package_source_result(
     source_kind: str,
     source_path: Path,
@@ -109,15 +133,27 @@ def extract_mix_data(
     if not raw_data_candidates:
         raise ValueError(f"No .xlsx files found in raw_data directory: {raw_data_dir}")
 
-    snap_source_path = _choose_from_terminal(
-        "Choose the SNAP/OD600 .xlsx file from raw_data:",
+    snap_source_path = _configured_source(
+        config,
+        "snap_source_file",
         raw_data_candidates,
     )
+    if snap_source_path is None:
+        snap_source_path = _choose_from_terminal(
+            "Choose the SNAP/OD600 .xlsx file from raw_data:",
+            raw_data_candidates,
+        )
     time_source_candidates = _list_xlsx_files(raw_data_dir, exclude={snap_source_path})
-    time_source_path = _choose_from_terminal(
-        "Choose the TIMESERIES/luminescence .xlsx file from raw_data:",
+    time_source_path = _configured_source(
+        config,
+        "time_source_file",
         time_source_candidates,
     )
+    if time_source_path is None:
+        time_source_path = _choose_from_terminal(
+            "Choose the TIMESERIES/luminescence .xlsx file from raw_data:",
+            time_source_candidates,
+        )
 
     with ThreadPoolExecutor(max_workers=2) as executor:
         snap_future = executor.submit(
@@ -136,6 +172,14 @@ def extract_mix_data(
 
     snap_bundle = _package_source_result("snap", snap_source_path, snap_result)
     time_bundle = _package_source_result("time", time_source_path, time_result)
+
+    snap_wavelength = snap_bundle["wavelength_list"][0]
+    if not is_optical_density_readout(snap_wavelength):
+        raise ValueError(
+            "The snap source resolved to "
+            f"'{snap_wavelength}', not OD600 or OD700. Configure the OD workbook "
+            "as snap_source_file."
+        )
 
     if snap_bundle["wavelength_list"] == time_bundle["wavelength_list"]:
         raise ValueError(
