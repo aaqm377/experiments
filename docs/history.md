@@ -22,6 +22,7 @@ Each session entry should include:
 - `tests/test_main_hub_family_browser.py`
 - `tests/test_main_hub_synthesis_browser.py`
 - `docs/engineering/main-hub.md`
+- `docs/experiments/syntheses/redmap-test/v1.md`
 - `docs/history.md`
 
 ### Summary
@@ -32,6 +33,9 @@ Each session entry should include:
 - Added a read-only Family Syntheses section that discovers immutable
   scope/version Markdown snapshots, displays their provenance, and opens a
   selected synthesis without modifying it.
+- Smoke-tested the Family Synthesis workflow with `redmap-test` `v1`, an
+  immutable two-run snapshot that links its recorded hypotheses, conclusions,
+  figures, next experiment, and evidence-bounded synthesis notes.
 
 ## 2026-09-15
 
