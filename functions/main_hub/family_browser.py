@@ -149,7 +149,7 @@ def discover_family_dossiers(
     return tuple(
         replace(
             dossier,
-            family_index=f"F{position:02d}",
+            family_index=f"Fa{position:02d}",
             created_on=next(
                 (match.group("date") for match in RUN_LINK.finditer(_section(dossier.body, "Run progression"))),
                 "",

@@ -96,7 +96,7 @@ def _snapshot_panel(state: StudyHubState, controls: StudyHubControls) -> Any:
         {
             "Family Syntheses": mo.vstack(
                 [
-                    mo.md("Select families by chronological `FNN` index to prepare a synthesis scope, or browse an immutable generated version."),
+                    mo.md("Select families by chronological `FaNN` index to prepare a synthesis scope, or browse an immutable generated version."),
                     family_scope_control,
                     table,
                     mo.hstack([snapshot_control, open_control], widths=[3, 1], align="end", wrap=True, gap=1),

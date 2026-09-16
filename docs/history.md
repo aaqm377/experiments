@@ -26,7 +26,7 @@ Each session entry should include:
 
 ### Summary
 
-- Added chronological `FNN` indexes to Study Hub families, based on each
+- Added chronological `FaNN` indexes to Study Hub families, based on each
   family’s first canonical run, and a multi-select scope control for choosing
   one or more families for a future synthesis.
 - Added a read-only Family Syntheses section that discovers immutable

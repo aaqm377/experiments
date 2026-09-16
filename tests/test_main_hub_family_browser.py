@@ -56,7 +56,7 @@ record_role: generated-source-ledger
             dossiers = discover_family_dossiers(directory)
 
             self.assertEqual([dossier.family_id for dossier in dossiers], ["alpha", "zeta"])
-            self.assertEqual([dossier.family_index for dossier in dossiers], ["F01", "F02"])
+            self.assertEqual([dossier.family_index for dossier in dossiers], ["Fa01", "Fa02"])
             self.assertEqual(dossiers[0].created_on, "2026-08-01")
             self.assertEqual(dossiers[0].run_ids, ("260801_alpha_r1",))
             self.assertEqual(dossiers[0].conclusion_count, 1)
@@ -86,7 +86,7 @@ record_role: generated-source-ledger
 
             self.assertEqual(
                 [(dossier.family_index, dossier.family_id) for dossier in dossiers],
-                [("F01", "earlier"), ("F02", "later")],
+                [("Fa01", "earlier"), ("Fa02", "later")],
             )
 
 

@@ -356,7 +356,7 @@ Study Hub is the family-level, read-only companion to Run Hub. It discovers
 the Stage 9 source ledgers in `docs/experiments/families/`, validates their
 synthesis frontmatter, and summarizes each family by canonical-run,
 source-linked-conclusion, observation, and curated-interpretation counts.
-Families receive a chronological `FNN` index from the date of their first
+Families receive a chronological `FaNN` index from the date of their first
 canonical run. The index is shown in the dossier table and a multi-select
 scope control, allowing a single family or a joint set to be chosen without
 typing long family IDs.
@@ -416,7 +416,7 @@ automatically promotes interpretations into scientific conclusions.
   existing selective-pipeline plan as a pure Setup → Add data → Process →
   Review lifecycle. It performs no I/O, mutation, or scheduling.
 - `functions/main_hub/family_browser.py` reads and validates existing Stage 9
-  family dossiers, assigns chronological `FNN` family indexes, and produces a
+  family dossiers, assigns chronological `FaNN` family indexes, and produces a
   small immutable summary without changing the source Markdown or making
   scientific inferences.
 - `functions/main_hub/synthesis_browser.py` reads and validates immutable
