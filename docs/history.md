@@ -25,6 +25,7 @@ Each session entry should include:
 - `docs/experiments/syntheses/redmap-test/v1.md`
 - `docs/experiments/syntheses/nluc-test/v1.md`
 - `docs/experiments/syntheses/nbit-test/v1.md`
+- `docs/experiments/syntheses/mag-test/v1.md`
 - `docs/history.md`
 
 ### Summary
@@ -44,6 +45,9 @@ Each session entry should include:
 - Created `nbit-test` `v1` from five canonical runs, preserving all 19
   curated figure links and separating condition-specific kinetic findings
   from unresolved protocol and mechanism confounders.
+- Created `mag-test` `v1` from four canonical runs, preserving all nine
+  curated figure links and distinguishing the repeated-light response from
+  unresolved plate, feedback, growth, and normalization confounders.
 
 ## 2026-09-15
 
