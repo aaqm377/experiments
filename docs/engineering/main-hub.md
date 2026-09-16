@@ -353,9 +353,13 @@ other fields does not return the user to the initial setup view.
 ## Study Hub
 
 Study Hub is the family-level, read-only companion to Run Hub. It discovers
-only the Stage 9 source ledgers in `docs/experiments/families/`, validates
-their synthesis frontmatter, and summarizes each family by canonical-run,
+the Stage 9 source ledgers in `docs/experiments/families/`, validates their
+synthesis frontmatter, and summarizes each family by canonical-run,
 source-linked-conclusion, observation, and curated-interpretation counts.
+Families receive a chronological `FNN` index from the date of their first
+canonical run. The index is shown in the dossier table and a multi-select
+scope control, allowing a single family or a joint set to be chosen without
+typing long family IDs.
 
 Selecting a family displays its source ledger inside the shared workspace. The
 user can open that Markdown source in its configured local Markdown editor, or
@@ -366,6 +370,17 @@ another browser application or regenerate artifacts.
 The Stage 5 browser deliberately does not write to any dossier or infer a new
 family claim. The curator-owned family-interpretation block remains exactly
 where Stage 9 placed it.
+
+### Family Synthesis snapshots
+
+Study Hub also has a read-only **Family Syntheses** section for immutable,
+versioned generated summaries. Snapshots live under
+`docs/experiments/syntheses/<scope-id>/` and must identify their scope,
+version, generation date, included family IDs, and included run IDs in YAML
+frontmatter. The viewer lists available scope/version pairs, shows provenance,
+and opens the selected Markdown source; it does not generate or overwrite a
+snapshot. This keeps future `vN` single-family and joint-family syntheses
+separate from the Stage 9 source ledgers and curator-owned study records.
 
 ### Family study records
 
@@ -401,8 +416,11 @@ automatically promotes interpretations into scientific conclusions.
   existing selective-pipeline plan as a pure Setup → Add data → Process →
   Review lifecycle. It performs no I/O, mutation, or scheduling.
 - `functions/main_hub/family_browser.py` reads and validates existing Stage 9
-  family dossiers, producing a small immutable summary without changing the
-  source Markdown or making scientific inferences.
+  family dossiers, assigns chronological `FNN` family indexes, and produces a
+  small immutable summary without changing the source Markdown or making
+  scientific inferences.
+- `functions/main_hub/synthesis_browser.py` reads and validates immutable
+  versioned Family Synthesis snapshots without generating or modifying them.
 - `functions/main_hub/search.py` owns normalized all-token search indexing and
   result ranking for run metadata, family source ledgers, and family-study
   content. It does not depend on Marimo or mutate any source record.

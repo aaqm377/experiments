@@ -7,7 +7,7 @@ them, change their curated interpretation blocks, or create study records.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Iterable
 
@@ -17,7 +17,10 @@ import yaml
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FAMILY_DIRECTORY = PROJECT_ROOT / "docs" / "experiments" / "families"
 H2_HEADING = re.compile(r"^## (?P<name>.+)$", re.MULTILINE)
-RUN_LINK = re.compile(r"^### \d{4}-\d{2}-\d{2} — \[(?P<run>[^\]]+)\]", re.MULTILINE)
+RUN_LINK = re.compile(
+    r"^### (?P<date>\d{4}-\d{2}-\d{2}) — \[(?P<run>[^\]]+)\]",
+    re.MULTILINE,
+)
 ENTITY_HEADING = re.compile(r"^### [A-Z][0-9]{2,}\s+—\s+", re.MULTILINE)
 CURATED_START = "<!-- family-synthesis:curated-interpretation:start -->"
 CURATED_END = "<!-- family-synthesis:curated-interpretation:end -->"
@@ -40,11 +43,15 @@ class FamilyDossier:
     conclusion_count: int
     observation_count: int
     has_curated_interpretation: bool
+    family_index: str = ""
+    created_on: str = ""
 
     @property
     def table_row(self) -> dict[str, object]:
         return {
+            "Index": self.family_index,
             "Family": self.family_id,
+            "Created": self.created_on or "Not recorded",
             "Runs": len(self.run_ids),
             "Conclusions": self.conclusion_count,
             "Observations": self.observation_count,
@@ -132,7 +139,24 @@ def discover_family_dossiers(
     duplicates = sorted({family for family in family_ids if family_ids.count(family) > 1})
     if duplicates:
         raise FamilyDossierError("Duplicate family dossiers: " + ", ".join(duplicates))
-    return tuple(sorted(dossiers, key=lambda dossier: dossier.family_id.casefold()))
+    chronological = sorted(
+        dossiers,
+        key=lambda dossier: (
+            next((match.group("date") for match in RUN_LINK.finditer(_section(dossier.body, "Run progression"))), "9999-99-99"),
+            dossier.family_id.casefold(),
+        ),
+    )
+    return tuple(
+        replace(
+            dossier,
+            family_index=f"F{position:02d}",
+            created_on=next(
+                (match.group("date") for match in RUN_LINK.finditer(_section(dossier.body, "Run progression"))),
+                "",
+            ),
+        )
+        for position, dossier in enumerate(chronological, start=1)
+    )
 
 
 def select_family_dossier(

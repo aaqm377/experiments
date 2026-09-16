@@ -56,6 +56,8 @@ record_role: generated-source-ledger
             dossiers = discover_family_dossiers(directory)
 
             self.assertEqual([dossier.family_id for dossier in dossiers], ["alpha", "zeta"])
+            self.assertEqual([dossier.family_index for dossier in dossiers], ["F01", "F02"])
+            self.assertEqual(dossiers[0].created_on, "2026-08-01")
             self.assertEqual(dossiers[0].run_ids, ("260801_alpha_r1",))
             self.assertEqual(dossiers[0].conclusion_count, 1)
             self.assertEqual(dossiers[0].observation_count, 1)
@@ -69,6 +71,23 @@ record_role: generated-source-ledger
 
             with self.assertRaisesRegex(FamilyDossierError, "frontmatter"):
                 read_family_dossier(path)
+
+    def test_indexes_families_by_first_canonical_run(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            early = self._dossier(directory, "later")
+            early.write_text(
+                early.read_text(encoding="utf-8").replace("2026-08-01", "2026-08-02"),
+                encoding="utf-8",
+            )
+            self._dossier(directory, "earlier")
+
+            dossiers = discover_family_dossiers(directory)
+
+            self.assertEqual(
+                [(dossier.family_index, dossier.family_id) for dossier in dossiers],
+                [("F01", "earlier"), ("F02", "later")],
+            )
 
 
 if __name__ == "__main__":

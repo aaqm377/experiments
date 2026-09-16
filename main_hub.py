@@ -82,6 +82,11 @@ def _():
         discover_family_dossiers,
         select_family_dossier,
     )
+    from functions.main_hub.synthesis_browser import (
+        FamilySynthesisSnapshotError,
+        discover_family_synthesis_snapshots,
+        select_family_synthesis_snapshot,
+    )
     from functions.main_hub.integrated_setup import (
         CONTROL_OPTIONS,
         LAYOUT_FIELDS,
@@ -199,6 +204,7 @@ def _():
         InteractiveFitRecordError,
         InteractiveFitSvg,
         FamilyDossierError,
+        FamilySynthesisSnapshotError,
         HUB_TAB_LABELS,
         HubName,
         LAYOUT_FIELDS,
@@ -235,6 +241,7 @@ def _():
         datetime,
         discover_config_modules,
         discover_family_dossiers,
+        discover_family_synthesis_snapshots,
         discover_runs,
         enqueue_pipeline_job,
         describe_run_artifacts,
@@ -308,6 +315,7 @@ def _():
         setup_start_view,
         setup_view,
         select_family_dossier,
+        select_family_synthesis_snapshot,
         select_editable_plot_recipe,
         select_plot_editor_recreation_source,
         select_plot_recompute_target,
@@ -5718,7 +5726,7 @@ def _(mo):
 def _(FamilyDossierError, discover_family_dossiers, study_reload_button):
     """Read the Stage 9 ledgers only when this notebook cell is refreshed."""
 
-    reload_request = study_reload_button.value
+    _study_dossier_reload_request = study_reload_button.value
     try:
         study_dossiers = discover_family_dossiers()
         study_dossier_error = None
@@ -5726,6 +5734,24 @@ def _(FamilyDossierError, discover_family_dossiers, study_reload_button):
         study_dossiers = ()
         study_dossier_error = str(error)
     return study_dossier_error, study_dossiers
+
+
+@app.cell
+def _(
+    FamilySynthesisSnapshotError,
+    discover_family_synthesis_snapshots,
+    study_reload_button,
+):
+    """Read generated snapshots only when the Study Hub is refreshed."""
+
+    _study_synthesis_reload_request = study_reload_button.value
+    try:
+        study_synthesis_snapshots = discover_family_synthesis_snapshots()
+        study_synthesis_error = None
+    except FamilySynthesisSnapshotError as error:
+        study_synthesis_snapshots = ()
+        study_synthesis_error = str(error)
+    return study_synthesis_error, study_synthesis_snapshots
 
 
 @app.cell
@@ -5939,6 +5965,87 @@ def _(
 
 
 @app.cell
+def _(mo, study_dossiers):
+    study_family_scope_options = {
+        f"{dossier.family_index} · {dossier.created_on} · {dossier.title} ({dossier.family_id})": dossier.family_id
+        for dossier in study_dossiers
+    }
+    study_family_scope_selector = mo.ui.multiselect(
+        options=study_family_scope_options,
+        label="Families for a new synthesis",
+        full_width=True,
+    )
+    return study_family_scope_options, study_family_scope_selector
+
+
+@app.cell
+def _(mo, study_family_scope_options, study_family_scope_selector):
+    selected_family_ids = tuple(study_family_scope_selector.value or ())
+    selected_labels = [
+        label for label, family_id in study_family_scope_options.items()
+        if family_id in selected_family_ids
+    ]
+    study_family_scope_hint = mo.md(
+        "**Selected synthesis scope:** "
+        + (", ".join(selected_labels) if selected_labels else "Choose one or more families.")
+    )
+    return study_family_scope_hint, selected_family_ids
+
+
+@app.cell
+def _(mo, study_synthesis_snapshots):
+    study_synthesis_options = {
+        f"{snapshot.scope_id} · {snapshot.version} · {len(snapshot.run_ids)} runs · {snapshot.generated_at}": snapshot.key
+        for snapshot in study_synthesis_snapshots
+    }
+    study_synthesis_selector = mo.ui.dropdown(
+        options=study_synthesis_options,
+        value=next(iter(study_synthesis_options), None),
+        allow_select_none=not study_synthesis_options,
+        searchable=True,
+        label="Family Synthesis version",
+        full_width=True,
+        disabled=not study_synthesis_options,
+    )
+    return (study_synthesis_selector,)
+
+
+@app.cell
+def _(select_family_synthesis_snapshot, study_synthesis_selector, study_synthesis_snapshots):
+    selected_study_synthesis = select_family_synthesis_snapshot(
+        study_synthesis_snapshots, study_synthesis_selector.value
+    )
+    return (selected_study_synthesis,)
+
+
+@app.cell
+def _(mo, selected_study_synthesis):
+    study_open_synthesis_button = mo.ui.run_button(
+        label="Open synthesis Markdown",
+        kind="neutral",
+        disabled=selected_study_synthesis is None,
+    )
+    return (study_open_synthesis_button,)
+
+
+@app.cell
+def _(mo, open_local_path, selected_study_synthesis, study_open_synthesis_button):
+    if not study_open_synthesis_button.value:
+        study_synthesis_feedback = mo.md("")
+    elif selected_study_synthesis is None:
+        study_synthesis_feedback = mo.callout("Select a Family Synthesis first.", kind="danger")
+    else:
+        try:
+            open_local_path(selected_study_synthesis.path)
+            study_synthesis_feedback = mo.callout(
+                f"Opened {selected_study_synthesis.path.name}.", kind="success"
+            )
+        except Exception as error:
+            study_synthesis_feedback = mo.callout(str(error), kind="danger")
+    return (study_synthesis_feedback,)
+
+
+@app.cell
 def _(select_family_dossier, study_dossier_selector, study_dossiers):
     selected_study_dossier = select_family_dossier(
         study_dossiers,
@@ -6042,22 +6149,33 @@ def _(mo, study_action_error, study_action_message):
 
 @app.cell
 def _(
+    mo,
     selected_study_dossier,
     study_action_feedback,
     study_dossier_error,
     study_dossier_selector,
     study_dossiers,
+    study_family_scope_hint,
+    study_family_scope_selector,
     study_open_dossier_button,
     study_open_run_button,
+    study_open_synthesis_button,
     study_reload_button,
     study_run_selector,
+    study_synthesis_error,
+    study_synthesis_feedback,
+    study_synthesis_selector,
+    study_synthesis_snapshots,
     study_view,
+    selected_study_synthesis,
 ):
     study_hub_panel = study_view.render_study_hub(
         study_view.StudyHubState(
-            error=study_dossier_error,
+            error=study_dossier_error or study_synthesis_error,
             dossiers=study_dossiers,
             selected=selected_study_dossier,
+            snapshots=study_synthesis_snapshots,
+            selected_snapshot=selected_study_synthesis,
         ),
         study_view.StudyHubControls(
             dossier_selector=study_dossier_selector,
@@ -6066,6 +6184,13 @@ def _(
             reload=study_reload_button,
             run_selector=study_run_selector,
             feedback=study_action_feedback,
+            family_scope_selector=mo.vstack(
+                [study_family_scope_selector, study_family_scope_hint], gap=0.25
+            ),
+            snapshot_selector=study_synthesis_selector,
+            open_snapshot=mo.vstack(
+                [study_open_synthesis_button, study_synthesis_feedback], gap=0.25
+            ),
         ),
     )
     return (study_hub_panel,)

@@ -13,6 +13,8 @@ class StudyHubState:
     error: str | None
     dossiers: Sequence[Any]
     selected: Any | None
+    snapshots: Sequence[Any] = ()
+    selected_snapshot: Any | None = None
 
 
 @dataclass(frozen=True)
@@ -23,6 +25,9 @@ class StudyHubControls:
     reload: Any
     run_selector: Any
     feedback: Any
+    family_scope_selector: Any = None
+    snapshot_selector: Any = None
+    open_snapshot: Any = None
 
 
 def _dossier_table(dossiers: Sequence[Any]) -> Any:
@@ -50,12 +55,58 @@ def _selected_summary(dossier: Any | None) -> Any:
         return mo.callout("Select a family dossier to inspect it.", kind="info")
     return mo.md(
         "#### Selected family\n"
+        f"- **Family index:** `{getattr(dossier, 'family_index', '') or 'Not assigned'}`\n"
         f"- **Family:** `{dossier.family_id}`\n"
         f"- **Canonical runs:** {len(dossier.run_ids)}\n"
         f"- **Source-linked conclusions:** {dossier.conclusion_count}\n"
         f"- **Recorded observations:** {dossier.observation_count}\n"
         "- **Family interpretation:** "
         + ("Recorded" if dossier.has_curated_interpretation else "Not recorded")
+    )
+
+
+def _snapshot_panel(state: StudyHubState, controls: StudyHubControls) -> Any:
+    rows = [snapshot.table_row for snapshot in state.snapshots]
+    table = (
+        mo.ui.table(rows, selection=None, pagination=True, page_size=10, show_column_summaries=False,
+                    show_data_types=False, show_download=False, show_search=False, label="Available Family Syntheses")
+        if rows
+        else mo.callout("No versioned Family Syntheses have been generated yet.", kind="info")
+    )
+    selected = state.selected_snapshot
+    family_scope_control = (
+        controls.family_scope_selector
+        if controls.family_scope_selector is not None
+        else mo.md("")
+    )
+    snapshot_control = (
+        controls.snapshot_selector
+        if controls.snapshot_selector is not None
+        else mo.md("")
+    )
+    open_control = controls.open_snapshot if controls.open_snapshot is not None else mo.md("")
+    summary = mo.md("") if selected is None else mo.md(
+        "#### Selected synthesis\n"
+        f"- **Scope:** `{selected.scope_id}` · **Version:** `{selected.version}`\n"
+        f"- **Families:** {', '.join(f'`{family}`' for family in selected.family_ids)}\n"
+        f"- **Included runs:** {len(selected.run_ids)} · **Generated:** {selected.generated_at}"
+    )
+    content = mo.accordion({"Read selected Family Synthesis": mo.md(selected.body)}, lazy=False) if selected else mo.md("")
+    return mo.accordion(
+        {
+            "Family Syntheses": mo.vstack(
+                [
+                    mo.md("Select families by chronological `FNN` index to prepare a synthesis scope, or browse an immutable generated version."),
+                    family_scope_control,
+                    table,
+                    mo.hstack([snapshot_control, open_control], widths=[3, 1], align="end", wrap=True, gap=1),
+                    summary,
+                    content,
+                ],
+                gap=0.75,
+            )
+        },
+        lazy=False,
     )
 
 
@@ -83,9 +134,10 @@ def render_study_hub(state: StudyHubState, controls: StudyHubControls) -> Any:
         [
             mo.md(
                 "## Study Hub\n"
-                "Browse the existing Stage 9 family source ledgers. This view is "
-                "read-only: it does not regenerate dossiers or create studies."
+                "Browse Stage 9 family source ledgers and immutable Family Synthesis snapshots. "
+                "This view is read-only: it does not regenerate dossiers or create studies."
             ),
+            _snapshot_panel(state, controls),
             mo.hstack([controls.dossier_selector, controls.reload], widths=[3, 1], align="end", wrap=True, gap=1),
             _dossier_table(state.dossiers),
             _selected_summary(state.selected),

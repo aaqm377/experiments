@@ -11,6 +11,28 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-09-16
+
+### Files Changed
+
+- `main_hub.py`
+- `functions/main_hub/family_browser.py`
+- `functions/main_hub/synthesis_browser.py`
+- `functions/main_hub/views/study.py`
+- `tests/test_main_hub_family_browser.py`
+- `tests/test_main_hub_synthesis_browser.py`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Added chronological `FNN` indexes to Study Hub families, based on each
+  family’s first canonical run, and a multi-select scope control for choosing
+  one or more families for a future synthesis.
+- Added a read-only Family Syntheses section that discovers immutable
+  scope/version Markdown snapshots, displays their provenance, and opens a
+  selected synthesis without modifying it.
+
 ## 2026-09-15
 
 ### Files Changed
