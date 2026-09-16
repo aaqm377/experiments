@@ -24,6 +24,7 @@ Each session entry should include:
 - `docs/engineering/main-hub.md`
 - `docs/experiments/syntheses/redmap-test/v1.md`
 - `docs/experiments/syntheses/nluc-test/v1.md`
+- `docs/experiments/syntheses/nbit-test/v1.md`
 - `docs/history.md`
 
 ### Summary
@@ -40,6 +41,9 @@ Each session entry should include:
 - Created `nluc-test` `v1` from its three canonical runs, preserving all 15
   curated figure links and the distinction between accepted conclusions,
   reviewed interpretations, and the unresolved 18-hour follow-up.
+- Created `nbit-test` `v1` from five canonical runs, preserving all 19
+  curated figure links and separating condition-specific kinetic findings
+  from unresolved protocol and mechanism confounders.
 
 ## 2026-09-15
 
