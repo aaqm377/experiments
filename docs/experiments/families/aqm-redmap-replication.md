@@ -4,7 +4,7 @@ family_id: aqm-redmap-replication
 record_role: generated-source-ledger
 ---
 
-# AQM REDMAP Replication — Family synthesis
+# AQM Redmap Replication — Family synthesis
 
 > Stage 9 generated source ledger. It assembles existing run-level records and makes no new cross-run scientific claim. Use the preserved curated interpretation block for reviewed family-level reasoning.
 

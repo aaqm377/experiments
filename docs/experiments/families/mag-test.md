@@ -11,7 +11,7 @@ record_role: generated-source-ledger
 ## Scope
 
 - **Family ID:** `mag-test`
-- **Canonical records:** 3
+- **Canonical records:** 4
 - **Source rule:** Every statement below is copied from a linked canonical record.
 
 ## Run progression
@@ -42,6 +42,15 @@ record_role: generated-source-ledger
 - **H01 — Post-exposure FFz reveals the true short-term Mag light response:** Adding FFz after 460-nm exposure will reduce spurious dark-condition luminescence attributed to BRET while preserving a larger and more persistent light-dependent Mag NanoBiT response.
 - **Prediction:** The post-exposure-substrate workflow will show lower dark/background signal and clearer separation of illuminated Mag conditions immediately after exposure, with BRET leading to both dark and light conditions to achieve similar long-term signal.
 - **Weakening result:** Dark-condition signal remains high, light-dark separation does not improve, or delayed substrate addition also removes the illuminated response.
+
+### 2026-08-11 — [260811_mag_test_r4](../../../experiment_data/260811_mag_test_r4/260811_mag_test_r4.md)
+
+- **Record title:** 260811 Mag Test — Replicate 4
+- **Goal:** Verifying whether the NanoBiT-Mag system can be used to quantify the binding kinetics of the Mag system using 460nm light.
+- **Rationale:** By exposing our conditions to blue light once an hour, we expect to see an uptick in enzymatic activity as the Mag system re-associates and returns to a high level of functional NanoBiT enzymes.
+- **H01 — _Intermittent light exposure to NanoBiT-Mag system restores light-induced enzyme activity_:** _Intermittent light exposure to NanoBiT-Mag system restores light-induced enzyme activity relative to no-light condition._
+- **Prediction:** _Exposing the NanoBiT-Mag system to blue light during the time-series readout will restore enzymatic activity to a level similar to the nanoBIT-PKA system that is above the long-term signal for the no-light NanoBiT-Mag condition._
+- **Weakening result:** _Exposing the NanoBiT-Mag system to additional blue light does not show a sizable difference in enzymatic activity relative to the no-light condition._
 
 ## Source-linked conclusions
 
@@ -78,6 +87,27 @@ record_role: generated-source-ledger
 - **Claim:** The NanoBiT luminescence seems to affect Mag binding and leading to false signal
 - **Evidence:** O02; [F02](../../../experiment_data/260804_mag_test_r3/evidence/F02.svg); ~5x fold between initial Lg-pMag + Sm-nMag (20µM) conditions with and without light
 
+### C01 — NanoBiT-Mag system shows a difference in enzymatic activity upon repetitive light exposure. ([260811_mag_test_r4](../../../experiment_data/260811_mag_test_r4/260811_mag_test_r4.md))
+
+- **Status:** approved
+- **Claim:** NanoBiT-Mag system shows a significant difference in activity upon blue light exposure throughout time-series experiment relative to no-light condition.
+- **Evidence:** `[F02](../../../experiment_data/260811_mag_test_r4/evidence/F02.svg)`
+- **Confidence:** high
+
+### C02 — Blue light exposure impacts enzymatic activity of NanoBiT. ([260811_mag_test_r4](../../../experiment_data/260811_mag_test_r4/260811_mag_test_r4.md))
+
+- **Status:** approved
+- **Claim:** NanoBiT-PKA system shows a reduction in activity upon blue light exposure throughout time-series experiment relative to no-light condition.
+- **Evidence:** `[F02](../../../experiment_data/260811_mag_test_r4/evidence/F02.svg)`
+- **Confidence:** moderate
+
+### C03 — NanoBiT-PKA/Mag system did not show a difference in activity upon blue light exposure. ([260811_mag_test_r4](../../../experiment_data/260811_mag_test_r4/260811_mag_test_r4.md))
+
+- **Status:** approved
+- **Claim:** NanoBiT-PKA/Mag system did not show a reduction in activity upon blue light exposure throughout time-series experiment relative to no-light condition.
+- **Evidence:** `[F02](../../../experiment_data/260811_mag_test_r4/evidence/F02.svg)`
+- **Confidence:** high
+
 ## Recorded observations
 
 ### O01 — Growth differences among WT, Mag, and NanoBiT-PKA cells ([260804_mag_test_r3](../../../experiment_data/260804_mag_test_r3/260804_mag_test_r3.md))
@@ -102,7 +132,10 @@ record_role: generated-source-ledger
 
 ## Proposed next experiments
 
-_None recorded across this family._
+### X01 — Additional light exposures to 4h time-series readout ([260804_mag_test_r3](../../../experiment_data/260804_mag_test_r3/260804_mag_test_r3.md))
+
+- **Status:** _Not recorded._
+- **Question:** _Not recorded._
 
 ## Recorded knowledge gaps
 
@@ -149,6 +182,15 @@ _None recorded across this family._
 ### [260804_mag_test_r3](../../../experiment_data/260804_mag_test_r3/260804_mag_test_r3.md)
 
 Removal of the LgBiT-nMag + SmBiT-pMag no longer allows for configuration control, but previous experiment (260721) didn't show a difference between configurations so we're moving forward with this current configuration.
+
+### [260811_mag_test_r4](../../../experiment_data/260811_mag_test_r4/260811_mag_test_r4.md)
+
+### L01 — OD600 readout for last hour impacted by plate shaking
+
+- **Claim:** Before plate was placed inside plate reader, it was shaken to get rid of debris at the bottom of the plate, impacting OD600 readout and thus normalization.
+- **Evidence:** `[F01](../../../experiment_data/260811_mag_test_r4/evidence/F01.svg)`
+- **Confidence:** moderate
+- **Status:** confirmed
 
 ## Curated family interpretation
 

@@ -27,11 +27,11 @@ record_role: generated-source-ledger
 
 ## Source-linked conclusions
 
-### C01 — pBbAW4k-loxP_mCherry construct produces RFP signal as expected.
+### C01 — pBbAW4k-loxP_mCherry construct produces RFP signal as expected. ([260416_mCherry_rep_test_r1](../../../experiment_data/260416_mCherry_rep_test_r1/260416_mCherry_rep_test_r1.md))
 
 - **Status:** accepted
 - **Claim:** Construct produced higher signal than standard cut reporter condition.
-- **Evidence:** F01
+- **Evidence:** [F01](../../../experiment_data/260416_mCherry_rep_test_r1/evidence/F01.svg)
 - **Confidence:** high
 
 ## Recorded observations

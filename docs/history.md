@@ -20,6 +20,8 @@ Each session entry should include:
 - `functions/data_import/platereader_mix.py`
 - `functions/data_import/platereader_mix.yaml`
 - `docs/engineering/main-hub.md`
+- `docs/experiments/families/*.md`
+- `docs/experiments/family-synthesis-index.md`
 - `docs/history.md`
 
 ### Summary
@@ -60,6 +62,10 @@ Each session entry should include:
   experiment notes from `260515` through `260811` that did not already have
   one. Each table was deduplicated from its persisted nonblank plate-layout
   conditions; the authored plans in `260804` and `260911` were preserved.
+- Regenerated the Stage 9 family dossiers from the current canonical records.
+  Study Hub now includes the new `redmap-test` family (runs `260911` and
+  `260917`) and the fourth `mag-test` run (`260811`), with existing dossier
+  source links synchronized to their canonical records.
 
 ## 2026-09-11
 

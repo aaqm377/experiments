@@ -4,7 +4,7 @@ family_id: aqm-cre-control-e8a
 record_role: generated-source-ledger
 ---
 
-# AQM Cre Control E8a — Family synthesis
+# AQM Cre Control E8A — Family synthesis
 
 > Stage 9 generated source ledger. It assembles existing run-level records and makes no new cross-run scientific claim. Use the preserved curated interpretation block for reviewed family-level reasoning.
 
