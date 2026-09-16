@@ -23,6 +23,7 @@ Each session entry should include:
 - `tests/test_main_hub_synthesis_browser.py`
 - `docs/engineering/main-hub.md`
 - `docs/experiments/syntheses/redmap-test/v1.md`
+- `docs/experiments/syntheses/nluc-test/v1.md`
 - `docs/history.md`
 
 ### Summary
@@ -36,6 +37,9 @@ Each session entry should include:
 - Smoke-tested the Family Synthesis workflow with `redmap-test` `v1`, an
   immutable two-run snapshot that links its recorded hypotheses, conclusions,
   figures, next experiment, and evidence-bounded synthesis notes.
+- Created `nluc-test` `v1` from its three canonical runs, preserving all 15
+  curated figure links and the distinction between accepted conclusions,
+  reviewed interpretations, and the unresolved 18-hour follow-up.
 
 ## 2026-09-15
 
