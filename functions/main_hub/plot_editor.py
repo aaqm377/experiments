@@ -99,7 +99,7 @@ class PlotEditorBarTimepoint:
 
 @dataclass(frozen=True)
 class PlotEditorRecreationSource:
-    """One older immutable edit that a user may review against a new baseline."""
+    """One immutable saved edit that a user may load into the editor."""
 
     identity: PlotIdentity
     baseline_id: str
@@ -108,6 +108,7 @@ class PlotEditorRecreationSource:
     artifact_path: Path
     source_data_fingerprint: str
     overrides: Mapping[str, object]
+    stale: bool
     reuse_error: str | None = None
 
     @property
@@ -117,7 +118,8 @@ class PlotEditorRecreationSource:
     @property
     def label(self) -> str:
         fingerprint = self.source_data_fingerprint[:12] or "unavailable"
-        return f"{self.iteration} · stale baseline {self.baseline_id} · data {fingerprint}"
+        state = "stale" if self.stale else "current"
+        return f"{self.iteration} · {state} baseline {self.baseline_id} · data {fingerprint}"
 
     @property
     def reusable(self) -> bool:
@@ -744,10 +746,9 @@ def _read_recreation_source(
     *,
     plot: EditablePlotRecipe,
 ) -> PlotEditorRecreationSource | None:
-    """Read a stale sidecar only when it still names the immutable artifact."""
+    """Read a verified saved-edit sidecar without changing the artifact."""
     if (
         iteration.kind != "edited"
-        or not iteration.stale
         or iteration.artifact_path is None
         or iteration.sidecar_path is None
         or iteration.artifact_sha256 is None
@@ -797,6 +798,7 @@ def _read_recreation_source(
         artifact_path=iteration.artifact_path,
         source_data_fingerprint=str(source.get("transform_fingerprint") or ""),
         overrides=dict(normalized),
+        stale=iteration.stale,
         reuse_error=reuse_error,
     )
 
@@ -805,7 +807,7 @@ def list_plot_editor_recreation_sources(
     run: RunRecord | str | Path,
     plot: EditablePlotRecipe,
 ) -> tuple[PlotEditorRecreationSource, ...]:
-    """List verified stale edits for one current recipe without mutating state."""
+    """List verified current and stale saved edits without mutating state."""
     entry = inspect_plot_iterations(run).plot(
         plot.identity.output_stem,
         plot.identity.plot_key,
@@ -818,7 +820,7 @@ def list_plot_editor_recreation_sources(
     return tuple(
         sorted(
             sources,
-            key=lambda source: (source.baseline_id, source.iteration),
+            key=lambda source: (not source.stale, source.baseline_id, source.iteration),
             reverse=True,
         )
     )

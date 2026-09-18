@@ -3253,7 +3253,7 @@ def _(mo, plot_editor_recreation_sources):
         value=None,
         allow_select_none=True,
         searchable=True,
-        label="Compare or recreate a stale saved edit",
+        label="Load a saved edit",
         full_width=True,
         disabled=not plot_editor_recreation_options,
     )

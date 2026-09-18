@@ -21,6 +21,8 @@ Each session entry should include:
 
 ### Summary
 
+- Made the Plot Editor saved-edit selector include verified current-baseline
+  versions as well as stale versions, with their baseline status displayed.
 - Fixed Plot Editor previews for point-only condition plots: disabled shared-
   artist table placeholders are now ignored instead of being treated as line
   style edits.

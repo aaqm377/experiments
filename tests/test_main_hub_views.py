@@ -507,6 +507,7 @@ class MainHubResultsViewTests(unittest.TestCase):
             recreation_source=SimpleNamespace(
                 iteration="v1",
                 baseline_id="b-old",
+                stale=True,
                 title="Signal",
                 artifact_path="/tmp/old.svg",
             ),
@@ -526,7 +527,7 @@ class MainHubResultsViewTests(unittest.TestCase):
         panel = render_plot_editor(state, controls)
 
         self.assertIn("STALE-SELECTOR", panel.text)
-        self.assertIn("Reviewing stale `v1`", panel.text)
+        self.assertIn("Reviewing saved `v1`", panel.text)
         self.assertIn("never changes the old artifact", panel.text)
 
     def test_plot_editor_places_stale_preview_below_live_preview_in_accordion(self):
@@ -564,9 +565,9 @@ class MainHubResultsViewTests(unittest.TestCase):
         panel = render_plot_editor(state, controls)
 
         self.assertIn("Live preview", panel.text)
-        self.assertIn("Previous stale", panel.text)
+        self.assertIn("Previous saved", panel.text)
         self.assertIn("v2", panel.text)
-        self.assertLess(panel.text.index("Live preview"), panel.text.index("Previous stale"))
+        self.assertLess(panel.text.index("Live preview"), panel.text.index("Previous saved"))
 
     def test_command_feedback_renders_result_summary_and_log(self):
         panel = render_command_feedback(

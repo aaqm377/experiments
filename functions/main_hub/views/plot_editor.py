@@ -121,7 +121,7 @@ def _preview(state: PlotEditorState) -> Any:
         [
             current_preview,
             mo.accordion(
-                {f"Previous stale `{source.iteration}`": previous_preview},
+                {f"Previous saved `{source.iteration}`": previous_preview},
                 lazy=True,
             ),
         ],
@@ -146,7 +146,8 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
             if state.recreation_error
             else mo.callout(
                 (
-                    f"Reviewing stale `{state.recreation_source.iteration}` from "
+                    f"Reviewing saved `{state.recreation_source.iteration}` from the "
+                    f"{'stale' if getattr(state.recreation_source, 'stale', True) else 'current'} "
                     f"baseline `{state.recreation_source.baseline_id}`. The live "
                     "preview applies its saved visual overrides to the current "
                     "canonical baseline only; saving creates a new current-baseline "

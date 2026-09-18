@@ -456,6 +456,24 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual(recreated.iteration, "v1")
             self.assertEqual(old.artifact_path.read_bytes(), old_bytes)
 
+    def test_current_baseline_saved_edit_is_available_to_load(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            fields["title"] = "Current saved title"
+            save_plot_editor_preview(run, preview_plot_editor(plot, fields))
+
+            source = list_plot_editor_recreation_sources(run, plot)[0]
+
+            self.assertEqual(source.iteration, "v1")
+            self.assertFalse(source.stale)
+            self.assertIn("current baseline", source.label)
+            self.assertEqual(
+                plot_editor_fields_from_recreation(plot, source)["title"],
+                "Current saved title",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
