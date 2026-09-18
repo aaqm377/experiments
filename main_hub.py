@@ -3682,7 +3682,10 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         start=0.01,
         stop=1,
         step=0.005,
-        value=float(_defaults.get("light_schedule_height", 0.045)),
+        # Legacy master configs occasionally stored a display height outside
+        # Marimo's valid axis-fraction range. Clamp only the UI seed so the Hub
+        # remains openable; any saved override is still adapter-validated.
+        value=min(1.0, max(0.01, float(_defaults.get("light_schedule_height", 0.045)))),
         label="Height (axis fraction)",
         full_width=True,
         disabled=_disabled,
