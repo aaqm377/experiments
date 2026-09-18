@@ -25,6 +25,7 @@ from functions.main_hub.plot_editor import (
 from functions.main_hub.plot_iterations import register_plot_iteration_baseline
 from functions.plotting.plot_recipes import recipe_from_matplotlib
 from functions.plotting.plot_recipes import set_plot_recipe_context
+from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
@@ -152,6 +153,8 @@ class PlotEditorTests(unittest.TestCase):
                 preview.overrides["series"]["line-1"],
                 {"color": "#ff0000", "linestyle": ":", "marker": "s"},
             )
+            rendered = render_plot_recipe(plot.recipe, preview.overrides)
+            self.assertEqual(rendered.figure.axes[0].get_legend().legend_handles[0].get_color(), "#ff0000")
             fields["condition_styles"]["condition-a"] = "1, 0, 0 | - | o"
             with self.assertRaisesRegex(PlotEditorError, "hex color"):
                 build_plot_editor_overrides(plot, fields)

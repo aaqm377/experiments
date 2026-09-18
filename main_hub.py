@@ -3746,6 +3746,16 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         ],
         gap=0.5,
     )
+    plot_editor_pane_split = mo.ui.slider(
+        start=20,
+        stop=80,
+        step=1,
+        value=30,
+        label="Conditions editor width (%)",
+        full_width=True,
+        show_value=True,
+        disabled=_disabled,
+    )
     return (
         plot_editor_grid,
         plot_editor_height,
@@ -3764,6 +3774,7 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         plot_editor_light_schedule_start,
         plot_editor_light_schedule_tabs,
         plot_editor_light_schedule_unit,
+        plot_editor_pane_split,
         plot_editor_series,
         plot_editor_title,
         plot_editor_width,
@@ -5750,6 +5761,7 @@ def _(
     plot_editor_legend_location,
     plot_editor_legend_visible,
     plot_editor_light_schedule,
+    plot_editor_pane_split,
     plot_editor_listing_error,
     plot_editor_preview,
     plot_editor_preview_error,
@@ -5817,6 +5829,7 @@ def _(
             legend_location=plot_editor_legend_location,
             legend_visible=plot_editor_legend_visible,
             light_interval=plot_editor_light_schedule,
+            pane_split=plot_editor_pane_split,
             plot_selector=plot_editor_selector,
             recreation_selector=plot_editor_recreation_selector,
             reload=plot_editor_reload_button,

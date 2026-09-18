@@ -52,6 +52,7 @@ class PlotEditorControls:
     x_tick_rotation: Any = None
     x_label_fields: Any = None
     light_interval: Any = None
+    pane_split: Any = None
 
 
 def _feedback(state: PlotEditorState) -> Any:
@@ -231,18 +232,18 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 ),
                 controls.recreation_selector,
                 recreation_notice,
+                mo.md("Drag to resize the Conditions editor and Live Preview:"),
+                controls.pane_split or mo.md(""),
                 mo.hstack(
                     [
-                        control_panel.style(
-                            {
-                                "border-right": "3px solid #d9dee7",
-                                "overflow": "auto",
-                                "resize": "horizontal",
-                                "width": "30vw",
-                            }
-                        ),
+                        control_panel,
                         preview_panel,
                     ],
+                    widths=(
+                        [int(controls.pane_split.value), 100 - int(controls.pane_split.value)]
+                        if controls.pane_split is not None and controls.pane_split.value is not None
+                        else [3, 7]
+                    ),
                     align="start",
                     wrap=False,
                     gap=1,

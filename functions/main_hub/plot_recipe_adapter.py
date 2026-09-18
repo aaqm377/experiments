@@ -954,6 +954,8 @@ def _apply_bar_label_fields(
 def _legend_handles(
     legend_recipe: Mapping[str, object],
     active_conditions: set[str] | None,
+    series: Sequence[object],
+    series_overrides: Mapping[str, object],
 ) -> tuple[list[object], list[str]]:
     raw_items = legend_recipe.get("items")
     if not isinstance(raw_items, Sequence) or isinstance(raw_items, (str, bytes)):
@@ -974,12 +976,29 @@ def _legend_handles(
         ):
             continue
         style = _mapping(item.get("style", {}), field="recipe legend style")
+        resolved_style = dict(style)
+        condition_ids = (
+            {str(value) for value in raw_condition_ids}
+            if isinstance(raw_condition_ids, Sequence) and not isinstance(raw_condition_ids, (str, bytes))
+            else set()
+        )
+        # The condition-table editor changes recipe series. Reuse that exact
+        # resolved visual style for the matching legend item.
+        for raw_series in series:
+            if not isinstance(raw_series, Mapping):
+                continue
+            series_condition = raw_series.get("condition_id")
+            series_id = str(raw_series.get("id"))
+            override = series_overrides.get(series_id)
+            if series_condition in condition_ids and isinstance(override, Mapping):
+                resolved_style.update(override)
+                break
         if item.get("mark") == "line":
-            handles.append(Line2D([], [], **_style_kwargs(style, {})))
+            handles.append(Line2D([], [], **_style_kwargs(resolved_style, {})))
         elif item.get("mark") == "patch":
-            facecolor = _color_from_style(style, "facecolor")
-            edgecolor = _color_from_style(style, "edgecolor")
-            handles.append(Patch(facecolor=facecolor, edgecolor=edgecolor, hatch=style.get("hatch")))
+            facecolor = _color_from_style(resolved_style, "facecolor")
+            edgecolor = _color_from_style(resolved_style, "edgecolor")
+            handles.append(Patch(facecolor=facecolor, edgecolor=edgecolor, hatch=resolved_style.get("hatch")))
         else:
             continue
         labels.append(label)
@@ -1162,7 +1181,12 @@ def render_plot_recipe(
     legend = dict(baseline_legend)
     legend.update(_mapping(normalized.get("legend", {}), field="legend"))
     if legend.get("visible", False):
-        handles, labels = _legend_handles(baseline_legend, active_conditions)
+        handles, labels = _legend_handles(
+            baseline_legend,
+            active_conditions,
+            series,
+            series_overrides,
+        )
         legend_kwargs: dict[str, object] = {
             "title": str(legend.get("title", "")),
             "loc": str(legend.get("location", "best")),
