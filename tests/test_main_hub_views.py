@@ -529,6 +529,45 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("Reviewing stale `v1`", panel.text)
         self.assertIn("never changes the old artifact", panel.text)
 
+    def test_plot_editor_places_stale_preview_below_live_preview_in_accordion(self):
+        state = PlotEditorState(
+            error=None,
+            plot=SimpleNamespace(
+                title="Signal",
+                identity=SimpleNamespace(output_stem="lum", plot_key="01_signal"),
+            ),
+            plot_count=1,
+            preview=SimpleNamespace(
+                changed=True,
+                svg='<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+                overrides={},
+            ),
+            recreation_source=SimpleNamespace(
+                iteration="v2",
+                baseline_id="b-old",
+                title="Signal",
+                artifact_path="/tmp/old.svg",
+            ),
+            save_error=None,
+            save_message=None,
+        )
+        controls = PlotEditorControls(
+            confirm_save=_marker("SAVE-CONFIRM"), figure_height=_marker("HEIGHT"),
+            figure_width=_marker("WIDTH"), grid=_marker("GRID"),
+            legend_location=_marker("LEGEND-LOCATION"), legend_visible=_marker("LEGEND-VISIBLE"),
+            plot_selector=_marker("PLOT-SELECTOR"), reload=_marker("RELOAD"), save=_marker("SAVE"),
+            series_styles=_marker("SERIES"), title=_marker("TITLE"), xlabel=_marker("XLABEL"),
+            xlim=_marker("XLIM"), xscale=_marker("XSCALE"), ylabel=_marker("YLABEL"),
+            ylim=_marker("YLIM"), yscale=_marker("YSCALE"),
+        )
+
+        panel = render_plot_editor(state, controls)
+
+        self.assertIn("Live preview", panel.text)
+        self.assertIn("Previous stale", panel.text)
+        self.assertIn("v2", panel.text)
+        self.assertLess(panel.text.index("Live preview"), panel.text.index("Previous stale"))
+
     def test_command_feedback_renders_result_summary_and_log(self):
         panel = render_command_feedback(
             SimpleNamespace(

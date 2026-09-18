@@ -108,10 +108,7 @@ def _preview(state: PlotEditorState) -> Any:
         return current_preview
     previous_preview = mo.vstack(
         [
-            mo.md(
-                f"#### Previous stale `{source.iteration}`\n"
-                f"Baseline `{source.baseline_id}`"
-            ),
+            mo.md(f"Baseline `{source.baseline_id}`"),
             mo.image(
                 source.artifact_path,
                 width="100%",
@@ -120,11 +117,14 @@ def _preview(state: PlotEditorState) -> Any:
         ],
         gap=0.5,
     )
-    return mo.hstack(
-        [previous_preview, current_preview],
-        widths="equal",
-        align="start",
-        wrap=True,
+    return mo.vstack(
+        [
+            current_preview,
+            mo.accordion(
+                {f"Previous stale `{source.iteration}`": previous_preview},
+                lazy=True,
+            ),
+        ],
         gap=1,
     )
 

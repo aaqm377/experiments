@@ -21,6 +21,8 @@ Each session entry should include:
 
 ### Summary
 
+- Changed stale-iteration comparison to show the live preview first, with the
+  previous stale graph directly below in a collapsed section.
 - Restored saved per-condition line colors, line styles, and markers into the
   Plot Editor condition-table cells when replaying a stale iteration. Advanced
   JSON now retains only series properties that the table cannot represent.
