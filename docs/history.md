@@ -11,6 +11,22 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-09-18
+
+### Files Changed
+
+- `functions/main_hub/plot_editor.py`
+- `tests/test_plot_editor.py`
+- `docs/history.md`
+
+### Summary
+
+- Restored saved per-condition line colors, line styles, and markers into the
+  Plot Editor condition-table cells when replaying a stale iteration. Advanced
+  JSON now retains only series properties that the table cannot represent.
+- Added a regression test covering a stale iteration with a saved condition
+  style, including a live re-render from the restored table fields.
+
 ## 2026-09-16
 
 ### Files Changed

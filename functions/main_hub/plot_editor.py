@@ -833,7 +833,32 @@ def plot_editor_fields_from_recreation(
         if "height_inches" in figure:
             fields["height_inches"] = float(figure["height_inches"])
     if isinstance(overrides.get("series"), Mapping):
-        fields["series"] = json.dumps(overrides["series"], sort_keys=True)
+        # Per-condition line styling now has a first-class table cell.  Replay
+        # those old saved overrides into those cells instead of leaving them in
+        # the advanced JSON editor.  Besides showing users the actual saved
+        # values, this keeps the JSON widget focused on styles that cannot be
+        # represented by the three table properties.
+        editable_by_series_id = {
+            str(series.get("id")): (condition_id, series)
+            for condition_id, series in _condition_line_series(plot).items()
+            if series.get("id") is not None
+        }
+        remaining_series: dict[str, object] = {}
+        for series_id, raw_style in overrides["series"].items():
+            editable = editable_by_series_id.get(str(series_id))
+            if (
+                editable is None
+                or not isinstance(raw_style, Mapping)
+                or not set(raw_style).issubset({"color", "linestyle", "marker"})
+            ):
+                remaining_series[str(series_id)] = raw_style
+                continue
+            condition_id, base_series = editable
+            base_style = base_series.get("style")
+            style = dict(base_style) if isinstance(base_style, Mapping) else {}
+            style.update(raw_style)
+            fields["condition_styles"][condition_id] = _style_text(style)
+        fields["series"] = json.dumps(remaining_series, sort_keys=True)
     light_interval = overrides.get("light_interval")
     if isinstance(light_interval, Mapping):
         fields["light_interval_enabled"] = True

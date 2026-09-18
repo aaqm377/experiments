@@ -159,6 +159,34 @@ class PlotEditorTests(unittest.TestCase):
             with self.assertRaisesRegex(PlotEditorError, "hex color"):
                 build_plot_editor_overrides(plot, fields)
 
+    def test_recreation_restores_condition_styles_to_table_cells(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            original_plot = list_editable_plot_recipes(run)[0]
+            original_fields = plot_editor_defaults(original_plot)
+            original_fields["condition_styles"]["condition-a"] = "#ff0000 | : | s"
+            old = save_plot_editor_preview(
+                run,
+                preview_plot_editor(original_plot, original_fields),
+            )
+
+            (run / "master_config.yaml").write_text(
+                yaml.safe_dump({"plotting": {"params": {"output_stem": "lum_graphs", "ylim": "auto"}}}),
+                encoding="utf-8",
+            )
+            register_plot_iteration_baseline(run)
+            current_plot = list_editable_plot_recipes(run)[0]
+            source = list_plot_editor_recreation_sources(run, current_plot)[0]
+
+            fields = plot_editor_fields_from_recreation(current_plot, source)
+
+            self.assertEqual(fields["condition_styles"]["condition-a"], "#ff0000 | : | s")
+            self.assertEqual(fields["series"], "{}")
+            self.assertEqual(
+                preview_plot_editor(current_plot, fields).overrides["series"]["line-1"],
+                {"color": "#ff0000", "linestyle": ":", "marker": "s"},
+            )
+
     def test_bare_hex_series_color_is_normalized_for_preview(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
