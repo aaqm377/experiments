@@ -210,7 +210,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 "align-self": "flex-start",
                 "box-sizing": "border-box",
                 "max-height": "calc(100vh - 12rem)",
-                "min-width": "0",
+                "min-width": "20rem",
                 "overflow-y": "auto",
                 "padding-right": "0.5rem",
             }
@@ -232,8 +232,17 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 controls.recreation_selector,
                 recreation_notice,
                 mo.hstack(
-                    [control_panel, preview_panel],
-                    widths=[3, 7],
+                    [
+                        control_panel.style(
+                            {
+                                "border-right": "3px solid #d9dee7",
+                                "overflow": "auto",
+                                "resize": "horizontal",
+                                "width": "30vw",
+                            }
+                        ),
+                        preview_panel,
+                    ],
                     align="start",
                     wrap=False,
                     gap=1,

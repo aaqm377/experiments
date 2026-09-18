@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Mapping
 
 import yaml
+from matplotlib import colors as mcolors
 
 from functions.main_hub.controller import RunRecord, describe_run
 from functions.pipeline_stages import load_stage_cache
@@ -605,7 +606,7 @@ def _master_config_light_schedule_defaults(plot: EditablePlotRecipe) -> dict[str
         "light_schedule_unit": str(schedule.get("unit", "hours")),
         "light_schedule_position": str(overlay.get("position", "top")),
         "light_schedule_height": float(overlay.get("height", 0.045)),
-        "light_schedule_color": str(overlay.get("color", "#3B82F6")),
+        "light_schedule_color": _hex_color(overlay.get("color", "#3B82F6")),
         "light_schedule_alpha": float(overlay.get("alpha", 0.45)),
     }
     if result["light_schedule_type"] == "intervals":
@@ -648,9 +649,7 @@ def _condition_line_series(plot: EditablePlotRecipe) -> dict[str, Mapping[str, o
 
 def _style_text(style: Mapping[str, object]) -> str:
     """Make a compact, editable ``color | line | marker`` value."""
-    color = style.get("color", "")
-    if isinstance(color, (list, tuple)):
-        color = ",".join(str(value) for value in color)
+    color = _hex_color(style.get("color", ""))
     return " | ".join(
         (
             str(color or ""),
@@ -658,6 +657,27 @@ def _style_text(style: Mapping[str, object]) -> str:
             str(style.get("marker", "none") or "none"),
         )
     )
+
+
+def _hex_color(value: object) -> str:
+    """Present recipe colors as a six-digit hex value, never RGB percentages."""
+    if isinstance(value, str):
+        candidate = value.strip()
+        if re.fullmatch(r"[0-9a-fA-F]{6}", candidate):
+            candidate = f"#{candidate}"
+    else:
+        candidate = value
+    try:
+        return mcolors.to_hex(candidate, keep_alpha=False)
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _require_hex_color(value: object, *, field: str) -> str:
+    color = str(value).strip()
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        raise PlotEditorError(f"{field} must be a six-digit hex color such as #3B82F6.")
+    return color
 
 
 def plot_editor_condition_style_texts(plot: EditablePlotRecipe) -> dict[str, str]:
@@ -828,7 +848,11 @@ def plot_editor_fields_from_recreation(
             "start", "end", "light_duration", "dark_duration",
         ):
             if name in light_schedule:
-                fields[f"light_schedule_{name}"] = light_schedule[name]
+                fields[f"light_schedule_{name}"] = (
+                    _hex_color(light_schedule[name])
+                    if name == "color"
+                    else light_schedule[name]
+                )
         if light_schedule.get("type") == "intervals":
             fields["light_schedule_intervals"] = json.dumps(light_schedule.get("intervals", []))
     if isinstance(overrides.get("included_conditions"), list):
@@ -891,7 +915,7 @@ def _condition_style_overrides(
             )
         color, linestyle, marker = parts
         overrides[str(line_series[condition_id].get("id"))] = {
-            "color": color,
+            "color": _require_hex_color(color, field=f"Condition style for {condition_id!r}"),
             "linestyle": linestyle,
             "marker": marker,
         }
@@ -970,7 +994,7 @@ def build_plot_editor_overrides(
             "unit": str(fields["light_schedule_unit"]),
             "position": str(fields["light_schedule_position"]),
             "height": fields["light_schedule_height"],
-            "color": str(fields["light_schedule_color"]),
+            "color": _require_hex_color(fields["light_schedule_color"], field="Light schedule color"),
             "alpha": fields["light_schedule_alpha"],
         }
         if schedule_type == "intervals":

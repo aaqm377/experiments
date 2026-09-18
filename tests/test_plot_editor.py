@@ -152,6 +152,9 @@ class PlotEditorTests(unittest.TestCase):
                 preview.overrides["series"]["line-1"],
                 {"color": "#ff0000", "linestyle": ":", "marker": "s"},
             )
+            fields["condition_styles"]["condition-a"] = "1, 0, 0 | - | o"
+            with self.assertRaisesRegex(PlotEditorError, "hex color"):
+                build_plot_editor_overrides(plot, fields)
 
     def test_bare_hex_series_color_is_normalized_for_preview(self):
         with tempfile.TemporaryDirectory() as tmpdir:

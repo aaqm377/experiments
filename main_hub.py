@@ -3437,7 +3437,7 @@ def _(
                 [
                     mo.md("**Include**"),
                     mo.md("**Condition**"),
-                    mo.md("**Properties - Color | Style | Marker**"),
+                    mo.md("**Properties - Hex color | Style | Marker**"),
                 ],
                 widths=[1, 4, 5],
                 align="center",
@@ -3692,7 +3692,8 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
     )
     plot_editor_light_schedule_color = mo.ui.text(
         value=str(_defaults.get("light_schedule_color", "#3B82F6")),
-        label="Color",
+        placeholder="#3B82F6",
+        label="Color (hex #RRGGBB)",
         full_width=True,
         disabled=_disabled,
     )
