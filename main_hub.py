@@ -3378,6 +3378,7 @@ def _(
     plot_editor_auto_fit_value,
     plot_editor_condition_key,
     plot_editor_condition_selection,
+    plot_editor_default_values,
     selected_editable_plot,
     set_plot_editor_conditions_state,
 ):
@@ -3425,6 +3426,46 @@ def _(
         label="Included conditions — select rows to keep",
         on_change=_set_condition_selection if not _disabled else None,
     )
+    _condition_style_defaults = plot_editor_default_values.get("condition_styles", {})
+    plot_editor_condition_style_fields = mo.ui.dictionary(
+        {
+            condition.id: mo.ui.text(
+                value=str(_condition_style_defaults.get(condition.id, "")),
+                placeholder="#336699 | - | o",
+                disabled=_disabled or condition.id not in _condition_style_defaults,
+                full_width=True,
+            )
+            for condition in plot_editor_available_conditions
+            if condition.id in _condition_style_defaults
+        },
+        label="Condition line styles",
+    )
+    plot_editor_condition_style_panel = (
+        mo.vstack(
+            [
+                mo.md("**Line style** — `color | line style | marker`"),
+                *[
+                    mo.hstack(
+                        [
+                            mo.md(f"`{condition.id}`"),
+                            plot_editor_condition_style_fields.elements[condition.id],
+                        ],
+                        widths=[1, 1],
+                        align="center",
+                        gap=0.5,
+                    )
+                    for condition in plot_editor_available_conditions
+                    if condition.id in _condition_style_defaults
+                ],
+            ],
+            gap=0.35,
+        )
+        if _condition_style_defaults
+        else mo.callout(
+            "This plot has no independently owned condition lines; use the advanced series JSON for shared artists.",
+            kind="info",
+        )
+    )
     plot_editor_condition_select_all = mo.ui.button(
         label="Select all",
         kind="neutral",
@@ -3453,6 +3494,8 @@ def _(
         plot_editor_auto_fit_conditions,
         plot_editor_condition_clear_all,
         plot_editor_condition_select_all,
+        plot_editor_condition_style_fields,
+        plot_editor_condition_style_panel,
         plot_editor_condition_table,
     )
 
@@ -3612,6 +3655,7 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
 def _(
     plot_editor_auto_fit_conditions,
     plot_editor_condition_selection,
+    plot_editor_condition_style_fields,
     plot_editor_grid,
     plot_editor_height,
     plot_editor_legend_location,
@@ -3649,6 +3693,7 @@ def _(
         "width_inches": plot_editor_width.value,
         "height_inches": plot_editor_height.value,
         "series": plot_editor_series.value,
+        "condition_styles": plot_editor_condition_style_fields.value,
         "included_conditions": plot_editor_condition_selection,
         "auto_fit_conditions": plot_editor_auto_fit_conditions.value,
     }
@@ -5542,6 +5587,7 @@ def _(
     plot_editor_bar_timepoint_slider,
     plot_editor_condition_clear_all,
     plot_editor_condition_select_all,
+    plot_editor_condition_style_panel,
     plot_editor_condition_table,
     plot_editor_conditions_message,
     plot_editor_default_error,
@@ -5608,6 +5654,7 @@ def _(
             bar_timepoint_slider=plot_editor_bar_timepoint_slider,
             condition_clear_all=plot_editor_condition_clear_all,
             condition_select_all=plot_editor_condition_select_all,
+            condition_style_inputs=plot_editor_condition_style_panel,
             condition_table=plot_editor_condition_table,
             confirm_save=plot_editor_save_confirm,
             figure_height=plot_editor_height,

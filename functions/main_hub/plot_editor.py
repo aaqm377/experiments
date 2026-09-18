@@ -562,11 +562,62 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "width_inches": float(figure.get("width_inches", 8)),
         "height_inches": float(figure.get("height_inches", 5)),
         "series": "{}",
+        "condition_styles": plot_editor_condition_style_texts(plot),
         "x_tick_rotation": float(x_axis.get("tick_label_rotation", 0) or 0),
         "bar_timepoint": _bar_timepoint_hours(plot),
         "included_conditions": tuple(condition.id for condition in plot_editor_conditions(plot)),
         "auto_fit_conditions": False,
         "x_label_fields": x_label_fields,
+    }
+
+
+def _condition_line_series(plot: EditablePlotRecipe) -> dict[str, Mapping[str, object]]:
+    """Return the one condition-owned line artist available for each condition.
+
+    A condition style box intentionally controls only a line owned by exactly
+    one condition.  Aggregated artists (such as shared error bars) and bars
+    cannot safely accept a per-condition line/marker override, so they remain
+    available through the advanced series JSON control.
+    """
+    result: dict[str, Mapping[str, object]] = {}
+    raw_series = plot.recipe.get("series")
+    if not isinstance(raw_series, list):
+        return result
+    for item in raw_series:
+        if not isinstance(item, Mapping) or item.get("mark") != "line":
+            continue
+        condition_id = item.get("condition_id")
+        if isinstance(condition_id, str) and condition_id and condition_id not in result:
+            result[condition_id] = item
+    return result
+
+
+def _style_text(style: Mapping[str, object]) -> str:
+    """Make a compact, editable ``color | line | marker`` value."""
+    color = style.get("color", "")
+    if isinstance(color, (list, tuple)):
+        color = ",".join(str(value) for value in color)
+    return " | ".join(
+        (
+            str(color or ""),
+            str(style.get("linestyle", "-") or "none"),
+            str(style.get("marker", "none") or "none"),
+        )
+    )
+
+
+def plot_editor_condition_style_texts(plot: EditablePlotRecipe) -> dict[str, str]:
+    """Return editable line-style text keyed by stable condition ID.
+
+    The text format is ``color | line style | marker`` (for example,
+    ``#336699 | -- | o``).  Conditions without their own line artist are
+    deliberately absent: changing them would otherwise alter a shared artist.
+    """
+    return {
+        condition_id: _style_text(
+            series.get("style") if isinstance(series.get("style"), Mapping) else {}
+        )
+        for condition_id, series in _condition_line_series(plot).items()
     }
 
 
@@ -741,6 +792,41 @@ def _parse_series_text(value: str) -> Mapping[str, object]:
     return result
 
 
+def _condition_style_overrides(
+    plot: EditablePlotRecipe,
+    value: object,
+) -> dict[str, dict[str, object]]:
+    """Translate condition style boxes into validated per-series overrides."""
+    if not isinstance(value, Mapping):
+        raise PlotEditorError("Condition styles must be a condition-to-style mapping.")
+    line_series = _condition_line_series(plot)
+    defaults = plot_editor_condition_style_texts(plot)
+    overrides: dict[str, dict[str, object]] = {}
+    for condition_id, raw_text in value.items():
+        condition_id = str(condition_id)
+        if condition_id not in line_series:
+            raise PlotEditorError(
+                f"Condition {condition_id!r} does not have an independently editable line."
+            )
+        if not isinstance(raw_text, str):
+            raise PlotEditorError(f"Condition style for {condition_id!r} must be text.")
+        if raw_text == defaults[condition_id]:
+            continue
+        parts = [part.strip() for part in raw_text.split("|")]
+        if len(parts) != 3 or not all(parts):
+            raise PlotEditorError(
+                "Condition styles must use 'color | line style | marker', "
+                "for example '#336699 | -- | o'."
+            )
+        color, linestyle, marker = parts
+        overrides[str(line_series[condition_id].get("id"))] = {
+            "color": color,
+            "linestyle": linestyle,
+            "marker": marker,
+        }
+    return overrides
+
+
 def build_plot_editor_overrides(
     plot: EditablePlotRecipe,
     fields: Mapping[str, object],
@@ -806,7 +892,11 @@ def build_plot_editor_overrides(
     }
     if figure != baseline_figure:
         overrides["figure"] = figure
-    series = _parse_series_text(str(fields["series"]))
+    series = dict(_parse_series_text(str(fields["series"])))
+    # The condition table is the approachable editor for the primary line of
+    # each condition.  Its explicit choices take precedence over advanced JSON
+    # for the same line, which keeps the live preview unsurprising.
+    series.update(_condition_style_overrides(plot, fields["condition_styles"]))
     if series:
         overrides["series"] = dict(series)
     conditions = plot_editor_conditions(plot)

@@ -41,7 +41,9 @@ class PlotEditorTests(unittest.TestCase):
         )
         (run / "results" / "lum_graphs.pdf").write_bytes(b"pdf")
         figure, axes = plt.subplots()
-        line_a = axes.plot([0, 1], [1, 2], label="Condition A", color="#336699")[0]
+        line_a = axes.plot(
+            [0, 1], [1, 2], label="Condition A", color="#336699", linestyle="--", marker="o"
+        )[0]
         line_b = axes.plot([0, 1], [2, 3], label="Condition B", color="#cc8844")[0]
         line_a._experiment_condition_id = "condition-a"
         line_b._experiment_condition_id = "condition-b"
@@ -133,6 +135,23 @@ class PlotEditorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
             self.assertEqual(build_plot_editor_overrides(plot, plot_editor_defaults(plot)), {})
+
+    def test_condition_style_boxes_reflect_and_override_owned_line_styles(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            fields = plot_editor_defaults(plot)
+            self.assertEqual(
+                fields["condition_styles"]["condition-a"],
+                "#336699 | -- | o",
+            )
+            fields["condition_styles"]["condition-a"] = "#ff0000 | : | s"
+
+            preview = preview_plot_editor(plot, fields)
+
+            self.assertEqual(
+                preview.overrides["series"]["line-1"],
+                {"color": "#ff0000", "linestyle": ":", "marker": "s"},
+            )
 
     def test_bar_editor_snaps_timepoints_and_saves_rotation(self):
         with tempfile.TemporaryDirectory() as tmpdir:
