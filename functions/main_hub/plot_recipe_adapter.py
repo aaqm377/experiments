@@ -85,6 +85,7 @@ _OVERRIDE_FIELDS = {
     "bar_timepoint",
     "light_interval",
     "light_schedule",
+    "replace_light_overlay",
     "included_conditions",
     "auto_fit_conditions",
 }
@@ -481,6 +482,10 @@ def normalize_plot_recipe_overrides(
         normalized["light_interval"] = _light_interval_override(raw["light_interval"])
     if "light_schedule" in raw:
         normalized["light_schedule"] = _light_schedule_override(raw["light_schedule"])
+    if "replace_light_overlay" in raw:
+        if not isinstance(raw["replace_light_overlay"], bool):
+            raise PlotRecipeAdapterError("replace_light_overlay must be true or false.")
+        normalized["replace_light_overlay"] = raw["replace_light_overlay"]
     if "legend" in raw:
         legend = _mapping(raw["legend"], field="legend")
         unsupported_legend = set(legend) - {"visible", "location"}
@@ -1067,6 +1072,8 @@ def render_plot_recipe(
     )
     for _position, item in ordered_series:
         series_item = _mapping(item, field="recipe series")
+        if normalized.get("replace_light_overlay") and series_item.get("mark") == "span":
+            continue
         _render_series(
             axes,
             series_item,

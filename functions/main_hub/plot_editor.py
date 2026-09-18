@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
+import yaml
+
 from functions.main_hub.controller import RunRecord, describe_run
 from functions.pipeline_stages import load_stage_cache
 from functions.main_hub.plot_iterations import (
@@ -548,7 +550,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
     figure = plot.recipe.get("figure") if isinstance(plot.recipe.get("figure"), Mapping) else {}
     source = plot.recipe.get("source") if isinstance(plot.recipe.get("source"), Mapping) else {}
     x_label_fields = normalize_x_label_fields(source.get("x_label_fields")) or {}
-    return {
+    defaults = {
         "title": str(axes.get("title", plot.title)),
         "xlabel": str(x_axis.get("label", "")),
         "ylabel": str(y_axis.get("label", "")),
@@ -581,6 +583,46 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "auto_fit_conditions": False,
         "x_label_fields": x_label_fields,
     }
+    defaults.update(_master_config_light_schedule_defaults(plot))
+    return defaults
+
+
+def _master_config_light_schedule_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
+    """Seed the editor from its run's canonical light schedule when present."""
+    run_path = next((parent.parent for parent in plot.index_path.parents if parent.name == "results"), None)
+    if run_path is None:
+        return {}
+    try:
+        config = yaml.safe_load((run_path / "master_config.yaml").read_text(encoding="utf-8"))
+        overlay = config["plotting"]["params"]["line_plot"]["light_overlay"]
+        schedule = overlay["schedule"]
+    except (OSError, KeyError, TypeError, yaml.YAMLError):
+        return {}
+    if not isinstance(overlay, Mapping) or not overlay.get("enabled") or not isinstance(schedule, Mapping):
+        return {}
+    result = {
+        "light_schedule_type": str(schedule.get("type", "intervals")),
+        "light_schedule_unit": str(schedule.get("unit", "hours")),
+        "light_schedule_position": str(overlay.get("position", "top")),
+        "light_schedule_height": float(overlay.get("height", 0.045)),
+        "light_schedule_color": str(overlay.get("color", "#3B82F6")),
+        "light_schedule_alpha": float(overlay.get("alpha", 0.45)),
+    }
+    if result["light_schedule_type"] == "intervals":
+        result["light_schedule_intervals"] = json.dumps(schedule.get("intervals", []))
+    elif result["light_schedule_type"] == "duty_cycle":
+        result["light_schedule_start"] = float(schedule.get("start", 0))
+        result["light_schedule_end"] = float(schedule.get("end", 1))
+        phases = schedule.get("phases", [])
+        if isinstance(phases, list):
+            for phase in phases:
+                if not isinstance(phase, Mapping) or "duration" not in phase:
+                    continue
+                if str(phase.get("state", "")).casefold() == "light":
+                    result["light_schedule_light_duration"] = float(phase["duration"])
+                elif str(phase.get("state", "")).casefold() == "dark":
+                    result["light_schedule_dark_duration"] = float(phase["duration"])
+    return result
 
 
 def _condition_line_series(plot: EditablePlotRecipe) -> dict[str, Mapping[str, object]]:
@@ -948,6 +990,9 @@ def build_plot_editor_overrides(
         else:
             raise PlotEditorError("Light schedule type must be 'intervals' or 'duty_cycle'.")
         overrides["light_schedule"] = schedule
+        # Canonical light overlays are captured as span artists. An editor
+        # schedule replaces those spans instead of layering a second schedule.
+        overrides["replace_light_overlay"] = True
     series = dict(_parse_series_text(str(fields["series"])))
     # The condition table is the approachable editor for the primary line of
     # each condition.  Its explicit choices take precedence over advanced JSON

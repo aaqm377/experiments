@@ -185,6 +185,7 @@ class PlotEditorTests(unittest.TestCase):
                     "alpha": 0.6,
                 },
             )
+            self.assertTrue(preview.overrides["replace_light_overlay"])
 
             fields.update(
                 {
@@ -202,6 +203,37 @@ class PlotEditorTests(unittest.TestCase):
                 duty_preview.overrides["light_schedule"]["intervals"],
                 [[0.0, 1 / 6], [1.0, 7 / 6], [2.0, 13 / 6]],
             )
+
+    def test_master_config_light_schedule_seeds_editor_without_forcing_override(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            (run / "master_config.yaml").write_text(
+                yaml.safe_dump(
+                    {
+                        "plotting": {"params": {"line_plot": {"light_overlay": {
+                            "enabled": True,
+                            "position": "bottom",
+                            "height": 0.1,
+                            "color": "#00ff00",
+                            "alpha": 0.6,
+                            "schedule": {
+                                "type": "intervals", "unit": "minutes",
+                                "intervals": [[0, 10], [60, 70]],
+                            },
+                        }}}}
+                    }
+                ),
+                encoding="utf-8",
+            )
+            plot = list_editable_plot_recipes(run)[0]
+
+            fields = plot_editor_defaults(plot)
+
+            self.assertFalse(fields["light_schedule_enabled"])
+            self.assertEqual(fields["light_schedule_type"], "intervals")
+            self.assertEqual(fields["light_schedule_unit"], "minutes")
+            self.assertEqual(fields["light_schedule_intervals"], "[[0, 10], [60, 70]]")
+            self.assertEqual(fields["light_schedule_position"], "bottom")
 
     def test_bar_editor_snaps_timepoints_and_saves_rotation(self):
         with tempfile.TemporaryDirectory() as tmpdir:
