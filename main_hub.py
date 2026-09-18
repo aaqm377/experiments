@@ -3626,69 +3626,116 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         label="Optional series-style overrides (JSON)",
         disabled=_disabled,
     )
-    plot_editor_light_interval_enabled = mo.ui.checkbox(
-        value=bool(_defaults.get("light_interval_enabled", False)),
-        label="Add a light interval",
+    plot_editor_light_schedule_enabled = mo.ui.checkbox(
+        value=bool(_defaults.get("light_schedule_enabled", False)),
+        label="Add a light schedule",
         disabled=_disabled,
     )
-    plot_editor_light_interval_start = mo.ui.number(
-        value=float(_defaults.get("light_interval_start", 0)),
-        label="Start (hours)",
+    plot_editor_light_schedule_intervals = mo.ui.text_area(
+        value=str(_defaults.get("light_schedule_intervals", "[[0, 1]]")),
+        label="Intervals (JSON [start, end] pairs)",
+        rows=3,
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_interval_end = mo.ui.number(
-        value=float(_defaults.get("light_interval_end", 1)),
-        label="End (hours)",
+    plot_editor_light_schedule_start = mo.ui.number(
+        value=float(_defaults.get("light_schedule_start", 0)),
+        label="Start",
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_interval_position = mo.ui.dropdown(
+    plot_editor_light_schedule_end = mo.ui.number(
+        value=float(_defaults.get("light_schedule_end", 1)),
+        label="End",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_schedule_light_duration = mo.ui.number(
+        start=0.001,
+        value=float(_defaults.get("light_schedule_light_duration", 0.25)),
+        label="Light duration",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_schedule_dark_duration = mo.ui.number(
+        start=0.001,
+        value=float(_defaults.get("light_schedule_dark_duration", 0.75)),
+        label="Dark duration",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_schedule_unit = mo.ui.dropdown(
+        options=["hours", "minutes"],
+        value=str(_defaults.get("light_schedule_unit", "hours")),
+        label="Time unit",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_schedule_position = mo.ui.dropdown(
         options=["top", "bottom"],
-        value=str(_defaults.get("light_interval_position", "top")),
+        value=str(_defaults.get("light_schedule_position", "top")),
         label="Position",
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_interval_height = mo.ui.number(
+    plot_editor_light_schedule_height = mo.ui.number(
         start=0.01,
         stop=1,
         step=0.005,
-        value=float(_defaults.get("light_interval_height", 0.045)),
+        value=float(_defaults.get("light_schedule_height", 0.045)),
         label="Height (axis fraction)",
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_interval_color = mo.ui.text(
-        value=str(_defaults.get("light_interval_color", "#3B82F6")),
+    plot_editor_light_schedule_color = mo.ui.text(
+        value=str(_defaults.get("light_schedule_color", "#3B82F6")),
         label="Color",
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_interval_alpha = mo.ui.number(
+    plot_editor_light_schedule_alpha = mo.ui.number(
         start=0,
         stop=1,
         step=0.05,
-        value=float(_defaults.get("light_interval_alpha", 0.45)),
+        value=float(_defaults.get("light_schedule_alpha", 0.45)),
         label="Opacity",
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_interval = mo.vstack(
+    plot_editor_light_schedule_tabs = mo.ui.tabs(
+        {
+            "Explicit intervals": plot_editor_light_schedule_intervals,
+            "Duty cycle": mo.vstack(
+                [
+                    mo.hstack(
+                        [plot_editor_light_schedule_start, plot_editor_light_schedule_end],
+                        widths="equal",
+                        gap=0.5,
+                    ),
+                    mo.hstack(
+                        [plot_editor_light_schedule_light_duration, plot_editor_light_schedule_dark_duration],
+                        widths="equal",
+                        gap=0.5,
+                    ),
+                ],
+                gap=0.5,
+            ),
+        },
+        value=("Explicit intervals" if _defaults.get("light_schedule_type") == "intervals" else "Duty cycle"),
+        lazy=True,
+        label="Schedule type",
+    )
+    plot_editor_light_schedule = mo.vstack(
         [
-            plot_editor_light_interval_enabled,
+            plot_editor_light_schedule_enabled,
+            plot_editor_light_schedule_tabs,
             mo.hstack(
-                [plot_editor_light_interval_start, plot_editor_light_interval_end],
-                widths="equal",
+                [plot_editor_light_schedule_unit, plot_editor_light_schedule_position, plot_editor_light_schedule_height],
+                widths=[1, 1, 1],
                 gap=0.5,
             ),
             mo.hstack(
-                [plot_editor_light_interval_position, plot_editor_light_interval_height],
-                widths="equal",
-                gap=0.5,
-            ),
-            mo.hstack(
-                [plot_editor_light_interval_color, plot_editor_light_interval_alpha],
+                [plot_editor_light_schedule_color, plot_editor_light_schedule_alpha],
                 widths="equal",
                 gap=0.5,
             ),
@@ -3700,14 +3747,19 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         plot_editor_height,
         plot_editor_legend_location,
         plot_editor_legend_visible,
-        plot_editor_light_interval,
-        plot_editor_light_interval_alpha,
-        plot_editor_light_interval_color,
-        plot_editor_light_interval_enabled,
-        plot_editor_light_interval_end,
-        plot_editor_light_interval_height,
-        plot_editor_light_interval_position,
-        plot_editor_light_interval_start,
+        plot_editor_light_schedule,
+        plot_editor_light_schedule_alpha,
+        plot_editor_light_schedule_color,
+        plot_editor_light_schedule_dark_duration,
+        plot_editor_light_schedule_enabled,
+        plot_editor_light_schedule_end,
+        plot_editor_light_schedule_height,
+        plot_editor_light_schedule_intervals,
+        plot_editor_light_schedule_light_duration,
+        plot_editor_light_schedule_position,
+        plot_editor_light_schedule_start,
+        plot_editor_light_schedule_tabs,
+        plot_editor_light_schedule_unit,
         plot_editor_series,
         plot_editor_title,
         plot_editor_width,
@@ -3731,14 +3783,18 @@ def _(
     plot_editor_height,
     plot_editor_legend_location,
     plot_editor_legend_visible,
-    plot_editor_light_interval,
-    plot_editor_light_interval_alpha,
-    plot_editor_light_interval_color,
-    plot_editor_light_interval_enabled,
-    plot_editor_light_interval_end,
-    plot_editor_light_interval_height,
-    plot_editor_light_interval_position,
-    plot_editor_light_interval_start,
+    plot_editor_light_schedule_alpha,
+    plot_editor_light_schedule_color,
+    plot_editor_light_schedule_dark_duration,
+    plot_editor_light_schedule_enabled,
+    plot_editor_light_schedule_end,
+    plot_editor_light_schedule_height,
+    plot_editor_light_schedule_intervals,
+    plot_editor_light_schedule_light_duration,
+    plot_editor_light_schedule_position,
+    plot_editor_light_schedule_start,
+    plot_editor_light_schedule_tabs,
+    plot_editor_light_schedule_unit,
     plot_editor_series,
     plot_editor_title,
     plot_editor_width,
@@ -3769,13 +3825,22 @@ def _(
         "grid": plot_editor_grid.value,
         "legend_visible": plot_editor_legend_visible.value,
         "legend_location": plot_editor_legend_location.value,
-        "light_interval_enabled": plot_editor_light_interval_enabled.value,
-        "light_interval_start": plot_editor_light_interval_start.value,
-        "light_interval_end": plot_editor_light_interval_end.value,
-        "light_interval_position": plot_editor_light_interval_position.value,
-        "light_interval_height": plot_editor_light_interval_height.value,
-        "light_interval_color": plot_editor_light_interval_color.value,
-        "light_interval_alpha": plot_editor_light_interval_alpha.value,
+        "light_schedule_enabled": plot_editor_light_schedule_enabled.value,
+        "light_schedule_type": (
+            "intervals"
+            if plot_editor_light_schedule_tabs.value == "Explicit intervals"
+            else "duty_cycle"
+        ),
+        "light_schedule_unit": plot_editor_light_schedule_unit.value,
+        "light_schedule_intervals": plot_editor_light_schedule_intervals.value,
+        "light_schedule_start": plot_editor_light_schedule_start.value,
+        "light_schedule_end": plot_editor_light_schedule_end.value,
+        "light_schedule_light_duration": plot_editor_light_schedule_light_duration.value,
+        "light_schedule_dark_duration": plot_editor_light_schedule_dark_duration.value,
+        "light_schedule_position": plot_editor_light_schedule_position.value,
+        "light_schedule_height": plot_editor_light_schedule_height.value,
+        "light_schedule_color": plot_editor_light_schedule_color.value,
+        "light_schedule_alpha": plot_editor_light_schedule_alpha.value,
         "width_inches": plot_editor_width.value,
         "height_inches": plot_editor_height.value,
         "series": plot_editor_series.value,
@@ -5680,7 +5745,7 @@ def _(
     plot_editor_height,
     plot_editor_legend_location,
     plot_editor_legend_visible,
-    plot_editor_light_interval,
+    plot_editor_light_schedule,
     plot_editor_listing_error,
     plot_editor_preview,
     plot_editor_preview_error,
@@ -5747,7 +5812,7 @@ def _(
             grid=plot_editor_grid,
             legend_location=plot_editor_legend_location,
             legend_visible=plot_editor_legend_visible,
-            light_interval=plot_editor_light_interval,
+            light_interval=plot_editor_light_schedule,
             plot_selector=plot_editor_selector,
             recreation_selector=plot_editor_recreation_selector,
             reload=plot_editor_reload_button,

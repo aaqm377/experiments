@@ -84,6 +84,7 @@ _OVERRIDE_FIELDS = {
     "x_label_fields",
     "bar_timepoint",
     "light_interval",
+    "light_schedule",
     "included_conditions",
     "auto_fit_conditions",
 }
@@ -337,6 +338,79 @@ def _light_interval_override(value: object) -> dict[str, object]:
     }
 
 
+def _light_schedule_override(value: object) -> dict[str, object]:
+    """Validate exactly one editor-added schedule and normalize it to hours."""
+    schedule = _mapping(value, field="light_schedule")
+    schedule_type = _string(schedule.get("type"), field="light_schedule.type", allow_empty=False)
+    unit = _string(schedule.get("unit", "hours"), field="light_schedule.unit", allow_empty=False)
+    if unit not in {"hours", "minutes"}:
+        raise PlotRecipeAdapterError("light_schedule.unit must be 'hours' or 'minutes'.")
+    scale = 1.0 if unit == "hours" else 1 / 60
+    interval = _light_interval_override({
+        "start": 0,
+        "end": 1,
+        "position": schedule.get("position", "top"),
+        "height": schedule.get("height", 0.045),
+        "color": schedule.get("color", "#3B82F6"),
+        "alpha": schedule.get("alpha", 0.45),
+    })
+    intervals: list[list[float]] = []
+    if schedule_type == "intervals":
+        raw_intervals = schedule.get("intervals")
+        if not isinstance(raw_intervals, Sequence) or isinstance(raw_intervals, (str, bytes)):
+            raise PlotRecipeAdapterError("light_schedule.intervals must be a list of [start, end] pairs.")
+        for raw in raw_intervals:
+            pair = _limits(raw, field="light_schedule.intervals entry", scale="linear")
+            if pair == "auto":
+                raise PlotRecipeAdapterError("light_schedule intervals cannot be auto.")
+            intervals.append([float(pair[0]) * scale, float(pair[1]) * scale])
+    elif schedule_type == "duty_cycle":
+        # A service may pass a once-normalized override back through this
+        # validator before rendering. Those intervals are already in hours.
+        if "intervals" in schedule and "start" not in schedule:
+            raw_intervals = schedule["intervals"]
+            if not isinstance(raw_intervals, Sequence) or isinstance(raw_intervals, (str, bytes)):
+                raise PlotRecipeAdapterError("light_schedule.intervals must be a list of [start, end] pairs.")
+            for raw in raw_intervals:
+                pair = _limits(raw, field="light_schedule.intervals entry", scale="linear")
+                if pair == "auto":
+                    raise PlotRecipeAdapterError("light_schedule intervals cannot be auto.")
+                intervals.append([float(pair[0]), float(pair[1])])
+        else:
+            start = _number(schedule.get("start"), field="light_schedule.start")
+            end = _number(schedule.get("end"), field="light_schedule.end")
+            light_duration = _number(schedule.get("light_duration"), field="light_schedule.light_duration", minimum=0)
+            dark_duration = _number(schedule.get("dark_duration"), field="light_schedule.dark_duration", minimum=0)
+            if end <= start or not light_duration or not dark_duration:
+                raise PlotRecipeAdapterError("Duty-cycle end must follow start; light and dark durations must be positive.")
+            current = start
+            while current < end:
+                next_time = min(current + light_duration, end)
+                intervals.append([current * scale, next_time * scale])
+                current += light_duration + dark_duration
+    else:
+        raise PlotRecipeAdapterError("light_schedule.type must be 'intervals' or 'duty_cycle'.")
+    result = {
+        "type": schedule_type,
+        "unit": unit,
+        "intervals": intervals,
+        "position": interval["position"],
+        "height": interval["height"],
+        "color": interval["color"],
+        "alpha": interval["alpha"],
+    }
+    if schedule_type == "duty_cycle" and "start" in schedule:
+        result.update(
+            {
+                "start": schedule["start"],
+                "end": schedule["end"],
+                "light_duration": schedule["light_duration"],
+                "dark_duration": schedule["dark_duration"],
+            }
+        )
+    return result
+
+
 def normalize_plot_recipe_overrides(
     recipe: Mapping[str, object],
     overrides: Mapping[str, object] | None = None,
@@ -405,6 +479,8 @@ def normalize_plot_recipe_overrides(
         )
     if "light_interval" in raw:
         normalized["light_interval"] = _light_interval_override(raw["light_interval"])
+    if "light_schedule" in raw:
+        normalized["light_schedule"] = _light_schedule_override(raw["light_schedule"])
     if "legend" in raw:
         legend = _mapping(raw["legend"], field="legend")
         unsupported_legend = set(legend) - {"visible", "location"}
@@ -937,6 +1013,22 @@ def _render_light_interval(axes, interval: Mapping[str, object]) -> None:
     )
 
 
+def _render_light_schedule(axes, schedule: Mapping[str, object]) -> None:
+    """Draw the selected schedule only; schedule tabs never combine outputs."""
+    for start, end in schedule["intervals"]:
+        _render_light_interval(
+            axes,
+            {
+                "start": start,
+                "end": end,
+                "position": schedule["position"],
+                "height": schedule["height"],
+                "color": schedule["color"],
+                "alpha": schedule["alpha"],
+            },
+        )
+
+
 def render_plot_recipe(
     recipe: Mapping[str, object],
     overrides: Mapping[str, object] | None = None,
@@ -1041,6 +1133,8 @@ def render_plot_recipe(
         _apply_limits_if_valid(setter, limits, field=name, scale=scale)
     if "light_interval" in normalized:
         _render_light_interval(axes, _mapping(normalized["light_interval"], field="light_interval"))
+    if "light_schedule" in normalized:
+        _render_light_schedule(axes, _mapping(normalized["light_schedule"], field="light_schedule"))
     # Canonical Seaborn Bar plots place the grid beneath their patches.
     # Recipes written before axisbelow was captured use that same safe default.
     axes.set_axisbelow(bool(axes_recipe.get("axisbelow", True)))

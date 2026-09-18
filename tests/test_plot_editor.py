@@ -153,35 +153,54 @@ class PlotEditorTests(unittest.TestCase):
                 {"color": "#ff0000", "linestyle": ":", "marker": "s"},
             )
 
-    def test_light_interval_is_opt_in_and_saved_as_a_visual_override(self):
+    def test_selected_light_schedule_is_opt_in_and_saved_as_a_visual_override(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
             fields = plot_editor_defaults(plot)
-            self.assertNotIn("light_interval", build_plot_editor_overrides(plot, fields))
+            self.assertNotIn("light_schedule", build_plot_editor_overrides(plot, fields))
             fields.update(
                 {
-                    "light_interval_enabled": True,
-                    "light_interval_start": 1.5,
-                    "light_interval_end": 2.0,
-                    "light_interval_position": "bottom",
-                    "light_interval_height": 0.1,
-                    "light_interval_color": "#00ff00",
-                    "light_interval_alpha": 0.6,
+                    "light_schedule_enabled": True,
+                    "light_schedule_type": "intervals",
+                    "light_schedule_unit": "hours",
+                    "light_schedule_intervals": "[[1.5, 2.0]]",
+                    "light_schedule_position": "bottom",
+                    "light_schedule_height": 0.1,
+                    "light_schedule_color": "#00ff00",
+                    "light_schedule_alpha": 0.6,
                 }
             )
 
             preview = preview_plot_editor(plot, fields)
 
             self.assertEqual(
-                preview.overrides["light_interval"],
+                preview.overrides["light_schedule"],
                 {
-                    "start": 1.5,
-                    "end": 2.0,
+                    "type": "intervals",
+                    "unit": "hours",
+                    "intervals": [[1.5, 2.0]],
                     "position": "bottom",
                     "height": 0.1,
                     "color": "#00ff00",
                     "alpha": 0.6,
                 },
+            )
+
+            fields.update(
+                {
+                    "light_schedule_type": "duty_cycle",
+                    "light_schedule_unit": "minutes",
+                    "light_schedule_start": 0,
+                    "light_schedule_end": 180,
+                    "light_schedule_light_duration": 10,
+                    "light_schedule_dark_duration": 50,
+                }
+            )
+            duty_preview = preview_plot_editor(plot, fields)
+            self.assertEqual(duty_preview.overrides["light_schedule"]["type"], "duty_cycle")
+            self.assertEqual(
+                duty_preview.overrides["light_schedule"]["intervals"],
+                [[0.0, 1 / 6], [1.0, 7 / 6], [2.0, 13 / 6]],
             )
 
     def test_bar_editor_snaps_timepoints_and_saves_rotation(self):

@@ -563,13 +563,18 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "height_inches": float(figure.get("height_inches", 5)),
         "series": "{}",
         "condition_styles": plot_editor_condition_style_texts(plot),
-        "light_interval_enabled": False,
-        "light_interval_start": 0.0,
-        "light_interval_end": 1.0,
-        "light_interval_position": "top",
-        "light_interval_height": 0.045,
-        "light_interval_color": "#3B82F6",
-        "light_interval_alpha": 0.45,
+        "light_schedule_enabled": False,
+        "light_schedule_type": "intervals",
+        "light_schedule_unit": "hours",
+        "light_schedule_intervals": "[[0, 1]]",
+        "light_schedule_start": 0.0,
+        "light_schedule_end": 1.0,
+        "light_schedule_light_duration": 0.25,
+        "light_schedule_dark_duration": 0.75,
+        "light_schedule_position": "top",
+        "light_schedule_height": 0.045,
+        "light_schedule_color": "#3B82F6",
+        "light_schedule_alpha": 0.45,
         "x_tick_rotation": float(x_axis.get("tick_label_rotation", 0) or 0),
         "bar_timepoint": _bar_timepoint_hours(plot),
         "included_conditions": tuple(condition.id for condition in plot_editor_conditions(plot)),
@@ -773,6 +778,17 @@ def plot_editor_fields_from_recreation(
         for name in ("start", "end", "position", "height", "color", "alpha"):
             if name in light_interval:
                 fields[f"light_interval_{name}"] = light_interval[name]
+    light_schedule = overrides.get("light_schedule")
+    if isinstance(light_schedule, Mapping):
+        fields["light_schedule_enabled"] = True
+        for name in (
+            "type", "unit", "position", "height", "color", "alpha",
+            "start", "end", "light_duration", "dark_duration",
+        ):
+            if name in light_schedule:
+                fields[f"light_schedule_{name}"] = light_schedule[name]
+        if light_schedule.get("type") == "intervals":
+            fields["light_schedule_intervals"] = json.dumps(light_schedule.get("intervals", []))
     if isinstance(overrides.get("included_conditions"), list):
         fields["included_conditions"] = tuple(
             str(value) for value in overrides["included_conditions"]
@@ -905,15 +921,33 @@ def build_plot_editor_overrides(
     }
     if figure != baseline_figure:
         overrides["figure"] = figure
-    if bool(fields["light_interval_enabled"]):
-        overrides["light_interval"] = {
-            "start": fields["light_interval_start"],
-            "end": fields["light_interval_end"],
-            "position": str(fields["light_interval_position"]),
-            "height": fields["light_interval_height"],
-            "color": str(fields["light_interval_color"]),
-            "alpha": fields["light_interval_alpha"],
+    if bool(fields["light_schedule_enabled"]):
+        schedule_type = str(fields["light_schedule_type"])
+        schedule = {
+            "type": schedule_type,
+            "unit": str(fields["light_schedule_unit"]),
+            "position": str(fields["light_schedule_position"]),
+            "height": fields["light_schedule_height"],
+            "color": str(fields["light_schedule_color"]),
+            "alpha": fields["light_schedule_alpha"],
         }
+        if schedule_type == "intervals":
+            try:
+                schedule["intervals"] = json.loads(str(fields["light_schedule_intervals"]))
+            except json.JSONDecodeError as error:
+                raise PlotEditorError("Light intervals must be JSON such as [[0, 1], [2, 3]].") from error
+        elif schedule_type == "duty_cycle":
+            schedule.update(
+                {
+                    "start": fields["light_schedule_start"],
+                    "end": fields["light_schedule_end"],
+                    "light_duration": fields["light_schedule_light_duration"],
+                    "dark_duration": fields["light_schedule_dark_duration"],
+                }
+            )
+        else:
+            raise PlotEditorError("Light schedule type must be 'intervals' or 'duty_cycle'.")
+        overrides["light_schedule"] = schedule
     series = dict(_parse_series_text(str(fields["series"])))
     # The condition table is the approachable editor for the primary line of
     # each condition.  Its explicit choices take precedence over advanced JSON
