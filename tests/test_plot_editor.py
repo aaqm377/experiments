@@ -159,6 +159,37 @@ class PlotEditorTests(unittest.TestCase):
             with self.assertRaisesRegex(PlotEditorError, "hex color"):
                 build_plot_editor_overrides(plot, fields)
 
+    def test_legacy_replicate_recipe_styles_all_replicates_per_condition(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            index_path = run / "results" / "svg" / "lum_graphs" / "plot_index.json"
+            index = json.loads(index_path.read_text(encoding="utf-8"))
+            recipe = index["plots"][0]["recipe"]
+            original = recipe["series"][:2]
+            recipe["series"] = [
+                {key: value for key, value in item.items() if key != "condition_id"}
+                for item in [*original, *original]
+            ]
+            for position, item in enumerate(recipe["series"], start=1):
+                item["id"] = f"line-{position}"
+            recipe["source"] = {"plot_kind": "replicate_line"}
+            index_path.write_text(json.dumps(index), encoding="utf-8")
+
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            self.assertEqual(len(fields["condition_styles"]), 2)
+            fields["condition_styles"]["condition-a"] = "#ff0000 | : | s"
+
+            preview = preview_plot_editor(plot, fields)
+
+            self.assertEqual(
+                preview.overrides["series"],
+                {
+                    "line-1": {"color": "#ff0000", "linestyle": ":", "marker": "s"},
+                    "line-3": {"color": "#ff0000", "linestyle": ":", "marker": "s"},
+                },
+            )
+
     def test_recreation_restores_condition_styles_to_table_cells(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))

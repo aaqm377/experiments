@@ -21,6 +21,10 @@ Each session entry should include:
 
 ### Summary
 
+- Made per-replicate line plots condition-editable: one condition-table style
+  now updates every replicate line for that condition. New Lum plots persist
+  explicit links; safely structured historical replicate recipes upgrade those
+  links in memory for immediate editing.
 - Changed stale-iteration comparison to show the live preview first, with the
   previous stale graph directly below in a collapsed section.
 - Restored saved per-condition line colors, line styles, and markers into the

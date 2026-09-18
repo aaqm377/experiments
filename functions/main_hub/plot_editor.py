@@ -153,6 +153,7 @@ def _safe_recipe_entry(
         return None
     if not isinstance(recipe, Mapping):
         return None
+    recipe = _upgrade_replicate_line_condition_provenance(recipe)
     try:
         normalize_plot_recipe_overrides(recipe)
     except PlotRecipeAdapterError:
@@ -161,10 +162,53 @@ def _safe_recipe_entry(
         identity=PlotIdentity(output_stem=output_stem, plot_key=plot_key),
         title=title,
         page=page,
-        recipe=dict(recipe),
+        recipe=recipe,
         index_path=index_path.resolve(),
         index_sha256=index_sha256,
     )
+
+
+def _upgrade_replicate_line_condition_provenance(
+    recipe: Mapping[str, object],
+) -> dict[str, object]:
+    """Attach safe condition links to legacy Lum per-replicate line recipes.
+
+    Current Lum plotting writes these links directly. Older recipes can be
+    upgraded in memory only when their source explicitly declares a
+    ``replicate_line`` producer and all untagged line artists form exact,
+    repeated blocks of the recorded condition catalog. This matches the
+    producer's one-replicate-at-a-time hue order; anything less exact remains
+    uneditable by condition.
+    """
+    upgraded = copy.deepcopy(dict(recipe))
+    source = upgraded.get("source")
+    series = upgraded.get("series")
+    if (
+        not isinstance(source, Mapping)
+        or source.get("plot_kind") != "replicate_line"
+        or not isinstance(series, list)
+    ):
+        return upgraded
+    try:
+        conditions = recipe_conditions(upgraded)
+    except PlotRecipeAdapterError:
+        return upgraded
+    condition_ids = tuple(condition["id"] for condition in conditions)
+    lines = [
+        item
+        for item in series
+        if isinstance(item, dict) and item.get("mark") == "line"
+    ]
+    if (
+        not condition_ids
+        or not lines
+        or len(lines) % len(condition_ids) != 0
+        or any("condition_id" in line or "condition_ids" in line for line in lines)
+    ):
+        return upgraded
+    for position, line in enumerate(lines):
+        line["condition_id"] = condition_ids[position % len(condition_ids)]
+    return upgraded
 
 
 def list_editable_plot_recipes(
@@ -626,15 +670,15 @@ def _master_config_light_schedule_defaults(plot: EditablePlotRecipe) -> dict[str
     return result
 
 
-def _condition_line_series(plot: EditablePlotRecipe) -> dict[str, Mapping[str, object]]:
-    """Return the one condition-owned line artist available for each condition.
+def _condition_line_series(plot: EditablePlotRecipe) -> dict[str, tuple[Mapping[str, object], ...]]:
+    """Return all independently editable line artists owned by each condition.
 
-    A condition style box intentionally controls only a line owned by exactly
-    one condition.  Aggregated artists (such as shared error bars) and bars
-    cannot safely accept a per-condition line/marker override, so they remain
-    available through the advanced series JSON control.
+    A condition style cell changes every line owned by that condition. Aggregated
+    artists (such as shared error bars) and bars cannot safely accept a
+    per-condition line/marker override, so they remain available through the
+    advanced series JSON control.
     """
-    result: dict[str, Mapping[str, object]] = {}
+    result: dict[str, list[Mapping[str, object]]] = {}
     raw_series = plot.recipe.get("series")
     if not isinstance(raw_series, list):
         return result
@@ -642,9 +686,9 @@ def _condition_line_series(plot: EditablePlotRecipe) -> dict[str, Mapping[str, o
         if not isinstance(item, Mapping) or item.get("mark") != "line":
             continue
         condition_id = item.get("condition_id")
-        if isinstance(condition_id, str) and condition_id and condition_id not in result:
-            result[condition_id] = item
-    return result
+        if isinstance(condition_id, str) and condition_id:
+            result.setdefault(condition_id, []).append(item)
+    return {condition_id: tuple(items) for condition_id, items in result.items()}
 
 
 def _style_text(style: Mapping[str, object]) -> str:
@@ -689,7 +733,7 @@ def plot_editor_condition_style_texts(plot: EditablePlotRecipe) -> dict[str, str
     """
     return {
         condition_id: _style_text(
-            series.get("style") if isinstance(series.get("style"), Mapping) else {}
+            series[0].get("style") if isinstance(series[0].get("style"), Mapping) else {}
         )
         for condition_id, series in _condition_line_series(plot).items()
     }
@@ -840,7 +884,8 @@ def plot_editor_fields_from_recreation(
         # represented by the three table properties.
         editable_by_series_id = {
             str(series.get("id")): (condition_id, series)
-            for condition_id, series in _condition_line_series(plot).items()
+            for condition_id, items in _condition_line_series(plot).items()
+            for series in items
             if series.get("id") is not None
         }
         remaining_series: dict[str, object] = {}
@@ -939,11 +984,12 @@ def _condition_style_overrides(
                 "for example '#336699 | -- | o'."
             )
         color, linestyle, marker = parts
-        overrides[str(line_series[condition_id].get("id"))] = {
-            "color": _require_hex_color(color, field=f"Condition style for {condition_id!r}"),
-            "linestyle": linestyle,
-            "marker": marker,
-        }
+        for series in line_series[condition_id]:
+            overrides[str(series.get("id"))] = {
+                "color": _require_hex_color(color, field=f"Condition style for {condition_id!r}"),
+                "linestyle": linestyle,
+                "marker": marker,
+            }
     return overrides
 
 

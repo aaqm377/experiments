@@ -397,6 +397,19 @@ def _tag_new_condition_artists(ax, before: dict[str, set[int]], condition_ids) -
             setattr(artist, "_experiment_condition_id", condition_id)
 
 
+def _tag_new_replicate_lines(ax, before: dict[str, set[int]], condition_ids) -> None:
+    """Tag one Seaborn hue line per known condition in a replicate pass."""
+    ids = tuple(str(value) for value in condition_ids if str(value))
+    lines = [line for line in ax.lines if id(line) not in before["lines"]]
+    # The producer calls Seaborn once per replicate with an explicit hue field.
+    # Tag only when that call yields exactly one line per known hue; an
+    # unexpected artist layout remains deliberately untagged.
+    if len(lines) != len(ids):
+        return
+    for line, condition_id in zip(lines, ids):
+        setattr(line, "_experiment_condition_id", condition_id)
+
+
 def _tag_new_category_bars(ax, before: dict[str, set[int]], condition_ids) -> None:
     """Tag categorical bar patches from their explicit category positions.
 
@@ -905,7 +918,7 @@ def _plot_replicate_line(
             legend=config["line_plot"]["legend"]["value"],
             **_line_marker_style(config),
         )
-        _tag_new_condition_artists(
+        _tag_new_replicate_lines(
             ax,
             artists_before,
             tuple(replicate_subset["unique_label"].dropna().unique()),
