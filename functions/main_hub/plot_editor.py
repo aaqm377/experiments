@@ -563,6 +563,13 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "height_inches": float(figure.get("height_inches", 5)),
         "series": "{}",
         "condition_styles": plot_editor_condition_style_texts(plot),
+        "light_interval_enabled": False,
+        "light_interval_start": 0.0,
+        "light_interval_end": 1.0,
+        "light_interval_position": "top",
+        "light_interval_height": 0.045,
+        "light_interval_color": "#3B82F6",
+        "light_interval_alpha": 0.45,
         "x_tick_rotation": float(x_axis.get("tick_label_rotation", 0) or 0),
         "bar_timepoint": _bar_timepoint_hours(plot),
         "included_conditions": tuple(condition.id for condition in plot_editor_conditions(plot)),
@@ -760,6 +767,12 @@ def plot_editor_fields_from_recreation(
             fields["height_inches"] = float(figure["height_inches"])
     if isinstance(overrides.get("series"), Mapping):
         fields["series"] = json.dumps(overrides["series"], sort_keys=True)
+    light_interval = overrides.get("light_interval")
+    if isinstance(light_interval, Mapping):
+        fields["light_interval_enabled"] = True
+        for name in ("start", "end", "position", "height", "color", "alpha"):
+            if name in light_interval:
+                fields[f"light_interval_{name}"] = light_interval[name]
     if isinstance(overrides.get("included_conditions"), list):
         fields["included_conditions"] = tuple(
             str(value) for value in overrides["included_conditions"]
@@ -892,6 +905,15 @@ def build_plot_editor_overrides(
     }
     if figure != baseline_figure:
         overrides["figure"] = figure
+    if bool(fields["light_interval_enabled"]):
+        overrides["light_interval"] = {
+            "start": fields["light_interval_start"],
+            "end": fields["light_interval_end"],
+            "position": str(fields["light_interval_position"]),
+            "height": fields["light_interval_height"],
+            "color": str(fields["light_interval_color"]),
+            "alpha": fields["light_interval_alpha"],
+        }
     series = dict(_parse_series_text(str(fields["series"])))
     # The condition table is the approachable editor for the primary line of
     # each condition.  Its explicit choices take precedence over advanced JSON

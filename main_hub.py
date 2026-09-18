@@ -3626,11 +3626,88 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         label="Optional series-style overrides (JSON)",
         disabled=_disabled,
     )
+    plot_editor_light_interval_enabled = mo.ui.checkbox(
+        value=bool(_defaults.get("light_interval_enabled", False)),
+        label="Add a light interval",
+        disabled=_disabled,
+    )
+    plot_editor_light_interval_start = mo.ui.number(
+        value=float(_defaults.get("light_interval_start", 0)),
+        label="Start (hours)",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_interval_end = mo.ui.number(
+        value=float(_defaults.get("light_interval_end", 1)),
+        label="End (hours)",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_interval_position = mo.ui.dropdown(
+        options=["top", "bottom"],
+        value=str(_defaults.get("light_interval_position", "top")),
+        label="Position",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_interval_height = mo.ui.number(
+        start=0.01,
+        stop=1,
+        step=0.005,
+        value=float(_defaults.get("light_interval_height", 0.045)),
+        label="Height (axis fraction)",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_interval_color = mo.ui.text(
+        value=str(_defaults.get("light_interval_color", "#3B82F6")),
+        label="Color",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_interval_alpha = mo.ui.number(
+        start=0,
+        stop=1,
+        step=0.05,
+        value=float(_defaults.get("light_interval_alpha", 0.45)),
+        label="Opacity",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_light_interval = mo.vstack(
+        [
+            plot_editor_light_interval_enabled,
+            mo.hstack(
+                [plot_editor_light_interval_start, plot_editor_light_interval_end],
+                widths="equal",
+                gap=0.5,
+            ),
+            mo.hstack(
+                [plot_editor_light_interval_position, plot_editor_light_interval_height],
+                widths="equal",
+                gap=0.5,
+            ),
+            mo.hstack(
+                [plot_editor_light_interval_color, plot_editor_light_interval_alpha],
+                widths="equal",
+                gap=0.5,
+            ),
+        ],
+        gap=0.5,
+    )
     return (
         plot_editor_grid,
         plot_editor_height,
         plot_editor_legend_location,
         plot_editor_legend_visible,
+        plot_editor_light_interval,
+        plot_editor_light_interval_alpha,
+        plot_editor_light_interval_color,
+        plot_editor_light_interval_enabled,
+        plot_editor_light_interval_end,
+        plot_editor_light_interval_height,
+        plot_editor_light_interval_position,
+        plot_editor_light_interval_start,
         plot_editor_series,
         plot_editor_title,
         plot_editor_width,
@@ -3654,6 +3731,14 @@ def _(
     plot_editor_height,
     plot_editor_legend_location,
     plot_editor_legend_visible,
+    plot_editor_light_interval,
+    plot_editor_light_interval_alpha,
+    plot_editor_light_interval_color,
+    plot_editor_light_interval_enabled,
+    plot_editor_light_interval_end,
+    plot_editor_light_interval_height,
+    plot_editor_light_interval_position,
+    plot_editor_light_interval_start,
     plot_editor_series,
     plot_editor_title,
     plot_editor_width,
@@ -3684,6 +3769,13 @@ def _(
         "grid": plot_editor_grid.value,
         "legend_visible": plot_editor_legend_visible.value,
         "legend_location": plot_editor_legend_location.value,
+        "light_interval_enabled": plot_editor_light_interval_enabled.value,
+        "light_interval_start": plot_editor_light_interval_start.value,
+        "light_interval_end": plot_editor_light_interval_end.value,
+        "light_interval_position": plot_editor_light_interval_position.value,
+        "light_interval_height": plot_editor_light_interval_height.value,
+        "light_interval_color": plot_editor_light_interval_color.value,
+        "light_interval_alpha": plot_editor_light_interval_alpha.value,
         "width_inches": plot_editor_width.value,
         "height_inches": plot_editor_height.value,
         "series": plot_editor_series.value,
@@ -5588,6 +5680,7 @@ def _(
     plot_editor_height,
     plot_editor_legend_location,
     plot_editor_legend_visible,
+    plot_editor_light_interval,
     plot_editor_listing_error,
     plot_editor_preview,
     plot_editor_preview_error,
@@ -5654,6 +5747,7 @@ def _(
             grid=plot_editor_grid,
             legend_location=plot_editor_legend_location,
             legend_visible=plot_editor_legend_visible,
+            light_interval=plot_editor_light_interval,
             plot_selector=plot_editor_selector,
             recreation_selector=plot_editor_recreation_selector,
             reload=plot_editor_reload_button,

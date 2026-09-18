@@ -51,6 +51,7 @@ class PlotEditorControls:
     recreation_selector: Any = None
     x_tick_rotation: Any = None
     x_label_fields: Any = None
+    light_interval: Any = None
 
 
 def _feedback(state: PlotEditorState) -> Any:
@@ -194,6 +195,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 controls.legend_location,
                 controls.figure_width,
                 controls.figure_height,
+                controls.light_interval or mo.md(""),
                 controls.series_styles,
                 mo.md("#### Conditions"),
                 condition_section,

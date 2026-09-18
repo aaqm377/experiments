@@ -83,6 +83,7 @@ _OVERRIDE_FIELDS = {
     "x_tick_rotation",
     "x_label_fields",
     "bar_timepoint",
+    "light_interval",
     "included_conditions",
     "auto_fit_conditions",
 }
@@ -303,6 +304,39 @@ def _normalize_included_conditions(
     return [condition_id for condition_id in available if condition_id in requested_set]
 
 
+def _light_interval_override(value: object) -> dict[str, object]:
+    """Validate one plot-local interval drawn in axes-fraction coordinates."""
+    interval = _mapping(value, field="light_interval")
+    unsupported = set(interval) - {"start", "end", "position", "height", "color", "alpha"}
+    if unsupported:
+        raise PlotRecipeAdapterError(
+            "light_interval accepts only start, end, position, height, color, and alpha."
+        )
+    start = _number(interval.get("start"), field="light_interval.start")
+    end = _number(interval.get("end"), field="light_interval.end")
+    if end <= start:
+        raise PlotRecipeAdapterError("light_interval.end must be greater than start.")
+    position = _string(
+        interval.get("position", "top"), field="light_interval.position", allow_empty=False
+    )
+    if position not in {"top", "bottom"}:
+        raise PlotRecipeAdapterError("light_interval.position must be 'top' or 'bottom'.")
+    height = _number(interval.get("height", 0.045), field="light_interval.height", minimum=0)
+    if not height or height > 1:
+        raise PlotRecipeAdapterError("light_interval.height must be greater than 0 and at most 1.")
+    alpha = _number(interval.get("alpha", 0.45), field="light_interval.alpha", minimum=0)
+    if alpha > 1:
+        raise PlotRecipeAdapterError("light_interval.alpha cannot exceed 1.")
+    return {
+        "start": start,
+        "end": end,
+        "position": position,
+        "height": height,
+        "color": _color(interval.get("color", "#3B82F6"), field="light_interval.color"),
+        "alpha": alpha,
+    }
+
+
 def normalize_plot_recipe_overrides(
     recipe: Mapping[str, object],
     overrides: Mapping[str, object] | None = None,
@@ -369,6 +403,8 @@ def normalize_plot_recipe_overrides(
         normalized["bar_timepoint"] = _number(
             raw["bar_timepoint"], field="bar_timepoint", minimum=0
         )
+    if "light_interval" in raw:
+        normalized["light_interval"] = _light_interval_override(raw["light_interval"])
     if "legend" in raw:
         legend = _mapping(raw["legend"], field="legend")
         unsupported_legend = set(legend) - {"visible", "location"}
@@ -881,6 +917,26 @@ def _apply_limits_if_valid(
     setter(limits)
 
 
+def _render_light_interval(axes, interval: Mapping[str, object]) -> None:
+    """Draw one editor-added light interval without changing recipe data."""
+    height = float(interval["height"])
+    if interval["position"] == "top":
+        ymin, ymax = 1 - height, 1
+    else:
+        ymin, ymax = 0, height
+    axes.axvspan(
+        float(interval["start"]),
+        float(interval["end"]),
+        ymin=ymin,
+        ymax=ymax,
+        color=interval["color"],
+        alpha=float(interval["alpha"]),
+        linewidth=0,
+        zorder=1.5,
+        label="_editor_light_interval",
+    )
+
+
 def render_plot_recipe(
     recipe: Mapping[str, object],
     overrides: Mapping[str, object] | None = None,
@@ -983,6 +1039,8 @@ def render_plot_recipe(
         if auto_fit_conditions and name not in normalized:
             continue
         _apply_limits_if_valid(setter, limits, field=name, scale=scale)
+    if "light_interval" in normalized:
+        _render_light_interval(axes, _mapping(normalized["light_interval"], field="light_interval"))
     # Canonical Seaborn Bar plots place the grid beneath their patches.
     # Recipes written before axisbelow was captured use that same safe default.
     axes.set_axisbelow(bool(axes_recipe.get("axisbelow", True)))

@@ -153,6 +153,37 @@ class PlotEditorTests(unittest.TestCase):
                 {"color": "#ff0000", "linestyle": ":", "marker": "s"},
             )
 
+    def test_light_interval_is_opt_in_and_saved_as_a_visual_override(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            fields = plot_editor_defaults(plot)
+            self.assertNotIn("light_interval", build_plot_editor_overrides(plot, fields))
+            fields.update(
+                {
+                    "light_interval_enabled": True,
+                    "light_interval_start": 1.5,
+                    "light_interval_end": 2.0,
+                    "light_interval_position": "bottom",
+                    "light_interval_height": 0.1,
+                    "light_interval_color": "#00ff00",
+                    "light_interval_alpha": 0.6,
+                }
+            )
+
+            preview = preview_plot_editor(plot, fields)
+
+            self.assertEqual(
+                preview.overrides["light_interval"],
+                {
+                    "start": 1.5,
+                    "end": 2.0,
+                    "position": "bottom",
+                    "height": 0.1,
+                    "color": "#00ff00",
+                    "alpha": 0.6,
+                },
+            )
+
     def test_bar_editor_snaps_timepoints_and_saves_rotation(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
