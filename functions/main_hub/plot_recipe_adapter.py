@@ -11,9 +11,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from io import StringIO
 from numbers import Real
+import re
 from typing import Mapping, Sequence
 
 import matplotlib
+from matplotlib import colors as mcolors
 from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
@@ -173,11 +175,21 @@ def _limits(value: object, *, field: str, scale: str) -> object:
 
 def _color(value: object, *, field: str) -> object:
     if isinstance(value, str) and value.strip():
-        return value.strip()
+        color = value.strip()
+        # Older palettes and manually edited recipes sometimes store hex
+        # without its leading '#'. Matplotlib rejects that form even though
+        # the intended color is unambiguous.
+        if re.fullmatch(r"(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})", color):
+            color = f"#{color}"
+        if mcolors.is_color_like(color):
+            return color
+        raise PlotRecipeAdapterError(f"{field} must be a valid Matplotlib color.")
     if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
         values = list(value)
         if len(values) in {3, 4} and all(isinstance(item, Real) for item in values):
-            return tuple(float(item) for item in values)
+            color = tuple(float(item) for item in values)
+            if mcolors.is_color_like(color):
+                return color
     raise PlotRecipeAdapterError(f"{field} must be a Matplotlib color string or RGB(A) tuple.")
 
 

@@ -153,6 +153,16 @@ class PlotEditorTests(unittest.TestCase):
                 {"color": "#ff0000", "linestyle": ":", "marker": "s"},
             )
 
+    def test_bare_hex_series_color_is_normalized_for_preview(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            fields = plot_editor_defaults(plot)
+            fields["series"] = '{"line-1": {"color": "ffaaff"}}'
+
+            preview = preview_plot_editor(plot, fields)
+
+            self.assertEqual(preview.overrides["series"]["line-1"]["color"], "#ffaaff")
+
     def test_selected_light_schedule_is_opt_in_and_saved_as_a_visual_override(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
