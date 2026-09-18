@@ -970,6 +970,11 @@ def _condition_style_overrides(
     for condition_id, raw_text in value.items():
         condition_id = str(condition_id)
         if condition_id not in line_series:
+            # The UI includes a disabled placeholder for conditions represented
+            # only by points/bars/shared artists. It is informational, not an
+            # attempted style override.
+            if raw_text == "Shared artist (advanced JSON)":
+                continue
             raise PlotEditorError(
                 f"Condition {condition_id!r} does not have an independently editable line."
             )

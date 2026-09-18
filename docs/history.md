@@ -21,6 +21,9 @@ Each session entry should include:
 
 ### Summary
 
+- Fixed Plot Editor previews for point-only condition plots: disabled shared-
+  artist table placeholders are now ignored instead of being treated as line
+  style edits.
 - Made per-replicate line plots condition-editable: one condition-table style
   now updates every replicate line for that condition. New Lum plots persist
   explicit links; safely structured historical replicate recipes upgrade those

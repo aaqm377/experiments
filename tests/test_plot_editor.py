@@ -190,6 +190,20 @@ class PlotEditorTests(unittest.TestCase):
                 },
             )
 
+    def test_shared_artist_condition_table_placeholders_are_not_overrides(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            fields = plot_editor_defaults(plot)
+            # The view creates these disabled cells for condition rows that do
+            # not own a line artist (such as categorical point plots).
+            fields["condition_styles"]["condition-with-shared-artist"] = (
+                "Shared artist (advanced JSON)"
+            )
+
+            overrides = build_plot_editor_overrides(plot, fields)
+
+            self.assertNotIn("series", overrides)
+
     def test_recreation_restores_condition_styles_to_table_cells(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))
