@@ -45,7 +45,6 @@ class PlotEditorControls:
     auto_fit_conditions: Any = None
     condition_clear_all: Any = None
     condition_select_all: Any = None
-    condition_style_inputs: Any = None
     condition_table: Any = None
     bar_timepoint_input: Any = None
     bar_timepoint_slider: Any = None
@@ -171,16 +170,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                         widths="equal",
                         gap=0.5,
                     ),
-                    mo.hstack(
-                        [
-                            controls.condition_table,
-                            controls.condition_style_inputs or mo.md(""),
-                        ],
-                        widths=[1, 1],
-                        align="start",
-                        wrap=True,
-                        gap=0.5,
-                    ),
+                    controls.condition_table,
                     controls.auto_fit_conditions,
                 ],
                 gap=0.5,

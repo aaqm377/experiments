@@ -3384,87 +3384,82 @@ def _(
 ):
     _disabled = selected_editable_plot is None or not plot_editor_available_conditions
     _all_condition_ids = tuple(condition.id for condition in plot_editor_available_conditions)
-    _condition_rows = [
-        {
-            # ``unique_label`` is the stable condition identity captured by the
-            # Lum recipe and contains every reporter/control/inducer parameter
-            # needed to distinguish otherwise similar plotting labels.
-            "Condition": condition.id,
-            "Condition ID": condition.id,
-        }
-        for condition in plot_editor_available_conditions
-    ]
-
-    def _set_condition_selection(value):
-        _selected_ids = tuple(
-            str(row["Condition ID"])
-            for row in value
-            if isinstance(row, dict) and row.get("Condition ID")
-        )
+    def _set_condition_included(condition_id, included):
+        _selected_ids = set(plot_editor_condition_selection)
+        if included:
+            _selected_ids.add(condition_id)
+        else:
+            _selected_ids.discard(condition_id)
         set_plot_editor_conditions_state(
-            (plot_editor_condition_key, _selected_ids, plot_editor_auto_fit_value)
+            (
+                plot_editor_condition_key,
+                tuple(
+                    item for item in _all_condition_ids if item in _selected_ids
+                ),
+                plot_editor_auto_fit_value,
+            )
         )
 
-    plot_editor_condition_table = mo.ui.table(
-        data=_condition_rows,
-        selection="multi" if not _disabled else None,
-        initial_selection=[
-            position
-            for position, condition in enumerate(plot_editor_available_conditions)
-            if condition.id in plot_editor_condition_selection
-        ],
-        pagination=False,
-        show_column_summaries=False,
-        show_data_types=False,
-        show_download=False,
-        show_search=False,
-        # Empty row lists have no schema for column-specific settings.
-        hidden_columns=["Condition ID"] if _condition_rows else None,
-        column_widths={"Condition": 240} if _condition_rows else None,
-        wrapped_columns=["Condition"] if _condition_rows else None,
-        max_height=300,
-        label="Included conditions — select rows to keep",
-        on_change=_set_condition_selection if not _disabled else None,
-    )
     _condition_style_defaults = plot_editor_default_values.get("condition_styles", {})
+    plot_editor_condition_selection_fields = mo.ui.dictionary(
+        {
+            condition.id: mo.ui.checkbox(
+                value=condition.id in plot_editor_condition_selection,
+                label="",
+                disabled=_disabled,
+                on_change=lambda included, condition_id=condition.id: _set_condition_included(
+                    condition_id, bool(included)
+                ),
+            )
+            for condition in plot_editor_available_conditions
+        },
+        label="Included conditions",
+    )
     plot_editor_condition_style_fields = mo.ui.dictionary(
         {
             condition.id: mo.ui.text(
-                value=str(_condition_style_defaults.get(condition.id, "")),
+                value=str(
+                    _condition_style_defaults.get(
+                        condition.id, "Shared artist (advanced JSON)"
+                    )
+                ),
                 placeholder="#336699 | - | o",
                 disabled=_disabled or condition.id not in _condition_style_defaults,
                 full_width=True,
             )
             for condition in plot_editor_available_conditions
-            if condition.id in _condition_style_defaults
         },
         label="Condition line styles",
     )
-    plot_editor_condition_style_panel = (
-        mo.vstack(
-            [
-                mo.md("**Line style** — `color | line style | marker`"),
-                *[
-                    mo.hstack(
-                        [
-                            mo.md(f"`{condition.id}`"),
-                            plot_editor_condition_style_fields.elements[condition.id],
-                        ],
-                        widths=[1, 1],
-                        align="center",
-                        gap=0.5,
-                    )
-                    for condition in plot_editor_available_conditions
-                    if condition.id in _condition_style_defaults
+    plot_editor_condition_table = mo.vstack(
+        [
+            mo.hstack(
+                [
+                    mo.md("**Include**"),
+                    mo.md("**Condition**"),
+                    mo.md("**Properties - Color | Style | Marker**"),
                 ],
+                widths=[1, 4, 5],
+                align="center",
+                gap=0.5,
+            ),
+            *[
+                mo.hstack(
+                    [
+                        plot_editor_condition_selection_fields.elements[condition.id],
+                        mo.plain_text(condition.id),
+                        plot_editor_condition_style_fields.elements[condition.id],
+                    ],
+                    widths=[1, 4, 5],
+                    align="center",
+                    gap=0.5,
+                )
+                for condition in plot_editor_available_conditions
             ],
-            gap=0.35,
-        )
-        if _condition_style_defaults
-        else mo.callout(
-            "This plot has no independently owned condition lines; use the advanced series JSON for shared artists.",
-            kind="info",
-        )
+        ],
+        gap=0.35,
+    ) if plot_editor_available_conditions else mo.callout(
+        "This plot has no filterable experimental conditions.", kind="info"
     )
     plot_editor_condition_select_all = mo.ui.button(
         label="Select all",
@@ -3495,7 +3490,6 @@ def _(
         plot_editor_condition_clear_all,
         plot_editor_condition_select_all,
         plot_editor_condition_style_fields,
-        plot_editor_condition_style_panel,
         plot_editor_condition_table,
     )
 
@@ -5587,7 +5581,6 @@ def _(
     plot_editor_bar_timepoint_slider,
     plot_editor_condition_clear_all,
     plot_editor_condition_select_all,
-    plot_editor_condition_style_panel,
     plot_editor_condition_table,
     plot_editor_conditions_message,
     plot_editor_default_error,
@@ -5654,7 +5647,6 @@ def _(
             bar_timepoint_slider=plot_editor_bar_timepoint_slider,
             condition_clear_all=plot_editor_condition_clear_all,
             condition_select_all=plot_editor_condition_select_all,
-            condition_style_inputs=plot_editor_condition_style_panel,
             condition_table=plot_editor_condition_table,
             confirm_save=plot_editor_save_confirm,
             figure_height=plot_editor_height,
