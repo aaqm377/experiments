@@ -5,7 +5,7 @@
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title description">
   <title id="title">Hypothetical relative RLU time series by condition</title>
-  <desc id="description">A four-hour illustrative time series. WT remains low; NanoLuc, NanoBiT Control, and dark NanoBiT-PS decay with a two-hour half-life; light NanoBiT-PS decays with a one-hour half-life.</desc>
+  <desc id="description">A four-hour illustrative time series. WT and dark NanoBiT-PS remain low; NanoLuc and NanoBiT Control decay with a two-hour half-life; light NanoBiT-PS decays with a one-hour half-life.</desc>
   <rect width="1200" height="720" fill="#ffffff"/>
   <rect x="142" y="72" width="980" height="450" fill="#ffffff" stroke="#cccccc" stroke-width="1.25"/>
 
@@ -35,19 +35,19 @@
     <text x="1122" y="551">4</text>
   </g>
 
-  <!-- Hypothetical trajectories: WT=5%; t½=2 h for gray/pink/light-pink; t½=1 h for red. -->
+  <!-- Hypothetical trajectories: WT and dark NanoBiT-PS=5%; t½=2 h for gray/pink; t½=1 h for red. -->
   <g fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
     <path d="M142 503.4 L387 503.4 L632 503.4 L877 503.4 L1122 503.4" stroke="#eaeaea"/>
     <path d="M142 150 L387 258.9 L632 336 L877 389.5 L1122 429" stroke="#6f6f6f"/>
     <path d="M142 150 L387 258.9 L632 336 L877 389.5 L1122 429" stroke="#ffb3b3" stroke-dasharray="8 5"/>
-    <path d="M142 150 L387 258.9 L632 336 L877 389.5 L1122 429" stroke="#ffcccc" stroke-dasharray="3 5"/>
+    <path d="M142 496.4 L387 496.4 L632 496.4 L877 496.4 L1122 496.4" stroke="#ffcccc" stroke-dasharray="3 5"/>
     <path d="M142 150 L387 336 L632 429 L877 475.5 L1122 498.8" stroke="#cc0000"/>
   </g>
   <g stroke-width="2" stroke="#262626">
     <g fill="#eaeaea"><circle cx="142" cy="503.4" r="5"/><circle cx="387" cy="503.4" r="5"/><circle cx="632" cy="503.4" r="5"/><circle cx="877" cy="503.4" r="5"/><circle cx="1122" cy="503.4" r="5"/></g>
     <g fill="#6f6f6f"><circle cx="142" cy="150" r="5"/><circle cx="387" cy="258.9" r="5"/><circle cx="632" cy="336" r="5"/><circle cx="877" cy="389.5" r="5"/><circle cx="1122" cy="429" r="5"/></g>
     <g fill="#ffb3b3"><rect x="137" y="145" width="10" height="10"/><rect x="382" y="253.9" width="10" height="10"/><rect x="627" y="331" width="10" height="10"/><rect x="872" y="384.5" width="10" height="10"/><rect x="1117" y="424" width="10" height="10"/></g>
-    <g fill="#ffcccc"><path d="M142 143 l7 12 h-14 z"/><path d="M387 251.9 l7 12 h-14 z"/><path d="M632 329 l7 12 h-14 z"/><path d="M877 382.5 l7 12 h-14 z"/><path d="M1122 422 l7 12 h-14 z"/></g>
+    <g fill="#ffcccc"><path d="M142 489.4 l7 12 h-14 z"/><path d="M387 489.4 l7 12 h-14 z"/><path d="M632 489.4 l7 12 h-14 z"/><path d="M877 489.4 l7 12 h-14 z"/><path d="M1122 489.4 l7 12 h-14 z"/></g>
     <g fill="#cc0000"><path d="M142 143 l7 7 -7 7 -7 -7 z"/><path d="M387 329 l7 7 -7 7 -7 -7 z"/><path d="M632 422 l7 7 -7 7 -7 -7 z"/><path d="M877 468.5 l7 7 -7 7 -7 -7 z"/><path d="M1122 491.8 l7 7 -7 7 -7 -7 z"/></g>
   </g>
 
@@ -63,5 +63,5 @@
   <text x="632" y="38" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="bold" fill="#262626" text-anchor="middle">Hypothetical Relative Luminescence Time Series</text>
   <text x="632" y="593" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#262626" text-anchor="middle">Time (h)</text>
   <text transform="translate(42 297) rotate(-90)" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#262626" text-anchor="middle">Relative RLU (%)</text>
-  <text x="632" y="694" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#666666" text-anchor="middle">Illustrative mockup; not experimental data. NanoLuc, NanoBiT Control, and dark NanoBiT-PS: 2 h half-life; light NanoBiT-PS: 1 h half-life.</text>
+  <text x="632" y="694" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#666666" text-anchor="middle">Illustrative mockup; not experimental data. WT and dark NanoBiT-PS remain low; NanoLuc and NanoBiT Control: 2 h half-life; light NanoBiT-PS: 1 h half-life.</text>
 </svg>
