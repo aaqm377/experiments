@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  Hypothetical visual mockup based on the 260715 F02 bar-plot presentation.
+  Values are illustrative only and are not derived from experimental data.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title description">
+  <title id="title">Hypothetical relative RLU by condition</title>
+  <desc id="description">An illustrative five-bar plot with Relative RLU percent on the vertical axis.</desc>
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <rect x="142" y="72" width="980" height="450" fill="#ffffff" stroke="#262626" stroke-width="1.4"/>
+
+  <g stroke="#d9d9d9" stroke-width="1">
+    <line x1="142" y1="522" x2="1122" y2="522"/>
+    <line x1="142" y1="414.9" x2="1122" y2="414.9"/>
+    <line x1="142" y1="307.7" x2="1122" y2="307.7"/>
+    <line x1="142" y1="200.6" x2="1122" y2="200.6"/>
+    <line x1="142" y1="93.4" x2="1122" y2="93.4"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#262626" text-anchor="end">
+    <text x="126" y="528">0</text>
+    <text x="126" y="420.9">25</text>
+    <text x="126" y="313.7">50</text>
+    <text x="126" y="206.6">75</text>
+    <text x="126" y="99.4">100</text>
+  </g>
+
+  <!-- Illustrative values: 5, 100, 96, 7, and 100 percent. -->
+  <g stroke="#262626" stroke-width="1.4">
+    <rect x="206" y="500.6" width="108" height="21.4" fill="#eaeaea"/>
+    <rect x="398" y="93.4" width="108" height="428.6" fill="#6f6f6f"/>
+    <rect x="590" y="110.6" width="108" height="411.4" fill="#ffb3b3"/>
+    <rect x="782" y="492.0" width="108" height="30.0" fill="#ffcccc"/>
+    <rect x="974" y="93.4" width="108" height="428.6" fill="#cc0000"/>
+  </g>
+  <g stroke="#262626" stroke-width="2" fill="none">
+    <path d="M260 491.9V509.1M248 491.9H272M248 509.1H272"/>
+    <path d="M452 80.6V106.3M440 80.6H464M440 106.3H464"/>
+    <path d="M644 97.7V123.4M632 97.7H656M632 123.4H656"/>
+    <path d="M836 483.4V500.6M824 483.4H848M824 500.6H848"/>
+    <path d="M1028 80.6V106.3M1016 80.6H1040M1016 106.3H1040"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" font-size="18" fill="#262626" text-anchor="middle">
+    <text x="260" y="483">5</text>
+    <text x="452" y="72">100</text>
+    <text x="644" y="89">96</text>
+    <text x="836" y="475">7</text>
+    <text x="1028" y="72">100</text>
+  </g>
+
+  <g font-family="Arial, Helvetica, sans-serif" font-size="19" fill="#262626" text-anchor="end">
+    <text transform="translate(262 563) rotate(-45)">WT (0%)</text>
+    <text transform="translate(454 563) rotate(-45)">NanoLuc (100%)</text>
+    <text transform="translate(646 563) rotate(-45)">NanoBiT Control (100%)</text>
+    <text transform="translate(838 563) rotate(-45)">NanoBiT-PS (Dark) (0%)</text>
+    <text transform="translate(1030 563) rotate(-45)">NanoBiT-PS (Light) (100%)</text>
+  </g>
+  <text x="632" y="676" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#262626" text-anchor="middle">Experimental condition</text>
+  <text transform="translate(42 297) rotate(-90)" font-family="Arial, Helvetica, sans-serif" font-size="23" fill="#262626" text-anchor="middle">Relative RLU (%)</text>
+  <text x="632" y="38" font-family="Arial, Helvetica, sans-serif" font-size="25" font-weight="bold" fill="#262626" text-anchor="middle">Hypothetical Relative Luminescence by Condition</text>
+  <text x="632" y="704" font-family="Arial, Helvetica, sans-serif" font-size="13" fill="#666666" text-anchor="middle">Illustrative mockup; not experimental data</text>
+</svg>
