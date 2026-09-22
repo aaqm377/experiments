@@ -38,6 +38,21 @@ Each session entry should include:
 - Added a regression test covering a stale iteration with a saved condition
   style, including a live re-render from the restored table fields.
 
+## 2026-09-22
+
+### Files Changed
+
+- `functions/main_hub/plot_recipe_adapter.py`
+- `tests/test_plot_recipe_adapter.py`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Made Plot Editor regenerate continuous linear time-series x-axis ticks and
+  labels after an explicit x-limit edit, so short ranges retain useful
+  sub-hour labels instead of replaying the canonical plot’s stale tick grid.
+
 ## 2026-09-16
 
 ### Files Changed

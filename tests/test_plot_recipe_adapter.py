@@ -151,6 +151,20 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         self.assertLess(max(axes.get_yticks()), 10)
         rendered.figure.clear()
 
+    def test_custom_continuous_xlim_uses_a_fresh_tick_grid(self):
+        recipe = self._recipe()
+        recipe["axes"]["x"]["ticks"] = [0]
+        recipe["axes"]["x"]["tick_labels"] = ["0.0 h"]
+
+        rendered = render_plot_recipe(recipe, {"xlim": [-1, 2]})
+        axes = rendered.figure.axes[0]
+        visible_ticks = [tick for tick in axes.get_xticks() if -1 <= tick <= 2]
+
+        self.assertEqual(axes.get_xlim(), (-1.0, 2.0))
+        self.assertGreater(len(visible_ticks), 1)
+        self.assertIn(1.0, visible_ticks)
+        rendered.figure.clear()
+
     def test_bar_preview_preserves_error_caps_and_grid_layering(self):
         figure, axes = plt.subplots()
         axes.set_axisbelow(True)

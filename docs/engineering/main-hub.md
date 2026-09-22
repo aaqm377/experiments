@@ -289,8 +289,14 @@ The new **Edit a plot** Run Hub tab provides this first visible per-plot
 workflow. It lists recipe-backed canonical plots only, initializes controls
 from the selected v0 figure, and updates an in-memory SVG preview as title,
 labels, axes, limits, grid, legend, dimensions, or mark-appropriate styles
-change. An optional JSON field exposes advanced per-series visual styles. A
-save requires confirmation, rechecks that the underlying recipe index has not
+change. An optional JSON field exposes advanced per-series visual styles.
+
+When a user sets an explicit x-limit on a continuous linear time-series plot,
+the preview regenerates its numeric x-axis locator and labels for the new view
+rather than replaying canonical fixed ticks. Category/bar plots retain their
+recorded labels, and logarithmic time axes retain their scale-specific locator.
+
+A save requires confirmation, rechecks that the underlying recipe index has not
 changed, then stores only the selected plot as immutable v1+ output under
 `results/plot_iterations/`. It never changes `master_config.yaml`, the
 canonical PDF, or another graph. Indexed legacy plots without recipes remain

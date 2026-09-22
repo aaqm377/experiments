@@ -20,6 +20,7 @@ from matplotlib.collections import LineCollection
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Polygon
+from matplotlib.ticker import AutoLocator, ScalarFormatter
 
 from functions.plotting.plot_recipes import PLOT_RECIPE_VERSION, validate_plot_recipe
 from functions.plotting.plot_labels import X_LABEL_FIELDS, format_x_label, normalize_x_label_fields
@@ -856,6 +857,16 @@ def _apply_recipe_ticks(axes, axis_recipe: Mapping[str, object], axis_name: str)
             axes.set_yticks(numeric_ticks)
 
 
+def _uses_continuous_x_axis(series: Sequence[object]) -> bool:
+    """Whether a recipe's x coordinate represents a numeric, non-category axis."""
+
+    return any(
+        isinstance(item, Mapping)
+        and item.get("mark") in {"line", "point", "errorbar", "segments", "span"}
+        for item in series
+    )
+
+
 def _apply_filtered_bar_ticks(
     axes,
     series: Sequence[object],
@@ -1125,6 +1136,12 @@ def render_plot_recipe(
     )
     xscale = str(normalized.get("xscale", x_recipe.get("scale", "linear")))
     yscale = str(normalized.get("yscale", y_recipe.get("scale", "linear")))
+    refresh_x_ticks = (
+        "xlim" in normalized
+        and normalized["xlim"] != "auto"
+        and xscale == "linear"
+        and _uses_continuous_x_axis(series)
+    )
     axes.set_xscale(xscale)
     axes.set_yscale(yscale)
     axes.relim()
@@ -1136,7 +1153,7 @@ def render_plot_recipe(
         # axis).
         x_limits = normalized.get("xlim", x_recipe.get("limits", "auto"))
         y_limits = normalized.get("ylim", y_recipe.get("limits", "auto"))
-        if x_limits != "auto":
+        if x_limits != "auto" and not refresh_x_ticks:
             _apply_recipe_ticks(axes, x_recipe, "x")
         if y_limits != "auto":
             _apply_recipe_ticks(axes, y_recipe, "y")
@@ -1169,6 +1186,13 @@ def render_plot_recipe(
         if auto_fit_conditions and name not in normalized:
             continue
         _apply_limits_if_valid(setter, limits, field=name, scale=scale)
+    if refresh_x_ticks:
+        # Recipe capture stores the canonical ticks as fixed positions and,
+        # sometimes, fixed labels. Reusing either after a short custom range
+        # leaves only the old ticks visible (for example, 0.0 h for -1–2 h).
+        # A fresh numeric locator/formatter follows the edited view limits.
+        axes.xaxis.set_major_locator(AutoLocator())
+        axes.xaxis.set_major_formatter(ScalarFormatter())
     if "light_interval" in normalized:
         _render_light_interval(axes, _mapping(normalized["light_interval"], field="light_interval"))
     if "light_schedule" in normalized:
