@@ -1128,7 +1128,16 @@ def build_plot_editor_overrides(
             "Condition filtering requires a normal Plotting rerun to create condition provenance."
         )
     try:
-        return normalize_plot_recipe_overrides(plot.recipe, overrides)
+        normalized = normalize_plot_recipe_overrides(plot.recipe, overrides)
+        # Preserve just the schedule's entered units for the preview and saved
+        # sidecar. The renderer performs the one required conversion to the
+        # plot's hour-based x-axis. Returning hour-normalized intervals here
+        # would cause minute-based explicit intervals to be scaled again when
+        # the preview is rendered. Other overrides retain their usual
+        # normalized representation (for example, hex colors).
+        if "light_schedule" in overrides:
+            normalized["light_schedule"] = overrides["light_schedule"]
+        return normalized
     except PlotRecipeAdapterError as error:
         raise PlotEditorError(str(error)) from error
 
@@ -1166,13 +1175,17 @@ def preview_plot_editor(
                 overrides["title"] = str(recipe.get("title", plot.title))
             overrides = dict(overrides)
             overrides["bar_timepoint"] = resolved_timepoint
-        svg, normalized, renderer = render_plot_recipe_svg(recipe, overrides)
+        svg, _normalized, renderer = render_plot_recipe_svg(recipe, overrides)
     except PlotRecipeAdapterError as error:
         raise PlotEditorError(str(error)) from error
     return PlotEditorPreview(
         plot=plot,
         svg=svg,
-        overrides=normalized,
+        # Preserve the raw editor choices in the sidecar. In particular, a
+        # minute-based light schedule must remain in minutes when reopened;
+        # the renderer's normalized form is only used during drawing and has
+        # hour-based intervals.
+        overrides=overrides,
         renderer=renderer,
     )
 

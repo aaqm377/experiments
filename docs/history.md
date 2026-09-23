@@ -11,6 +11,21 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-09-23
+
+### Files Changed
+
+- `functions/main_hub/plot_editor.py`
+- `tests/test_plot_editor.py`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Fixed Plot Editor explicit light intervals in minutes being converted twice
+  before preview rendering. Saved edits now retain the entered schedule units,
+  while rendering converts them to the hour-based time axis exactly once.
+
 ## 2026-09-18
 
 ### Files Changed

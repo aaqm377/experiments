@@ -295,6 +295,9 @@ When a user sets an explicit x-limit on a continuous linear time-series plot,
 the preview regenerates its numeric x-axis locator and labels for the new view
 rather than replaying canonical fixed ticks. Category/bar plots retain their
 recorded labels, and logarithmic time axes retain their scale-specific locator.
+An explicit light schedule keeps the intervals in the unit selected by the
+user in its saved edit and converts them once during preview rendering; for
+example, a 60–70 minute interval spans 1.0–1.167 hours on the plot.
 
 A save requires confirmation, rechecks that the underlying recipe index has not
 changed, then stores only the selected plot as immutable v1+ output under

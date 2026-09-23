@@ -289,9 +289,46 @@ class PlotEditorTests(unittest.TestCase):
             duty_preview = preview_plot_editor(plot, fields)
             self.assertEqual(duty_preview.overrides["light_schedule"]["type"], "duty_cycle")
             self.assertEqual(
-                duty_preview.overrides["light_schedule"]["intervals"],
-                [[0.0, 1 / 6], [1.0, 7 / 6], [2.0, 13 / 6]],
+                duty_preview.overrides["light_schedule"],
+                {
+                    "type": "duty_cycle",
+                    "unit": "minutes",
+                    "start": 0,
+                    "end": 180,
+                    "light_duration": 10,
+                    "dark_duration": 50,
+                    "position": "bottom",
+                    "height": 0.1,
+                    "color": "#00ff00",
+                    "alpha": 0.6,
+                },
             )
+
+    def test_minute_explicit_schedule_is_converted_once_for_rendering(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            fields = plot_editor_defaults(plot)
+            fields.update(
+                {
+                    "light_schedule_enabled": True,
+                    "light_schedule_type": "intervals",
+                    "light_schedule_unit": "minutes",
+                    "light_schedule_intervals": "[[60, 70]]",
+                }
+            )
+
+            preview = preview_plot_editor(plot, fields)
+            rendered = render_plot_recipe(plot.recipe, preview.overrides)
+            try:
+                axes = rendered.figure.axes[0]
+                self.assertEqual(preview.overrides["light_schedule"]["intervals"], [[60, 70]])
+                self.assertEqual(len(axes.patches), 1)
+                self.assertEqual(
+                    (axes.patches[0].get_xy()[:, 0].min(), axes.patches[0].get_xy()[:, 0].max()),
+                    (1.0, 7 / 6),
+                )
+            finally:
+                rendered.figure.clear()
 
     def test_master_config_light_schedule_seeds_editor_without_forcing_override(self):
         with tempfile.TemporaryDirectory() as tmpdir:
