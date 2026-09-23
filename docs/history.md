@@ -16,6 +16,8 @@ Each session entry should include:
 ### Files Changed
 
 - `functions/main_hub/plot_editor.py`
+- `functions/main_hub/views/plot_editor.py`
+- `main_hub.py`
 - `tests/test_plot_editor.py`
 - `docs/engineering/main-hub.md`
 - `docs/history.md`
@@ -25,6 +27,9 @@ Each session entry should include:
 - Fixed Plot Editor explicit light intervals in minutes being converted twice
   before preview rendering. Saved edits now retain the entered schedule units,
   while rendering converts them to the hour-based time axis exactly once.
+- Added one-line, copy-pasteable Master Visual Overrides. A reviewed visual
+  treatment can now be applied to a plot with the same producer and series
+  layout; incompatible plot types are rejected before preview or save.
 
 ## 2026-09-18
 

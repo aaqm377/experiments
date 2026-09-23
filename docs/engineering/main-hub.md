@@ -299,6 +299,13 @@ An explicit light schedule keeps the intervals in the unit selected by the
 user in its saved edit and converts them once during preview rendering; for
 example, a 60–70 minute interval spans 1.0–1.167 hours on the plot.
 
+**Review visual overrides** displays the current editable treatment as one
+copy-pasteable JSON line. Paste it into the **Master Visual Override** box at
+the end of another plot editor to reproduce that treatment; the master payload
+takes precedence over local controls. The payload records a compact producer
+and series-layout signature, so the destination rejects a different plot type
+rather than silently applying incompatible settings.
+
 A save requires confirmation, rechecks that the underlying recipe index has not
 changed, then stores only the selected plot as immutable v1+ output under
 `results/plot_iterations/`. It never changes `master_config.yaml`, the

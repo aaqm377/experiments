@@ -16,7 +16,9 @@ from functions.main_hub.plot_editor import (
     build_plot_editor_overrides,
     list_editable_plot_recipes,
     list_plot_editor_recreation_sources,
+    master_visual_override_json,
     nearest_bar_timepoint,
+    parse_master_visual_override,
     plot_editor_defaults,
     plot_editor_fields_from_recreation,
     preview_plot_editor,
@@ -136,6 +138,45 @@ class PlotEditorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
             self.assertEqual(build_plot_editor_overrides(plot, plot_editor_defaults(plot)), {})
+
+    def test_master_visual_override_round_trips_to_a_compatible_plot(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = list_editable_plot_recipes(self._create_run(Path(tmpdir) / "source"))[0]
+            source_fields = plot_editor_defaults(source)
+            source_fields.update(
+                {
+                    "title": "Shared presentation",
+                    "grid": True,
+                    "legend_visible": True,
+                    "legend_location": "lower right",
+                }
+            )
+            source_preview = preview_plot_editor(source, source_fields)
+            payload = master_visual_override_json(source, source_preview.overrides)
+
+            self.assertNotIn("\n", payload)
+            target = list_editable_plot_recipes(self._create_run(Path(tmpdir) / "target"))[0]
+            target_fields = plot_editor_defaults(target)
+            target_fields["master_visual_override"] = payload
+            target_preview = preview_plot_editor(target, target_fields)
+
+            self.assertEqual(
+                target_preview.overrides["title"], "Shared presentation"
+            )
+            self.assertTrue(target_preview.overrides["grid"])
+            self.assertEqual(
+                target_preview.overrides["legend"],
+                {"visible": True, "location": "lower right"},
+            )
+
+    def test_master_visual_override_rejects_an_incompatible_plot_type(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            payload = json.loads(master_visual_override_json(plot, {"grid": True}))
+            payload["plot_type"]["producer_module"] = "bar_graph"
+
+            with self.assertRaisesRegex(PlotEditorError, "different plot type"):
+                parse_master_visual_override(plot, json.dumps(payload))
 
     def test_condition_style_boxes_reflect_and_override_owned_line_styles(self):
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -38,10 +38,84 @@ from functions.plotting.plot_labels import X_LABEL_FIELDS, normalize_x_label_fie
 
 
 PLOT_INDEX_NAME = "plot_index.json"
+MASTER_VISUAL_OVERRIDE_VERSION = 1
 
 
 class PlotEditorError(ValueError):
     """Raised when a canonical recipe cannot be safely edited or saved."""
+
+
+def _master_plot_type(plot: "EditablePlotRecipe") -> dict[str, object]:
+    """Return the small structural signature required for portable edits."""
+    producer = plot.recipe.get("producer")
+    producer_module = (
+        str(producer.get("module", ""))
+        if isinstance(producer, Mapping)
+        else ""
+    )
+    series = plot.recipe.get("series")
+    marks = [
+        str(item.get("mark", ""))
+        for item in series
+        if isinstance(item, Mapping)
+    ] if isinstance(series, list) else []
+    return {"producer_module": producer_module, "series_marks": marks}
+
+
+def master_visual_override_json(
+    plot: "EditablePlotRecipe",
+    overrides: Mapping[str, object],
+) -> str:
+    """Encode one compatible, copy-pasteable Master Visual Override line."""
+    try:
+        normalized = normalize_plot_recipe_overrides(plot.recipe, overrides)
+    except PlotRecipeAdapterError as error:
+        raise PlotEditorError(str(error)) from error
+    # Keep minute schedules in their entered unit so a pasted override is
+    # converted once by the target renderer, just like a newly entered one.
+    if "light_schedule" in overrides:
+        normalized["light_schedule"] = overrides["light_schedule"]
+    return json.dumps(
+        {
+            "master_visual_override_version": MASTER_VISUAL_OVERRIDE_VERSION,
+            "plot_type": _master_plot_type(plot),
+            "overrides": normalized,
+        },
+        separators=(",", ":"),
+        sort_keys=True,
+    )
+
+
+def parse_master_visual_override(
+    plot: "EditablePlotRecipe",
+    value: object,
+) -> dict[str, object]:
+    """Validate a pasted Master Visual Override for this plot's type."""
+    if not isinstance(value, str) or not value.strip():
+        return {}
+    try:
+        payload = json.loads(value)
+    except json.JSONDecodeError as error:
+        raise PlotEditorError("Master Visual Override must be a single JSON object.") from error
+    if not isinstance(payload, Mapping):
+        raise PlotEditorError("Master Visual Override must be a JSON object.")
+    if payload.get("master_visual_override_version") != MASTER_VISUAL_OVERRIDE_VERSION:
+        raise PlotEditorError("Unsupported Master Visual Override version.")
+    if payload.get("plot_type") != _master_plot_type(plot):
+        raise PlotEditorError(
+            "This Master Visual Override was created for a different plot type. "
+            "Choose a plot with the same producer and series layout."
+        )
+    raw_overrides = payload.get("overrides")
+    if not isinstance(raw_overrides, Mapping):
+        raise PlotEditorError("Master Visual Override must contain an overrides object.")
+    try:
+        normalized = normalize_plot_recipe_overrides(plot.recipe, raw_overrides)
+    except PlotRecipeAdapterError as error:
+        raise PlotEditorError(f"Master Visual Override is incompatible: {error}") from error
+    if "light_schedule" in raw_overrides:
+        normalized["light_schedule"] = raw_overrides["light_schedule"]
+    return normalized
 
 
 @dataclass(frozen=True)
@@ -610,6 +684,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "legend_location": str(legend.get("location", "best")),
         "width_inches": float(figure.get("width_inches", 8)),
         "height_inches": float(figure.get("height_inches", 5)),
+        "master_visual_override": "",
         "series": "{}",
         "condition_styles": plot_editor_condition_style_texts(plot),
         "light_schedule_enabled": False,
@@ -1137,6 +1212,11 @@ def build_plot_editor_overrides(
         # normalized representation (for example, hex colors).
         if "light_schedule" in overrides:
             normalized["light_schedule"] = overrides["light_schedule"]
+        # A pasted master override deliberately wins over the local controls:
+        # it is the explicit request to reproduce a reviewed visual treatment.
+        normalized.update(
+            parse_master_visual_override(plot, fields["master_visual_override"])
+        )
         return normalized
     except PlotRecipeAdapterError as error:
         raise PlotEditorError(str(error)) from error

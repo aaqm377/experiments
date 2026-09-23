@@ -9,6 +9,8 @@ from typing import Any
 
 import marimo as mo
 
+from functions.main_hub.plot_editor import master_visual_override_json
+
 
 @dataclass(frozen=True)
 class PlotEditorState:
@@ -52,6 +54,7 @@ class PlotEditorControls:
     x_tick_rotation: Any = None
     x_label_fields: Any = None
     light_interval: Any = None
+    master_visual_override: Any = None
     pane_split: Any = None
 
 
@@ -94,8 +97,15 @@ def _preview(state: PlotEditorState) -> Any:
             preview_image,
             mo.accordion(
                 {
-                    "Review visual overrides": mo.plain_text(
-                        str(dict(state.preview.overrides))
+                    "Review visual overrides": mo.ui.code_editor(
+                        value=master_visual_override_json(
+                            state.plot, state.preview.overrides
+                        ),
+                        language="json",
+                        min_height=80,
+                        max_height=120,
+                        show_copy_button=True,
+                        disabled=True,
                     )
                 },
                 lazy=False,
@@ -201,6 +211,13 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 controls.series_styles,
                 mo.md("#### Conditions"),
                 condition_section,
+                mo.md("#### Master Visual Override"),
+                mo.md(
+                    "Paste a one-line payload copied from **Review visual overrides** "
+                    "to apply it to a compatible plot. It takes precedence over "
+                    "the local controls."
+                ),
+                controls.master_visual_override or mo.md(""),
                 _feedback(state),
                 mo.md("#### Save an immutable iteration"),
                 controls.confirm_save,
