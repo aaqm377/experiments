@@ -18,6 +18,7 @@ Each session entry should include:
 - `main_hub.py`
 - `functions/experiment_records/record_editor.py`
 - `tests/test_experiment_record_editor.py`
+- `experiment_data/260922_redmap_test_r3/260922_redmap_test_r3.md`
 - `docs/engineering/main-hub.md`
 - `docs/history.md`
 
@@ -30,6 +31,9 @@ Each session entry should include:
 - Fixed Experiment Record Results editing to ignore generated `FNN` headings
   in the Curated evidence gallery. Those figures are no longer misclassified
   as `ONN` Results entries when saving an observation.
+- Repaired the `260922_redmap_test_r3` record's duplicated empty Curated
+  evidence gallery markers, restoring safe evidence curation for its first
+  `F01` snapshot.
 
 ## 2026-09-23
 
