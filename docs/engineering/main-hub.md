@@ -226,7 +226,9 @@ The **Run hub** tab is a native Marimo view. `functions/main_hub/run_artifacts.p
 The **Experiment record** tab edits the selected run's canonical research
 record in place. A mirror run is transparently redirected to its canonical
 record, with that fact shown in the overview. User-owned narrative sections
-are edited in a Markdown-aware field, while H/S/O/C/G/D/X/I entries are
+are edited in a responsive multiline Markdown-prose field: long lines wrap to
+the available panel width, the editor does not grow with typed text, and
+longer content scrolls vertically. H/S/O/C/G/D/X/I entries are
 edited as labeled forms that can create, update, or remove a complete entry.
 The tab lists approved `FNN` evidence from the manifest for reliable citation.
 Choose either a downloaded `results/svg/...` artifact or an immutable saved

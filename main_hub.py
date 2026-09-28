@@ -5071,14 +5071,12 @@ def _(
             (record_draft_key, updated_text, record_entry_drafts)
         )
 
-    record_narrative_editor = mo.ui.code_editor(
+    record_narrative_editor = mo.ui.text_area(
         value=record_narrative_value,
-        language="markdown",
-        min_height=220,
-        max_height=500,
-        show_copy_button=True,
+        rows=16,
         debounce=500,
         label="Editable record prose",
+        full_width=True,
         disabled=record_narrative_name is None,
         on_change=set_narrative_value,
     )

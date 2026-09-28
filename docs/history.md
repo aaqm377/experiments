@@ -11,6 +11,21 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-09-28
+
+### Files Changed
+
+- `main_hub.py`
+- `docs/engineering/main-hub.md`
+- `docs/history.md`
+
+### Summary
+
+- Changed Run Hub Experiment Record narrative editing to a fixed-height,
+  responsive multiline field. Long prose wraps at the current panel width and
+  scrolls vertically rather than forcing horizontal scrolling or widening as
+  text is entered.
+
 ## 2026-09-23
 
 ### Files Changed
