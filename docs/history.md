@@ -16,6 +16,8 @@ Each session entry should include:
 ### Files Changed
 
 - `main_hub.py`
+- `functions/experiment_records/record_editor.py`
+- `tests/test_experiment_record_editor.py`
 - `docs/engineering/main-hub.md`
 - `docs/history.md`
 
@@ -25,6 +27,9 @@ Each session entry should include:
   responsive multiline field. Long prose wraps at the current panel width and
   scrolls vertically rather than forcing horizontal scrolling or widening as
   text is entered.
+- Fixed Experiment Record Results editing to ignore generated `FNN` headings
+  in the Curated evidence gallery. Those figures are no longer misclassified
+  as `ONN` Results entries when saving an observation.
 
 ## 2026-09-23
 

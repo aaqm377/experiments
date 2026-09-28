@@ -253,6 +253,14 @@ def _section_content(body: str, name: str) -> str:
 
 
 def _parse_entries(section: str, content: str) -> tuple[RecordEntry, ...]:
+    # Curated FNN figure headings live under Results, but they are generated
+    # evidence-gallery artifacts rather than OXX observations. Do not expose
+    # them in the structured-entry editor or attempt to validate them as
+    # Results entries during an otherwise unrelated Results save.
+    if section == "Results":
+        curated_heading = CURATED_EVIDENCE_HEADING.search(content)
+        if curated_heading is not None:
+            content = content[:curated_heading.start()]
     matches = list(ENTITY_HEADING.finditer(content))
     entries: list[RecordEntry] = []
     for index, match in enumerate(matches):

@@ -198,6 +198,30 @@ class ExperimentRecordEditorTests(unittest.TestCase):
             self.assertIn("### O01 — Initial light response", saved)
             self.assertIn(CURATED_START_MARKER, saved)
 
+    def test_results_editor_ignores_curated_figure_headings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            note = self._record(Path(temporary))
+            note.write_text(
+                note.read_text(encoding="utf-8").replace(
+                    CURATED_START_MARKER,
+                    CURATED_START_MARKER
+                    + "\n\n### F01 — Generated evidence figure\n\n![Figure](evidence/F01.svg)",
+                    1,
+                ),
+                encoding="utf-8",
+            )
+
+            record = load_experiment_record(note)
+            result_ids = [entry.id for entry in record.entries_for("Results")]
+            plan = plan_record_update(
+                record,
+                RecordUpdate(entries_by_section={"Results": (self._observation(),)}),
+            )
+
+            self.assertNotIn("F01", result_ids)
+            self.assertTrue(plan.valid)
+            self.assertIn("### F01 — Generated evidence figure", plan.text)
+
     def test_rejects_generated_section_edits_and_invalid_entries(self):
         with tempfile.TemporaryDirectory() as temporary:
             record = load_experiment_record(self._record(Path(temporary)))

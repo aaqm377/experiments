@@ -248,6 +248,9 @@ and generated curated evidence remain read-only outside these dedicated
 curation actions. Every change is rendered and validated in memory; the user
 reviews a unified diff and explicitly confirms the atomic save.
 Concurrent changes made through Obsidian are detected and require a reload.
+The generated **Curated evidence** gallery lives beneath `Results` but is not
+an editable Results entry: its `FNN` headings remain evidence artifacts, while
+the structured Results form exposes only `ONN` observations.
 Existing validation warnings are retained visibly but do not block unrelated
 record maintenance unless the proposed change introduces a new issue.
 An `FNN` reference left behind after a figure is removed is shown only as a
