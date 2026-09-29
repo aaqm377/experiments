@@ -49,6 +49,7 @@ class InteractiveCurveFitControls:
     reload: Any
     fit_plot: Any
     time_series_plot: Any
+    x_selector: Any = None
 
 
 def build_time_series_figure(
@@ -68,7 +69,7 @@ def build_time_series_figure(
             mode="markers",
             name=f"Replicate points ({output.replicate_column})",
             marker={"color": "#5f6368", "size": 7, "opacity": 0.55},
-            hovertemplate="Time: %{x:.4g} h<br>Value: %{y:.5g}<extra>Replicate</extra>",
+            hovertemplate=condition.x_label + ": %{x:.4g}<br>Value: %{y:.5g}<extra>Replicate</extra>",
         )
     )
     error_values = [value if value is not None else 0.0 for value in series.standard_deviations]
@@ -93,12 +94,12 @@ def build_time_series_figure(
                 if has_error
                 else None
             ),
-            hovertemplate="Time: %{x:.4g} h<br>Mean: %{y:.5g}<extra>Aggregate</extra>",
+            hovertemplate=condition.x_label + ": %{x:.4g}<br>Mean: %{y:.5g}<extra>Aggregate</extra>",
         )
     )
     figure.update_layout(
         title={"text": f"{condition.label} — {output.label}", "x": 0.01},
-        xaxis={"title": "Elapsed time (h)"},
+        xaxis={"title": condition.x_label},
         yaxis={"title": output.aggregate_column},
         hovermode="closest",
         dragmode="select",
@@ -155,7 +156,7 @@ def build_fitted_time_series_figure(
                     mode="markers",
                     name=label,
                     marker={"color": color, "size": 7, "opacity": opacity},
-                    hovertemplate="Time: %{x:.4g} h<br>Value: %{y:.5g}<extra>Replicate</extra>",
+                    hovertemplate=condition.x_label + ": %{x:.4g}<br>Value: %{y:.5g}<extra>Replicate</extra>",
                 )
             )
 
@@ -192,7 +193,7 @@ def build_fitted_time_series_figure(
                     if has_error
                     else None
                 ),
-                hovertemplate="Time: %{x:.4g} h<br>Mean: %{y:.5g}<extra>Aggregate</extra>",
+                hovertemplate=condition.x_label + ": %{x:.4g}<br>Mean: %{y:.5g}<extra>Aggregate</extra>",
             )
         )
 
@@ -204,7 +205,7 @@ def build_fitted_time_series_figure(
                 mode="lines",
                 name="Fitted curve (selected range)",
                 line={"color": "#d62728", "width": 3},
-                hovertemplate="Time: %{x:.4g} h<br>Fit: %{y:.5g}<extra>Fit</extra>",
+                hovertemplate=condition.x_label + ": %{x:.4g}<br>Fit: %{y:.5g}<extra>Fit</extra>",
             )
         )
     if computation.timepoints:
@@ -219,7 +220,7 @@ def build_fitted_time_series_figure(
         )
     figure.update_layout(
         title={"text": f"Fit result — {condition.label} — {output.label}", "x": 0.01},
-        xaxis={"title": "Elapsed time (h)"},
+        xaxis={"title": condition.x_label},
         yaxis={"title": output.aggregate_column},
         hovermode="closest",
         legend={"orientation": "h", "y": -0.2},
@@ -232,20 +233,20 @@ def build_fitted_time_series_figure(
 
 def _selection_notice(state: InteractiveCurveFitState) -> Any:
     if state.selection is None:
-        return mo.callout("Choose a condition and compatible output to inspect timepoints.", kind="info")
+        return mo.callout("Choose a series and compatible output to inspect measured X values.", kind="info")
     if state.selection.is_empty:
         return mo.callout(
-            "The horizontal brush did not include a measured aggregate timepoint. Drag across one or more points.",
+            "The horizontal brush did not include a measured aggregate point. Drag across one or more points.",
             kind="warn",
         )
     timepoints = state.selection.timepoints
     if state.selection.requested_range is None:
         return mo.callout(
             "No brush selection yet; using all "
-            f"{len(timepoints)} measured timepoints ({timepoints[0]:g}–{timepoints[-1]:g} h).",
+            f"{len(timepoints)} measured X values ({timepoints[0]:g}–{timepoints[-1]:g}).",
             kind="info",
         )
-    selected = ", ".join(f"{timepoint:g} h" for timepoint in timepoints)
+    selected = ", ".join(f"{timepoint:g}" for timepoint in timepoints)
     return mo.callout(f"Brush selection snapped to: {selected}.", kind="info")
 
 
@@ -299,7 +300,7 @@ def _fit_summary(computation: CurveFitComputedResult | None) -> Any:
             "| Metric | Value |\n| --- | ---: |\n"
             f"| Initial value | {_format_number(result.get('initial_value'))} |\n"
             f"| Half value | {_format_number(result.get('half_value'))} |\n"
-            f"| Half-life (h) | {_format_number(result.get('t_half'))} |"
+            f"| Half-response X value | {_format_number(result.get('t_half'))} |"
         )
     rationale = (
         f"\n\n**Range rationale:** {computation.rationale}"
@@ -310,7 +311,7 @@ def _fit_summary(computation: CurveFitComputedResult | None) -> Any:
         "#### Fit result\n\n"
         f"**Model:** `{computation.fit_family}`  \n"
         f"**Equation:** {computation.equation}  \n"
-        f"**Fitted range:** {min(computation.timepoints):g}–{max(computation.timepoints):g} h "
+        f"**Fitted range:** {min(computation.timepoints):g}–{max(computation.timepoints):g} "
         f"({len(computation.timepoints)} aggregate points)\n\n"
         "| Diagnostic | Value |\n| --- | ---: |\n"
         f"| RMSE | {_format_number(result.get('rmse'))} |\n"
@@ -352,7 +353,7 @@ def render_interactive_curve_fit(
         body = mo.callout(state.error, kind="danger")
     elif state.catalog is None:
         body = mo.callout(
-            "Select a processed time-series run, then reload its finalized data.",
+            "Select a processed run, then reload its finalized data.",
             kind="info",
         )
     else:
@@ -388,9 +389,9 @@ def render_interactive_curve_fit(
                 ).style({"min-width": "300px", "max-width": "360px"}),
                 mo.vstack(
                     [
-                        mo.md("#### Select a time range"),
+                        mo.md("#### Select an X range"),
                         mo.md(
-                            "Drag horizontally across the aggregate series. The selected interval is snapped to exact measured timepoints."
+                            "Drag horizontally across the aggregate series. The selected interval is snapped to exact measured X values."
                         ),
                         controls.time_series_plot,
                         controls.fit_plot if controls.fit_plot is not None else mo.md(""),
@@ -410,6 +411,7 @@ def render_interactive_curve_fit(
                 "Choose a complete base condition, a finalized raw or normalized output, and a fit model. "
                 "A fit uses only the snapped aggregate range after you explicitly click **Calculate fit**; it is not saved yet."
             ),
+            *([controls.x_selector] if controls.x_selector is not None else []),
             body,
         ],
         gap=1,

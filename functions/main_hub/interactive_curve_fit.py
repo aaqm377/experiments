@@ -34,6 +34,7 @@ class CurveFitCondition:
 
     id: str
     label: str
+    x_label: str = "Elapsed time (h)"
 
 
 @dataclass(frozen=True)
@@ -133,6 +134,7 @@ class CurveFitDataCatalog:
     outputs: tuple[CurveFitOutput, ...]
     availability: tuple[CurveFitAvailability, ...]
     warnings: tuple[str, ...]
+    x_column: str = "time"
 
     def output(self, output_id: str) -> CurveFitOutput | None:
         return next((item for item in self.outputs if item.id == output_id), None)
@@ -165,8 +167,8 @@ _NON_OUTPUT_COLUMNS = {
 _FIT_MODEL_ASSUMPTIONS = {
     "single_exponential_decay": "a nonnegative decaying exponential with a nonnegative baseline is appropriate.",
     "linear": "the selected response is adequately described by a straight-line trend.",
-    "logarithmic": "all selected times are greater than zero and a logarithmic time response is appropriate.",
-    "hill": "all selected times are nonnegative and a sigmoidal Hill response is appropriate.",
+    "logarithmic": "all selected X values are greater than zero and a logarithmic response is appropriate.",
+    "hill": "all selected X values are nonnegative and a sigmoidal Hill response is appropriate.",
     "sinusoidal": "the selected response has a repeatable periodic component.",
 }
 
@@ -283,7 +285,7 @@ def _availability(
     return tuple(availability)
 
 
-def load_curve_fit_catalog(run: RunRecord | str | Path) -> CurveFitDataCatalog:
+def load_curve_fit_catalog(run: RunRecord | str | Path, *, x_column: str = "time") -> CurveFitDataCatalog:
     """Load one run's compatible finalized time-series condition/output catalog.
 
     This is deliberately a persisted-artifact reader. A missing or unsuitable
@@ -324,7 +326,31 @@ def load_curve_fit_catalog(run: RunRecord | str | Path) -> CurveFitDataCatalog:
             + ")."
         )
 
-    conditions = _condition_rows(grouped)
+    if x_column not in {"time", "parameter_1_value"}:
+        raise CurveFitCatalogError(f"Unsupported fit X variable: {x_column}")
+    if x_column == "parameter_1_value":
+        from functions.parameter_series import parameter_series_frame, parameter_axis_label
+        try:
+            grouped = parameter_series_frame(grouped)
+            final = parameter_series_frame(final)
+        except ValueError as exc:
+            raise CurveFitCatalogError(str(exc)) from exc
+        source_name = "parameter_1"
+        conditions = tuple(
+            CurveFitCondition(
+                id=identity,
+                label=" | ".join(
+                    f"{key}={subset.iloc[0][key]}"
+                    for key in ("condition", "reporter", "selection", "parameter_1", "parameter_1_units",
+                                "parameter_2", "parameter_2_value", "parameter_2_units", "control", "reference", "_source_time")
+                    if pd.notna(subset.iloc[0][key])
+                ),
+                x_label=parameter_axis_label(subset),
+            )
+            for identity, subset in grouped.groupby("unique_label", sort=False)
+        )
+    else:
+        conditions = _condition_rows(grouped)
     if not conditions:
         raise CurveFitCatalogError(
             f"{grouped_sheet} has no non-empty unique_label values for base-condition selection."
@@ -369,6 +395,7 @@ def load_curve_fit_catalog(run: RunRecord | str | Path) -> CurveFitDataCatalog:
         outputs=output_tuple,
         availability=_availability(grouped, conditions, output_tuple),
         warnings=tuple(warnings),
+        x_column=x_column,
     )
 
 
@@ -399,6 +426,11 @@ def load_curve_fit_series(
             f"Could not reload finalized time-series data from {catalog.workbook_path.name}: {exc}"
         ) from exc
 
+    if catalog.x_column == "parameter_1_value":
+        from functions.parameter_series import parameter_series_frame
+        grouped = parameter_series_frame(grouped)
+        final = parameter_series_frame(final)
+
     grouped_rows = grouped.loc[
         grouped["unique_label"].astype(str).eq(condition.id),
         ["time", output.aggregate_column, *([output.std_column] if output.std_column else [])],
@@ -408,6 +440,8 @@ def load_curve_fit_series(
         grouped_rows[output.aggregate_column], errors="coerce"
     )
     grouped_rows = grouped_rows.dropna(subset=["time", output.aggregate_column]).sort_values("time")
+    if catalog.x_column != "time" and grouped_rows["time"].duplicated().any():
+        raise CurveFitCatalogError("Multiple aggregate rows share a Parameter 1 value in this series; resolve duplicate metadata before fitting.")
     if grouped_rows.empty:
         raise CurveFitCatalogError(
             "Selected condition/output has no usable aggregate time-series observations."
@@ -622,6 +656,7 @@ def curve_fit_catalog_readiness(
             output.message or "Selected output is incompatible with interactive curve fitting.",
         )
 
+    point_name = "timepoints" if catalog.x_column == "time" else "X values"
     available = catalog.availability_for(condition_id, output_id)
     available_times = available.timepoints if available is not None else ()
     requested_times = available_times if timepoints is None else tuple(
@@ -635,7 +670,7 @@ def curve_fit_catalog_readiness(
             fit_family,
             requested_times,
             False,
-            "Selected timepoints are not measured for this condition/output: "
+            f"Selected {point_name} are not measured for this condition/output: "
             + ", ".join(f"{value:g}" for value in unavailable),
         )
 
@@ -653,7 +688,7 @@ def curve_fit_catalog_readiness(
             canonical_family,
             requested_times,
             False,
-            f"{canonical_family} requires at least {spec.min_points} measured timepoints; "
+            f"{canonical_family} requires at least {spec.min_points} measured {point_name}; "
             f"{len(requested_times)} are available.",
         )
     try:
@@ -669,6 +704,6 @@ def curve_fit_catalog_readiness(
         canonical_family,
         requested_times,
         True,
-        f"{len(requested_times)} measured timepoints are compatible with {canonical_family}. "
+        f"{len(requested_times)} measured {point_name} are compatible with {canonical_family}. "
         f"Model assumption: {fit_model_assumption(canonical_family)}",
     )

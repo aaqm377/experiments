@@ -29,6 +29,7 @@
         
         # .py function
         module_type:        'plot_mic_graph'
+        include_bar_plots: true  # Each raw wavelength at each time; uses bar_plot settings.
         
         # ---------------------------------
         
@@ -197,7 +198,8 @@
 
         # Parameters (Line Plot)
         line_plot:
-            xlim:               [0, 300]
+            xlim:               null
+            xlabel:             null  # Derived from Parameter 1 name and units.
             ylim:               
             marker:             'o'     # https://matplotlib.org/stable/api/markers_api.html
             style:              '-'
@@ -241,7 +243,6 @@
 
 # ====================================================================================================
 # ====================================================================================================
-
 
 
 

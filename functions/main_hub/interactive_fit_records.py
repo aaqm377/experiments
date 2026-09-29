@@ -171,6 +171,7 @@ def _selected_data_fingerprint(
         "grouped_sheet": catalog.grouped_sheet,
         "condition_id": computation.condition_id,
         "output_id": computation.output_id,
+        "x_column": catalog.x_column,
         "timepoints": computation.timepoints,
         "aggregate_values": computation.aggregate_values,
         "standard_deviations": computation.standard_deviations,
@@ -222,6 +223,7 @@ def save_interactive_fit_record(
         {
             "title": f"Fit result — {condition.label} — {output.label}",
             "y_axis": output.aggregate_column,
+            "x_axis": condition.x_label,
             "range_shading": "selected interval",
         }
     )
@@ -247,6 +249,8 @@ def save_interactive_fit_record(
                 "aggregate_column": output.aggregate_column,
                 "replicate_column": output.replicate_column,
                 "std_column": output.std_column,
+                "x_column": catalog.x_column,
+                "x_label": condition.x_label,
             },
             "selection": {
                 "requested_range": list(selection.requested_range) if selection.requested_range else None,

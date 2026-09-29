@@ -1,5 +1,44 @@
 # Interactive Curve Fit
 
+## Parameter 1 response fits
+
+Run Hub's **Interactive Curve Fit → X variable** now offers **Elapsed time**
+and **Parameter 1**. Choose Parameter 1, select a fixed-condition series and
+`mean_OD600` (or another available output), brush the desired range, and click
+**Calculate fit**. The existing model choices, reviewed save, and SVG/PNG
+export workflow apply to both X variables.
+
+Parameter 1 mode combines concentration levels while holding condition,
+reporter, selection, parameter names/units, Parameter 2 value, control,
+reference, and measurement time fixed. It uses persisted grouped means and
+SDs with the associated replicate points. X values are numeric and sorted;
+duplicate aggregate X values within a series are rejected rather than silently
+averaged. `functions/parameter_series.py` defines the shared grouping contract
+used by the parameter plots and the fit catalog.
+
+Time mode preserves the existing `unique_label` series identity. Parameter
+mode uses a stable serialized identity for the fixed metadata, excluding
+Parameter 1 value. Saved records and input fingerprints include `x_column`,
+and saved chart settings contain the actual parameter name and units. Existing
+schema-1 `timepoints` fields retain their names for compatibility but contain
+the selected X coordinates; consult `source.x_column` (default `time` for older
+records) for their meaning. Exponential half-response values likewise use the
+selected X units. Source workbooks are never rewritten by fitting.
+
+`MIC_graph.py` retains the `plot_mic_graph` entry point, but now renders every
+raw wavelength versus Parameter 1 with labels derived from the data. Each
+measurement time and parameter name/unit pair gets its own response page.
+By default it also delegates each wavelength/time bar page to `bar_graph.py`,
+using the same `bar_plot` settings. `include_bar_plots: false` disables these
+pages. Response plots use `line_plot`; `line_plot.xlabel: null` derives the
+axis label and `xlim: null` fits the measured parameter range. Bar PDFs/SVGs
+have separate `<output_stem>_bars_tN_wN` stems to avoid overwriting response
+pages. Interactive fitting reads finalized data, so either plot style can be
+studied with the same fitted parameter response.
+
+The historical time-series-only descriptions below describe the original
+workflow; the grouping and axis rules above extend it to parameter responses.
+
 ## Status
 
 **Stages 1–9 complete.** This document fixes the data and provenance contract

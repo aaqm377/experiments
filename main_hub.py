@@ -2528,7 +2528,7 @@ def _(
 @app.cell
 def _(mo, selected_run):
     interactive_curve_fit_reload_button = mo.ui.run_button(
-        label="Reload finalized time-series data",
+        label="Reload finalized data",
         kind="neutral",
         disabled=selected_run is None,
     )
@@ -2536,9 +2536,21 @@ def _(mo, selected_run):
 
 
 @app.cell
+def _(mo):
+    interactive_curve_fit_x_selector = mo.ui.dropdown(
+        options={"Elapsed time": "time", "Parameter 1": "parameter_1_value"},
+        value="Elapsed time",
+        label="X variable",
+        allow_select_none=False,
+    )
+    return (interactive_curve_fit_x_selector,)
+
+
+@app.cell
 def _(
     CurveFitCatalogError,
     interactive_curve_fit_reload_button,
+    interactive_curve_fit_x_selector,
     load_curve_fit_catalog,
     selected_run,
 ):
@@ -2547,7 +2559,9 @@ def _(
     interactive_curve_fit_catalog_error = None
     if selected_run is not None:
         try:
-            interactive_curve_fit_catalog = load_curve_fit_catalog(selected_run)
+            interactive_curve_fit_catalog = load_curve_fit_catalog(
+                selected_run, x_column=interactive_curve_fit_x_selector.value,
+            )
         except CurveFitCatalogError as error:
             interactive_curve_fit_catalog_error = str(error)
     return interactive_curve_fit_catalog, interactive_curve_fit_catalog_error
@@ -2580,7 +2594,7 @@ def _(interactive_curve_fit_catalog, mo, supported_fit_families):
         value=next(iter(_conditions), None),
         allow_select_none=True,
         searchable=True,
-        label="Base condition (full unique_label)",
+        label="Fit series (fixed conditions)",
         full_width=True,
         disabled=not _conditions,
     )
@@ -2676,7 +2690,7 @@ def _(
                 output=interactive_curve_fit_output,
             ),
             config={"displaylogo": False, "responsive": True},
-            label="Time-series range selection",
+            label="Fit X-range selection",
         )
     return (interactive_curve_fit_time_series_plot,)
 
@@ -2734,7 +2748,7 @@ def _(
 def _(interactive_curve_fit_readiness, mo):
     interactive_curve_fit_rationale = mo.ui.text_area(
         label="Selected-range rationale (optional)",
-        placeholder="Why is this time interval appropriate for this model?",
+        placeholder="Why is this X range appropriate for this model?",
         rows=3,
         full_width=True,
     )
@@ -2762,7 +2776,7 @@ def _(
     interactive_curve_fit_computation = None
     if interactive_curve_fit_calculate_button.value:
         if interactive_curve_fit_series is None or interactive_curve_fit_selection is None:
-            raise ValueError("Select a compatible condition, output, and time range before fitting.")
+            raise ValueError("Select a compatible series, output, and X range before fitting.")
         interactive_curve_fit_computation = calculate_curve_fit(
             interactive_curve_fit_series,
             interactive_curve_fit_selection,
@@ -2993,6 +3007,7 @@ def _(
     interactive_curve_fit_fit_plot,
     interactive_curve_fit_time_series_plot,
     interactive_curve_fit_view,
+    interactive_curve_fit_x_selector,
 ):
     interactive_curve_fit_panel = interactive_curve_fit_view.render_interactive_curve_fit(
         interactive_curve_fit_view.InteractiveCurveFitState(
@@ -3017,6 +3032,7 @@ def _(
             ),
         ),
         interactive_curve_fit_view.InteractiveCurveFitControls(
+            x_selector=interactive_curve_fit_x_selector,
             calculate_fit=interactive_curve_fit_calculate_button,
             condition_selector=interactive_curve_fit_condition_selector,
             model_selector=interactive_curve_fit_model_selector,

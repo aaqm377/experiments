@@ -13,6 +13,22 @@ Each session entry should include:
 
 ## 2026-09-29
 
+### Parameter-response plots and interactive fitting
+
+- Generalized `functions/plotting/MIC_graph.py` and its YAML defaults to draw
+  every wavelength against numeric Parameter 1, derive axis names/units, keep
+  measurement times separate, and generate per-wavelength bars using the
+  existing `bar_graph.py` renderer and configuration.
+- Added `functions/parameter_series.py` for shared fixed-condition grouping;
+  extended the interactive fit catalog, view, saved-record provenance, and
+  `main_hub.py` with an Elapsed time / Parameter 1 X-variable selector.
+- Added parameter-fit, immutable save/export, time-mode compatibility, and
+  multi-wavelength plotting coverage in `tests/test_parameter_response.py`.
+- Updated `docs/engineering/interactive-curve-fit.md` with the grouping,
+  configuration, and compatibility contracts. Verified the local
+  `260929_pbs_standard_r1` curves and bars, eight-point OD600 parameter fits,
+  and automatic line X limits in its Git-ignored configuration.
+
 ### Single-wavelength endpoint import
 
 - Added `functions/data_import/platereader_single_wavelength.py` and its YAML
