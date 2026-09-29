@@ -1,0 +1,12 @@
+# Copy this block into STEP 1 of master_config.yaml.
+data_import:
+  file: platereader_single_wavelength
+  params:
+    module_type: extract_single_wavelength_snap_data
+    wavelength: OD600
+    row_num: 8
+    col_num: 12
+    index_num: ABCDEFGH
+    # For multiple source sheets, select one and its matching template sheet:
+    # sheet_name: Plate 2 - Sheet1
+    # template_sheet: Sheet1

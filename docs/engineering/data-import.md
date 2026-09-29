@@ -46,6 +46,36 @@ template file is `functions/data_import/platereader_mix.yaml`.
 
 ## Notes
 
+### Single-wavelength endpoint plates
+
+Use `platereader_single_wavelength.py` with
+`extract_single_wavelength_snap_data` for Gen5 endpoint Results grids such as
+the OD600 standard plate in `260929_pbs_standard_r1`. Copy the import block
+from `functions/data_import/platereader_single_wavelength.yaml`.
+`wavelength` selects the readout name (`OD600`) or exact grid label
+(`OD600:600`); omission is allowed only for an unambiguous single readout.
+Plate dimensions default to 96 wells and can be configured with `row_num`,
+`col_num`, and `index_num`. Multiple source sheets require explicit
+`sheet_name` selection; `template_sheet` defaults to `Sheet1`.
+
+The importer reads the Results grid after the sample Layout, uses the actual
+row labels, preserves blank readings as NaN, and rejects missing/duplicate
+rows, ambiguous readouts, nonnumeric reader errors, and missing template wells.
+It returns `(position_indexed_dataframe, [readout])`, including template metadata
+and endpoint `time=0` in hours, for the existing `df_transform_data` function.
+The single-readout transform produces per-well values and grouped statistics;
+no second measurement or OD ratio is invented.
+
+For import/transform verification without running analysis or plotting:
+
+```sh
+python master_main.py --folder experiment_data/260929_pbs_standard_r1 --stages data_import df_transform
+```
+
+Attempt `20260929-143209-daf8007f` failed because the time-series importer
+interpreted endpoint row labels as time values (`('B', 'OD600:600')`).
+Use the endpoint importer for this format, not the time-series parser.
+
 - Keep readout names explicit when possible.
 - Keep wavelength handling consistent across import, transform, and plotting.
 - The import layer should stay focused on extraction and normalization of raw inputs, not figure logic.

@@ -13,6 +13,18 @@ Each session entry should include:
 
 ## 2026-09-29
 
+### Single-wavelength endpoint import
+
+- Added `functions/data_import/platereader_single_wavelength.py` and its YAML
+  configuration block, plus regression tests in
+  `tests/test_platereader_single_wavelength.py`.
+- Documented the endpoint input contract in `docs/engineering/data-import.md`.
+- Updated the local, Git-ignored `260929_pbs_standard_r1/master_config.yaml`
+  to select OD600 from its endpoint workbook after the failed time-series
+  attempt `20260929-143209-daf8007f`.
+- Verified Import → Transform on the real workbook and checked all 96 saved
+  OD600 values against the raw grid. Analysis and plotting remain for follow-up.
+
 ### Files Changed
 
 - `experiment_data/260929_mag_test_r5/` (local run data; Git-ignored)
