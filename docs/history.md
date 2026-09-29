@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-09-29
 
+### Responsive curated-evidence inputs
+
+- Bounded the Evidence source dropdown and caption in a responsive grid that
+  stacks on narrow panels, preventing long source labels from overlapping the
+  caption without changing source paths or figure IDs.
+- Updated `functions/main_hub/views/record_editor.py`,
+  `tests/test_main_hub_record_editor_view.py`, and
+  `docs/engineering/main-hub.md`.
+
 ### Plate layout bulk field deselection
 
 - Added **Uncheck All** beside **Check All** in the Experiment Hub plate-layout

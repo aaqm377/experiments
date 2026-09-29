@@ -42,6 +42,31 @@ def _issue_lines(issues: Sequence[Any]) -> str:
     return "\n".join(f"- `{issue.code}`: {issue.message}" for issue in issues)
 
 
+def _evidence_inputs(controls: RecordEditorControls) -> Any:
+    """Keep long source labels bounded and stack fields on narrow panels."""
+    return mo.Html(
+        '<style>'
+        '.record-evidence-inputs marimo-ui-element,'
+        '.record-evidence-inputs marimo-dropdown {'
+        'display:block;min-width:0;max-width:100%;width:100%;}'
+        '.record-evidence-inputs marimo-dropdown button {'
+        'min-width:0;max-width:100%;width:100%;overflow:hidden;}'
+        '.record-evidence-inputs marimo-dropdown button > span {'
+        'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+        '</style>'
+        '<div class="record-evidence-inputs" style="display:grid;'
+        'grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));'
+        'gap:1rem;align-items:end;min-width:0;max-width:100%;width:100%;">'
+        '<div style="min-width:0;max-width:100%;">'
+        f'{controls.evidence_source.text}'
+        '</div>'
+        '<div style="min-width:0;max-width:100%;">'
+        f'{controls.evidence_caption.text}'
+        '</div>'
+        '</div>'
+    )
+
+
 def _record_overview(record: Any) -> Any:
     metadata = record.metadata
     requested = record.requested_note_path.name
@@ -196,7 +221,7 @@ def render_record_editor(
                 "This creates the next immutable `F0X.svg` snapshot and copies its "
                 "source provenance into the record."
             ),
-            mo.hstack([controls.evidence_source, controls.evidence_caption], widths=[2, 3], align="end", wrap=True, gap=1),
+            _evidence_inputs(controls),
             controls.evidence_add,
             evidence_feedback,
             _evidence_table(state.record),

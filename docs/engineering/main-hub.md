@@ -231,6 +231,10 @@ the available panel width, the editor does not grow with typed text, and
 longer content scrolls vertically. H/S/O/C/G/D/X/I entries are
 edited as labeled forms that can create, update, or remove a complete entry.
 The tab lists approved `FNN` evidence from the manifest for reliable citation.
+The Curated evidence source and caption controls use a bounded responsive
+grid: long source labels stay inside their field, and the fields stack when
+the panel is too narrow for two columns. Source labels and paths are retained
+in full; this changes presentation only.
 Choose either a downloaded `results/svg/...` artifact or an immutable saved
 `v1+` iteration from `results/plot_iterations/...` to create the next
 `evidence/FNN.svg` snapshot. The hub records a normal source's run, path,

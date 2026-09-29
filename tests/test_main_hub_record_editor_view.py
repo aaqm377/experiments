@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -10,6 +11,7 @@ from functions.experiment_records.validation import ValidationIssue
 from functions.main_hub.views.record_editor import (
     RecordEditorControls,
     RecordEditorState,
+    _evidence_inputs,
     render_record_editor,
 )
 
@@ -19,6 +21,27 @@ def _marker(label: str):
 
 
 class RecordEditorViewTests(unittest.TestCase):
+    def test_evidence_inputs_bound_long_labels_and_stack_on_narrow_panels(self):
+        label = "Downloaded SVG · " + "long_experiment_name_" * 30 + ".svg"
+        source = mo.ui.dropdown(
+            options={label: "svg:results/svg/source.svg"},
+            value=label,
+            label="Evidence source",
+            full_width=True,
+            searchable=True,
+        )
+        caption = mo.ui.text(label="F01 Caption", full_width=True)
+        controls = replace(self._controls(), evidence_source=source, evidence_caption=caption)
+        panel = _evidence_inputs(controls)
+
+        self.assertIn("repeat(auto-fit,minmax(min(100%,20rem),1fr))", panel.text)
+        self.assertIn("min-width:0;max-width:100%;width:100%", panel.text)
+        self.assertIn("text-overflow:ellipsis", panel.text)
+        self.assertIn(source.text, panel.text)
+        self.assertIn(caption.text, panel.text)
+        self.assertEqual(source.value, "svg:results/svg/source.svg")
+        self.assertNotIn("overflow:hidden", panel.text.split('<div class=')[1])
+
     def _controls(self) -> RecordEditorControls:
         return RecordEditorControls(
             conclusion_evidence=_marker("CONCLUSION-EVIDENCE"),
