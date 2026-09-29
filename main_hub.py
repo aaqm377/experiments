@@ -1986,7 +1986,13 @@ def _(
         disabled=integrated_setup_draft is None,
         full_width=True,
     )
-    return (integrated_check_all_button,)
+    integrated_uncheck_all_button = mo.ui.button(
+        label="Uncheck All",
+        on_click=lambda _value: set_setup_checked_fields(()),
+        disabled=integrated_setup_draft is None,
+        full_width=True,
+    )
+    return integrated_check_all_button, integrated_uncheck_all_button
 
 
 @app.cell
@@ -4397,6 +4403,7 @@ def _(
     integrated_plate_type,
     integrated_plate_type_button,
     integrated_remove_plate_button,
+    integrated_uncheck_all_button,
     integrated_well_preset,
     setup_view,
 ):
@@ -4413,6 +4420,7 @@ def _(
         remove_plate=integrated_remove_plate_button,
         well_preset=integrated_well_preset,
         check_all=integrated_check_all_button,
+        uncheck_all=integrated_uncheck_all_button,
         field_checks=integrated_field_checks,
         field_inputs=integrated_field_inputs,
         apply_values=integrated_apply_button,

@@ -782,6 +782,7 @@ class MainHubControllerTests(unittest.TestCase):
         self.assertIn("setup_plate_view.build_setup_plate_widgets", source)
         self.assertIn("integrated_field_checks", source)
         self.assertIn('label="Check All"', source)
+        self.assertIn('label="Uncheck All"', source)
         self.assertIn("integrated_plate_grid.keyboard_action", source)
         self.assertNotIn("Copy selected well(s)", source)
         self.assertNotIn("Paste into selection", source)

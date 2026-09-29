@@ -13,6 +13,14 @@ Each session entry should include:
 
 ## 2026-09-29
 
+### Plate layout bulk field deselection
+
+- Added **Uncheck All** beside **Check All** in the Experiment Hub plate-layout
+  value editor, clearing only field checkboxes without changing values or wells.
+- Updated `main_hub.py`, `functions/main_hub/views/setup.py`,
+  `tests/test_main_hub.py`, `tests/test_main_hub_setup_views.py`, and
+  `docs/engineering/main-hub.md`; covered bulk callbacks and rendered controls.
+
 ### Parameter-response plots and interactive fitting
 
 - Generalized `functions/plotting/MIC_graph.py` and its YAML defaults to draw

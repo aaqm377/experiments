@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+import ast
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -67,6 +68,7 @@ def _layout_controls() -> SetupLayoutControls:
         remove_plate=_marker("REMOVE-PLATE"),
         well_preset=_marker("WELL-PRESET"),
         check_all=_marker("CHECK-ALL"),
+        uncheck_all=_marker("UNCHECK-ALL"),
         field_checks={
             field: _marker(f"CHECK-{field}") for field in FIELD_NAMES
         },
@@ -133,6 +135,41 @@ def _review(**overrides) -> SetupReviewState:
 
 
 class MainHubSetupViewTests(unittest.TestCase):
+    def test_bulk_field_buttons_update_checked_fields(self):
+        source = Path(__file__).resolve().parents[1] / "main_hub.py"
+        module = ast.parse(source.read_text(encoding="utf-8"))
+        cell = next(
+            node for node in module.body
+            if isinstance(node, ast.FunctionDef)
+            and any(
+                isinstance(item, ast.Name)
+                and item.id == "integrated_uncheck_all_button"
+                for item in ast.walk(node)
+            )
+        )
+        cell.decorator_list = []
+        namespace = {}
+        exec(compile(ast.Module(body=[cell], type_ignores=[]), str(source), "exec"), namespace)
+        for draft in (None, object()):
+            with self.subTest(draft_available=draft is not None):
+                updates = []
+                buttons = namespace[cell.name](
+                    LAYOUT_FIELDS=FIELD_NAMES,
+                    integrated_setup_draft=draft,
+                    mo=SimpleNamespace(ui=SimpleNamespace(button=lambda **kwargs: SimpleNamespace(**kwargs))),
+                    set_setup_checked_fields=updates.append,
+                )
+                self.assertEqual(updates, [])
+                check_all, uncheck_all = buttons
+                self.assertEqual(check_all.label, "Check All")
+                self.assertEqual(uncheck_all.label, "Uncheck All")
+                self.assertEqual(uncheck_all.disabled, draft is None)
+                if draft is not None:
+                    check_all.on_click(None)
+                    uncheck_all.on_click(None)
+                    check_all.on_click(None)
+                    self.assertEqual(updates, [FIELD_NAMES, (), FIELD_NAMES])
+
     def test_legacy_setup_renders_launch_feedback(self):
         panel = render_legacy_setup(
             setup_button=_marker("SETUP-BUTTON"),
@@ -211,6 +248,8 @@ class MainHubSetupViewTests(unittest.TestCase):
         self.assertIn("A1, A2", panel.text)
         self.assertIn("Applied values.", panel.text)
         self.assertIn("Copied 2 wells.", panel.text)
+        self.assertIn("CHECK-ALL", panel.text)
+        self.assertIn("UNCHECK-ALL", panel.text)
         self.assertIn("grid-template-columns:minmax(0,1fr)", panel.text)
         self.assertIn("clamp(18rem,34vw,24rem)", panel.text)
         self.assertIn("min-width:0", panel.text)

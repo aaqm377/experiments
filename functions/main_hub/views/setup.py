@@ -72,6 +72,7 @@ class SetupLayoutControls:
     remove_plate: Any
     well_preset: Any
     check_all: Any
+    uncheck_all: Any
     field_checks: Mapping[str, Any]
     field_inputs: Mapping[str, Any]
     apply_values: Any
@@ -284,7 +285,11 @@ def _plate_and_fields(
     field_editor = mo.vstack(
         [
             controls.well_preset,
-            controls.check_all,
+            mo.hstack(
+                [controls.check_all, controls.uncheck_all],
+                widths="equal",
+                gap=0.5,
+            ),
             *[
                 _field_control(field, controls)
                 for field in _FIELD_ORDER
