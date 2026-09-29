@@ -900,3 +900,24 @@ Existing record warnings are retained and shown to the caller. They do not
 block an unrelated edit unless the proposed text introduces a new validation
 issue. This keeps legacy evidence/embed inconsistencies visible while allowing
 scientists to maintain other valid portions of the record.
+
+### Consolidated historical narrative content
+
+The 2026-09-29 consolidation of populated canonical records dated 260515 onward
+keeps schema-required H2 headings intact. Existing purpose/rationale content is
+collected under `Goal`; populated `Study intent` and `Rationale` sections point
+to that block. Populated protocol deviations are collected under `Protocols`.
+Notes that already state a choice, correction, limitation, or observation are
+relocated without inferring missing scientific fields.
+
+Exact duplicate CNN/XNN entries retain their IDs, headings, evidence and
+provenance but use an explicit `Consolidated into` field and a reference to the
+primary entry. They are compatibility references, not independent findings.
+Scientific `Confidence` is kept separate from workflow `Review state`.
+Generated blocks, evidence manifests/snapshots, original sources, and immutable
+family syntheses are not rewritten by this narrative-only pass.
+
+See [the run-specific completion checklist](../experiments/run-record-completion-260515-onward.md)
+for unresolved fields and inherited source-file warnings. Blank optional
+sections remain placeholders; later author edits should populate the primary
+content location rather than reintroducing duplicate prose.

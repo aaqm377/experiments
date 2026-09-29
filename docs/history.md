@@ -13,6 +13,22 @@ Each session entry should include:
 
 ## 2026-09-29
 
+### Historical run-record consolidation and completion checklist
+
+- Consolidated existing narrative content in 15 canonical run notes dated
+  260515 onward, retaining schema headings and scientific wording. Left two
+  template-only 260929 records and five companion mirrors unchanged.
+- Preserved duplicate conclusion/direction IDs as explicit references,
+  separated review state from scientific confidence, and normalized existing
+  decision/observation content without inventing missing fields.
+- Added `docs/experiments/run-record-completion-260515-onward.md` and linked it
+  from the experiment index; documented compatibility conventions in
+  `docs/engineering/experiment-records.md`.
+- Run-note changes and pre-edit backups remain local/Git-ignored. Generated
+  blocks and evidence/plate artifacts were preserved; candidate validation
+  introduced no new issues. Existing missing-source warnings are tracked in
+  the checklist.
+
 ### Responsive curated-evidence inputs
 
 - Bounded the Evidence source dropdown and caption in a responsive grid that

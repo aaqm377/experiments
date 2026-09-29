@@ -28,6 +28,10 @@ The content from `Experiment Breakdown.docx` belongs here, either as one index p
 
 ## Review Queues
 
+- [Run Record Completion Checklist — 260515 onward](run-record-completion-260515-onward.md)
+  — consolidated-record inventory and specific scientific fields still needing
+  author completion or verification.
+
 - [Hypothesis Review Index](hypothesis-review-index.md) — one pending H01
   proposal per canonical experiment before Stage 9.
 - [Stage 8 Conclusion Review Index](conclusion-review-index.md) — completed
