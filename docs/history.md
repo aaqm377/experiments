@@ -11,6 +11,20 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-09-29
+
+### Files Changed
+
+- `experiment_data/260929_mag_test_r5/` (local run data; Git-ignored)
+- `docs/history.md`
+
+### Summary
+
+- Renamed local run `260929_pbs_lum_test_r1` to `260929_mag_test_r5`, updated
+  its run-local metadata, record identity, evidence manifest, and normalized
+  plate-layout run ID, and set its active `master_config.yaml` to the
+  `260811_mag_test_r4` configuration with the new run workbook filename.
+
 ## 2026-09-28
 
 ### Files Changed
