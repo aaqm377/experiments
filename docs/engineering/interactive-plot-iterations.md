@@ -287,13 +287,24 @@ The first editor supports visual, plot-local overrides only:
 - displayed conditions or time window when the recipe can preserve the exact
   source-row identity.
 
-**Legend label fields** uses the same ordered choices as **Bar x-label fields**:
-`condition`, `reporter`, `condition_reporter`, `parameter_1`, and `parameter_2`.
-Selected components appear on separate lines. A shared legend handle displays
+**Legend identity fields** follows the selected plot's legend builder, not
+**Bar x-label fields**. Shared bar/line legends expose `condition_reporter`,
+`parameter_1`, `parameter_1_value`, `parameter_1_units`, `parameter_2`,
+`parameter_2_value`, `parameter_2_units`, and `control`. These are the canonical
+six-part color/legend identity plus the units used by its label formatter;
+parameter names, values, and units remain separate selectable components.
+Parameter-response (MIC) curves instead expose `condition_reporter`, `selection`,
+`parameter_2`, `parameter_2_value`, `parameter_2_units`, `control`, and `reference`.
+The producer records its actual field catalog and raw `legend_metadata` in the
+recipe; the UI uses that catalog, with producer-specific fallbacks for older
+recipes. It does not parse identity components out of rendered strings.
+
+Selected components appear in the producer's order separated by ` | `.
+A shared legend handle displays
 distinct visible-condition labels separated by ` / `; identical labels collapse
 without combining data or changing condition IDs. Unconditioned entries such as
 fit keys keep their original labels. An empty selection preserves canonical text.
-Older recipes without captured label metadata and legend-condition links require
+Older recipes without captured raw identity metadata and legend-condition links require
 a Plotting rerun before this control can relabel their legends.
 
 The **Font sizes (points)** controls independently set X ticks, Y ticks, X label,
@@ -301,9 +312,11 @@ Y label, and legend text (including its title). They start from captured recipe
 styles, using Matplotlib defaults only for missing legacy styles. Explicit sizes
 must be finite numbers from 1 to 200 points. `x_tick_fontsize`, `y_tick_fontsize`,
 `x_label_fontsize`, `y_label_fontsize`, `legend_fontsize`, and
-`legend_label_fields` are visual-only overrides preserved in immutable iteration
+`legend_identity_fields` are visual-only overrides preserved in immutable iteration
 sidecars, stale-edit recreation, and portable Master Visual Override JSON. They
 never modify the run's configuration or measurement data.
+The earlier `legend_label_fields` override remains renderable/recreatable for
+compatibility with saved iterations, but is no longer the dropdown's contract.
 
 For a Lum or Line-graph condition-bar plot, the editor exposes every valid
 timepoint already present in the run's Transform cache. Its slider steps through those values and

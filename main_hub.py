@@ -154,6 +154,7 @@ def _():
         select_editable_plot_recipe,
         select_plot_editor_recreation_source,
     )
+    from functions.plotting.legend_labels import legend_field_options
     from functions.main_hub.plot_recompute import (
         PlotRecomputeError,
         build_plot_recompute_draft,
@@ -276,6 +277,7 @@ def _():
         plotting_params_yaml,
         plot_editor_defaults,
         plot_recompute_params_yaml,
+        legend_field_options,
         plot_editor_fields_from_recreation,
         plot_editor_view,
         prepare_plot_previews,
@@ -3827,6 +3829,8 @@ def _(
     plot_editor_condition_style_fields,
     plot_editor_font_sizes,
     plot_editor_legend_label_fields,
+    plot_editor_legend_options,
+    plot_editor_default_values,
     plot_editor_grid,
     plot_editor_height,
     plot_editor_legend_location,
@@ -3859,9 +3863,10 @@ def _(
 ):
     plot_editor_fields = {
         **plot_editor_font_sizes.value,
-        "legend_label_fields": {
+        "legend_label_fields": plot_editor_default_values.get("legend_label_fields", {}),
+        "legend_identity_fields": {
             field: field in plot_editor_legend_label_fields.value
-            for field in ("condition", "reporter", "condition_reporter", "parameter_1", "parameter_2")
+            for field in plot_editor_legend_options
         },
         "title": plot_editor_title.value,
         "xlabel": plot_editor_xlabel.value,
@@ -3907,13 +3912,13 @@ def _(
 
 
 @app.cell
-def _(mo, plot_editor_default_values, selected_editable_plot):
+def _(legend_field_options, mo, plot_editor_default_values, selected_editable_plot):
     _disabled = selected_editable_plot is None
-    _field_names = ("condition", "reporter", "condition_reporter", "parameter_1", "parameter_2")
+    plot_editor_legend_options = legend_field_options(selected_editable_plot.recipe if selected_editable_plot else {})
     plot_editor_legend_label_fields = mo.ui.multiselect(
-        options=list(_field_names),
-        value=[name for name in _field_names if plot_editor_default_values.get("legend_label_fields", {}).get(name)],
-        label="Legend label fields",
+        options=list(plot_editor_legend_options),
+        value=[name for name in plot_editor_legend_options if plot_editor_default_values.get("legend_identity_fields", {}).get(name)],
+        label="Legend identity fields",
         full_width=True,
         disabled=_disabled,
     )
@@ -3935,7 +3940,7 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
             ("legend_fontsize", "Legend font size"),
         )
     })
-    return plot_editor_font_sizes, plot_editor_legend_label_fields
+    return plot_editor_font_sizes, plot_editor_legend_label_fields, plot_editor_legend_options
 
 
 @app.cell

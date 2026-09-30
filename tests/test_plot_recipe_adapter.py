@@ -191,6 +191,24 @@ class PlotRecipeAdapterTests(unittest.TestCase):
                                          "included_conditions": ["condition-b"]}).figure.axes[0]
         self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["B", "Fit"])
 
+    def test_legend_identity_components_are_separate_from_bar_label_components(self):
+        recipe = self._condition_recipe()
+        for item, value in zip(recipe["conditions"], (5, 10)):
+            item["legend_metadata"] = {"condition_reporter": "WT (GFP)", "parameter_1": "IPTG",
+                                       "parameter_1_value": str(value), "parameter_1_units": "mM", "control": "experimental"}
+        overrides = {"legend_identity_fields": {"parameter_1_value": True, "parameter_1_units": True, "control": True}}
+        axes = render_plot_recipe(recipe, overrides).figure.axes[0]
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()],
+                         ["5 | mM | experimental", "10 | mM | experimental"])
+        overrides["included_conditions"] = ["condition-b"]
+        axes = render_plot_recipe(recipe, overrides).figure.axes[0]
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["10 | mM | experimental"])
+        for fields in ({"condition": True}, {"reference": True}, {}, {"control": "true"}):
+            with self.subTest(fields=fields), self.assertRaises(PlotRecipeAdapterError):
+                normalize_plot_recipe_overrides(recipe, {"legend_identity_fields": fields})
+        with self.assertRaisesRegex(PlotRecipeAdapterError, "regenerate"):
+            normalize_plot_recipe_overrides(self._condition_recipe(), {"legend_identity_fields": {"control": True}})
+
     def test_x_tick_rotation_is_captured_and_replayed_as_a_visual_override(self):
         recipe = self._recipe()
         self.assertIn("tick_label_rotation", recipe["axes"]["x"])

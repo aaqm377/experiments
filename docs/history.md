@@ -30,6 +30,24 @@ Each session entry should include:
   export. Two pre-existing preview-view fixture failures still need recipe
   metadata in their mocks; both reproduce using the committed view.
 
+### Legend dropdown follows producer identities
+
+- Corrected the dropdown to use each plot's actual legend identity components,
+  including separate parameter names/values/units and control status, rather
+  than the bar x-label field list. Parameter-response curves expose their
+  selection/reference identity components instead.
+- Added pure field/formatting rules in `functions/plotting/legend_labels.py`;
+  captured raw components and producer catalogs in plot recipes, Lum contexts,
+  shared legend construction, and MIC curves. Added explicit MIC legend links.
+- Updated `main_hub.py`, the editor/adapter services, plotting producers,
+  renderer/editor/widget tests, `tests/test_legend_labels.py`, and
+  `tests/test_parameter_response.py`. Font controls remain unchanged; existing
+  `legend_label_fields` sidecars retain their old rendering/recreation behavior.
+- Documented `legend_identity_fields` and the legacy-rerun requirement in
+  `docs/engineering/interactive-plot-iterations.md`.
+- Verified 86 focused plot/legend/parameter-response/producer tests, Marimo
+  check, and HTML export. Left experiment artifacts and unrelated work untouched.
+
 ## 2026-09-29
 
 ### Historical run-record consolidation and completion checklist

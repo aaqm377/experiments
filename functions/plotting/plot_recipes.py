@@ -19,6 +19,7 @@ from matplotlib.patches import Patch, Polygon, Rectangle
 import numpy as np
 
 from .plot_labels import label_metadata
+from .legend_labels import legend_metadata
 
 
 PLOT_RECIPE_VERSION = 1
@@ -78,6 +79,7 @@ def condition_recipe_context(
                 matching = frame[frame["unique_label"].astype(str) == label]
                 if not matching.empty:
                     condition["label_metadata"] = label_metadata(matching.iloc[0])
+                    condition["legend_metadata"] = legend_metadata(matching.iloc[0])
             conditions.append(condition)
     return {
         "plot_family": str(plot_family),
@@ -465,6 +467,7 @@ def _axis_recipe(ax: matplotlib.axes.Axes) -> dict[str, object]:
             "tick_label_style": _tick_label_style(ax.get_yticklabels()),
         },
         "legend": {
+            "identity_fields": _json_value(getattr(ax, "_experiment_legend_identity_fields", None)),
             "visible": legend is not None,
             "title": legend.get_title().get_text() if legend is not None else "",
             "location": _LEGEND_LOCATIONS.get(getattr(legend, "_loc", 0), "best"),

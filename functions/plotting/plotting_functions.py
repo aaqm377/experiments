@@ -26,6 +26,7 @@ import matplotlib.pyplot as plt
 from collections import OrderedDict
 from matplotlib.patches import Patch
 from matplotlib.lines import Line2D
+from functions.plotting.legend_labels import LEGEND_IDENTITY_FIELDS
 
 try:  # Supports direct-file loading used by legacy utility tests.
     from .plot_recipes import recipe_from_matplotlib, validate_plot_recipe
@@ -820,6 +821,7 @@ def build_legend_handles(
     per-condition rows in `grouped`, not from `config`.
     """
 
+    setattr(ax, "_experiment_legend_identity_fields", LEGEND_IDENTITY_FIELDS)
     legend_case = str(
         config.get("legend_handles_case") or plot_kind
     ).casefold()

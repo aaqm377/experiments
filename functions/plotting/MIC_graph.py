@@ -10,6 +10,7 @@ import pandas as pd
 from functions.parameter_series import parameter_axis_label, parameter_series_frame
 from functions.readouts import order_readouts_by_od
 from .bar_graph import plot_bar_graph
+from .legend_labels import PARAMETER_RESPONSE_LEGEND_FIELDS
 from .plot_recipes import condition_recipe_context, tag_errorbar_artists, artist_snapshot, tag_new_condition_artists
 from .plotting_functions import save_figure_pdf_and_svg, build_color_mapping, resolve_color
 
@@ -53,6 +54,10 @@ def plot_mic_graph(grouped, final_combined_df, experiment_path, wavelength_list,
                     color = resolve_color(colors, config, key, index_map={0: 0, 1: 3, 2: 4, 3: 5})
                     label = " | ".join(str(row[k]) for k in ("condition_reporter", "selection", "parameter_2", "parameter_2_value", "parameter_2_units", "control", "reference") if pd.notna(row[k]))
                     ids = tuple(subset._source_condition_id.astype(str))
+                    ax._experiment_legend_conditions = {
+                        **getattr(ax, "_experiment_legend_conditions", {}),
+                        label: tuple(dict.fromkeys((*getattr(ax, "_experiment_legend_conditions", {}).get(label, ()), *ids))),
+                    }
                     before = artist_snapshot(ax)
                     ax.plot(subset.time, subset[f"mean_{wavelength}"], marker=settings.get("marker", "o"), linestyle=settings.get("style", "-"), color=color, label=label)
                     tag_new_condition_artists(ax, before, ids)
@@ -73,6 +78,7 @@ def plot_mic_graph(grouped, final_combined_df, experiment_path, wavelength_list,
                 ax.tick_params(axis="x", labelsize=settings.get("xtick_labelsize", 12), labelrotation=settings.get("xtick_rotation", 0))
                 ax.tick_params(axis="y", labelsize=settings.get("ytick_labelsize", 12), labelrotation=settings.get("ytick_rotation", 0))
                 legend = settings.get("legend", {})
+                ax._experiment_legend_identity_fields = PARAMETER_RESPONSE_LEGEND_FIELDS
                 if legend.get("value", True):
                     ax.legend(title=legend.get("title"), loc=legend.get("loc", "best"), fontsize=settings.get("legend_fontsize", 10))
                 ax.grid(True, alpha=0.3)

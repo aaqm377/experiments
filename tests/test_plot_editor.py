@@ -62,8 +62,10 @@ class PlotEditorTests(unittest.TestCase):
             figure,
             {
                 "conditions": [
-                    {"id": "condition-a", "label": "Condition A", "label_metadata": {"condition": "A", "reporter": "GFP"}},
-                    {"id": "condition-b", "label": "Condition B", "label_metadata": {"condition": "B", "reporter": "GFP"}},
+                    {"id": "condition-a", "label": "Condition A", "label_metadata": {"condition": "A", "reporter": "GFP"},
+                     "legend_metadata": {"condition_reporter": "A (GFP)", "parameter_1_value": "5", "control": "experimental"}},
+                    {"id": "condition-b", "label": "Condition B", "label_metadata": {"condition": "B", "reporter": "GFP"},
+                     "legend_metadata": {"condition_reporter": "B (GFP)", "parameter_1_value": "10", "control": "experimental"}},
                 ]
             },
         )
@@ -146,7 +148,7 @@ class PlotEditorTests(unittest.TestCase):
             fields = plot_editor_defaults(plot)
             edits = {"x_tick_fontsize": 12, "y_tick_fontsize": 13, "x_label_fontsize": 14,
                      "y_label_fontsize": 15, "legend_fontsize": 16,
-                     "legend_label_fields": {"condition": True, "reporter": True}}
+                     "legend_identity_fields": {"parameter_1_value": True, "control": True}}
             fields.update(edits)
             preview = preview_plot_editor(plot, fields)
             saved = save_plot_editor_preview(run, preview)

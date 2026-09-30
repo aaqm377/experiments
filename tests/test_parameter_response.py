@@ -91,6 +91,28 @@ class ParameterResponseTests(unittest.TestCase):
             self.assertEqual([call.args[3] for call in bars.call_args_list], [["OD600"], ["GFP"], ["OD600"], ["GFP"]])
             self.assertTrue(all(call.args[0].time.nunique() == 1 for call in bars.call_args_list))
 
+    def test_parameter_response_captures_its_actual_legend_identities(self):
+        from functions.plotting.MIC_graph import plot_mic_graph
+        from functions.plotting.legend_labels import PARAMETER_RESPONSE_LEGEND_FIELDS
+        from functions.plotting.plot_recipes import recipe_from_matplotlib, set_plot_recipe_context
+        from functions.main_hub.plot_recipe_adapter import render_plot_recipe
+        import matplotlib.pyplot as plt
+        grouped, final = response_frames()
+        recipes = []
+        def capture(*args, recipe_context, **kwargs):
+            figure = plt.gcf()
+            set_plot_recipe_context(figure, recipe_context)
+            recipes.append(recipe_from_matplotlib(figure, plot_key="01_response"))
+        config = {"include_bar_plots": False, "line_plot": {"legend": {"value": True}}, "_export_pdf": False}
+        with tempfile.TemporaryDirectory() as tmp, patch("functions.plotting.MIC_graph.build_color_mapping", return_value=({}, [], [])), patch("functions.plotting.MIC_graph.resolve_color", return_value="blue"), patch("functions.plotting.MIC_graph.save_figure_pdf_and_svg", side_effect=capture):
+            plot_mic_graph(grouped, final, tmp, ["OD600"], [], config)
+        for recipe in recipes:
+            self.assertEqual(recipe["axes"]["legend"]["identity_fields"], list(PARAMETER_RESPONSE_LEGEND_FIELDS))
+            self.assertTrue(all(item["condition_ids"] for item in recipe["axes"]["legend"]["items"]))
+            render = render_plot_recipe(recipe, {"legend_identity_fields": {"selection": True, "reference": True}})
+            self.assertTrue(render.figure.axes[0].get_legend().get_texts())
+            render.figure.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

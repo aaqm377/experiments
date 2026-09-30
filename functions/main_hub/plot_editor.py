@@ -38,6 +38,7 @@ from functions.main_hub.plot_recipe_adapter import (
     render_plot_recipe_svg,
 )
 from functions.plotting.plot_labels import X_LABEL_FIELDS, normalize_x_label_fields
+from functions.plotting.legend_labels import normalize_legend_fields
 
 
 PLOT_INDEX_NAME = "plot_index.json"
@@ -714,6 +715,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "auto_fit_conditions": False,
         "x_label_fields": x_label_fields,
         "legend_label_fields": normalize_x_label_fields(source.get("legend_label_fields")) or {},
+        "legend_identity_fields": {},
         "x_tick_fontsize": _font_size_default(x_axis.get("tick_label_style"), "xtick.labelsize"),
         "y_tick_fontsize": _font_size_default(y_axis.get("tick_label_style"), "ytick.labelsize"),
         "x_label_fontsize": _font_size_default(x_axis.get("label_style"), "axes.labelsize"),
@@ -949,6 +951,8 @@ def plot_editor_fields_from_recreation(
             fields[name] = overrides[name]
     if isinstance(overrides.get("legend_label_fields"), Mapping):
         fields["legend_label_fields"] = dict(overrides["legend_label_fields"])
+    if isinstance(overrides.get("legend_identity_fields"), Mapping):
+        fields["legend_identity_fields"] = dict(overrides["legend_identity_fields"])
     for name in ("title", "xlabel", "ylabel", "xscale", "yscale"):
         if name in overrides:
             fields[name] = str(overrides[name])
@@ -1106,6 +1110,11 @@ def build_plot_editor_overrides(
     if missing:
         raise PlotEditorError(f"Editor fields are missing: {', '.join(missing)}.")
     overrides: dict[str, object] = {}
+    identity_fields = normalize_legend_fields(fields["legend_identity_fields"])
+    if identity_fields is None:
+        raise PlotEditorError("Legend identity fields must be a checklist mapping.")
+    if any(identity_fields.values()):
+        overrides["legend_identity_fields"] = identity_fields
     for name in FONT_SIZE_FIELDS:
         if fields[name] != defaults[name]:
             overrides[name] = fields[name]

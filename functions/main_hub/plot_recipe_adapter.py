@@ -25,6 +25,9 @@ from matplotlib.ticker import AutoLocator, ScalarFormatter
 
 from functions.plotting.plot_recipes import PLOT_RECIPE_VERSION, validate_plot_recipe
 from functions.plotting.plot_labels import X_LABEL_FIELDS, format_x_label, normalize_x_label_fields
+from functions.plotting.legend_labels import (
+    ALL_LEGEND_FIELDS, format_legend_identity, legend_field_options, normalize_legend_fields,
+)
 
 
 _SCALES = {"linear", "log", "symlog", "logit"}
@@ -79,6 +82,7 @@ FONT_SIZE_FIELDS = (
 _OVERRIDE_FIELDS = {
     *FONT_SIZE_FIELDS,
     "legend_label_fields",
+    "legend_identity_fields",
     "title",
     "xlabel",
     "ylabel",
@@ -518,6 +522,22 @@ def normalize_plot_recipe_overrides(
                 "Legend label fields require captured condition metadata; regenerate this plot first."
             )
         normalized["legend_label_fields"] = fields
+    if "legend_identity_fields" in raw:
+        selection = _mapping(raw["legend_identity_fields"], field="legend_identity_fields")
+        if set(selection) - set(ALL_LEGEND_FIELDS) or any(not isinstance(value, bool) for value in selection.values()):
+            raise PlotRecipeAdapterError("legend_identity_fields must use supported identity fields and boolean values.")
+        fields = normalize_legend_fields(selection)
+        if not any(fields.values()):
+            raise PlotRecipeAdapterError("Select at least one legend identity field.")
+        if any(enabled and name not in legend_field_options(recipe) for name, enabled in fields.items()):
+            raise PlotRecipeAdapterError("The selected field is not part of this plot's legend identity.")
+        legend_recipe = axes.get("legend", {})
+        items = legend_recipe.get("items", []) if isinstance(legend_recipe, Mapping) else []
+        if not _condition_label_metadata(recipe, "legend_metadata") or not any(
+            isinstance(item, Mapping) and item.get("condition_ids") for item in items
+        ):
+            raise PlotRecipeAdapterError("Legend identity fields require captured identity metadata; regenerate this plot first.")
+        normalized["legend_identity_fields"] = fields
     if "bar_timepoint" in raw:
         normalized["bar_timepoint"] = _number(
             raw["bar_timepoint"], field="bar_timepoint", minimum=0
@@ -993,11 +1013,11 @@ def _apply_bar_label_fields(
         axes.set_xticks([item[0] for item in selected], [item[1] for item in selected])
 
 
-def _condition_label_metadata(recipe: Mapping[str, object]) -> dict[str, object]:
+def _condition_label_metadata(recipe: Mapping[str, object], key: str = "label_metadata") -> dict[str, object]:
     return {
-        str(item["id"]): item["label_metadata"]
+        str(item["id"]): item[key]
         for item in recipe.get("conditions", [])
-        if isinstance(item, Mapping) and isinstance(item.get("label_metadata"), Mapping)
+        if isinstance(item, Mapping) and isinstance(item.get(key), Mapping)
     }
 
 
@@ -1008,6 +1028,8 @@ def _legend_handles(
     series_overrides: Mapping[str, object],
     metadata_by_id: Mapping[str, object],
     label_fields: Mapping[str, bool] | None,
+    identity_fields: bool = False,
+    field_order: Sequence[str] = ALL_LEGEND_FIELDS,
 ) -> tuple[list[object], list[str]]:
     raw_items = legend_recipe.get("items")
     if not isinstance(raw_items, Sequence) or isinstance(raw_items, (str, bytes)):
@@ -1044,7 +1066,8 @@ def _legend_handles(
                     raise PlotRecipeAdapterError(
                         "Legend label fields require captured metadata for every linked condition; regenerate this plot first."
                     )
-                text = format_x_label(metadata, label_fields)
+                text = (format_legend_identity(metadata, label_fields, order=field_order) if identity_fields
+                        else format_x_label(metadata, label_fields))
                 if not text:
                     raise PlotRecipeAdapterError("The selected legend fields are empty for a plotted condition.")
                 if text not in selected_labels:
@@ -1272,8 +1295,10 @@ def render_plot_recipe(
             active_conditions,
             series,
             series_overrides,
-            _condition_label_metadata(recipe),
-            normalized.get("legend_label_fields"),
+            _condition_label_metadata(recipe, "legend_metadata" if "legend_identity_fields" in normalized else "label_metadata"),
+            normalized.get("legend_identity_fields", normalized.get("legend_label_fields")),
+            "legend_identity_fields" in normalized,
+            legend_field_options(recipe),
         )
         legend_kwargs: dict[str, object] = {
             "title": str(legend.get("title", "")),

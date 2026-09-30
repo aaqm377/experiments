@@ -28,6 +28,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import pandas as pd
 from .plot_labels import configured_x_label_fields, frame_x_labels, label_metadata
+from .legend_labels import legend_metadata
 import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
 
@@ -353,6 +354,7 @@ def _recipe_conditions(data: pd.DataFrame | None) -> list[dict[str, str]]:
         condition = {"id": condition_id, "label": label}
         if not rows.empty:
             condition["label_metadata"] = label_metadata(rows.iloc[0])
+            condition["legend_metadata"] = legend_metadata(rows.iloc[0])
         conditions.append(condition)
     return conditions
 

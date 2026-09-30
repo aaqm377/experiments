@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import unittest
 
 import marimo as mo
+from functions.plotting.legend_labels import legend_field_options, LEGEND_IDENTITY_FIELDS, PARAMETER_RESPONSE_LEGEND_FIELDS
 
 
 def _cell_defining(name):
@@ -26,22 +27,31 @@ class PlotEditorControlTests(unittest.TestCase):
     def test_widgets_use_captured_defaults_and_fields_read_their_values(self):
         fonts = {"x_tick_fontsize": 12, "y_tick_fontsize": 13,
                  "x_label_fontsize": 14, "y_label_fontsize": 15, "legend_fontsize": 16}
-        defaults = {**fonts, "legend_label_fields": {"condition": True, "parameter_1": True}}
+        defaults = {**fonts, "legend_identity_fields": {"parameter_1_value": True, "control": True}}
         factory, _ = _cell_defining("plot_editor_font_sizes")
-        font_control, legend_control = factory(mo, defaults, object())
+        font_control, legend_control, options = factory(legend_field_options, mo, defaults, SimpleNamespace(recipe={}))
         self.assertEqual(font_control.value, fonts)
-        self.assertEqual(legend_control.value, ["condition", "parameter_1"])
+        self.assertEqual(legend_control.value, ["parameter_1_value", "control"])
+        self.assertEqual(options, LEGEND_IDENTITY_FIELDS)
+        self.assertNotIn("condition", options)
+        self.assertNotIn("reporter", options)
         assemble, arguments = _cell_defining("plot_editor_fields")
         values = {name: SimpleNamespace(value=0) for name in arguments}
         values.update(plot_editor_font_sizes=font_control, plot_editor_legend_label_fields=legend_control,
+                      plot_editor_legend_options=options, plot_editor_default_values=defaults,
                       plot_editor_x_label_fields=SimpleNamespace(value=[]))
         fields, = assemble(**values)
         for name, size in fonts.items():
             self.assertEqual(fields[name], size)
-        self.assertEqual(fields["legend_label_fields"], {
-            "condition": True, "reporter": False, "condition_reporter": False,
-            "parameter_1": True, "parameter_2": False,
-        })
+        self.assertEqual(fields["legend_identity_fields"], {field: field in legend_control.value for field in options})
+
+    def test_parameter_response_uses_its_own_legend_identity_fields(self):
+        factory, _ = _cell_defining("plot_editor_font_sizes")
+        _, _, options = factory(legend_field_options, mo, {}, SimpleNamespace(recipe={"source": {"plot_family": "mic"}}))
+        self.assertEqual(options, PARAMETER_RESPONSE_LEGEND_FIELDS)
+        self.assertIn("selection", options)
+        self.assertIn("reference", options)
+        self.assertNotIn("parameter_1_value", options)
 
 
 if __name__ == "__main__":
