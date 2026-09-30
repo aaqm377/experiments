@@ -345,10 +345,16 @@ class MainHubResultsViewTests(unittest.TestCase):
                 reload=_marker("RELOAD"),
                 fit_plot=_marker("FIT-PLOT"),
                 time_series_plot=_marker("TIME-SERIES-PLOT"),
+                saved_fit_selector=_marker("RELOAD-IF-SELECTOR"),
+                reload_saved=_marker("RELOAD-SAVED-FITS"),
+                range_inputs=_marker("FIT-RANGE-INPUTS"),
             ),
         )
 
         self.assertIn("Interactive Curve Fit", panel.text)
+        self.assertIn("RELOAD-IF-SELECTOR", panel.text)
+        self.assertIn("RELOAD-SAVED-FITS", panel.text)
+        self.assertIn("FIT-RANGE-INPUTS", panel.text)
         self.assertIn("Drag horizontally", panel.text)
         self.assertIn("TIME-SERIES-PLOT", panel.text)
         self.assertIn("CALCULATE-FIT", panel.text)

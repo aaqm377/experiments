@@ -39,6 +39,59 @@ studied with the same fitted parameter response.
 The historical time-series-only descriptions below describe the original
 workflow; the grouping and axis rules above extend it to parameter responses.
 
+## Reload and update saved IF fits
+
+Use **Reload saved fits**, then choose an IF under **Reload IF0X for editing**.
+The selector lists the latest valid revision of each run-local IF. **New fit**
+starts an independent analysis and allocates the next IF identifier.
+
+Reload restores the saved X variable, full condition identity, output column,
+model, selected-range rationale, and X-range endpoints. The numeric start/end
+fields make the restored range visible and editable; a new horizontal brush
+takes precedence, and editing the numeric fields resets the brush chart.
+Changing the model or range does not reset the rationale text.
+
+When the workbook hash and exact selected X values, means, and SDs match, the
+saved parameters, diagnostics, and fitted curve are restored without running
+the optimizer. Changed inputs clear that calculation until **Calculate fit**
+is clicked. Changed finalized data produce a historical-data warning and
+require a fresh calculation/review; missing saved condition/output identities
+are not silently replaced with the first available choice. Saving also rereads
+the selected values and rejects data changes since calculation.
+The **Saved IFNN vN snapshot** accordion shows the original selected data and
+curve independently of current finalized data, including when a changed
+workbook prevents that historical computation from being reused.
+
+After review, **Update IFNN (new revision)** keeps the IF identity but writes a
+new immutable revision, for example:
+
+```text
+results/interactive_fits/IF01.json       original/v1
+results/interactive_fits/IF01.v2.json    updated fit, same IF01 identity
+results/interactive_fits/IF01.v3.json    next update
+```
+
+Each revision records its revision number and predecessor path/hash. Writes
+use the existing run-local lock and atomic-create semantics; a competing
+update, altered selected record, or stale head requires reload before saving.
+Reload saved fits after an update to edit its newest revision. Legacy records
+without a revision field remain v1 and need no migration.
+
+Exports list all valid revisions and use revision-specific names such as
+`IF01.v2.svg` and `IF01.v2.png`. Original `IF01.svg` exports and curated `F0X`
+snapshots remain valid, since original JSON files are never rewritten. Each
+export/curation retains the exact source revision's path and hash; an update
+does not automatically export or recurate evidence.
+
+`functions/main_hub/interactive_fit_reload.py` owns read-only restoration;
+`interactive_fit_records.py` owns explicit revision writes;
+`functions/experiment_records/interactive_fit_evidence.py` validates/discovers
+revision records and derivatives. The notebook owns selector/range widgets
+and explicit calculate/approve/save triggers; fit mathematics are unchanged.
+
+The stage descriptions below retain the original new-fit workflow; revision
+updates extend that workflow without changing its immutable-record guarantees.
+
 ## Status
 
 **Stages 1–9 complete.** This document fixes the data and provenance contract

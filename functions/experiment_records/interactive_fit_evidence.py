@@ -22,7 +22,7 @@ from xml.etree import ElementTree
 
 INTERACTIVE_FIT_DIRECTORY = "interactive_fits"
 _FIT_ID = re.compile(r"^IF(?P<number>[0-9]+)$")
-_FIT_RECORD_FILE = re.compile(r"^IF[0-9]+\.json$")
+_FIT_RECORD_FILE = re.compile(r"^(?P<id>IF[0-9]+)(?:\.v(?P<revision>[0-9]+))?\.json$")
 _SUPPORTED_FORMATS = frozenset({"svg", "png"})
 
 
@@ -39,6 +39,10 @@ class InteractiveFitRecord:
     title: str
     record_sha256: str
     payload: Mapping[str, object]
+
+    @property
+    def revision(self) -> int:
+        return int(self.payload.get("revision", 1))
 
 
 @dataclass(frozen=True)
@@ -103,7 +107,8 @@ def _validate_record(
         path.relative_to(root)
     except ValueError as error:
         raise InteractiveFitEvidenceError("Interactive-fit record must be inside results/interactive_fits/") from error
-    if not path.is_file() or path.parent != root or not _FIT_RECORD_FILE.fullmatch(path.name):
+    match = _FIT_RECORD_FILE.fullmatch(path.name)
+    if not path.is_file() or path.parent != root or match is None:
         raise InteractiveFitEvidenceError("Select an existing IFNN.json record")
     record_sha256 = _sha256_file(path)
     if expected_sha256 is not None and record_sha256 != expected_sha256:
@@ -118,7 +123,10 @@ def _validate_record(
     if (
         not isinstance(fit_id, str)
         or _FIT_ID.fullmatch(fit_id) is None
-        or path.stem != fit_id
+        or match.group("id") != fit_id
+        or payload.get("revision", 1) != int(match.group("revision") or 1)
+        or type(payload.get("revision", 1)) is not int
+        or (match.group("revision") is not None and int(match.group("revision")) < 2)
         or payload.get("kind") != "interactive_curve_fit"
         or payload.get("run_id") != run_path.name
         or not isinstance(source, Mapping)
@@ -134,12 +142,24 @@ def _validate_record(
         raise InteractiveFitEvidenceError(
             f"Interactive-fit record {path.name} has mismatched selected data"
         )
+    def finite_number(value):
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    requested = selection.get("requested_range")
+    deviations = selection.get("standard_deviations")
+    if (not selection["timepoints"]
+            or not all(finite_number(value) for value in selection["timepoints"] + selection["aggregate_values"])
+            or (requested is not None and (not isinstance(requested, list) or len(requested) != 2 or not all(finite_number(value) for value in requested)))
+            or (deviations is not None and (not isinstance(deviations, list) or len(deviations) != len(selection["timepoints"]) or not all(value is None or finite_number(value) for value in deviations)))
+            or (payload.get("chart_settings") is not None and not isinstance(payload["chart_settings"], Mapping))
+            or (payload.get("curve") is not None and not isinstance(payload["curve"], Mapping))
+            or (payload.get("rationale") is not None and not isinstance(payload["rationale"], str))):
+        raise InteractiveFitEvidenceError(f"Interactive-fit record {path.name} has invalid selection/rationale data")
     condition_id = source.get("condition_id")
     aggregate_column = source.get("aggregate_column")
     if not isinstance(condition_id, str) or not isinstance(aggregate_column, str):
         raise InteractiveFitEvidenceError(f"Interactive-fit record {path.name} lacks source identity")
     label = condition_id.replace("\n", " · ")
-    title = f"{fit_id} · {model['id']} · {label} · {aggregate_column}"
+    title = f"{fit_id} · v{payload.get('revision', 1)} · {model['id']} · {label} · {aggregate_column}"
     return InteractiveFitRecord(
         id=fit_id,
         relative_path=path.relative_to(run_path),
@@ -149,7 +169,12 @@ def _validate_record(
     )
 
 
-def list_interactive_fit_records(run: Path | str) -> tuple[InteractiveFitRecord, ...]:
+def load_interactive_fit_record(run: Path | str, relative_path: Path | str, *, expected_sha256: str | None = None) -> InteractiveFitRecord:
+    run_path, _ = _root(run)
+    return _validate_record((run_path / relative_path).resolve(), run_path=run_path, expected_sha256=expected_sha256)
+
+
+def list_interactive_fit_records(run: Path | str, *, include_history: bool = False) -> tuple[InteractiveFitRecord, ...]:
     """Return complete saved IF records in stable ID order, omitting malformed files."""
     run_path, root = _root(run)
     if not root.is_dir():
@@ -160,7 +185,11 @@ def list_interactive_fit_records(run: Path | str) -> tuple[InteractiveFitRecord,
             items.append(_validate_record(path, run_path=run_path))
         except InteractiveFitEvidenceError:
             continue
-    return tuple(sorted(items, key=lambda item: int(item.id[2:])))
+    ordered = sorted(items, key=lambda item: (int(item.id[2:]), item.revision))
+    if include_history:
+        return tuple(ordered)
+    latest = {item.id: item for item in ordered}
+    return tuple(latest.values())
 
 
 def _atomic_create(path: Path, writer) -> None:
@@ -331,15 +360,16 @@ def export_interactive_fit(
         run_path=run_path,
         expected_sha256=record.record_sha256,
     )
-    destination = root / f"{current.id}.{output_format}"
-    sidecar_path = root / f"{current.id}.{output_format}.json"
+    stem = current.relative_path.stem
+    destination = root / f"{stem}.{output_format}"
+    sidecar_path = root / f"{stem}.{output_format}.json"
     if destination.exists() or sidecar_path.exists():
         exports = list_interactive_fit_exports(run_path)
         existing = next(
             (
                 item
                 for item in exports
-                if item.fit_id == current.id and item.format == output_format
+                if item.relative_path == destination.relative_to(run_path) and item.format == output_format
             ),
             None,
         )
@@ -403,7 +433,7 @@ def list_interactive_fit_exports(run: Path | str) -> tuple[InteractiveFitExport,
                 sidecar.get("kind") != "interactive_fit_export"
                 or sidecar.get("format") != output_format
                 or not isinstance(fit_id, str)
-                or path.stem != fit_id
+                or path.stem != Path(str(record_path)).stem
                 or not isinstance(record_path, str)
                 or not isinstance(record_sha256, str)
                 or sidecar.get("artifact_sha256") != _sha256_file(path)

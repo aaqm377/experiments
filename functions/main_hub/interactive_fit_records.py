@@ -20,17 +20,23 @@ from pathlib import Path
 from typing import Iterator, Mapping
 
 from functions.data_analysis.fit_core import fit_family_spec
+from functions.experiment_records.interactive_fit_evidence import (
+    InteractiveFitRecord, InteractiveFitEvidenceError,
+    list_interactive_fit_records, load_interactive_fit_record,
+)
 
 from .interactive_curve_fit import (
     CurveFitComputedResult,
     CurveFitDataCatalog,
     CurveFitTimeSelection,
+    CurveFitCatalogError,
+    load_curve_fit_series,
 )
 
 
 INTERACTIVE_FIT_DIRECTORY = "interactive_fits"
 INTERACTIVE_FIT_SCHEMA_VERSION = 1
-_INTERACTIVE_FIT_ID = re.compile(r"^IF(?P<number>[0-9]+)\.json$")
+_INTERACTIVE_FIT_ID = re.compile(r"^IF(?P<number>[0-9]+)(?:\.v[0-9]+)?\.json$")
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 DEFAULT_FIT_CHART_SETTINGS = {
@@ -197,6 +203,16 @@ def _validate_request(
         )
     if not computation.timepoints:
         raise InteractiveFitRecordError("A saved fit must include at least one exact selected timepoint.")
+    try:
+        current = load_curve_fit_series(catalog, condition_id=computation.condition_id, output_id=computation.output_id)
+    except CurveFitCatalogError as error:
+        raise InteractiveFitRecordError(str(error)) from error
+    rows = [(x, y, sd) for x, y, sd in zip(current.aggregate_timepoints, current.aggregate_values, current.standard_deviations)
+            if x in selection.timepoints]
+    if (tuple(row[0] for row in rows) != computation.timepoints
+            or tuple(row[1] for row in rows) != computation.aggregate_values
+            or tuple(row[2] for row in rows) != computation.standard_deviations):
+        raise InteractiveFitRecordError("Finalized data changed after calculation; reload and calculate the fit again before saving.")
 
 
 def save_interactive_fit_record(
@@ -205,6 +221,7 @@ def save_interactive_fit_record(
     selection: CurveFitTimeSelection,
     *,
     chart_settings: Mapping[str, object] | None = None,
+    update_record: InteractiveFitRecord | None = None,
 ) -> InteractiveFitSaveResult:
     """Atomically save one approved calculation without modifying pipeline artifacts."""
     _validate_request(catalog, computation, selection)
@@ -227,15 +244,38 @@ def save_interactive_fit_record(
             "range_shading": "selected interval",
         }
     )
+    if update_record is not None:
+        old_source = update_record.payload["source"]
+        old_settings = update_record.payload.get("chart_settings")
+        if (isinstance(old_settings, Mapping) and old_source.get("condition_id") == computation.condition_id
+                and old_source.get("output_id") == computation.output_id
+                and old_source.get("x_column", "time") == catalog.x_column):
+            settings.update(old_settings)
     if chart_settings is not None:
         settings.update(dict(chart_settings))
 
     with _record_lock(root):
-        fit_id = _next_id(root)
-        destination = root / f"{fit_id}.json"
+        revision = 1
+        parent = None
+        if update_record is None:
+            fit_id = _next_id(root)
+            destination = root / f"{fit_id}.json"
+        else:
+            try:
+                parent = load_interactive_fit_record(catalog.run.path, update_record.relative_path,
+                                                    expected_sha256=update_record.record_sha256)
+                latest = next((item for item in list_interactive_fit_records(catalog.run.path) if item.id == parent.id), None)
+                if latest is None or latest.record_sha256 != parent.record_sha256:
+                    raise InteractiveFitRecordError("This IF fit has a newer revision; reload it before updating.")
+            except InteractiveFitEvidenceError as error:
+                raise InteractiveFitRecordError(str(error)) from error
+            fit_id = parent.id
+            revision = parent.revision + 1
+            destination = root / f"{fit_id}.v{revision}.json"
         payload: dict[str, object] = {
             "schema_version": INTERACTIVE_FIT_SCHEMA_VERSION,
             "id": fit_id,
+            "revision": revision,
             "created_at": _now(),
             "run_id": catalog.run.name,
             "kind": "interactive_curve_fit",
@@ -290,5 +330,8 @@ def save_interactive_fit_record(
                 "code": _git_revision(),
             },
         }
+        if parent is not None:
+            payload["revises"] = {"path": parent.relative_path.as_posix(), "sha256": parent.record_sha256,
+                                  "revision": parent.revision}
         _atomic_create(destination, _json_text(payload))
     return InteractiveFitSaveResult(id=fit_id, path=destination, payload=payload)

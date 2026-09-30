@@ -48,6 +48,26 @@ Each session entry should include:
 - Verified 86 focused plot/legend/parameter-response/producer tests, Marimo
   check, and HTML export. Left experiment artifacts and unrelated work untouched.
 
+### Reload and revise Interactive Curve Fits
+
+- Added a saved-IF selector/reload action, restored model/source/X/rationale
+  inputs and compatible calculations, and editable numeric X endpoints in
+  `main_hub.py` and its interactive-fit view. Rationale no longer resets when
+  the range/readiness changes.
+- Added `functions/main_hub/interactive_fit_reload.py`; extended
+  `interactive_fit_records.py` with locked, optimistic-concurrency-checked
+  revision saves under the same IF ID and save-time data validation.
+- Extended `functions/experiment_records/interactive_fit_evidence.py` to
+  validate/discover revisions and export each exact revision independently.
+  Original fit records, derivatives, and curated evidence are preserved.
+- Added record/reload/conflict/data-change/evidence/widget tests, plus
+  parameter-response and view coverage. Updated `docs/architecture.md` and
+  `docs/engineering/interactive-curve-fit.md`; verified focused tests and
+  Marimo check/export without changing user experiment artifacts.
+- Verified 33 focused tests and read-only reload compatibility for six existing
+  IF records. Historical-data mismatches require recalculation; a separate
+  saved-snapshot preview remains available without reading current observations.
+
 ## 2026-09-29
 
 ### Historical run-record consolidation and completion checklist

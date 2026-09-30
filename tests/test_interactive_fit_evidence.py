@@ -156,5 +156,54 @@ class InteractiveFitEvidenceTests(unittest.TestCase):
             self.assertEqual(list_interactive_fit_svgs(run), ())
 
 
+    def test_revision_exports_preserve_original_evidence_and_exact_sources(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            run, original = self._run_with_fit(Path(temporary))
+            record = list_interactive_fit_records(run)[0]
+            first_export = export_interactive_fit(run, record, output_format="svg")
+            source = list_interactive_fit_svgs(run)[0]
+            snapshot = write_manual_svg_evidence(plan_interactive_fit_evidence(
+                load_experiment_record(run), source_run_path=run, source=source, caption="Original fit"))
+            evidence_before = snapshot.read_bytes()
+            fit_before = original.read_bytes()
+            revised = dict(record.payload)
+            revised.update(revision=2, rationale="Updated fit")
+            revision_path = original.with_name("IF01.v2.json")
+            revision_path.write_text(json.dumps(revised))
+            latest = list_interactive_fit_records(run)[0]
+            second_export = export_interactive_fit(run, latest, output_format="svg")
+            self.assertEqual(second_export.relative_path.name, "IF01.v2.svg")
+            self.assertEqual(export_interactive_fit(run, latest, output_format="svg"), second_export)
+            self.assertEqual(export_interactive_fit(run, record, output_format="svg"), first_export)
+            self.assertEqual(len(list_interactive_fit_svgs(run)), 2)
+            self.assertEqual(original.read_bytes(), fit_before)
+            self.assertEqual(snapshot.read_bytes(), evidence_before)
+            original_svg = next(item for item in list_interactive_fit_svgs(run) if item.relative_path.name == "IF01.svg")
+            self.assertEqual(original_svg.record_sha256, record.record_sha256)
+            self.assertEqual(original_svg.record_relative_path, record.relative_path)
+
+    def test_bad_revision_filenames_and_payload_versions_are_not_listed(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            run, original = self._run_with_fit(Path(temporary))
+            payload = json.loads(original.read_text())
+            for name, revision in (("IF01.v0.json", 0), ("IF01.v1.json", 1),
+                                   ("IF01.v2.json", 3), ("IF02.v2.json", 2),
+                                   ("IF01.v3.json", True)):
+                original.with_name(name).write_text(json.dumps({**payload, "revision": revision}))
+            self.assertEqual([item.relative_path.name for item in list_interactive_fit_records(run, include_history=True)], ["IF01.json"])
+
+    def test_historical_preview_uses_only_saved_observations_and_curve(self):
+        from functions.main_hub.views.interactive_curve_fit import build_saved_fit_figure
+        with tempfile.TemporaryDirectory() as temporary:
+            run, _ = self._run_with_fit(Path(temporary))
+            record = list_interactive_fit_records(run)[0]
+            figure = build_saved_fit_figure(record)
+            self.assertEqual(tuple(figure.data[0].x), tuple(record.payload["selection"]["timepoints"]))
+            self.assertEqual(tuple(figure.data[0].y), tuple(record.payload["selection"]["aggregate_values"]))
+            self.assertEqual(tuple(figure.data[1].y), tuple(record.payload["curve"]["values"]))
+            self.assertIn("historical snapshot", figure.layout.title.text)
+            self.assertFalse((run / "results" / "final_data.xlsx").exists())
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import marimo as mo
+from functions.experiment_records.interactive_fit_evidence import InteractiveFitRecord, fit_legend_annotation
 
 from functions.main_hub.interactive_curve_fit import (
     CurveFitComputedResult,
@@ -32,6 +33,8 @@ class InteractiveCurveFitState:
     export_message: str | None
     save_error: str | None
     save_id: str | None
+    reload_notice: str | None = None
+    saved_fit: InteractiveFitRecord | None = None
 
 
 @dataclass(frozen=True)
@@ -50,6 +53,9 @@ class InteractiveCurveFitControls:
     fit_plot: Any
     time_series_plot: Any
     x_selector: Any = None
+    saved_fit_selector: Any = None
+    reload_saved: Any = None
+    range_inputs: Any = None
 
 
 def build_time_series_figure(
@@ -57,6 +63,7 @@ def build_time_series_figure(
     *,
     condition: CurveFitCondition,
     output: CurveFitOutput,
+    selected_range: tuple[float, float] | None = None,
 ):
     """Build the horizontal-brush Plotly view for one catalog selection."""
     import plotly.graph_objects as go
@@ -109,6 +116,8 @@ def build_time_series_figure(
         height=560,
         template="plotly_white",
     )
+    if selected_range is not None:
+        figure.add_vrect(x0=min(selected_range), x1=max(selected_range), fillcolor="#1f77b4", opacity=0.08, line_width=0)
     return figure
 
 
@@ -344,6 +353,30 @@ def _export_notice(state: InteractiveCurveFitState) -> Any:
     return mo.md("")
 
 
+def build_saved_fit_figure(record: InteractiveFitRecord):
+    """Display the immutable saved snapshot, never current workbook observations."""
+    import plotly.graph_objects as go
+    payload = record.payload
+    selected = payload["selection"]
+    settings = payload.get("chart_settings") or {}
+    curve = payload.get("curve") or {}
+    figure = go.Figure()
+    deviations = selected.get("standard_deviations")
+    figure.add_trace(go.Scatter(
+        x=selected["timepoints"], y=selected["aggregate_values"], mode="markers", name="Saved aggregate mean",
+        error_y={"type": "data", "array": [value or 0 for value in deviations], "visible": True} if deviations else None,
+    ))
+    figure.add_trace(go.Scatter(x=curve.get("timepoints", []), y=curve.get("values", []), mode="lines", name="Saved fitted curve"))
+    figure.update_layout(
+        title=f"Saved {record.id} v{record.revision} — historical snapshot",
+        xaxis_title=settings.get("x_axis", payload["source"].get("x_label", "Elapsed time (h)")),
+        yaxis_title=settings.get("y_axis", payload["source"]["aggregate_column"]),
+        legend_title_text=fit_legend_annotation(payload).replace("\n", "<br>"),
+        template="plotly_white", height=500,
+    )
+    return figure
+
+
 def render_interactive_curve_fit(
     state: InteractiveCurveFitState,
     controls: InteractiveCurveFitControls,
@@ -366,6 +399,7 @@ def render_interactive_curve_fit(
                         controls.output_selector,
                         controls.model_selector,
                         controls.rationale,
+                        controls.range_inputs if controls.range_inputs is not None else mo.md(""),
                         controls.reload,
                         _selection_notice(state),
                         _readiness_notice(state.readiness),
@@ -395,6 +429,10 @@ def render_interactive_curve_fit(
                         ),
                         controls.time_series_plot,
                         controls.fit_plot if controls.fit_plot is not None else mo.md(""),
+                        mo.accordion({f"Saved {state.saved_fit.id} v{state.saved_fit.revision} snapshot": mo.vstack([
+                            mo.md("This is the exact saved analysis, independent of current finalized data. Updating never changes this revision."),
+                            mo.ui.plotly(build_saved_fit_figure(state.saved_fit), config={"displaylogo": False, "responsive": True}),
+                        ])}, lazy=False) if state.saved_fit is not None else mo.md(""),
                     ],
                     gap=0.5,
                 ),
@@ -411,7 +449,9 @@ def render_interactive_curve_fit(
                 "Choose a complete base condition, a finalized raw or normalized output, and a fit model. "
                 "A fit uses only the snapped aggregate range after you explicitly click **Calculate fit**; it is not saved yet."
             ),
+            *([controls.saved_fit_selector, controls.reload_saved] if controls.saved_fit_selector is not None else []),
             *([controls.x_selector] if controls.x_selector is not None else []),
+            mo.callout(state.reload_notice, kind="info") if state.reload_notice else mo.md(""),
             body,
         ],
         gap=1,

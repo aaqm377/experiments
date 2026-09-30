@@ -61,6 +61,13 @@ class ParameterResponseTests(unittest.TestCase):
             self.assertEqual(saved.payload["source"]["x_column"], "parameter_1_value")
             self.assertEqual(saved.payload["chart_settings"]["x_axis"], "OD600 (AU)")
             record = list_interactive_fit_records(run)[0]
+            from functions.main_hub.interactive_fit_reload import interactive_fit_defaults, restored_fit_computation
+            self.assertEqual(interactive_fit_defaults(record)["x_column"], "parameter_1_value")
+            restored = restored_fit_computation(record, catalog, series, selection, fit_family="linear", rationale="")
+            self.assertEqual(restored.curve_values, fit.curve_values)
+            updated = save_interactive_fit_record(catalog, fit, selection, update_record=record)
+            self.assertEqual(updated.id, "IF01")
+            self.assertEqual(updated.payload["revision"], 2)
             exported = export_interactive_fit(run, record, output_format="svg")
             self.assertIn("OD600 (AU)", (run / exported.relative_path).read_text())
             # Legacy mode still isolates each concentration and varies time.

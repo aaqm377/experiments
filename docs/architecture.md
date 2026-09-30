@@ -25,7 +25,10 @@ The repository is organized around a small set of stable responsibilities.
   range rationale. `functions/main_hub/interactive_fit_records.py` owns the
   locked, atomic creation of approved `results/interactive_fits/IFNN.json`
   artifacts, including selected-data, configuration, code, and chart
-  provenance. `functions/experiment_records/interactive_fit_evidence.py`
+  provenance, and conflict-safe immutable revisions under an existing IF ID.
+  `functions/main_hub/interactive_fit_reload.py` restores saved settings and
+  compatible computations without running an optimizer, checking current-data
+  identity before reuse. `functions/experiment_records/interactive_fit_evidence.py`
   renders exact IF payloads into separately tracked SVG/PNG derivatives and
   verifies their sidecars before an SVG can be promoted through the standard
   F0X evidence transaction. Its Plotly view separates selected/excluded

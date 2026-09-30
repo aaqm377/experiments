@@ -112,6 +112,9 @@ def _():
         InteractiveFitRecordError,
         save_interactive_fit_record,
     )
+    from functions.main_hub.interactive_fit_reload import (
+        interactive_fit_defaults, interactive_fit_reload_notice, restored_fit_computation,
+    )
     from functions.main_hub.job_manager import (
         cancel_pipeline_job,
         enqueue_pipeline_job,
@@ -309,6 +312,9 @@ def _():
         search_view,
         search_workspace,
         save_interactive_fit_record,
+        interactive_fit_defaults,
+        interactive_fit_reload_notice,
+        restored_fit_computation,
         setup_actions,
         setup_fields_view,
         setup_plate_view,
@@ -2544,10 +2550,57 @@ def _(mo, selected_run):
 
 
 @app.cell
-def _(mo):
+def _(mo, selected_run):
+    interactive_curve_fit_edit_reload = mo.ui.run_button(
+        label="Reload saved fits", disabled=selected_run is None,
+    )
+    return (interactive_curve_fit_edit_reload,)
+
+
+@app.cell
+def _(interactive_curve_fit_edit_reload, list_interactive_fit_records, selected_run):
+    _reload = interactive_curve_fit_edit_reload.value
+    interactive_curve_fit_edit_records = ()
+    interactive_curve_fit_edit_error = None
+    if selected_run is not None:
+        try:
+            interactive_curve_fit_edit_records = list_interactive_fit_records(selected_run.path)
+        except (OSError, ValueError) as error:
+            interactive_curve_fit_edit_error = str(error)
+    return interactive_curve_fit_edit_error, interactive_curve_fit_edit_records
+
+
+@app.cell
+def _(interactive_curve_fit_edit_records, mo):
+    interactive_curve_fit_edit_selector = mo.ui.dropdown(
+        options={"New fit": None, **{record.title: record.relative_path.as_posix() for record in interactive_curve_fit_edit_records}},
+        value="New fit", allow_select_none=False, searchable=True,
+        label="Reload IF0X for editing", full_width=True,
+    )
+    return (interactive_curve_fit_edit_selector,)
+
+
+@app.cell
+def _(interactive_curve_fit_edit_records, interactive_curve_fit_edit_selector, interactive_fit_defaults):
+    interactive_curve_fit_edit_record = next(
+        (record for record in interactive_curve_fit_edit_records
+         if record.relative_path.as_posix() == interactive_curve_fit_edit_selector.value), None,
+    )
+    interactive_curve_fit_edit_defaults = interactive_fit_defaults(interactive_curve_fit_edit_record)
+    return interactive_curve_fit_edit_defaults, interactive_curve_fit_edit_record
+
+
+@app.cell
+def _(interactive_curve_fit_catalog, interactive_curve_fit_edit_record, interactive_fit_reload_notice):
+    interactive_curve_fit_edit_notice = interactive_fit_reload_notice(interactive_curve_fit_edit_record, interactive_curve_fit_catalog)
+    return (interactive_curve_fit_edit_notice,)
+
+
+@app.cell
+def _(interactive_curve_fit_edit_defaults, mo):
     interactive_curve_fit_x_selector = mo.ui.dropdown(
         options={"Elapsed time": "time", "Parameter 1": "parameter_1_value"},
-        value="Elapsed time",
+        value="Parameter 1" if interactive_curve_fit_edit_defaults["x_column"] == "parameter_1_value" else "Elapsed time",
         label="X variable",
         allow_select_none=False,
     )
@@ -2576,7 +2629,7 @@ def _(
 
 
 @app.cell
-def _(interactive_curve_fit_catalog, mo, supported_fit_families):
+def _(interactive_curve_fit_catalog, interactive_curve_fit_edit_defaults, interactive_curve_fit_edit_record, mo, supported_fit_families):
     _conditions = (
         {
             condition.label: condition.id
@@ -2599,7 +2652,8 @@ def _(interactive_curve_fit_catalog, mo, supported_fit_families):
     }
     interactive_curve_fit_condition_selector = mo.ui.dropdown(
         options=_conditions,
-        value=next(iter(_conditions), None),
+        value=(next((label for label, value in _conditions.items() if value == interactive_curve_fit_edit_defaults["condition_id"]), None)
+               if interactive_curve_fit_edit_record else next(iter(_conditions), None)),
         allow_select_none=True,
         searchable=True,
         label="Fit series (fixed conditions)",
@@ -2608,7 +2662,8 @@ def _(interactive_curve_fit_catalog, mo, supported_fit_families):
     )
     interactive_curve_fit_output_selector = mo.ui.dropdown(
         options=_outputs,
-        value=next(iter(_outputs), None),
+        value=(next((label for label, value in _outputs.items() if value == interactive_curve_fit_edit_defaults["output_id"]), None)
+               if interactive_curve_fit_edit_record else next(iter(_outputs), None)),
         allow_select_none=True,
         searchable=True,
         label="Finalized output column",
@@ -2617,7 +2672,7 @@ def _(interactive_curve_fit_catalog, mo, supported_fit_families):
     )
     interactive_curve_fit_model_selector = mo.ui.dropdown(
         options=_models,
-        value=next(iter(_models), None),
+        value=next((label for label, value in _models.items() if value == interactive_curve_fit_edit_defaults["fit_family"]), next(iter(_models), None)),
         allow_select_none=False,
         label="Curve-fit model",
         full_width=True,
@@ -2678,11 +2733,27 @@ def _(
 
 
 @app.cell
+def _(interactive_curve_fit_series, interactive_curve_fit_edit_defaults, mo):
+    _bounds = (min(interactive_curve_fit_series.aggregate_timepoints), max(interactive_curve_fit_series.aggregate_timepoints)) if interactive_curve_fit_series and interactive_curve_fit_series.aggregate_timepoints else (0.0, 1.0)
+    if (interactive_curve_fit_series is not None
+            and interactive_curve_fit_series.condition_id == interactive_curve_fit_edit_defaults["condition_id"]
+            and interactive_curve_fit_series.output_id == interactive_curve_fit_edit_defaults["output_id"]
+            and interactive_curve_fit_edit_defaults["range"] is not None):
+        _bounds = interactive_curve_fit_edit_defaults["range"]
+    interactive_curve_fit_range = mo.ui.dictionary({
+        "start": mo.ui.number(value=float(_bounds[0]), step=0.001, label="X-range start", disabled=interactive_curve_fit_series is None),
+        "end": mo.ui.number(value=float(_bounds[1]), step=0.001, label="X-range end", disabled=interactive_curve_fit_series is None),
+    })
+    return (interactive_curve_fit_range,)
+
+
+@app.cell
 def _(
     interactive_curve_fit_condition,
     interactive_curve_fit_output,
     interactive_curve_fit_series,
     interactive_curve_fit_view,
+    interactive_curve_fit_range,
     mo,
 ):
     interactive_curve_fit_time_series_plot = None
@@ -2696,6 +2767,7 @@ def _(
                 interactive_curve_fit_series,
                 condition=interactive_curve_fit_condition,
                 output=interactive_curve_fit_output,
+                selected_range=(interactive_curve_fit_range.value["start"], interactive_curve_fit_range.value["end"]),
             ),
             config={"displaylogo": False, "responsive": True},
             label="Fit X-range selection",
@@ -2707,13 +2779,15 @@ def _(
 def _(
     interactive_curve_fit_series,
     interactive_curve_fit_time_series_plot,
+    interactive_curve_fit_range,
     plotly_x_range,
     snap_curve_fit_time_selection,
 ):
     interactive_curve_fit_selection = (
         snap_curve_fit_time_selection(
             interactive_curve_fit_series,
-            plotly_x_range(interactive_curve_fit_time_series_plot.ranges),
+            plotly_x_range(interactive_curve_fit_time_series_plot.ranges) or
+            (interactive_curve_fit_range.value["start"], interactive_curve_fit_range.value["end"]),
         )
         if (
             interactive_curve_fit_series is not None
@@ -2753,13 +2827,19 @@ def _(
 
 
 @app.cell
-def _(interactive_curve_fit_readiness, mo):
+def _(interactive_curve_fit_edit_defaults, mo):
     interactive_curve_fit_rationale = mo.ui.text_area(
+        value=str(interactive_curve_fit_edit_defaults["rationale"]),
         label="Selected-range rationale (optional)",
         placeholder="Why is this X range appropriate for this model?",
         rows=3,
         full_width=True,
     )
+    return (interactive_curve_fit_rationale,)
+
+
+@app.cell
+def _(interactive_curve_fit_readiness, mo):
     interactive_curve_fit_calculate_button = mo.ui.run_button(
         label="Calculate fit",
         kind="success",
@@ -2769,7 +2849,7 @@ def _(interactive_curve_fit_readiness, mo):
             or not interactive_curve_fit_readiness.compatible
         ),
     )
-    return interactive_curve_fit_calculate_button, interactive_curve_fit_rationale
+    return (interactive_curve_fit_calculate_button,)
 
 
 @app.cell
@@ -2780,8 +2860,16 @@ def _(
     interactive_curve_fit_rationale,
     interactive_curve_fit_selection,
     interactive_curve_fit_series,
+    interactive_curve_fit_edit_record,
+    interactive_curve_fit_catalog,
+    restored_fit_computation,
 ):
-    interactive_curve_fit_computation = None
+    interactive_curve_fit_computation = restored_fit_computation(
+        interactive_curve_fit_edit_record, interactive_curve_fit_catalog,
+        interactive_curve_fit_series, interactive_curve_fit_selection,
+        fit_family=interactive_curve_fit_model_selector.value,
+        rationale=interactive_curve_fit_rationale.value,
+    )
     if interactive_curve_fit_calculate_button.value:
         if interactive_curve_fit_series is None or interactive_curve_fit_selection is None:
             raise ValueError("Select a compatible series, output, and X range before fitting.")
@@ -2807,9 +2895,9 @@ def _(interactive_curve_fit_computation, mo):
 
 
 @app.cell
-def _(interactive_curve_fit_computation, interactive_curve_fit_save_confirm, mo):
+def _(interactive_curve_fit_computation, interactive_curve_fit_edit_record, interactive_curve_fit_save_confirm, mo):
     interactive_curve_fit_save_button = mo.ui.run_button(
-        label="Save approved fit as IF0X",
+        label=(f"Update {interactive_curve_fit_edit_record.id} (new revision)" if interactive_curve_fit_edit_record else "Save approved fit as IF0X"),
         kind="success",
         full_width=True,
         disabled=(
@@ -2828,6 +2916,7 @@ def _(
     interactive_curve_fit_computation,
     interactive_curve_fit_save_button,
     interactive_curve_fit_selection,
+    interactive_curve_fit_edit_record,
     save_interactive_fit_record,
 ):
     interactive_curve_fit_save_error = None
@@ -2847,6 +2936,7 @@ def _(
                     interactive_curve_fit_catalog,
                     interactive_curve_fit_computation,
                     interactive_curve_fit_selection,
+                    update_record=interactive_curve_fit_edit_record,
                 )
             except InteractiveFitRecordError as error:
                 interactive_curve_fit_save_error = str(error)
@@ -2865,7 +2955,7 @@ def _(
     if selected_run is not None:
         try:
             interactive_curve_fit_saved_records = list_interactive_fit_records(
-                selected_run.path
+                selected_run.path, include_history=True,
             )
         except Exception as error:
             interactive_curve_fit_saved_records_error = str(error)
@@ -3016,6 +3106,12 @@ def _(
     interactive_curve_fit_time_series_plot,
     interactive_curve_fit_view,
     interactive_curve_fit_x_selector,
+    interactive_curve_fit_edit_selector,
+    interactive_curve_fit_edit_reload,
+    interactive_curve_fit_edit_notice,
+    interactive_curve_fit_edit_error,
+    interactive_curve_fit_range,
+    interactive_curve_fit_edit_record,
 ):
     interactive_curve_fit_panel = interactive_curve_fit_view.render_interactive_curve_fit(
         interactive_curve_fit_view.InteractiveCurveFitState(
@@ -3034,13 +3130,18 @@ def _(
             export_message=interactive_curve_fit_export_message,
             save_error=interactive_curve_fit_save_error,
             save_id=(
-                interactive_curve_fit_save_result.id
+                f"{interactive_curve_fit_save_result.id} v{interactive_curve_fit_save_result.payload.get('revision', 1)}"
                 if interactive_curve_fit_save_result is not None
                 else None
             ),
+            reload_notice=interactive_curve_fit_edit_error or interactive_curve_fit_edit_notice,
+            saved_fit=interactive_curve_fit_edit_record,
         ),
         interactive_curve_fit_view.InteractiveCurveFitControls(
             x_selector=interactive_curve_fit_x_selector,
+            saved_fit_selector=interactive_curve_fit_edit_selector,
+            reload_saved=interactive_curve_fit_edit_reload,
+            range_inputs=interactive_curve_fit_range,
             calculate_fit=interactive_curve_fit_calculate_button,
             condition_selector=interactive_curve_fit_condition_selector,
             model_selector=interactive_curve_fit_model_selector,
