@@ -127,6 +127,70 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(PlotRecipeAdapterError, "x_tick_rotation"):
             normalize_plot_recipe_overrides(recipe, {"x_tick_rotation": 361})
 
+    def test_independent_font_sizes_preserve_other_styles_and_data(self):
+        recipe = self._recipe()
+        baseline = render_plot_recipe(recipe).figure.axes[0]
+        for key, getter in (
+            ("x_tick_fontsize", lambda ax: ax.get_xticklabels()[0].get_fontsize()),
+            ("y_tick_fontsize", lambda ax: ax.get_yticklabels()[0].get_fontsize()),
+            ("x_label_fontsize", lambda ax: ax.xaxis.label.get_fontsize()),
+            ("y_label_fontsize", lambda ax: ax.yaxis.label.get_fontsize()),
+            ("legend_fontsize", lambda ax: ax.get_legend().get_texts()[0].get_fontsize()),
+        ):
+            with self.subTest(key=key):
+                axes = render_plot_recipe(recipe, {key: 23.5}).figure.axes[0]
+                self.assertEqual(getter(axes), 23.5)
+                self.assertEqual(axes.lines[0].get_ydata().tolist(), baseline.lines[0].get_ydata().tolist())
+                if key != "x_label_fontsize":
+                    self.assertEqual(axes.xaxis.label.get_fontsize(), baseline.xaxis.label.get_fontsize())
+                if key != "legend_fontsize":
+                    self.assertEqual(axes.get_legend().get_texts()[0].get_fontsize(), baseline.get_legend().get_texts()[0].get_fontsize())
+        for value in (0, -1, 201, True, "large", float("nan"), float("inf")):
+            with self.subTest(value=value), self.assertRaises(PlotRecipeAdapterError):
+                normalize_plot_recipe_overrides(recipe, {"x_tick_fontsize": value})
+
+    def test_legend_label_fields_follow_metadata_and_condition_filter(self):
+        recipe = self._condition_recipe()
+        for item, name in zip(recipe["conditions"], ("A", "B")):
+            item["label_metadata"] = {"condition": name, "reporter": "GFP", "parameter_1": "IPTG (5mM)"}
+        overrides = {"legend_label_fields": {"condition_reporter": True, "parameter_1": True}}
+        axes = render_plot_recipe(recipe, overrides).figure.axes[0]
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()],
+                         ["A (GFP)\nIPTG (5mM)", "B (GFP)\nIPTG (5mM)"])
+        overrides["included_conditions"] = ["condition-b"]
+        axes = render_plot_recipe(recipe, overrides).figure.axes[0]
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["B (GFP)\nIPTG (5mM)"])
+        self.assertEqual(recipe["axes"]["legend"]["items"][0]["label"], "Condition A")
+
+    def test_legend_fields_reject_unknown_empty_and_missing_metadata(self):
+        recipe = self._condition_recipe()
+        for selection in ({}, {"bad": True}, {"condition": "yes"}, {"condition": True}):
+            with self.subTest(selection=selection), self.assertRaises(PlotRecipeAdapterError):
+                normalize_plot_recipe_overrides(recipe, {"legend_label_fields": selection})
+        recipe["conditions"][0]["label_metadata"] = {"condition": "A"}
+        with self.assertRaisesRegex(PlotRecipeAdapterError, "every linked condition"):
+            render_plot_recipe(recipe, {"legend_label_fields": {"condition": True}})
+        with self.assertRaisesRegex(PlotRecipeAdapterError, "empty"):
+            render_plot_recipe(recipe, {"included_conditions": ["condition-a"], "legend_label_fields": {"reporter": True}})
+
+    def test_grouped_bar_legend_labels_follow_visible_conditions(self):
+        recipe = self._condition_recipe()
+        for item, name in zip(recipe["conditions"], ("A", "B")):
+            item["label_metadata"] = {"condition": name, "reporter": "GFP"}
+        legend = recipe["axes"]["legend"]
+        legend["items"] = [
+            {"label": "GFP", "mark": "patch", "condition_ids": ["condition-a", "condition-b"],
+             "style": {"facecolor": "#336699"}},
+            {"label": "Fit", "mark": "line", "style": {"color": "black"}},
+        ]
+        axes = render_plot_recipe(recipe, {"legend_label_fields": {"condition": True}}).figure.axes[0]
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["A / B", "Fit"])
+        axes = render_plot_recipe(recipe, {"legend_label_fields": {"reporter": True}}).figure.axes[0]
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["GFP", "Fit"])
+        axes = render_plot_recipe(recipe, {"legend_label_fields": {"condition": True},
+                                         "included_conditions": ["condition-b"]}).figure.axes[0]
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["B", "Fit"])
+
     def test_x_tick_rotation_is_captured_and_replayed_as_a_visual_override(self):
         recipe = self._recipe()
         self.assertIn("tick_label_rotation", recipe["axes"]["x"])

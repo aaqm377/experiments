@@ -62,8 +62,8 @@ class PlotEditorTests(unittest.TestCase):
             figure,
             {
                 "conditions": [
-                    {"id": "condition-a", "label": "Condition A"},
-                    {"id": "condition-b", "label": "Condition B"},
+                    {"id": "condition-a", "label": "Condition A", "label_metadata": {"condition": "A", "reporter": "GFP"}},
+                    {"id": "condition-b", "label": "Condition B", "label_metadata": {"condition": "B", "reporter": "GFP"}},
                 ]
             },
         )
@@ -138,6 +138,27 @@ class PlotEditorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
             self.assertEqual(build_plot_editor_overrides(plot, plot_editor_defaults(plot)), {})
+
+    def test_fonts_and_legend_fields_save_copy_and_recreate(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            edits = {"x_tick_fontsize": 12, "y_tick_fontsize": 13, "x_label_fontsize": 14,
+                     "y_label_fontsize": 15, "legend_fontsize": 16,
+                     "legend_label_fields": {"condition": True, "reporter": True}}
+            fields.update(edits)
+            preview = preview_plot_editor(plot, fields)
+            saved = save_plot_editor_preview(run, preview)
+            self.assertEqual(json.loads(saved.sidecar_path.read_text())["overrides"], preview.overrides)
+            payload = master_visual_override_json(plot, preview.overrides)
+            copied = plot_editor_defaults(plot)
+            copied["master_visual_override"] = payload
+            self.assertEqual(build_plot_editor_overrides(plot, copied), preview.overrides)
+            sources = list_plot_editor_recreation_sources(run, plot)
+            replay = plot_editor_fields_from_recreation(plot, sources[0])
+            for name in edits:
+                self.assertEqual(replay[name], preview.overrides[name])
 
     def test_master_visual_override_round_trips_to_a_compatible_plot(self):
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from io import StringIO
 from numbers import Real
+import math
 import re
 from typing import Mapping, Sequence
 
@@ -71,7 +72,13 @@ _MARKERS = {
     "None",
     "none",
 }
+FONT_SIZE_FIELDS = (
+    "x_tick_fontsize", "y_tick_fontsize", "x_label_fontsize",
+    "y_label_fontsize", "legend_fontsize",
+)
 _OVERRIDE_FIELDS = {
+    *FONT_SIZE_FIELDS,
+    "legend_label_fields",
     "title",
     "xlabel",
     "ylabel",
@@ -444,6 +451,12 @@ def normalize_plot_recipe_overrides(
             f"Unsupported plot override(s): {', '.join(sorted(unsupported))}."
         )
     normalized: dict[str, object] = {}
+    for name in FONT_SIZE_FIELDS:
+        if name in raw:
+            size = _number(raw[name], field=name, minimum=1)
+            if not math.isfinite(size) or size > 200:
+                raise PlotRecipeAdapterError(f"{name} must be between 1 and 200 points.")
+            normalized[name] = size
     for name in ("title", "xlabel", "ylabel"):
         if name in raw:
             normalized[name] = _string(raw[name], field=name)
@@ -487,6 +500,24 @@ def normalize_plot_recipe_overrides(
         if not any(fields.values()):
             raise PlotRecipeAdapterError("Select at least one x-label field.")
         normalized["x_label_fields"] = fields
+    if "legend_label_fields" in raw:
+        selection = _mapping(raw["legend_label_fields"], field="legend_label_fields")
+        if set(selection) - set(X_LABEL_FIELDS) or any(
+            not isinstance(value, bool) for value in selection.values()
+        ):
+            raise PlotRecipeAdapterError("legend_label_fields must use supported fields and boolean values.")
+        fields = normalize_x_label_fields(selection)
+        if not any(fields.values()):
+            raise PlotRecipeAdapterError("Select at least one legend-label field.")
+        legend_recipe = axes.get("legend", {})
+        legend_items = legend_recipe.get("items", []) if isinstance(legend_recipe, Mapping) else []
+        if not _condition_label_metadata(recipe) or not any(
+            isinstance(item, Mapping) and item.get("condition_ids") for item in legend_items
+        ):
+            raise PlotRecipeAdapterError(
+                "Legend label fields require captured condition metadata; regenerate this plot first."
+            )
+        normalized["legend_label_fields"] = fields
     if "bar_timepoint" in raw:
         normalized["bar_timepoint"] = _number(
             raw["bar_timepoint"], field="bar_timepoint", minimum=0
@@ -962,11 +993,21 @@ def _apply_bar_label_fields(
         axes.set_xticks([item[0] for item in selected], [item[1] for item in selected])
 
 
+def _condition_label_metadata(recipe: Mapping[str, object]) -> dict[str, object]:
+    return {
+        str(item["id"]): item["label_metadata"]
+        for item in recipe.get("conditions", [])
+        if isinstance(item, Mapping) and isinstance(item.get("label_metadata"), Mapping)
+    }
+
+
 def _legend_handles(
     legend_recipe: Mapping[str, object],
     active_conditions: set[str] | None,
     series: Sequence[object],
     series_overrides: Mapping[str, object],
+    metadata_by_id: Mapping[str, object],
+    label_fields: Mapping[str, bool] | None,
 ) -> tuple[list[object], list[str]]:
     raw_items = legend_recipe.get("items")
     if not isinstance(raw_items, Sequence) or isinstance(raw_items, (str, bytes)):
@@ -993,6 +1034,22 @@ def _legend_handles(
             if isinstance(raw_condition_ids, Sequence) and not isinstance(raw_condition_ids, (str, bytes))
             else set()
         )
+        if label_fields is not None and condition_ids:
+            selected_labels = []
+            for condition_id in sorted(condition_ids):
+                if not _is_included(condition_id, active_conditions):
+                    continue
+                metadata = metadata_by_id.get(condition_id)
+                if not isinstance(metadata, Mapping):
+                    raise PlotRecipeAdapterError(
+                        "Legend label fields require captured metadata for every linked condition; regenerate this plot first."
+                    )
+                text = format_x_label(metadata, label_fields)
+                if not text:
+                    raise PlotRecipeAdapterError("The selected legend fields are empty for a plotted condition.")
+                if text not in selected_labels:
+                    selected_labels.append(text)
+            label = " / ".join(selected_labels)
         # The condition-table editor changes recipe series. Reuse that exact
         # resolved visual style for the matching legend item.
         for raw_series in series:
@@ -1173,6 +1230,11 @@ def render_plot_recipe(
             label.set_rotation(float(rotation))
     x_tick_size = _tick_label_size(x_recipe.get("tick_label_style"))
     y_tick_size = _tick_label_size(y_recipe.get("tick_label_style"))
+    x_tick_size = normalized.get("x_tick_fontsize", x_tick_size)
+    y_tick_size = normalized.get("y_tick_fontsize", y_tick_size)
+    for axis, name in ((axes.xaxis, "x_label_fontsize"), (axes.yaxis, "y_label_fontsize")):
+        if name in normalized:
+            axis.label.set_fontsize(normalized[name])
     if x_tick_size is not None:
         axes.tick_params(axis="x", labelsize=x_tick_size)
     if y_tick_size is not None:
@@ -1210,13 +1272,17 @@ def render_plot_recipe(
             active_conditions,
             series,
             series_overrides,
+            _condition_label_metadata(recipe),
+            normalized.get("legend_label_fields"),
         )
         legend_kwargs: dict[str, object] = {
             "title": str(legend.get("title", "")),
             "loc": str(legend.get("location", "best")),
         }
         text_size = _tick_label_size(baseline_legend.get("text_style"))
+        text_size = normalized.get("legend_fontsize", text_size)
         title_size = _tick_label_size(baseline_legend.get("title_style"))
+        title_size = normalized.get("legend_fontsize", title_size)
         framealpha = baseline_legend.get("framealpha")
         if text_size is not None:
             legend_kwargs["fontsize"] = text_size

@@ -283,9 +283,27 @@ The first editor supports visual, plot-local overrides only:
 
 - title, x/y labels, x-label rotation, scale, limits, ticks, grid, and figure dimensions;
 - color palette, line/marker/bar styling, alpha, and visible traces;
-- legend visibility and placement; and
+- legend visibility, placement, and metadata-based label fields; and
 - displayed conditions or time window when the recipe can preserve the exact
   source-row identity.
+
+**Legend label fields** uses the same ordered choices as **Bar x-label fields**:
+`condition`, `reporter`, `condition_reporter`, `parameter_1`, and `parameter_2`.
+Selected components appear on separate lines. A shared legend handle displays
+distinct visible-condition labels separated by ` / `; identical labels collapse
+without combining data or changing condition IDs. Unconditioned entries such as
+fit keys keep their original labels. An empty selection preserves canonical text.
+Older recipes without captured label metadata and legend-condition links require
+a Plotting rerun before this control can relabel their legends.
+
+The **Font sizes (points)** controls independently set X ticks, Y ticks, X label,
+Y label, and legend text (including its title). They start from captured recipe
+styles, using Matplotlib defaults only for missing legacy styles. Explicit sizes
+must be finite numbers from 1 to 200 points. `x_tick_fontsize`, `y_tick_fontsize`,
+`x_label_fontsize`, `y_label_fontsize`, `legend_fontsize`, and
+`legend_label_fields` are visual-only overrides preserved in immutable iteration
+sidecars, stale-edit recreation, and portable Master Visual Override JSON. They
+never modify the run's configuration or measurement data.
 
 For a Lum or Line-graph condition-bar plot, the editor exposes every valid
 timepoint already present in the run's Transform cache. Its slider steps through those values and
@@ -318,7 +336,8 @@ Marimo imports, registry imports, or hidden state. Its public contract is:
   `save_plot_iteration(...)` call.
 
 The initial safe override surface is intentionally limited to title and axis
-labels, x-label rotation, x/y scale and limits, grid, legend visibility/location, figure size,
+labels, x-label rotation, x/y scale and limits, grid, independent tick/label/legend
+font sizes, legend visibility/location/label fields, figure size,
 mark-appropriate visibility/color/alpha/line/marker/bar style changes, and
 explicitly recorded producer condition IDs. A condition selection is visual only:
 it does not alter raw data, analysis, canonical PDFs, or `master_config.yaml`.

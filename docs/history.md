@@ -11,6 +11,25 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-09-30
+
+### Plot-editor legend fields and independent typography
+
+- Added a Legend label fields multiselect matching the bar-label choices, and
+  five independent point-size controls for ticks, axis labels, and legends.
+- Kept rendering/validation in the plot adapter, defaults and persistence in
+  the editor service, and presentation/reactive wiring in the view/notebook.
+- Preserved baseline styles, scientific identities, filtered/grouped legend
+  provenance, saved iterations, recreation, and Master Visual Override copying.
+- Added renderer, editor round-trip, and view coverage; documented the override
+  contract in `docs/engineering/interactive-plot-iterations.md`.
+- Changed `main_hub.py`, `functions/main_hub/plot_editor.py`,
+  `functions/main_hub/plot_recipe_adapter.py`, its plot-editor view, and the
+  corresponding renderer/editor/view/notebook-controls tests.
+- Verified plot suites and reactive widget wiring, Marimo check, and HTML
+  export. Two pre-existing preview-view fixture failures still need recipe
+  metadata in their mocks; both reproduce using the committed view.
+
 ## 2026-09-29
 
 ### Historical run-record consolidation and completion checklist

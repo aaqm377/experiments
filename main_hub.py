@@ -3825,6 +3825,8 @@ def _(
     plot_editor_auto_fit_conditions,
     plot_editor_condition_selection,
     plot_editor_condition_style_fields,
+    plot_editor_font_sizes,
+    plot_editor_legend_label_fields,
     plot_editor_grid,
     plot_editor_height,
     plot_editor_legend_location,
@@ -3856,6 +3858,11 @@ def _(
     plot_editor_yscale,
 ):
     plot_editor_fields = {
+        **plot_editor_font_sizes.value,
+        "legend_label_fields": {
+            field: field in plot_editor_legend_label_fields.value
+            for field in ("condition", "reporter", "condition_reporter", "parameter_1", "parameter_2")
+        },
         "title": plot_editor_title.value,
         "xlabel": plot_editor_xlabel.value,
         "ylabel": plot_editor_ylabel.value,
@@ -3897,6 +3904,38 @@ def _(
         "auto_fit_conditions": plot_editor_auto_fit_conditions.value,
     }
     return (plot_editor_fields,)
+
+
+@app.cell
+def _(mo, plot_editor_default_values, selected_editable_plot):
+    _disabled = selected_editable_plot is None
+    _field_names = ("condition", "reporter", "condition_reporter", "parameter_1", "parameter_2")
+    plot_editor_legend_label_fields = mo.ui.multiselect(
+        options=list(_field_names),
+        value=[name for name in _field_names if plot_editor_default_values.get("legend_label_fields", {}).get(name)],
+        label="Legend label fields",
+        full_width=True,
+        disabled=_disabled,
+    )
+    plot_editor_font_sizes = mo.ui.dictionary({
+        name: mo.ui.number(
+            start=1,
+            stop=max(200, float(plot_editor_default_values.get(name, 10))),
+            step=0.5,
+            value=float(plot_editor_default_values.get(name, 10)),
+            label=label,
+            full_width=True,
+            disabled=_disabled,
+        )
+        for name, label in (
+            ("x_tick_fontsize", "X-tick font size"),
+            ("y_tick_fontsize", "Y-tick font size"),
+            ("x_label_fontsize", "X-label font size"),
+            ("y_label_fontsize", "Y-label font size"),
+            ("legend_fontsize", "Legend font size"),
+        )
+    })
+    return plot_editor_font_sizes, plot_editor_legend_label_fields
 
 
 @app.cell
@@ -5813,6 +5852,8 @@ def _(
     plot_editor_series,
     plot_editor_title,
     plot_editor_view,
+    plot_editor_font_sizes,
+    plot_editor_legend_label_fields,
     plot_editor_width,
     plot_editor_xlabel,
     plot_editor_xlim,
@@ -5862,6 +5903,8 @@ def _(
             grid=plot_editor_grid,
             legend_location=plot_editor_legend_location,
             legend_visible=plot_editor_legend_visible,
+            legend_label_fields=plot_editor_legend_label_fields,
+            font_sizes=plot_editor_font_sizes,
             light_interval=plot_editor_light_schedule,
             master_visual_override=plot_editor_master_visual_override,
             pane_split=plot_editor_pane_split,

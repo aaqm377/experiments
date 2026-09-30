@@ -17,7 +17,9 @@ from pathlib import Path
 from typing import Mapping
 
 import yaml
+from matplotlib import rcParams
 from matplotlib import colors as mcolors
+from matplotlib.font_manager import FontProperties
 
 from functions.main_hub.controller import RunRecord, describe_run
 from functions.pipeline_stages import load_stage_cache
@@ -28,6 +30,7 @@ from functions.main_hub.plot_iterations import (
     save_plot_iteration,
 )
 from functions.main_hub.plot_recipe_adapter import (
+    FONT_SIZE_FIELDS,
     PlotRecipeAdapterError,
     normalize_plot_recipe_overrides,
     recipe_conditions,
@@ -660,6 +663,12 @@ def _bar_recipe_for_timepoint(
     return recipe, resolved
 
 
+def _font_size_default(style: object, rc_key: str) -> float:
+    """Use captured points, resolving relative Matplotlib defaults for old recipes."""
+    size = style.get("fontsize") if isinstance(style, Mapping) else None
+    return FontProperties(size=size if size is not None else rcParams[rc_key]).get_size_in_points()
+
+
 def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
     """Return display defaults that exactly reflect a selected canonical recipe."""
     x_axis = _axis_mapping(plot.recipe, "x")
@@ -704,6 +713,12 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "included_conditions": tuple(condition.id for condition in plot_editor_conditions(plot)),
         "auto_fit_conditions": False,
         "x_label_fields": x_label_fields,
+        "legend_label_fields": normalize_x_label_fields(source.get("legend_label_fields")) or {},
+        "x_tick_fontsize": _font_size_default(x_axis.get("tick_label_style"), "xtick.labelsize"),
+        "y_tick_fontsize": _font_size_default(y_axis.get("tick_label_style"), "ytick.labelsize"),
+        "x_label_fontsize": _font_size_default(x_axis.get("label_style"), "axes.labelsize"),
+        "y_label_fontsize": _font_size_default(y_axis.get("label_style"), "axes.labelsize"),
+        "legend_fontsize": _font_size_default(legend.get("text_style"), "legend.fontsize"),
     }
     defaults.update(_master_config_light_schedule_defaults(plot))
     return defaults
@@ -929,6 +944,11 @@ def plot_editor_fields_from_recreation(
     if not source.reusable:
         return fields
     overrides = source.overrides
+    for name in FONT_SIZE_FIELDS:
+        if name in overrides:
+            fields[name] = overrides[name]
+    if isinstance(overrides.get("legend_label_fields"), Mapping):
+        fields["legend_label_fields"] = dict(overrides["legend_label_fields"])
     for name in ("title", "xlabel", "ylabel", "xscale", "yscale"):
         if name in overrides:
             fields[name] = str(overrides[name])
@@ -1086,6 +1106,14 @@ def build_plot_editor_overrides(
     if missing:
         raise PlotEditorError(f"Editor fields are missing: {', '.join(missing)}.")
     overrides: dict[str, object] = {}
+    for name in FONT_SIZE_FIELDS:
+        if fields[name] != defaults[name]:
+            overrides[name] = fields[name]
+    legend_fields = normalize_x_label_fields(fields["legend_label_fields"])
+    if legend_fields is None:
+        raise PlotEditorError("Legend label fields must be a checklist mapping.")
+    if any(legend_fields.values()) and legend_fields != normalize_x_label_fields(defaults["legend_label_fields"]):
+        overrides["legend_label_fields"] = legend_fields
     for name in ("title", "xlabel", "ylabel", "xscale", "yscale"):
         value = str(fields[name])
         if value != defaults[name]:
