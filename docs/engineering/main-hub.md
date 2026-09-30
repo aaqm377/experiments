@@ -94,6 +94,8 @@ The value editor remains to the right of the horizontally scrollable plate, so t
 
 Condition, reporter, selection, two parameter/value/unit sets, within-plate replicate, control, and reference fields are available. The blank preset matches the desktop designer's standard blank-well values. Plate type can be changed independently for every plate. Selection values also color the live grid.
 
+The editable Plate Layout ends each assigned well's annotation with `RepX`, using its within-plate replicate number (not the run's `_rN` suffix). This applies to new, cloned, and edited drafts. Unassigned replicate fields add no label; the display-only annotation does not modify saved workbook labels or layout data.
+
 Plates can be added to or removed from any active draft:
 
 - **Add plate** appends a blank plate using the selected plate type, up to eight total plates.

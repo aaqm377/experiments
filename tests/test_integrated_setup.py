@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import tempfile
 import unittest
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 
@@ -22,6 +23,7 @@ from functions.main_hub.integrated_setup import (
     next_replicate_number,
     paste_layout_clipboard,
     plate_grid_rows,
+    plate_setup_cell_text,
     plate_widget_cells,
     prepare_well_editor_selection,
     propose_setup,
@@ -100,6 +102,7 @@ class IntegratedSetupTests(unittest.TestCase):
         self.assertEqual(selected, ((1, "A1"), (1, "B3")))
         self.assertIn("test", grid[0]["1"])
         self.assertIn("cm", grid[1]["3"])
+        self.assertEqual(grid[0]["1"].splitlines()[-1], "Rep2")
 
         cleared = clear_wells(updated, [(1, "A1")])
         cleared_grid = plate_grid_rows(cleared, 1)
@@ -135,9 +138,35 @@ class IntegratedSetupTests(unittest.TestCase):
         a2 = next(cell for cell in cells if cell["well"] == "A2")
         self.assertEqual(a2["color"], "#fade57")
         self.assertIn("selected", a2["text"])
+        self.assertEqual(a2["text"].splitlines()[-1], "Rep3")
+        self.assertTrue(a2["summary"].endswith("\nRep3"))
         self.assertEqual(targets, ((1, "A2"), (1, "B3")))
         self.assertEqual(values["condition"], "selected")
         self.assertEqual(values["replicate"], 3)
+
+    def test_plate_replicate_labels_are_display_only_and_omit_unassigned_wells(self):
+        proposal = propose_setup(
+            mode="new", run_date="260930", family="rep_label", existing_runs=[]
+        )
+        draft = create_setup_draft(proposal, plate_format=6, num_plates=1)
+        for well, replicate in (("A1", 1), ("A2", 2), ("A3", 3)):
+            draft = apply_well_values(
+                draft, [(1, well)], {"condition": "sample", "replicate": replicate}
+            )
+        # Workbook-loaded integral floats should not display as Rep2.0.
+        records = [dict(record) for record in draft.records]
+        next(record for record in records if record["well"] == "A2")["replicate"] = 2.0
+        draft = replace(draft, records=tuple(records))
+        original_records = tuple(dict(record) for record in draft.records)
+        cells = {cell["well"]: cell for cell in plate_widget_cells(draft, 1)}
+        grid = plate_grid_rows(draft, 1)
+        for column in (1, 2, 3):
+            expected = f"sample\nRep{column}"
+            self.assertEqual(cells[f"A{column}"]["text"], expected)
+            self.assertEqual(grid[0][str(column)], expected)
+        self.assertNotIn("Rep", cells["B1"]["text"])
+        self.assertEqual(draft.records, original_records)
+        self.assertEqual(plate_setup_cell_text(draft.records[0]), "sample")
 
     def test_well_editor_selection_handles_missing_and_selected_drafts(self):
         unavailable = prepare_well_editor_selection(

@@ -615,10 +615,22 @@ def plate_grid_rows(draft: SetupDraft, plate: int) -> list[dict[str, str]]:
         row_data = {"Row": row}
         for column in range(1, num_columns + 1):
             well = f"{row}{column}"
-            text = plate_setup_cell_text(by_well[well])
+            text = _plate_editor_cell_text(by_well[well])
             row_data[str(column)] = text or well
         output.append(row_data)
     return output
+
+
+def _plate_editor_cell_text(record: Mapping[str, object]) -> str | None:
+    """Append within-plate replicate identity without changing workbook labels."""
+    text = plate_setup_cell_text(record)
+    replicate = record.get("replicate")
+    if not _is_present(replicate):
+        return text
+    if isinstance(replicate, float) and replicate.is_integer():
+        replicate = int(replicate)
+    replicate_line = f"Rep{str(replicate).strip()}"
+    return f"{text}\n{replicate_line}" if text else replicate_line
 
 
 def plate_widget_cells(
@@ -633,7 +645,7 @@ def plate_widget_cells(
         if int(record["plate"]) != plate:
             continue
         well = str(record["well"])
-        text = plate_setup_cell_text(record)
+        text = _plate_editor_cell_text(record)
         output.append(
             {
                 "well": well,

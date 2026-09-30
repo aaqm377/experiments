@@ -68,6 +68,17 @@ Each session entry should include:
   IF records. Historical-data mismatches require recalculation; a separate
   saved-snapshot preview remains available without reading current observations.
 
+### Within-plate replicate labels
+
+- Updated `functions/main_hub/integrated_setup.py` so editable Plate Layout
+  cells end with `RepX` from each well's replicate field, without changing
+  saved workbook labels or scientific layout data.
+- Added final-line, unassigned-well, integral-float, and non-mutation coverage
+  in `tests/test_integrated_setup.py` and widget payload coverage in
+  `tests/test_main_hub_control_factories.py`; documented behavior in
+  `docs/engineering/main-hub.md`. Setup suites pass; the unrelated process
+  source-selector factory test still fails because its initial value is empty.
+
 ## 2026-09-29
 
 ### Historical run-record consolidation and completion checklist

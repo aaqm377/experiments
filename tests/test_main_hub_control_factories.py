@@ -5,7 +5,11 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from functions.main_hub.integrated_setup import create_setup_draft, propose_setup
+from functions.main_hub.integrated_setup import (
+    apply_well_values,
+    create_setup_draft,
+    propose_setup,
+)
 from functions.main_hub.views.process_controls import (
     build_process_controls,
     build_selected_job_controls,
@@ -97,6 +101,7 @@ class MainHubControlFactoryTests(unittest.TestCase):
             plate_format=6,
             num_plates=1,
         )
+        draft = apply_well_values(draft, [(1, "A1")], {"replicate": 2})
         controls = build_setup_plate_widgets(
             draft=draft,
             plate=1,
@@ -104,6 +109,8 @@ class MainHubControlFactoryTests(unittest.TestCase):
         )
 
         self.assertEqual(controls.grid.selected_wells, ["A1"])
+        a1 = next(cell for cell in controls.grid.cells if cell["well"] == "A1")
+        self.assertEqual(a1["text"].splitlines()[-1], "Rep2")
         self.assertEqual(controls.plate_type.value, "Exposure")
         self.assertIn("Update plate type", controls.apply_plate_type.text)
 
