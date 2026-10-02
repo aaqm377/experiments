@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-10-02
 
+### Legacy plot legend identity editing
+
+- Enabled the plot-editor identity checklist for legacy recipes that retain
+  condition `label_metadata`: parameter names, values, and units are derived
+  from their recorded labels without changing condition grouping.
+- When an old recipe's legend lacks links, it now uses an unambiguous recorded
+  leading condition name to restore those links. Recipes with genuinely absent
+  or ambiguous metadata still request a plotting rerun.
+
 ### Interactive curve-fit chart labels and fit legend
 
 - Added editable Title, X-label, and Y-label controls to the Interactive Curve

@@ -304,8 +304,12 @@ A shared legend handle displays
 distinct visible-condition labels separated by ` / `; identical labels collapse
 without combining data or changing condition IDs. Unconditioned entries such as
 fit keys keep their original labels. An empty selection preserves canonical text.
-Older recipes without captured raw identity metadata and legend-condition links require
-a Plotting rerun before this control can relabel their legends.
+For older recipes, the editor derives the condition name and parameter
+name/value/unit components from their recorded `label_metadata`, and can infer
+an unambiguous legend-condition link from the recorded legend's leading
+condition name. It never invents control, selection, or reference metadata.
+Only recipes lacking both that recorded label data and an unambiguous link
+require a Plotting rerun before this control can relabel their legends.
 
 The **Font sizes (points)** controls independently set X ticks, Y ticks, X label,
 Y label, and legend text (including its title). They start from captured recipe

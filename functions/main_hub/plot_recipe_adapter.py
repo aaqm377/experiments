@@ -532,11 +532,17 @@ def normalize_plot_recipe_overrides(
         if any(enabled and name not in legend_field_options(recipe) for name, enabled in fields.items()):
             raise PlotRecipeAdapterError("The selected field is not part of this plot's legend identity.")
         legend_recipe = axes.get("legend", {})
-        items = legend_recipe.get("items", []) if isinstance(legend_recipe, Mapping) else []
-        if not _condition_label_metadata(recipe, "legend_metadata") or not any(
+        metadata_by_id = _legend_identity_metadata(recipe)
+        inferred_legend = _legend_items_with_inferred_conditions(
+            legend_recipe if isinstance(legend_recipe, Mapping) else {}, metadata_by_id,
+        )
+        items = inferred_legend.get("items", [])
+        if not metadata_by_id or not any(
             isinstance(item, Mapping) and item.get("condition_ids") for item in items
         ):
-            raise PlotRecipeAdapterError("Legend identity fields require captured identity metadata; regenerate this plot first.")
+            raise PlotRecipeAdapterError(
+                "Legend identity fields require recorded condition labels or identity metadata; regenerate this plot first."
+            )
         normalized["legend_identity_fields"] = fields
     if "bar_timepoint" in raw:
         normalized["bar_timepoint"] = _number(
@@ -1021,6 +1027,74 @@ def _condition_label_metadata(recipe: Mapping[str, object], key: str = "label_me
     }
 
 
+def _legacy_identity_metadata(value: Mapping[str, object]) -> dict[str, str]:
+    """Recover safe identity components from an older recipe's label metadata.
+
+    Plot recipes predating raw legend metadata still preserve condition labels
+    such as ``IPTG (20µM)``.  Those labels are immutable recipe data, so
+    splitting their numeric value and units is a visual-only compatibility
+    fallback; it never guesses a control classification or changes grouping.
+    """
+    result = {field: "" for field in ALL_LEGEND_FIELDS}
+    result["condition_reporter"] = str(value.get("condition_reporter", "")).strip()
+    for number in ("1", "2"):
+        raw = str(value.get(f"parameter_{number}", "")).strip()
+        match = re.fullmatch(r"(.*?)\s*\(([^()]*)\)", raw)
+        name, detail = (match.group(1).strip(), match.group(2).strip()) if match else (raw, "")
+        result[f"parameter_{number}"] = name
+        numeric = re.fullmatch(r"([-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?)\s*(.*)", detail)
+        if numeric:
+            result[f"parameter_{number}_value"] = numeric.group(1)
+            result[f"parameter_{number}_units"] = numeric.group(2).strip()
+    return result
+
+
+def _legend_identity_metadata(recipe: Mapping[str, object]) -> dict[str, object]:
+    """Return captured metadata, or a deterministic legacy-label fallback."""
+    captured = _condition_label_metadata(recipe, "legend_metadata")
+    if captured:
+        return captured
+    return {
+        str(item["id"]): _legacy_identity_metadata(item["label_metadata"])
+        for item in recipe.get("conditions", [])
+        if isinstance(item, Mapping)
+        and isinstance(item.get("id"), str)
+        and isinstance(item.get("label_metadata"), Mapping)
+    }
+
+
+def _legend_items_with_inferred_conditions(
+    legend_recipe: Mapping[str, object], metadata_by_id: Mapping[str, object],
+) -> dict[str, object]:
+    """Link legacy legend entries when their recorded condition name is unique."""
+    resolved = dict(legend_recipe)
+    raw_items = legend_recipe.get("items")
+    if not isinstance(raw_items, Sequence) or isinstance(raw_items, (str, bytes)):
+        return resolved
+    items: list[object] = []
+    for raw_item in raw_items:
+        if not isinstance(raw_item, Mapping):
+            items.append(raw_item)
+            continue
+        item = dict(raw_item)
+        linked = item.get("condition_ids")
+        if isinstance(linked, Sequence) and not isinstance(linked, (str, bytes)) and linked:
+            items.append(item)
+            continue
+        label = item.get("label")
+        identity = str(label).split("|", 1)[0].strip() if isinstance(label, str) else ""
+        inferred = [
+            condition_id for condition_id, metadata in metadata_by_id.items()
+            if isinstance(metadata, Mapping)
+            and str(metadata.get("condition_reporter", "")).strip() == identity
+        ]
+        if inferred:
+            item["condition_ids"] = inferred
+        items.append(item)
+    resolved["items"] = items
+    return resolved
+
+
 def _legend_handles(
     legend_recipe: Mapping[str, object],
     active_conditions: set[str] | None,
@@ -1290,12 +1364,14 @@ def render_plot_recipe(
     legend = dict(baseline_legend)
     legend.update(_mapping(normalized.get("legend", {}), field="legend"))
     if legend.get("visible", False):
+        legend_metadata = _legend_identity_metadata(recipe)
+        linked_legend = _legend_items_with_inferred_conditions(baseline_legend, legend_metadata)
         handles, labels = _legend_handles(
-            baseline_legend,
+            linked_legend,
             active_conditions,
             series,
             series_overrides,
-            _condition_label_metadata(recipe, "legend_metadata" if "legend_identity_fields" in normalized else "label_metadata"),
+            legend_metadata if "legend_identity_fields" in normalized else _condition_label_metadata(recipe),
             normalized.get("legend_identity_fields", normalized.get("legend_label_fields")),
             "legend_identity_fields" in normalized,
             legend_field_options(recipe),

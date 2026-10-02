@@ -206,8 +206,30 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         for fields in ({"condition": True}, {"reference": True}, {}, {"control": "true"}):
             with self.subTest(fields=fields), self.assertRaises(PlotRecipeAdapterError):
                 normalize_plot_recipe_overrides(recipe, {"legend_identity_fields": fields})
-        with self.assertRaisesRegex(PlotRecipeAdapterError, "regenerate"):
-            normalize_plot_recipe_overrides(self._condition_recipe(), {"legend_identity_fields": {"control": True}})
+        legacy = self._condition_recipe()
+        for item, value in zip(legacy["conditions"], (5, 10)):
+            item["label_metadata"] = {
+                "condition_reporter": "WT (GFP)",
+                "parameter_1": f"IPTG ({value}mM)",
+                "parameter_2": "Light (100%)",
+            }
+        axes = render_plot_recipe(
+            legacy,
+            {"legend_identity_fields": {"parameter_1_value": True, "parameter_1_units": True}},
+        ).figure.axes[0]
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["5 | mM", "10 | mM"])
+
+    def test_legacy_legend_entries_infer_unique_condition_links(self):
+        recipe = self._condition_recipe()
+        for item, name in zip(recipe["conditions"], ("A", "B")):
+            item["label_metadata"] = {"condition_reporter": name, "parameter_1": "IPTG (5mM)"}
+        for item in recipe["axes"]["legend"]["items"]:
+            item.pop("condition_ids")
+            item["label"] = item["label"].replace("Condition ", "") + " | legacy"
+        axes = render_plot_recipe(
+            recipe, {"legend_identity_fields": {"condition_reporter": True}},
+        ).figure.axes[0]
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["A", "B"])
 
     def test_x_tick_rotation_is_captured_and_replayed_as_a_visual_override(self):
         recipe = self._recipe()
