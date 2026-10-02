@@ -25,7 +25,7 @@ def _cell_defining(name):
 
 class PlotEditorControlTests(unittest.TestCase):
     def test_widgets_use_captured_defaults_and_fields_read_their_values(self):
-        fonts = {"x_tick_fontsize": 12, "y_tick_fontsize": 13,
+        fonts = {"title_fontsize": 11, "x_tick_fontsize": 12, "y_tick_fontsize": 13,
                  "x_label_fontsize": 14, "y_label_fontsize": 15, "legend_fontsize": 16}
         defaults = {**fonts, "legend_identity_fields": {"parameter_1_value": True, "control": True}}
         factory, _ = _cell_defining("plot_editor_font_sizes")

@@ -4082,6 +4082,7 @@ def _(legend_field_options, mo, plot_editor_default_values, selected_editable_pl
             disabled=_disabled,
         )
         for name, label in (
+            ("title_fontsize", "Title font size"),
             ("x_tick_fontsize", "X-tick font size"),
             ("y_tick_fontsize", "Y-tick font size"),
             ("x_label_fontsize", "X-label font size"),

@@ -131,6 +131,7 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         recipe = self._recipe()
         baseline = render_plot_recipe(recipe).figure.axes[0]
         for key, getter in (
+            ("title_fontsize", lambda ax: ax.title.get_fontsize()),
             ("x_tick_fontsize", lambda ax: ax.get_xticklabels()[0].get_fontsize()),
             ("y_tick_fontsize", lambda ax: ax.get_yticklabels()[0].get_fontsize()),
             ("x_label_fontsize", lambda ax: ax.xaxis.label.get_fontsize()),
@@ -141,6 +142,8 @@ class PlotRecipeAdapterTests(unittest.TestCase):
                 axes = render_plot_recipe(recipe, {key: 23.5}).figure.axes[0]
                 self.assertEqual(getter(axes), 23.5)
                 self.assertEqual(axes.lines[0].get_ydata().tolist(), baseline.lines[0].get_ydata().tolist())
+                if key != "title_fontsize":
+                    self.assertEqual(axes.title.get_fontsize(), baseline.title.get_fontsize())
                 if key != "x_label_fontsize":
                     self.assertEqual(axes.xaxis.label.get_fontsize(), baseline.xaxis.label.get_fontsize())
                 if key != "legend_fontsize":

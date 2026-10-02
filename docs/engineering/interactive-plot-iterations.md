@@ -311,10 +311,10 @@ condition name. It never invents control, selection, or reference metadata.
 Only recipes lacking both that recorded label data and an unambiguous link
 require a Plotting rerun before this control can relabel their legends.
 
-The **Font sizes (points)** controls independently set X ticks, Y ticks, X label,
-Y label, and legend text (including its title). They start from captured recipe
+The **Font sizes (points)** controls independently set the plot title, X ticks,
+Y ticks, X label, Y label, and legend text (including its title). They start from captured recipe
 styles, using Matplotlib defaults only for missing legacy styles. Explicit sizes
-must be finite numbers from 1 to 200 points. `x_tick_fontsize`, `y_tick_fontsize`,
+must be finite numbers from 1 to 200 points. `title_fontsize`, `x_tick_fontsize`, `y_tick_fontsize`,
 `x_label_fontsize`, `y_label_fontsize`, `legend_fontsize`, and
 `legend_identity_fields` are visual-only overrides preserved in immutable iteration
 sidecars, stale-edit recreation, and portable Master Visual Override JSON. They

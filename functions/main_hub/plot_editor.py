@@ -716,6 +716,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "x_label_fields": x_label_fields,
         "legend_label_fields": normalize_x_label_fields(source.get("legend_label_fields")) or {},
         "legend_identity_fields": {},
+        "title_fontsize": _font_size_default(axes.get("title_style"), "axes.titlesize"),
         "x_tick_fontsize": _font_size_default(x_axis.get("tick_label_style"), "xtick.labelsize"),
         "y_tick_fontsize": _font_size_default(y_axis.get("tick_label_style"), "ytick.labelsize"),
         "x_label_fontsize": _font_size_default(x_axis.get("label_style"), "axes.labelsize"),

@@ -146,7 +146,7 @@ class PlotEditorTests(unittest.TestCase):
             run = self._create_run(Path(tmpdir))
             plot = list_editable_plot_recipes(run)[0]
             fields = plot_editor_defaults(plot)
-            edits = {"x_tick_fontsize": 12, "y_tick_fontsize": 13, "x_label_fontsize": 14,
+            edits = {"title_fontsize": 11, "x_tick_fontsize": 12, "y_tick_fontsize": 13, "x_label_fontsize": 14,
                      "y_label_fontsize": 15, "legend_fontsize": 16,
                      "legend_identity_fields": {"parameter_1_value": True, "control": True}}
             fields.update(edits)

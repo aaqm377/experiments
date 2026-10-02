@@ -13,6 +13,12 @@ Each session entry should include:
 
 ## 2026-10-02
 
+### Plot-editor title font size
+
+- Added a title-size control to the plot editor's Font sizes list. It starts
+  from the captured title style and persists through preview, saved iteration,
+  recreation, and Master Visual Override flows.
+
 ### Legacy plot legend identity editing
 
 - Enabled the plot-editor identity checklist for legacy recipes that retain

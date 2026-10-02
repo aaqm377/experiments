@@ -76,7 +76,7 @@ _MARKERS = {
     "none",
 }
 FONT_SIZE_FIELDS = (
-    "x_tick_fontsize", "y_tick_fontsize", "x_label_fontsize",
+    "title_fontsize", "x_tick_fontsize", "y_tick_fontsize", "x_label_fontsize",
     "y_label_fontsize", "legend_fontsize",
 )
 _OVERRIDE_FIELDS = {
@@ -1276,9 +1276,12 @@ def render_plot_recipe(
             _mapping(series_overrides.get(str(series_item.get("id")), {}), field="series override"),
             active_conditions,
         )
+    title_kwargs = _text_kwargs(axes_recipe.get("title_style"))
+    if "title_fontsize" in normalized:
+        title_kwargs["fontsize"] = normalized["title_fontsize"]
     axes.set_title(
         str(normalized.get("title", axes_recipe.get("title", recipe.get("title", "")))),
-        **_text_kwargs(axes_recipe.get("title_style")),
+        **title_kwargs,
     )
     axes.set_xlabel(
         str(normalized.get("xlabel", x_recipe.get("label", ""))),
