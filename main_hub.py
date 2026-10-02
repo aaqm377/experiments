@@ -2748,12 +2748,36 @@ def _(interactive_curve_fit_series, interactive_curve_fit_edit_defaults, mo):
 
 
 @app.cell
+def _(interactive_curve_fit_condition, interactive_curve_fit_edit_defaults, interactive_curve_fit_output, mo):
+    _default_title = interactive_curve_fit_edit_defaults["title"] or (
+        f"Fit result — {interactive_curve_fit_condition.label} — {interactive_curve_fit_output.label}"
+        if interactive_curve_fit_condition is not None and interactive_curve_fit_output is not None
+        else "Fit result"
+    )
+    interactive_curve_fit_chart_title = mo.ui.text(value=str(_default_title), label="Title", full_width=True)
+    interactive_curve_fit_x_axis_label = mo.ui.text(
+        value=str(interactive_curve_fit_edit_defaults["x_axis"] or (
+            interactive_curve_fit_condition.x_label if interactive_curve_fit_condition is not None else "Elapsed time (h)"
+        )), label="X-label", full_width=True,
+    )
+    interactive_curve_fit_y_axis_label = mo.ui.text(
+        value=str(interactive_curve_fit_edit_defaults["y_axis"] or (
+            interactive_curve_fit_output.aggregate_column if interactive_curve_fit_output is not None else "Value"
+        )), label="Y-label", full_width=True,
+    )
+    return interactive_curve_fit_chart_title, interactive_curve_fit_x_axis_label, interactive_curve_fit_y_axis_label
+
+
+@app.cell
 def _(
     interactive_curve_fit_condition,
     interactive_curve_fit_output,
     interactive_curve_fit_series,
     interactive_curve_fit_view,
     interactive_curve_fit_range,
+    interactive_curve_fit_chart_title,
+    interactive_curve_fit_x_axis_label,
+    interactive_curve_fit_y_axis_label,
     mo,
 ):
     interactive_curve_fit_time_series_plot = None
@@ -2768,6 +2792,9 @@ def _(
                 condition=interactive_curve_fit_condition,
                 output=interactive_curve_fit_output,
                 selected_range=(interactive_curve_fit_range.value["start"], interactive_curve_fit_range.value["end"]),
+                title=interactive_curve_fit_chart_title.value,
+                x_axis_label=interactive_curve_fit_x_axis_label.value,
+                y_axis_label=interactive_curve_fit_y_axis_label.value,
             ),
             config={"displaylogo": False, "responsive": True},
             label="Fit X-range selection",
@@ -2917,6 +2944,9 @@ def _(
     interactive_curve_fit_save_button,
     interactive_curve_fit_selection,
     interactive_curve_fit_edit_record,
+    interactive_curve_fit_chart_title,
+    interactive_curve_fit_x_axis_label,
+    interactive_curve_fit_y_axis_label,
     save_interactive_fit_record,
 ):
     interactive_curve_fit_save_error = None
@@ -2936,6 +2966,12 @@ def _(
                     interactive_curve_fit_catalog,
                     interactive_curve_fit_computation,
                     interactive_curve_fit_selection,
+                    chart_settings={
+                        "title": interactive_curve_fit_chart_title.value,
+                        "x_axis": interactive_curve_fit_x_axis_label.value,
+                        "y_axis": interactive_curve_fit_y_axis_label.value,
+                        "legend_location": "best",
+                    },
                     update_record=interactive_curve_fit_edit_record,
                 )
             except InteractiveFitRecordError as error:
@@ -3052,6 +3088,9 @@ def _(
     interactive_curve_fit_output,
     interactive_curve_fit_series,
     interactive_curve_fit_view,
+    interactive_curve_fit_chart_title,
+    interactive_curve_fit_x_axis_label,
+    interactive_curve_fit_y_axis_label,
     mo,
 ):
     interactive_curve_fit_fit_plot = None
@@ -3068,6 +3107,9 @@ def _(
                 interactive_curve_fit_computation,
                 condition=interactive_curve_fit_condition,
                 output=interactive_curve_fit_output,
+                title=interactive_curve_fit_chart_title.value,
+                x_axis_label=interactive_curve_fit_x_axis_label.value,
+                y_axis_label=interactive_curve_fit_y_axis_label.value,
             ),
             config={"displaylogo": False, "responsive": True},
             label="Calculated fit result",
@@ -3088,6 +3130,9 @@ def _(
     interactive_curve_fit_output_selector,
     interactive_curve_fit_readiness,
     interactive_curve_fit_rationale,
+    interactive_curve_fit_chart_title,
+    interactive_curve_fit_x_axis_label,
+    interactive_curve_fit_y_axis_label,
     interactive_curve_fit_reload_button,
     interactive_curve_fit_export_button,
     interactive_curve_fit_export_error,
@@ -3147,6 +3192,9 @@ def _(
             model_selector=interactive_curve_fit_model_selector,
             output_selector=interactive_curve_fit_output_selector,
             rationale=interactive_curve_fit_rationale,
+            chart_title=interactive_curve_fit_chart_title,
+            x_axis_label=interactive_curve_fit_x_axis_label,
+            y_axis_label=interactive_curve_fit_y_axis_label,
             export_fit=interactive_curve_fit_export_button,
             export_format=interactive_curve_fit_export_format,
             export_record=interactive_curve_fit_export_record,

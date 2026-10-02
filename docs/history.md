@@ -11,6 +11,19 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-10-02
+
+### Interactive curve-fit chart labels and fit legend
+
+- Added editable Title, X-label, and Y-label controls to the Interactive Curve
+  Fit view. They update both live Plotly charts and are saved with approved IF
+  records, then restored when a saved fit is re-edited.
+- Live fit legends now include the fitted equation, diagnostics, and parameter
+  estimates at Plotly's stable upper-right best-equivalent location. Static
+  SVG/PNG exports continue to use Matplotlib's literal `loc="best"` legend.
+- Added chart-label/legend coverage to the parameter-response interactive-fit
+  test.
+
 ## 2026-09-30
 
 ### Plot-editor legend fields and independent typography

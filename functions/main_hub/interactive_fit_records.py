@@ -43,6 +43,7 @@ DEFAULT_FIT_CHART_SETTINGS = {
     "renderer": "plotly",
     "template": "plotly_white",
     "height": 560,
+    "legend_location": "best",
     "x_axis": "Elapsed time (h)",
     "selected_encoding": "blue aggregate mean with visible standard-deviation bars when available",
     "excluded_encoding": "muted gray aggregate and replicate observations",

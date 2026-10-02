@@ -56,6 +56,58 @@ class InteractiveCurveFitControls:
     saved_fit_selector: Any = None
     reload_saved: Any = None
     range_inputs: Any = None
+    chart_title: Any = None
+    x_axis_label: Any = None
+    y_axis_label: Any = None
+
+
+def _best_legend_layout(*, title: str | None = None) -> dict[str, object]:
+    """Use a readable in-plot equivalent of Matplotlib's ``loc='best'``.
+
+    Plotly has no automatic ``best`` legend location.  Keeping the legend in
+    the upper-right plot corner is its closest stable equivalent, while its
+    opaque background keeps data and fit diagnostics legible.
+    """
+    layout: dict[str, object] = {
+        "x": 0.99,
+        "xanchor": "right",
+        "y": 0.99,
+        "yanchor": "top",
+        "bgcolor": "rgba(255,255,255,0.88)",
+        "bordercolor": "rgba(0,0,0,0.2)",
+        "borderwidth": 1,
+        "font": {"size": 11},
+    }
+    if title:
+        layout["title"] = {"text": title, "font": {"size": 10}}
+    return layout
+
+
+def _live_fit_legend_annotation(computation: CurveFitComputedResult) -> str:
+    """Format every saved fit detail for the live Plotly legend title."""
+    if not computation.succeeded or computation.fit_result is None:
+        return "Fit details unavailable"
+    parameter_names = {
+        "single_exponential_decay": ("A", "k", "C"),
+        "linear": ("m", "b"),
+        "logarithmic": ("A", "B"),
+        "hill": ("bottom", "top", "ec50", "hill_coefficient"),
+        "sinusoidal": ("amplitude", "angular_frequency", "phase", "offset"),
+    }.get(computation.fit_family, ())
+    result = computation.fit_result
+    lines = [computation.equation or computation.fit_family]
+    for key, label in (("r_squared", "R²"), ("MASE", "MASE"), ("rmse", "RMSE")):
+        value = _format_number(result.get(key))
+        if value != "not available":
+            lines.append(f"{label} = {value}")
+    for name in parameter_names:
+        estimate = _format_number(result.get(name))
+        if estimate == "not available":
+            continue
+        standard_error = _format_number(result.get(f"{name}_std_err"))
+        suffix = f" ± {standard_error}" if standard_error != "not available" else ""
+        lines.append(f"{name} = {estimate}{suffix}")
+    return "<br>".join(lines)
 
 
 def build_time_series_figure(
@@ -64,6 +116,9 @@ def build_time_series_figure(
     condition: CurveFitCondition,
     output: CurveFitOutput,
     selected_range: tuple[float, float] | None = None,
+    title: str | None = None,
+    x_axis_label: str | None = None,
+    y_axis_label: str | None = None,
 ):
     """Build the horizontal-brush Plotly view for one catalog selection."""
     import plotly.graph_objects as go
@@ -105,14 +160,14 @@ def build_time_series_figure(
         )
     )
     figure.update_layout(
-        title={"text": f"{condition.label} — {output.label}", "x": 0.01},
-        xaxis={"title": condition.x_label},
-        yaxis={"title": output.aggregate_column},
+        title={"text": title or f"{condition.label} — {output.label}", "x": 0.01},
+        xaxis={"title": x_axis_label or condition.x_label},
+        yaxis={"title": y_axis_label or output.aggregate_column},
         hovermode="closest",
         dragmode="select",
         selectdirection="h",
-        legend={"orientation": "h", "y": -0.2},
-        margin={"l": 70, "r": 30, "t": 70, "b": 90},
+        legend=_best_legend_layout(),
+        margin={"l": 70, "r": 30, "t": 70, "b": 60},
         height=560,
         template="plotly_white",
     )
@@ -134,6 +189,9 @@ def build_fitted_time_series_figure(
     *,
     condition: CurveFitCondition,
     output: CurveFitOutput,
+    title: str | None = None,
+    x_axis_label: str | None = None,
+    y_axis_label: str | None = None,
 ):
     """Render a reviewed fit with selected and excluded observations distinct."""
     import plotly.graph_objects as go
@@ -228,12 +286,12 @@ def build_fitted_time_series_figure(
             annotation_position="top left",
         )
     figure.update_layout(
-        title={"text": f"Fit result — {condition.label} — {output.label}", "x": 0.01},
-        xaxis={"title": condition.x_label},
-        yaxis={"title": output.aggregate_column},
+        title={"text": title or f"Fit result — {condition.label} — {output.label}", "x": 0.01},
+        xaxis={"title": x_axis_label or condition.x_label},
+        yaxis={"title": y_axis_label or output.aggregate_column},
         hovermode="closest",
-        legend={"orientation": "h", "y": -0.2},
-        margin={"l": 70, "r": 30, "t": 70, "b": 90},
+        legend=_best_legend_layout(title=_live_fit_legend_annotation(computation)),
+        margin={"l": 70, "r": 30, "t": 70, "b": 60},
         height=560,
         template="plotly_white",
     )
@@ -368,10 +426,13 @@ def build_saved_fit_figure(record: InteractiveFitRecord):
     ))
     figure.add_trace(go.Scatter(x=curve.get("timepoints", []), y=curve.get("values", []), mode="lines", name="Saved fitted curve"))
     figure.update_layout(
-        title=f"Saved {record.id} v{record.revision} — historical snapshot",
+        title=(
+            f"{settings.get('title', f'Saved {record.id} v{record.revision}')}"
+            " — historical snapshot"
+        ),
         xaxis_title=settings.get("x_axis", payload["source"].get("x_label", "Elapsed time (h)")),
         yaxis_title=settings.get("y_axis", payload["source"]["aggregate_column"]),
-        legend_title_text=fit_legend_annotation(payload).replace("\n", "<br>"),
+        legend=_best_legend_layout(title=fit_legend_annotation(payload).replace("\n", "<br>")),
         template="plotly_white", height=500,
     )
     return figure
@@ -399,6 +460,10 @@ def render_interactive_curve_fit(
                         controls.output_selector,
                         controls.model_selector,
                         controls.rationale,
+                        mo.md("#### Chart labels"),
+                        controls.chart_title if controls.chart_title is not None else mo.md(""),
+                        controls.x_axis_label if controls.x_axis_label is not None else mo.md(""),
+                        controls.y_axis_label if controls.y_axis_label is not None else mo.md(""),
                         controls.range_inputs if controls.range_inputs is not None else mo.md(""),
                         controls.reload,
                         _selection_notice(state),

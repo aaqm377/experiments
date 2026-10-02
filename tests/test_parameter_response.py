@@ -10,7 +10,10 @@ from functions.main_hub.interactive_curve_fit import (
     snap_curve_fit_time_selection, CurveFitCatalogError,
 )
 from functions.main_hub.interactive_fit_records import save_interactive_fit_record
-from functions.main_hub.views.interactive_curve_fit import build_time_series_figure
+from functions.main_hub.views.interactive_curve_fit import (
+    build_fitted_time_series_figure,
+    build_time_series_figure,
+)
 from functions.parameter_series import parameter_series_frame
 from functions.experiment_records.interactive_fit_evidence import list_interactive_fit_records, export_interactive_fit
 
@@ -57,6 +60,15 @@ class ParameterResponseTests(unittest.TestCase):
             self.assertAlmostEqual(fit.fit_result["b"], 1)
             figure = build_time_series_figure(series, condition=condition, output=output)
             self.assertEqual(figure.layout.xaxis.title.text, "OD600 (AU)")
+            edited = build_fitted_time_series_figure(
+                series, fit, condition=condition, output=output,
+                title="Edited response", x_axis_label="Dose (AU)", y_axis_label="Relative RLU (%)",
+            )
+            self.assertEqual(edited.layout.title.text, "Edited response")
+            self.assertEqual(edited.layout.xaxis.title.text, "Dose (AU)")
+            self.assertEqual(edited.layout.yaxis.title.text, "Relative RLU (%)")
+            self.assertEqual(edited.layout.legend.x, 0.99)
+            self.assertIn("m =", edited.layout.legend.title.text)
             saved = save_interactive_fit_record(catalog, fit, selection)
             self.assertEqual(saved.payload["source"]["x_column"], "parameter_1_value")
             self.assertEqual(saved.payload["chart_settings"]["x_axis"], "OD600 (AU)")

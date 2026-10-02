@@ -17,7 +17,8 @@ def _workbook_matches(record: InteractiveFitRecord, catalog: CurveFitDataCatalog
 def interactive_fit_defaults(record: InteractiveFitRecord | None) -> dict[str, object]:
     if record is None:
         return {"x_column": "time", "condition_id": None, "output_id": None,
-                "fit_family": None, "rationale": "", "range": None}
+                "fit_family": None, "rationale": "", "range": None,
+                "title": None, "x_axis": None, "y_axis": None}
     payload = record.payload
     source = payload["source"]
     selection = payload["selection"]
@@ -26,9 +27,13 @@ def interactive_fit_defaults(record: InteractiveFitRecord | None) -> dict[str, o
     bounds = tuple(requested) if isinstance(requested, list) and len(requested) == 2 else (
         (min(points), max(points)) if points else None
     )
+    settings = payload.get("chart_settings")
+    settings = settings if isinstance(settings, Mapping) else {}
     return {"x_column": source.get("x_column", "time"), "condition_id": source["condition_id"],
             "output_id": source.get("output_id"), "fit_family": payload["model"]["id"],
-            "rationale": payload.get("rationale") or "", "range": bounds}
+            "rationale": payload.get("rationale") or "", "range": bounds,
+            "title": settings.get("title"), "x_axis": settings.get("x_axis"),
+            "y_axis": settings.get("y_axis")}
 
 
 def interactive_fit_reload_notice(record: InteractiveFitRecord | None, catalog: CurveFitDataCatalog | None) -> str | None:
