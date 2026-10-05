@@ -326,10 +326,12 @@ def plan_mirror(
 def discover_canonical_notes(experiment_root: Path | str) -> tuple[Path, ...]:
     """Find version 1 canonical notes with at least one companion run."""
 
+    from .run_identity import is_run_alias
+
     run_root = Path(experiment_root).resolve()
     canonical_notes: list[Path] = []
     for path in sorted(run_root.glob("*/*.md")):
-        if path.stem != path.parent.name:
+        if path.is_symlink() or is_run_alias(path.parent) or path.stem != path.parent.name:
             continue
         metadata, _ = _frontmatter(path)
         if (

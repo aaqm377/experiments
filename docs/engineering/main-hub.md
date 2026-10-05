@@ -126,6 +126,41 @@ New families begin with the reference master configuration. Cloned families inhe
 
 Edit mode loads the current `master_config.yaml` into a YAML editor and validates syntax, stage order, workbook naming, parameter types, and referenced Python modules/functions before saving. An in-place save requires a current workbook preview, the review checkbox, and the exact run name typed into the overwrite field. Only `template.xlsx`, `plate_setup.xlsx`, `master_config.yaml`, and `gen_template_info.yaml` are replaced. The hub preserves `raw_data/`, `results/`, plots, reports, analysis artifacts, and every other run-local file. Previous setup files are copied to a timestamped `setup_backups/` folder before replacement.
 
+#### Rename a saved run
+
+Load a run in **Edit a current run**, save any pending layout/YAML edits, then
+expand **Rename saved run** below the loaded-draft summary. Enter a new
+`YYMMDD_<family>_rN` name, review the metadata preview, type the exact current
+name, and check the confirmation before clicking **Rename saved run**.
+This separate action operates on persisted files, not unsaved editor changes.
+It reloads the renamed run in Edit Run without moving to Process.
+
+The rename updates the folder and record filename, current YAML/CSV identity,
+CSV provenance hash, canonical record date/family/replicate/experiment ID,
+default title, evidence metadata, live result/report/plot indexes, and related
+run-record links. Custom titles remain authored; companion runs retain their
+canonical scientific identity. Affected Stage 9 family dossiers and their
+index are refreshed while preserving curated interpretation, and Study Hub
+reloads them. A family with no remaining canonical runs keeps its curated
+dossier with an empty source ledger.
+
+Raw acquisition filenames, scientific workbooks, figures, IF records and
+exports, plot iteration SVGs/sidecars/baselines, historical logs, backups, and
+immutable Study Hub synthesis versions are not rewritten. Old directory and
+record paths remain managed forwarding symlinks, excluded from run discovery.
+An existing root-level old-name input workbook gets a new-name forwarding
+link. Saved IF records remain valid under their old identities only when
+their exact hashes match the rename journal. Existing studies/syntheses may
+become stale against the refreshed source ledger; they are never silently
+re-synthesized or edited.
+
+Name/date/path checks, case-insensitive and internal-file collision checks,
+record/evidence validation, queued/active-job checks, fit/iteration locks, and
+stale-preview checks run before writes. Original mutable metadata is backed
+up under `experiment_data/.run_rename_backups/<transaction>/`; a failed
+transaction restores metadata, dossiers, names, and forwarding links. Do not
+rename concurrently with manual filesystem edits or external pipeline tools.
+
 The same Set Up panel can build the selected run's `master_config.yaml` without cloning an earlier run. Its module selectors are populated from the canonical YAMLs under:
 
 ```text
@@ -481,6 +516,12 @@ automatically promotes interpretations into scientific conclusions.
 - `functions/main_hub/setup_actions.py` defines typed plate-type, clear-well, and apply-values requests and applies one request to an immutable setup draft. It returns the updated draft, retained selection, and user-facing result message without reading widgets or mutating notebook state.
 - `functions/main_hub/setup_actions.py` also owns keyboard clipboard validation and copy/paste results; nonce tracking and Marimo state setters remain in the notebook.
 - `functions/main_hub/setup_session.py` validates and prepares setup initialization, plate-count changes, and save specifications. It does not own notebook state setters, spinners, or filesystem writes.
+- `functions/main_hub/run_rename.py` owns rename preflight, backed-up metadata
+  updates, affected family-ledger refresh, forwarding links, and rollback.
+  `functions/experiment_records/run_identity.py` reads the journal for managed
+  alias discovery and exact-hash historical IF identity validation.
+  `views/setup_rename.py` owns only rename controls/presentation; notebook cells
+  own confirmation values, the explicit action, and editor/catalog handoff.
 - `functions/main_hub/pipeline_submission.py` validates the selected run, confirmation, pipeline readiness, source roles, and Drive-versus-raw copy policy before a job is enqueued.
 - `functions/main_hub/plate_widget.py`, `plate_widget.js`, and `plate_widget.css` implement the color-aware pointer-drag well selector and synchronize its selection with Marimo.
 - `functions/main_hub/config_builder.py` owns step-template discovery, config assembly, validation, rendering, and atomic replacement.

@@ -526,11 +526,14 @@ def extract_record_entities(
 def discover_record_runs(experiment_root: Path | str) -> tuple[Path, ...]:
     """Find direct run folders that either own a note or a plate workbook."""
 
+    from .run_identity import is_run_alias
+
     root = Path(experiment_root).resolve()
     return tuple(
         path
         for path in sorted(root.iterdir())
         if path.is_dir()
+        and not is_run_alias(path)
         and (
             (path / f"{path.name}.md").is_file()
             or (path / "plate_setup.xlsx").is_file()

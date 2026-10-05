@@ -439,10 +439,12 @@ def plan_legacy_evidence_map(
 def discover_canonical_notes(experiment_root: Path | str) -> tuple[Path, ...]:
     """Find all version 1 canonical experiment notes."""
 
+    from .run_identity import is_run_alias
+
     root = Path(experiment_root).resolve()
     notes: list[Path] = []
     for path in sorted(root.glob("*/*.md")):
-        if path.stem != path.parent.name:
+        if path.stem != path.parent.name or is_run_alias(path.parent):
             continue
         metadata, _ = _frontmatter(path)
         if (

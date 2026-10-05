@@ -23,6 +23,7 @@ def build_setup_start_widgets(
     *,
     mode: str,
     run_records: Sequence[Any],
+    preferred_edit_name: str | None = None,
 ) -> SetupStartWidgets:
     """Build source and new-layout controls for the selected setup mode."""
     cloneable_runs = [
@@ -55,7 +56,7 @@ def build_setup_start_widgets(
         ),
         edit_source=mo.ui.dropdown(
             options=edit_options,
-            value=next(iter(edit_options), None),
+            value=preferred_edit_name if preferred_edit_name in edit_options else next(iter(edit_options), None),
             allow_select_none=False,
             searchable=True,
             label="Current run to edit in place",

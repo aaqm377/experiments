@@ -563,6 +563,7 @@ def render_integrated_setup(
     review_controls: SetupReviewControls,
     *,
     configuration_panel: Any = None,
+    rename_panel: Any = None,
 ) -> Any:
     """Render the integrated setup workflow from explicit state and controls."""
     return mo.vstack(
@@ -584,6 +585,7 @@ def render_integrated_setup(
                 identity.initialize_message,
             ),
             _draft_summary(identity),
+            rename_panel if rename_panel is not None else mo.md(""),
             _layout_editor(layout, layout_controls),
             _edit_config_section(identity, review, review_controls),
             mo.md("### Workbook preview"),

@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Callable, Iterable, Iterator, Sequence
 
 import yaml
+from functions.experiment_records.run_identity import is_run_alias
 
 from functions.pipeline_stages import (
     PIPELINE_STAGES,
@@ -232,7 +233,7 @@ def discover_runs(experiment_root: str | Path = EXPERIMENT_ROOT) -> list[RunReco
     records = [
         describe_run(path)
         for path in root.iterdir()
-        if path.is_dir() and not path.name.startswith(".")
+        if path.is_dir() and not path.name.startswith(".") and not is_run_alias(path)
     ]
     return sorted(
         records,

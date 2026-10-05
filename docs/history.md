@@ -13,6 +13,25 @@ Each session entry should include:
 
 ## 2026-10-05
 
+### Confirmed run renaming from Edit Run
+
+- Added the saved-run rename section, metadata preview, typed-name/checkbox
+  confirmation, and editor/catalog/Study Hub handoff in `main_hub.py` and
+  `views/setup_rename.py`; source selection follows the selected renamed run.
+- Added `run_rename.py` for preflight, metadata backups, atomic replacements,
+  family dossier refresh, managed historical links, and rollback. Added
+  `run_identity.py` and discovery guards to prevent duplicate alias runs and
+  retain exact-hash IF provenance without rewriting historical artifacts.
+- Added 14 rename regressions covering identity/CSV hashes, custom titles,
+  canonical/companion links, collisions, confirmation, active jobs/fit locks,
+  stale previews, injected failures, family interpretation, and immutable
+  IF/plot preservation. Updated architecture and Main Hub workflow docs.
+- Verified 153 focused rename/setup/record/family/fit/plot tests, Marimo check,
+  and HTML export. Broader suites retain two unrelated failures: a mocked-chart
+  widget lacks `.value`, and an old tab-count assertion expects three instead
+  of four. The relevant chart and tab-definition cells are unchanged.
+  No real experiment run was renamed during feature development.
+
 ### Build new-run YAML before the final setup save
 
 - Moved the new-draft configuration builder ahead of the final setup-save

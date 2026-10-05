@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Any, Mapping
 from xml.etree import ElementTree
 
+from .run_identity import preserved_fit_identity
+
 
 INTERACTIVE_FIT_DIRECTORY = "interactive_fits"
 _FIT_ID = re.compile(r"^IF(?P<number>[0-9]+)$")
@@ -128,7 +130,9 @@ def _validate_record(
         or type(payload.get("revision", 1)) is not int
         or (match.group("revision") is not None and int(match.group("revision")) < 2)
         or payload.get("kind") != "interactive_curve_fit"
-        or payload.get("run_id") != run_path.name
+        or (payload.get("run_id") != run_path.name and not preserved_fit_identity(
+            run_path, path, payload.get("run_id"), record_sha256,
+        ))
         or not isinstance(source, Mapping)
         or not isinstance(selection, Mapping)
         or not isinstance(model, Mapping)

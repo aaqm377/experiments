@@ -755,12 +755,14 @@ def plan_plate_layout(
 
 
 def discover_experiment_notes(experiment_root: Path | str) -> tuple[Path, ...]:
+    from .run_identity import is_run_alias
+
     root = Path(experiment_root).resolve()
     return tuple(
         sorted(
             path
             for path in root.glob("*/*.md")
-            if path.stem == path.parent.name
+            if path.stem == path.parent.name and not is_run_alias(path.parent)
         )
     )
 

@@ -231,11 +231,13 @@ def discover_documented_no_svg_runs(
 ) -> tuple[Path, ...]:
     """Return run directories with a versioned local note and no SVG output."""
 
+    from .run_identity import is_run_alias
+
     root = Path(experiment_root).resolve()
     runs: list[Path] = []
     for note in sorted(root.glob("*/*.md")):
         run = note.parent
-        if note.name != f"{run.name}.md":
+        if note.is_symlink() or is_run_alias(run) or note.name != f"{run.name}.md":
             continue
         if not tuple((run / "results" / "svg").rglob("*.svg")):
             runs.append(run)

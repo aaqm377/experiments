@@ -87,6 +87,13 @@ The repository is organized around a small set of stable responsibilities.
   its reviewed control/stage/diff in the job record rather than treating it as
   a cosmetic plot iteration.
 - `functions/main_hub/integrated_setup.py` owns experiment-family naming, replicate selection, canonical plate-layout state, workbook preview generation, cloning, and atomic setup-folder creation.
+- `functions/main_hub/run_rename.py` owns saved-run rename planning and the
+  backed-up, rollback-capable identity/reference and family-ledger transaction.
+  `functions/experiment_records/run_identity.py` reads managed forwarding-link
+  history and verifies unchanged historical IF identities by exact hash.
+  `views/setup_rename.py` creates/presents controls; `main_hub.py` alone owns
+  their values, explicit action trigger, catalog refresh, and editor reload.
+  Immutable scientific artifacts and synthesis versions retain provenance.
 - `functions/main_hub/setup_session.py`, `setup_actions.py`, and `pipeline_submission.py` provide typed setup/session mutations and pipeline-submission validation without depending on Marimo widgets or notebook state.
 - `functions/main_hub/config_builder.py` catalogs canonical step YAML modules, assembles and validates the four processing stages, and safely writes run-local master configurations.
 - `functions/main_hub/lifecycle.py` derives a pure Experiment Hub

@@ -1594,10 +1594,11 @@ def _(datetime, mo):
 
 
 @app.cell
-def _(integrated_setup_mode, run_records, setup_start_view):
+def _(get_selected_run_name, integrated_setup_mode, run_records, setup_start_view):
     _setup_start_widgets = setup_start_view.build_setup_start_widgets(
         mode=integrated_setup_mode.value,
         run_records=run_records,
+        preferred_edit_name=get_selected_run_name(),
     )
     integrated_clone_source = _setup_start_widgets.clone_source
     integrated_default_plate_type = _setup_start_widgets.default_plate_type
@@ -1768,6 +1769,93 @@ def _(
 def _(get_setup_draft):
     integrated_setup_draft = get_setup_draft()
     return (integrated_setup_draft,)
+
+
+@app.cell
+def _(mo):
+    from functions.main_hub import run_rename as run_rename_service
+    from functions.main_hub.views import setup_rename as setup_rename_view
+
+    get_rename_feedback, set_rename_feedback = mo.state(None)
+    return get_rename_feedback, run_rename_service, set_rename_feedback, setup_rename_view
+
+
+@app.cell
+def _(integrated_setup_draft, setup_rename_view):
+    rename_widgets = setup_rename_view.build_rename_widgets(integrated_setup_draft)
+    return (rename_widgets,)
+
+
+@app.cell
+def _(integrated_setup_draft, rename_widgets, run_rename_service):
+    rename_plan = None
+    rename_preview_error = None
+    if integrated_setup_draft is not None and integrated_setup_draft.mode == "edit":
+        if rename_widgets.name.value.strip() != integrated_setup_draft.experiment_name:
+            try:
+                rename_plan = run_rename_service.plan_run_rename(
+                    integrated_setup_draft.source_path, rename_widgets.name.value,
+                )
+            except Exception as exc:
+                rename_preview_error = str(exc)
+    return rename_plan, rename_preview_error
+
+
+@app.cell
+def _(mo, rename_plan, rename_widgets):
+    rename_button = mo.ui.run_button(
+        label="Rename saved run",
+        disabled=(rename_plan is None or not rename_widgets.confirm.value
+                  or rename_widgets.original.value.strip() != rename_plan.source.name),
+    )
+    return (rename_button,)
+
+
+@app.cell
+def _(
+    get_run_catalog_revision, rename_button, rename_plan, rename_widgets,
+    run_rename_service, set_rename_feedback, set_run_catalog_revision,
+    set_selected_run_name, set_setup_checked_fields, set_setup_clipboard_feedback,
+    set_setup_condition_plan, set_setup_config_text, set_setup_draft,
+    set_setup_plate, set_setup_selection, setup_session,
+):
+    if rename_button.value and rename_plan is not None:
+        try:
+            _result = run_rename_service.rename_run(
+                rename_plan, confirmed_name=rename_widgets.original.value,
+                confirmed=rename_widgets.confirm.value,
+            )
+        except Exception as exc:
+            set_rename_feedback(f"Rename not completed: {exc}")
+        else:
+            set_selected_run_name(_result.run_path.name)
+            set_run_catalog_revision(get_run_catalog_revision() + 1)
+            set_rename_feedback(f"Renamed {_result.previous_name} to {_result.run_path.name}. "
+                                f"Original metadata backup: {_result.backup_path}")
+            _loaded = setup_session.initialize_setup(
+                mode="edit", edit_source=str(_result.run_path), proposal=None,
+                plate_format=96, plate_count=1, default_plate_type="Luminescence",
+            )
+            set_setup_config_text(_loaded.config_text)
+            set_setup_draft(_loaded.draft)
+            set_setup_checked_fields(())
+            set_setup_clipboard_feedback(None)
+            set_setup_plate(1)
+            set_setup_selection(())
+            set_setup_condition_plan(_loaded.condition_plan_rows)
+    return
+
+
+@app.cell
+def _(
+    get_rename_feedback, integrated_setup_draft, rename_button, rename_plan,
+    rename_preview_error, rename_widgets, setup_rename_view,
+):
+    setup_rename_panel = setup_rename_view.render_rename_panel(
+        integrated_setup_draft, rename_widgets, rename_button, rename_plan,
+        rename_preview_error, get_rename_feedback(),
+    )
+    return (setup_rename_panel,)
 
 
 @app.cell
@@ -4776,6 +4864,7 @@ def _(
     setup_review_state,
     setup_start_controls,
     setup_view,
+    setup_rename_panel,
 ):
     integrated_setup_panel = setup_view.render_integrated_setup(
         setup_identity_state,
@@ -4785,6 +4874,7 @@ def _(
         setup_review_state,
         setup_review_controls,
         configuration_panel=config_builder_panel if config_pending_setup else None,
+        rename_panel=setup_rename_panel,
     )
     return (integrated_setup_panel,)
 
@@ -6280,9 +6370,10 @@ def _(mo):
 
 
 @app.cell
-def _(FamilyDossierError, discover_family_dossiers, study_reload_button):
-    """Read the Stage 9 ledgers only when this notebook cell is refreshed."""
+def _(FamilyDossierError, discover_family_dossiers, get_run_catalog_revision, study_reload_button):
+    """Reload ledgers on explicit refresh or a successful catalog mutation."""
 
+    _catalog_revision = get_run_catalog_revision()
     _study_dossier_reload_request = study_reload_button.value
     try:
         study_dossiers = discover_family_dossiers()
