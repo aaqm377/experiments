@@ -27,6 +27,22 @@ Each session entry should include:
   documented the workflow in `docs/engineering/main-hub.md`. Verified 43
   focused tests, Marimo check, and HTML export.
 
+### Independent gradient and per-condition plot colors
+
+- Added the Use Gradient checkbox, Blue/Green/Red/Custom selectors, and editable
+  HEX endpoints in `main_hub.py` and `views/plot_editor.py`; switching palettes
+  or toggling does not reset endpoint or condition-style widgets.
+- Added pure palette/provenance/color rules in `plot_gradients.py`, adapter
+  validation/rendering, and editor save/reload/Master Override support. Individual
+  colors override gradients; marker-only edits leave palette colors active.
+  Bar condition colors are now editable without changing other bars.
+- Extended editor, adapter, and widget tests; updated architecture and
+  `docs/engineering/interactive-plot-iterations.md`. Scientific data, canonical
+  outputs, and unrelated working-tree changes are preserved.
+- Verified 48 focused editor/widget/renderer/iteration tests, Marimo check,
+  and HTML export. Pure palette rules are isolated from reactive controls and
+  persistence rather than embedded in the notebook.
+
 ## 2026-10-02
 
 ### Plot-editor title font size

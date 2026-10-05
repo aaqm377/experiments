@@ -3997,10 +3997,54 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
 
 
 @app.cell
+def _(mo, plot_editor_default_values, selected_editable_plot):
+    from functions.main_hub.plot_gradients import GRADIENT_PALETTES
+
+    plot_editor_gradient_enabled = mo.ui.checkbox(
+        value=bool(plot_editor_default_values.get("gradient_enabled", False)),
+        label="Use Gradient", disabled=selected_editable_plot is None,
+    )
+    plot_editor_gradient_palette = mo.ui.dropdown(
+        options=list(GRADIENT_PALETTES),
+        value=plot_editor_default_values.get("gradient_palette", "Blue"),
+        allow_select_none=False, label="Gradient palette", full_width=True,
+    )
+    plot_editor_gradient_endpoints = mo.ui.dictionary({
+        f"{palette}_{endpoint}": mo.ui.text(
+            value=str(plot_editor_default_values.get(f"gradient_{endpoint}", color))
+            if palette == plot_editor_default_values.get("gradient_palette", "Blue") else color,
+            label=f"{endpoint.title()} HEX", full_width=True,
+        )
+        for palette, colors in GRADIENT_PALETTES.items()
+        for endpoint, color in zip(("low", "high"), colors)
+    })
+    return plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_editor_gradient_endpoints
+
+
+@app.cell
+def _(mo, plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_editor_gradient_endpoints):
+    plot_editor_gradient_panel = mo.vstack([
+        plot_editor_gradient_enabled,
+        mo.vstack([
+            plot_editor_gradient_palette,
+            mo.hstack([
+                plot_editor_gradient_endpoints.elements[f"{plot_editor_gradient_palette.value}_low"],
+                plot_editor_gradient_endpoints.elements[f"{plot_editor_gradient_palette.value}_high"],
+            ], widths="equal"),
+            mo.md("Colors progress in the recorded condition order. Individual HEX edits override the palette."),
+        ]) if plot_editor_gradient_enabled.value else mo.md(""),
+    ])
+    return (plot_editor_gradient_panel,)
+
+
+@app.cell
 def _(
     plot_editor_auto_fit_conditions,
     plot_editor_condition_selection,
     plot_editor_condition_style_fields,
+    plot_editor_gradient_enabled,
+    plot_editor_gradient_palette,
+    plot_editor_gradient_endpoints,
     plot_editor_font_sizes,
     plot_editor_legend_label_fields,
     plot_editor_legend_options,
@@ -4036,6 +4080,10 @@ def _(
     plot_editor_yscale,
 ):
     plot_editor_fields = {
+        "gradient_enabled": plot_editor_gradient_enabled.value,
+        "gradient_palette": plot_editor_gradient_palette.value,
+        "gradient_low": plot_editor_gradient_endpoints.value[f"{plot_editor_gradient_palette.value}_low"],
+        "gradient_high": plot_editor_gradient_endpoints.value[f"{plot_editor_gradient_palette.value}_high"],
         **plot_editor_font_sizes.value,
         "legend_label_fields": plot_editor_default_values.get("legend_label_fields", {}),
         "legend_identity_fields": {
@@ -6011,6 +6059,7 @@ def _(
     plot_editor_condition_clear_all,
     plot_editor_condition_select_all,
     plot_editor_condition_table,
+    plot_editor_gradient_panel,
     plot_editor_conditions_message,
     plot_editor_default_error,
     plot_editor_grid,
@@ -6082,6 +6131,7 @@ def _(
             condition_clear_all=plot_editor_condition_clear_all,
             condition_select_all=plot_editor_condition_select_all,
             condition_table=plot_editor_condition_table,
+            gradient=plot_editor_gradient_panel,
             confirm_save=plot_editor_save_confirm,
             figure_height=plot_editor_height,
             figure_width=plot_editor_width,

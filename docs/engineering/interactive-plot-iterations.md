@@ -360,6 +360,11 @@ explicitly recorded producer condition IDs. A condition selection is visual only
 it does not alter raw data, analysis, canonical PDFs, or `master_config.yaml`.
 It removes each linked line, confidence band, bar, error-bar segment,
 individual point, and legend entry from the rebuilt figure.
+
+**Use Gradient** is a checkbox above the condition table. When enabled, it shows Blue, Green, Red, and Custom palettes, with editable six-digit low/high HEX endpoints for every palette. Switching palettes or toggling off/on retains endpoint edits during the editor session; saved iterations retain the selected palette/endpoints. Colors interpolate across the full recorded condition catalog in producer order, so hiding a condition does not reassign the other colors. Off restores canonical colors unless an explicit individual edit is present.
+
+Gradient settings are independent of per-condition HEX edits. Individual colors take precedence for explicitly linked lines, bands, bar values, and legend handles. Marker/line-style-only changes do not freeze a baseline color over the gradient. Bar-only condition rows expose HEX editing; their style/marker placeholders remain fixed. Shared artists with multiple different conditions, unlinked artists, and light-schedule spans are not guessed or recolored. Legacy recipes without artist provenance require a Plotting rerun. `gradient` and `condition_colors` overrides round-trip through immutable saves, reload/recreation, and Master Visual Override JSON without changing data or canonical artifacts.
+
 Normalization, aggregation, controls, fitting, data filtering, and other
 scientific transformations are rejected rather than being misrepresented as a
 visual `vN` edit. The adapter preserves recipe defaults when a field is not
@@ -467,6 +472,7 @@ unchanged.
 | `functions/main_hub/plot_iterations.py` | Typed records, validation, baseline/staleness and next-version rules, registry/sidecar parsing, atomic writes, and hashes | Run path, indexes, rendered SVG bytes, and explicit metadata | `results/plot_iterations/` files and immutable catalog values | Marimo widgets or plotting-module imports |
 | `functions/plotting/plot_recipes.py` | Capture a portable recipe from canonical Matplotlib artists | Fully rendered figure and optional producer context | JSON-safe axes, series, style, and source metadata | Marimo widgets, registry mutation, or raw-data writes |
 | `functions/main_hub/plot_recipe_adapter.py` | Reconstruct one recipe with safe visual overrides | Recipe and explicit overrides | In-memory figure or SVG text plus renderer metadata | Registry mutation, UI state, or file writes |
+| `functions/main_hub/plot_gradients.py` | Palette validation, interpolation, and provenance-linked color precedence | Recipe, gradient, individual colors | Recolored recipe copy; no I/O | Marimo, notebook state, or iteration registry |
 | Run Hub editor | Controls, preview, selection, save confirmation | Explicit plot/iteration view model | Calls services; renders feedback | Direct file mutation or hidden widget reads |
 | Evidence curator | Immutable `F0X` snapshot and manifest linkage | Chosen materialized iteration | Canonical evidence update | Plot rendering |
 

@@ -24,6 +24,7 @@ from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import AutoLocator, ScalarFormatter
 
 from functions.plotting.plot_recipes import PLOT_RECIPE_VERSION, validate_plot_recipe
+from .plot_gradients import normalize_gradient, apply_condition_colors
 from functions.plotting.plot_labels import X_LABEL_FIELDS, format_x_label, normalize_x_label_fields
 from functions.plotting.legend_labels import (
     ALL_LEGEND_FIELDS, format_legend_identity, legend_field_options, normalize_legend_fields,
@@ -80,6 +81,7 @@ FONT_SIZE_FIELDS = (
     "y_label_fontsize", "legend_fontsize",
 )
 _OVERRIDE_FIELDS = {
+    "gradient", "condition_colors",
     *FONT_SIZE_FIELDS,
     "legend_label_fields",
     "legend_identity_fields",
@@ -455,6 +457,21 @@ def normalize_plot_recipe_overrides(
             f"Unsupported plot override(s): {', '.join(sorted(unsupported))}."
         )
     normalized: dict[str, object] = {}
+    if "gradient" in raw:
+        try:
+            normalized["gradient"] = normalize_gradient(raw["gradient"])
+        except ValueError as error:
+            raise PlotRecipeAdapterError(str(error)) from error
+        if normalized["gradient"]["enabled"] and not recipe_supports_condition_filter(recipe):
+            raise PlotRecipeAdapterError("Gradient requires explicit condition-to-artist provenance; rerun Plotting.")
+    if "condition_colors" in raw:
+        colors = _mapping(raw["condition_colors"], field="condition_colors")
+        available = {item["id"] for item in recipe_conditions(recipe)}
+        if set(colors) - available:
+            raise PlotRecipeAdapterError("Condition colors contain unknown condition IDs.")
+        normalized["condition_colors"] = {
+            key: _color(value, field=f"condition_colors.{key}") for key, value in colors.items()
+        }
     for name in FONT_SIZE_FIELDS:
         if name in raw:
             size = _number(raw[name], field=name, minimum=1)
@@ -1236,6 +1253,9 @@ def render_plot_recipe(
 ) -> RecipeRender:
     """Rebuild one canonical recipe with safe visual-only overrides."""
     normalized = normalize_plot_recipe_overrides(recipe, overrides)
+    recipe = apply_condition_colors(
+        recipe, normalized.get("gradient"), normalized.get("condition_colors"),
+    )
     axes_recipe = _mapping(recipe["axes"], field="recipe.axes")
     x_recipe = _mapping(axes_recipe.get("x"), field="recipe.axes.x")
     y_recipe = _mapping(axes_recipe.get("y"), field="recipe.axes.y")

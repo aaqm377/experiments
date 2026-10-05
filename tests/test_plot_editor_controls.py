@@ -39,6 +39,8 @@ class PlotEditorControlTests(unittest.TestCase):
         values = {name: SimpleNamespace(value=0) for name in arguments}
         values.update(plot_editor_font_sizes=font_control, plot_editor_legend_label_fields=legend_control,
                       plot_editor_legend_options=options, plot_editor_default_values=defaults,
+                      plot_editor_gradient_palette=SimpleNamespace(value="Blue"),
+                      plot_editor_gradient_endpoints=SimpleNamespace(value={"Blue_low": "#d6eaff", "Blue_high": "#1e5b99"}),
                       plot_editor_x_label_fields=SimpleNamespace(value=[]))
         fields, = assemble(**values)
         for name, size in fonts.items():
@@ -52,6 +54,25 @@ class PlotEditorControlTests(unittest.TestCase):
         self.assertIn("selection", options)
         self.assertIn("reference", options)
         self.assertNotIn("parameter_1_value", options)
+
+    def test_gradient_widgets_restore_endpoints_and_toggle_visibility_without_reset(self):
+        factory, args = _cell_defining("plot_editor_gradient_enabled")
+        self.assertEqual(set(args), {"mo", "plot_editor_default_values", "selected_editable_plot"})
+        enabled, palette, endpoints = factory(mo, {
+            "gradient_enabled": True, "gradient_palette": "Red",
+            "gradient_low": "#abcdef", "gradient_high": "#123456",
+        }, object())
+        self.assertTrue(enabled.value)
+        self.assertEqual(palette.value, "Red")
+        self.assertEqual(endpoints.value["Red_low"], "#abcdef")
+        self.assertEqual(endpoints.value["Blue_high"], "#1e5b99")
+        self.assertEqual(set(key.split("_")[0] for key in endpoints.value), {"Blue", "Green", "Red", "Custom"})
+        render, _ = _cell_defining("plot_editor_gradient_panel")
+        on, = render(mo, enabled, palette, endpoints)
+        off, = render(mo, SimpleNamespace(value=False), palette, endpoints)
+        self.assertIn("Gradient palette", on.text)
+        self.assertNotIn("Gradient palette", off.text)
+        self.assertEqual(endpoints.value["Red_low"], "#abcdef")
 
 
 if __name__ == "__main__":

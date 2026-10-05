@@ -31,6 +31,59 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_bar_condition_hex_edit_overrides_gradient_and_survives_reload(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            index_path = run / "results/svg/lum_graphs/plot_index.json"
+            index = json.loads(index_path.read_text())
+            figure, axes = plt.subplots()
+            bars = axes.bar([1, 2], [3, 4], color=["#336699", "#cc8844"])
+            for bar, condition_id in zip(bars, ("condition-a", "condition-b")):
+                bar._experiment_condition_id = condition_id
+            set_plot_recipe_context(figure, {"conditions": index["plots"][0]["recipe"]["conditions"]})
+            index["plots"][0]["recipe"] = recipe_from_matplotlib(figure, plot_key="01_signal_over_time")
+            index_path.write_text(json.dumps(index))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            self.assertEqual(fields["condition_styles"]["condition-a"], "#336699 | - | none")
+            fields["gradient_enabled"] = True
+            fields["condition_styles"]["condition-a"] = "#ff00ff | - | none"
+            preview = preview_plot_editor(plot, fields)
+            self.assertEqual(preview.overrides["condition_colors"], {"condition-a": "#ff00ff"})
+            save_plot_editor_preview(run, preview)
+            restored = plot_editor_fields_from_recreation(plot, list_plot_editor_recreation_sources(run, plot)[0])
+            self.assertEqual(build_plot_editor_overrides(plot, restored), preview.overrides)
+
+    def test_gradient_round_trip_and_manual_color_precedence(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            fields.update(gradient_enabled=True, gradient_palette="Green",
+                          gradient_low="#eeeeee", gradient_high="#008000")
+            # A marker-only edit must not freeze the original color over the gradient.
+            fields["condition_styles"]["condition-a"] = "#336699 | -- | s"
+            preview = preview_plot_editor(plot, fields)
+            self.assertNotIn("color", preview.overrides["series"]["line-1"])
+            fields["condition_styles"]["condition-b"] = "#ff00ff | - | none"
+            preview = preview_plot_editor(plot, fields)
+            self.assertEqual(preview.overrides["condition_colors"], {"condition-b": "#ff00ff"})
+            self.assertEqual(parse_master_visual_override(
+                plot, master_visual_override_json(plot, preview.overrides)
+            ), preview.overrides)
+            save_plot_editor_preview(run, preview)
+            source = list_plot_editor_recreation_sources(run, plot)[0]
+            restored = plot_editor_fields_from_recreation(plot, source)
+            self.assertTrue(restored["gradient_enabled"])
+            self.assertEqual(restored["gradient_palette"], "Green")
+            self.assertEqual(restored["gradient_low"], "#eeeeee")
+            self.assertEqual(restored["gradient_high"], "#008000")
+            self.assertEqual(build_plot_editor_overrides(plot, restored), preview.overrides)
+            restored["gradient_enabled"] = False
+            off = build_plot_editor_overrides(plot, restored)
+            self.assertFalse(off["gradient"]["enabled"])
+            self.assertEqual(off["condition_colors"], {"condition-b": "#ff00ff"})
+
     def tearDown(self) -> None:
         plt.close("all")
 

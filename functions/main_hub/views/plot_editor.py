@@ -48,6 +48,7 @@ class PlotEditorControls:
     condition_clear_all: Any = None
     condition_select_all: Any = None
     condition_table: Any = None
+    gradient: Any = None
     bar_timepoint_input: Any = None
     bar_timepoint_slider: Any = None
     recreation_selector: Any = None
@@ -185,6 +186,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                         widths="equal",
                         gap=0.5,
                     ),
+                    controls.gradient if controls.gradient is not None else mo.md(""),
                     controls.condition_table,
                     controls.auto_fit_conditions,
                 ],

@@ -697,6 +697,10 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "master_visual_override": "",
         "series": "{}",
         "condition_styles": plot_editor_condition_style_texts(plot),
+        "gradient_enabled": False,
+        "gradient_palette": "Blue",
+        "gradient_low": "#d6eaff",
+        "gradient_high": "#1e5b99",
         "light_schedule_enabled": False,
         "light_schedule_type": "intervals",
         "light_schedule_unit": "hours",
@@ -820,18 +824,28 @@ def _require_hex_color(value: object, *, field: str) -> str:
 
 
 def plot_editor_condition_style_texts(plot: EditablePlotRecipe) -> dict[str, str]:
-    """Return editable line-style text keyed by stable condition ID.
+    """Return editable line-style or bar-color text keyed by condition ID.
 
     The text format is ``color | line style | marker`` (for example,
-    ``#336699 | -- | o``).  Conditions without their own line artist are
-    deliberately absent: changing them would otherwise alter a shared artist.
+    ``#336699 | -- | o``). Bar-only entries expose color with fixed style/marker
+    placeholders; unlinked/shared artists remain deliberately absent.
     """
-    return {
+    result = {
         condition_id: _style_text(
             series[0].get("style") if isinstance(series[0].get("style"), Mapping) else {}
         )
         for condition_id, series in _condition_line_series(plot).items()
     }
+    for series in plot.recipe.get("series", []):
+        if series.get("mark") != "bar":
+            continue
+        for bar in series.get("values", []):
+            condition_id = bar.get("condition_id")
+            if condition_id and condition_id not in result:
+                style = bar.get("style", series.get("style", {}))
+                color = style.get("color", style.get("facecolor", ""))
+                result[condition_id] = f"{_hex_color(color)} | - | none"
+    return result
 
 
 def _read_recreation_source(
@@ -947,6 +961,9 @@ def plot_editor_fields_from_recreation(
     if not source.reusable:
         return fields
     overrides = source.overrides
+    if isinstance(overrides.get("gradient"), Mapping):
+        for key in ("enabled", "palette", "low", "high"):
+            fields[f"gradient_{key}"] = overrides["gradient"][key]
     for name in FONT_SIZE_FIELDS:
         if name in overrides:
             fields[name] = overrides[name]
@@ -1006,6 +1023,11 @@ def plot_editor_fields_from_recreation(
             style.update(raw_style)
             fields["condition_styles"][condition_id] = _style_text(style)
         fields["series"] = json.dumps(remaining_series, sort_keys=True)
+    for condition_id, color in overrides.get("condition_colors", {}).items():
+        if condition_id in fields["condition_styles"]:
+            parts = fields["condition_styles"][condition_id].split("|")
+            parts[0] = str(color)
+            fields["condition_styles"][condition_id] = " | ".join(part.strip() for part in parts)
     light_interval = overrides.get("light_interval")
     if isinstance(light_interval, Mapping):
         fields["light_interval_enabled"] = True
@@ -1071,7 +1093,7 @@ def _condition_style_overrides(
     overrides: dict[str, dict[str, object]] = {}
     for condition_id, raw_text in value.items():
         condition_id = str(condition_id)
-        if condition_id not in line_series:
+        if condition_id not in defaults:
             # The UI includes a disabled placeholder for conditions represented
             # only by points/bars/shared artists. It is informational, not an
             # attempted style override.
@@ -1091,11 +1113,15 @@ def _condition_style_overrides(
                 "for example '#336699 | -- | o'."
             )
         color, linestyle, marker = parts
-        for series in line_series[condition_id]:
+        _require_hex_color(color, field=f"Condition style for {condition_id!r}")
+        baseline_parts = [part.strip() for part in defaults[condition_id].split("|")]
+        if condition_id not in line_series and parts[1:] != baseline_parts[1:]:
+            raise PlotEditorError("Bar conditions support HEX color edits only; keep style and marker unchanged.")
+        for series in line_series.get(condition_id, ()):
             overrides[str(series.get("id"))] = {
-                "color": _require_hex_color(color, field=f"Condition style for {condition_id!r}"),
-                "linestyle": linestyle,
-                "marker": marker,
+                key: value for key, value, baseline in zip(
+                    ("color", "linestyle", "marker"), parts, baseline_parts,
+                ) if value != baseline
             }
     return overrides
 
@@ -1111,6 +1137,14 @@ def build_plot_editor_overrides(
     if missing:
         raise PlotEditorError(f"Editor fields are missing: {', '.join(missing)}.")
     overrides: dict[str, object] = {}
+    gradient = {
+        key: fields[f"gradient_{key}"] for key in ("enabled", "palette", "low", "high")
+    }
+    if gradient["enabled"] or any(
+        fields[f"gradient_{key}"] != defaults[f"gradient_{key}"]
+        for key in ("palette", "low", "high")
+    ):
+        overrides["gradient"] = gradient
     identity_fields = normalize_legend_fields(fields["legend_identity_fields"])
     if identity_fields is None:
         raise PlotEditorError("Legend identity fields must be a checklist mapping.")
@@ -1213,6 +1247,14 @@ def build_plot_editor_overrides(
     # each condition.  Its explicit choices take precedence over advanced JSON
     # for the same line, which keeps the live preview unsurprising.
     series.update(_condition_style_overrides(plot, fields["condition_styles"]))
+    condition_colors = {}
+    for condition_id, baseline in defaults["condition_styles"].items():
+        current = fields["condition_styles"].get(condition_id, baseline)
+        color = current.split("|")[0].strip()
+        if color != baseline.split("|")[0].strip():
+            condition_colors[condition_id] = _require_hex_color(color, field="Condition color")
+    if condition_colors:
+        overrides["condition_colors"] = condition_colors
     if series:
         overrides["series"] = dict(series)
     conditions = plot_editor_conditions(plot)

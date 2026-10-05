@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import unittest
 import warnings
+import copy
 
 import matplotlib.pyplot as plt
 from matplotlib.collections import LineCollection
 from matplotlib.patches import Rectangle
+from matplotlib.colors import to_hex
 
 from functions.main_hub.plot_recipe_adapter import (
     PlotRecipeAdapterError,
@@ -19,6 +21,49 @@ from functions.plotting.plot_recipes import recipe_from_matplotlib, set_plot_rec
 
 
 class PlotRecipeAdapterTests(unittest.TestCase):
+    def test_gradient_endpoints_and_individual_colors_render_without_mutating_data(self):
+        recipe = self._condition_recipe()
+        original = copy.deepcopy(recipe)
+        gradient = {"enabled": True, "palette": "Custom", "low": "#112233", "high": "#aabbcc"}
+        render = render_plot_recipe(recipe, {"gradient": gradient})
+        axes = render.figure.axes[0]
+        self.assertEqual(to_hex(axes.lines[0].get_color()), "#112233")
+        self.assertEqual(to_hex(axes.lines[1].get_color()), "#aabbcc")
+        self.assertEqual([to_hex(bar.get_facecolor()) for bar in axes.patches[:2]], ["#112233", "#aabbcc"])
+        self.assertEqual([to_hex(line.get_color()) for line in axes.get_legend().get_lines()], ["#112233", "#aabbcc"])
+        self.assertEqual(recipe, original)
+        tuned = render_plot_recipe(recipe, {
+            "gradient": gradient, "condition_colors": {"condition-a": "#ff00ff"},
+        }).figure.axes[0]
+        self.assertEqual(to_hex(tuned.lines[0].get_color()), "#ff00ff")
+        self.assertEqual(to_hex(tuned.patches[0].get_facecolor()), "#ff00ff")
+        self.assertEqual(to_hex(tuned.lines[1].get_color()), "#aabbcc")
+        self.assertEqual([to_hex(line.get_color()) for line in tuned.get_legend().get_lines()], ["#ff00ff", "#aabbcc"])
+        off = render_plot_recipe(recipe, {
+            "gradient": {**gradient, "enabled": False},
+            "condition_colors": {"condition-a": "#ff00ff"},
+        }).figure.axes[0]
+        self.assertEqual(to_hex(off.lines[0].get_color()), "#ff00ff")
+        self.assertEqual(to_hex(off.lines[1].get_color()), "#cc8844")
+
+    def test_gradient_validation_rejects_invalid_hex_and_missing_provenance(self):
+        recipe = self._condition_recipe()
+        for bad in ("blue", "#123", "#zzzzzz"):
+            with self.subTest(color=bad), self.assertRaises(PlotRecipeAdapterError):
+                normalize_plot_recipe_overrides(recipe, {
+                    "gradient": {"enabled": True, "low": bad, "high": "#ffffff"},
+                })
+        with self.assertRaises(PlotRecipeAdapterError):
+            normalize_plot_recipe_overrides(self._recipe(), {"gradient": {"enabled": True}})
+
+    def test_condition_filter_does_not_reassign_gradient_colors(self):
+        recipe = self._condition_recipe()
+        axes = render_plot_recipe(recipe, {
+            "gradient": {"enabled": True, "low": "#ffffff", "high": "#0000ff"},
+            "included_conditions": ["condition-b"],
+        }).figure.axes[0]
+        self.assertEqual(to_hex(axes.lines[0].get_color()), "#0000ff")
+
     def tearDown(self) -> None:
         plt.close("all")
 

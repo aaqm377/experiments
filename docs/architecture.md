@@ -76,6 +76,7 @@ The repository is organized around a small set of stable responsibilities.
   filtering, returning an in-memory figure or SVG without mutating iteration
   records or pipeline output.
 - `functions/main_hub/plot_editor.py` discovers current recipe-backed plots,
+  delegates pure palette/condition-color rules to `plot_gradients.py`,
   prepares/staleness-checks previews, lists verified stale iterations for
   explicit comparison/recreation, and explicitly joins a confirmed SVG to the
   immutable iteration service. `views/plot_editor.py` renders the corresponding
