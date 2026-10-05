@@ -41,6 +41,7 @@ class PlotEditorControlTests(unittest.TestCase):
                       plot_editor_legend_options=options, plot_editor_default_values=defaults,
                       plot_editor_gradient_palette=SimpleNamespace(value="Blue"),
                       plot_editor_gradient_endpoints=SimpleNamespace(value={"Blue_low": "#d6eaff", "Blue_high": "#1e5b99"}),
+                      plot_editor_color_options=SimpleNamespace(value={"gradient_flat": "#999999", "gradient_negative": "#eaeaea", "gradient_positive": "#6f6f6f", "point_borders": False}),
                       plot_editor_x_label_fields=SimpleNamespace(value=[]))
         fields, = assemble(**values)
         for name, size in fonts.items():
@@ -68,10 +69,17 @@ class PlotEditorControlTests(unittest.TestCase):
         self.assertEqual(endpoints.value["Blue_high"], "#1e5b99")
         self.assertEqual(set(key.split("_")[0] for key in endpoints.value), {"Blue", "Green", "Red", "Custom"})
         render, _ = _cell_defining("plot_editor_gradient_panel")
-        on, = render(mo, enabled, palette, endpoints)
-        off, = render(mo, SimpleNamespace(value=False), palette, endpoints)
+        options_factory, _ = _cell_defining("plot_editor_color_options")
+        options, = options_factory(mo, {}, object())
+        on, = render(mo, enabled, palette, endpoints, options)
+        off, = render(mo, SimpleNamespace(value=False), palette, endpoints, options)
         self.assertIn("Gradient palette", on.text)
         self.assertNotIn("Gradient palette", off.text)
+        for panel in (on, off):
+            self.assertIn("Negative control HEX", panel.text)
+            self.assertIn("Positive control HEX", panel.text)
+            self.assertIn("Black data-point borders", panel.text)
+        self.assertIn("Experimental flat HEX", off.text)
         self.assertEqual(endpoints.value["Red_low"], "#abcdef")
 
 

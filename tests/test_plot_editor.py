@@ -60,7 +60,9 @@ class PlotEditorTests(unittest.TestCase):
             plot = list_editable_plot_recipes(run)[0]
             fields = plot_editor_defaults(plot)
             fields.update(gradient_enabled=True, gradient_palette="Green",
-                          gradient_low="#eeeeee", gradient_high="#008000")
+                          gradient_low="#eeeeee", gradient_high="#008000",
+                          gradient_flat="#998877", gradient_negative="#123456",
+                          gradient_positive="#654321", point_borders=True)
             # A marker-only edit must not freeze the original color over the gradient.
             fields["condition_styles"]["condition-a"] = "#336699 | -- | s"
             preview = preview_plot_editor(plot, fields)
@@ -78,6 +80,10 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual(restored["gradient_palette"], "Green")
             self.assertEqual(restored["gradient_low"], "#eeeeee")
             self.assertEqual(restored["gradient_high"], "#008000")
+            self.assertEqual(restored["gradient_negative"], "#123456")
+            self.assertEqual(restored["gradient_positive"], "#654321")
+            self.assertEqual(restored["gradient_flat"], "#998877")
+            self.assertTrue(restored["point_borders"])
             self.assertEqual(build_plot_editor_overrides(plot, restored), preview.overrides)
             restored["gradient_enabled"] = False
             off = build_plot_editor_overrides(plot, restored)
@@ -189,10 +195,13 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual(sidecar["overrides"]["included_conditions"], ["condition-a"])
             self.assertTrue(sidecar["overrides"]["auto_fit_conditions"])
 
-    def test_unchanged_fields_produce_no_visual_override(self):
+    def test_gradient_off_flattens_canonical_gradient_and_disables_point_borders(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
-            self.assertEqual(build_plot_editor_overrides(plot, plot_editor_defaults(plot)), {})
+            overrides = build_plot_editor_overrides(plot, plot_editor_defaults(plot))
+            self.assertFalse(overrides["gradient"]["enabled"])
+            self.assertEqual(overrides["gradient"]["flat"], "#999999")
+            self.assertFalse(overrides["point_borders"])
 
     def test_fonts_and_legend_fields_save_copy_and_recreate(self):
         with tempfile.TemporaryDirectory() as tmpdir:

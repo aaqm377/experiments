@@ -81,7 +81,7 @@ FONT_SIZE_FIELDS = (
     "y_label_fontsize", "legend_fontsize",
 )
 _OVERRIDE_FIELDS = {
-    "gradient", "condition_colors",
+    "gradient", "condition_colors", "point_borders",
     *FONT_SIZE_FIELDS,
     "legend_label_fields",
     "legend_identity_fields",
@@ -457,6 +457,10 @@ def normalize_plot_recipe_overrides(
             f"Unsupported plot override(s): {', '.join(sorted(unsupported))}."
         )
     normalized: dict[str, object] = {}
+    if "point_borders" in raw:
+        if not isinstance(raw["point_borders"], bool):
+            raise PlotRecipeAdapterError("point_borders must be true or false.")
+        normalized["point_borders"] = raw["point_borders"]
     if "gradient" in raw:
         try:
             normalized["gradient"] = normalize_gradient(raw["gradient"])
@@ -746,6 +750,7 @@ def _render_series(
     series: Mapping[str, object],
     override: Mapping[str, object],
     active_conditions: set[str] | None,
+    point_borders: bool | None = None,
 ) -> None:
     if override.get("visible") is False:
         return
@@ -763,6 +768,9 @@ def _render_series(
             return
         if mark == "line":
             kwargs.pop("hatch", None)
+            if point_borders is not None:
+                kwargs.update(markeredgecolor="black" if point_borders else "none",
+                              markeredgewidth=1 if point_borders else 0)
             axes.plot(x_values, y_values, **kwargs)
         else:
             size = override.get("size", style.get("sizes"))
@@ -773,15 +781,31 @@ def _render_series(
                 # Preserve the cap marker instead of turning it into dots.
                 kwargs.pop("hatch", None)
                 kwargs["linestyle"] = "none"
+                # Error-bar caps are marker-only lines too; removing their
+                # marker edges would erase the uncertainty caps themselves.
+                if point_borders is not None and style.get("marker") not in {"_", "|", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}:
+                    kwargs.update(markeredgecolor="black" if point_borders else "none",
+                                  markeredgewidth=1 if point_borders else 0)
                 axes.plot(x_values, y_values, **kwargs)
             else:
                 if size is not None:
                     kwargs["s"] = size
+                # Keep per-replicate face colors, including aligned arrays.
+                raw_colors = style.get("color")
+                if "color" not in override and isinstance(raw_colors, list) and raw_colors and isinstance(raw_colors[0], list):
+                    color_ids = series.get("condition_ids")
+                    if len(raw_colors) > 1 and isinstance(color_ids, list) and len(color_ids) == len(raw_colors):
+                        raw_colors = [color for color, identity in zip(raw_colors, color_ids)
+                                      if _is_included(str(identity), active_conditions)]
+                    kwargs["color"] = raw_colors
                 kwargs.pop("linewidth", None)
                 kwargs.pop("linestyle", None)
                 kwargs.pop("marker", None)
                 kwargs.pop("markersize", None)
                 kwargs.pop("hatch", None)
+                if point_borders is not None:
+                    kwargs.update(edgecolors="black" if point_borders else "none",
+                                  linewidths=1 if point_borders else 0)
                 axes.scatter(x_values, y_values, **kwargs)
         return
     if mark == "bar":
@@ -1295,6 +1319,7 @@ def render_plot_recipe(
             series_item,
             _mapping(series_overrides.get(str(series_item.get("id")), {}), field="series override"),
             active_conditions,
+            normalized.get("point_borders"),
         )
     title_kwargs = _text_kwargs(axes_recipe.get("title_style"))
     if "title_fontsize" in normalized:

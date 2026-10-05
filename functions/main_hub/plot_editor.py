@@ -39,6 +39,7 @@ from functions.main_hub.plot_recipe_adapter import (
 )
 from functions.plotting.plot_labels import X_LABEL_FIELDS, normalize_x_label_fields
 from functions.plotting.legend_labels import normalize_legend_fields
+from functions.main_hub.plot_gradients import condition_role
 
 
 PLOT_INDEX_NAME = "plot_index.json"
@@ -701,6 +702,10 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "gradient_palette": "Blue",
         "gradient_low": "#d6eaff",
         "gradient_high": "#1e5b99",
+        "gradient_flat": "#999999",
+        "gradient_negative": "#eaeaea",
+        "gradient_positive": "#6f6f6f",
+        "point_borders": False,
         "light_schedule_enabled": False,
         "light_schedule_type": "intervals",
         "light_schedule_unit": "hours",
@@ -728,6 +733,12 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "legend_fontsize": _font_size_default(legend.get("text_style"), "legend.fontsize"),
     }
     defaults.update(_master_config_light_schedule_defaults(plot))
+    for condition in plot.recipe.get("conditions", []):
+        role = condition_role(condition)
+        if role in {"negative", "positive"}:
+            text = defaults["condition_styles"].get(condition["id"])
+            if text:
+                defaults[f"gradient_{role}"] = text.split("|")[0].strip()
     return defaults
 
 
@@ -962,8 +973,10 @@ def plot_editor_fields_from_recreation(
         return fields
     overrides = source.overrides
     if isinstance(overrides.get("gradient"), Mapping):
-        for key in ("enabled", "palette", "low", "high"):
-            fields[f"gradient_{key}"] = overrides["gradient"][key]
+        for key, value in overrides["gradient"].items():
+            fields[f"gradient_{key}"] = value
+    if "point_borders" in overrides:
+        fields["point_borders"] = overrides["point_borders"]
     for name in FONT_SIZE_FIELDS:
         if name in overrides:
             fields[name] = overrides[name]
@@ -1138,13 +1151,21 @@ def build_plot_editor_overrides(
         raise PlotEditorError(f"Editor fields are missing: {', '.join(missing)}.")
     overrides: dict[str, object] = {}
     gradient = {
-        key: fields[f"gradient_{key}"] for key in ("enabled", "palette", "low", "high")
+        key: fields[f"gradient_{key}"] for key in ("enabled", "palette", "low", "high", "flat", "negative", "positive")
     }
+    needs_flat = any(
+        condition_role(condition) == "experimental"
+        and defaults["condition_styles"].get(condition["id"], "").split("|")[0].strip() != gradient["flat"]
+        for condition in plot.recipe.get("conditions", [])
+    )
     if gradient["enabled"] or any(
         fields[f"gradient_{key}"] != defaults[f"gradient_{key}"]
-        for key in ("palette", "low", "high")
-    ):
+        for key in ("palette", "low", "high", "flat", "negative", "positive")
+    ) or needs_flat:
         overrides["gradient"] = gradient
+    if any(item.get("mark") == "point" or item.get("style", {}).get("marker", "none") not in {"none", "None", "", None}
+           for item in plot.recipe.get("series", [])):
+        overrides["point_borders"] = bool(fields["point_borders"])
     identity_fields = normalize_legend_fields(fields["legend_identity_fields"])
     if identity_fields is None:
         raise PlotEditorError("Legend identity fields must be a checklist mapping.")

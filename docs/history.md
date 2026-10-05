@@ -43,6 +43,23 @@ Each session entry should include:
   and HTML export. Pure palette rules are isolated from reactive controls and
   persistence rather than embedded in the notebook.
 
+### Experimental-only gradients, control HEX colors, and point borders
+
+- Updated `plot_gradients.py` to classify conditions from producer metadata,
+  exclude negative/positive controls from gradient interpolation, and support
+  explicit flat experimental and independent control-class colors.
+- Updated `plot_editor.py`, its view, and `main_hub.py` with editable flat,
+  negative, and positive HEX fields plus a black data-point border checkbox.
+  Individual condition colors retain precedence; bar replicate faces and bands
+  no longer receive palette colors.
+- Extended `plot_recipe_adapter.py` with validated/reloadable point borders,
+  per-point scatter-color preservation under filtering, and an error-bar cap
+  safeguard. Updated renderer/editor/widget tests and added
+  `tests/test_plot_control_colors.py` for mixed-role, point, border, and cap
+  regressions. Documented contracts in the interactive plot-iterations guide.
+- Verified 54 focused tests, Marimo check, and HTML export; preserved scientific
+  data, canonical artifacts, existing saved SVGs, and unrelated local changes.
+
 ## 2026-10-02
 
 ### Plot-editor title font size

@@ -114,8 +114,8 @@ class PlotRecipeAdapterTests(unittest.TestCase):
             figure,
             {
                 "conditions": [
-                    {"id": "condition-a", "label": "Condition A"},
-                    {"id": "condition-b", "label": "Condition B"},
+                    {"id": "condition-a", "label": "Condition A", "control": "experimental"},
+                    {"id": "condition-b", "label": "Condition B", "control": "experimental"},
                 ]
             },
         )
