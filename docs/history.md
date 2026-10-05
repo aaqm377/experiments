@@ -60,6 +60,17 @@ Each session entry should include:
 - Verified 54 focused tests, Marimo check, and HTML export; preserved scientific
   data, canonical artifacts, existing saved SVGs, and unrelated local changes.
 
+### Redmap r4 date correction
+
+- Renamed local run `261005_redmap_test_r4` to `261006_redmap_test_r4`
+  and its canonical Markdown file. Updated the experiment date/IDs, active
+  config input filename, setup metadata, empty evidence-manifest ID, and
+  normalized layout run IDs plus the corresponding recorded CSV hashes.
+- Confirmed clean experiment-note validation, 96 layout rows, and successful
+  Hub discovery/edit loading. Both XLSX workbooks and all scientific settings
+  remain unchanged; the historical `master_config.before-main-hub.yaml` backup
+  is preserved. Run artifacts remain local/Git-ignored; no processing was run.
+
 ## 2026-10-02
 
 ### Plot-editor title font size
