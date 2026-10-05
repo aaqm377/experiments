@@ -44,6 +44,12 @@ def _state(**overrides) -> ConfigBuilderState:
 
 
 class MainHubConfigViewTests(unittest.TestCase):
+    def test_pending_setup_uses_final_setup_save_not_standalone_write(self):
+        panel = render_config_builder(_state(pending_setup=True), _controls())
+        self.assertIn("Save Experiment Setup below", panel.text)
+        self.assertNotIn(">WRITE<", panel.text)
+        self.assertNotIn(">CONFIRM<", panel.text)
+
     def test_config_selection_widgets_prefer_canonical_modules(self):
         modules = (
             SimpleNamespace(

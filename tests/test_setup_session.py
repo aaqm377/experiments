@@ -156,6 +156,8 @@ class SetupSessionTests(unittest.TestCase):
             overwrite_name="",
             edit_config_draft=None,
             edit_config_text="",
+            new_config_draft=SimpleNamespace(valid=True),
+            new_config_text="data_file: session.xlsx\n",
         )
         edit_draft = type(draft)(
             experiment_name=draft.experiment_name,
@@ -178,9 +180,24 @@ class SetupSessionTests(unittest.TestCase):
         )
 
         self.assertFalse(create_spec.overwrite_existing)
-        self.assertIsNone(create_spec.master_config_text)
+        self.assertEqual(create_spec.master_config_text, "data_file: session.xlsx\n")
         self.assertTrue(edit_spec.overwrite_existing)
         self.assertIn("data_file", edit_spec.master_config_text)
+
+    def test_new_save_requires_valid_yaml(self):
+        draft = _draft()
+        for config in (None, SimpleNamespace(valid=False)):
+            with self.subTest(config=config):
+                with self.assertRaisesRegex(ValueError, "Build and validate"):
+                    prepare_setup_save(
+                        draft=draft,
+                        workbook_preview=SimpleNamespace(draft_fingerprint=draft.fingerprint),
+                        confirmed=True,
+                        overwrite_name="",
+                        edit_config_draft=None,
+                        edit_config_text="",
+                        new_config_draft=config,
+                    )
 
     def test_save_validation_preserves_preview_confirmation_and_edit_errors(self):
         draft = _draft()

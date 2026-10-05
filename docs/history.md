@@ -11,6 +11,22 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-10-05
+
+### Build new-run YAML before the final setup save
+
+- Moved the new-draft configuration builder ahead of the final setup-save
+  controls in `main_hub.py` and the setup/config views. It uses the draft's
+  name and geometry, not an existing selected run; standalone writes are
+  unavailable for unsaved drafts.
+- Extended `config_builder.py` with a draft geometry override and
+  `setup_session.py` with validated new-run YAML save requirements. The
+  existing atomic setup save now includes that YAML before the processing
+  handoff. Clone/edit behavior and overwrite safeguards remain unchanged.
+- Added `tests/test_new_setup_config.py` and setup-session/view regressions;
+  documented the workflow in `docs/engineering/main-hub.md`. Verified 43
+  focused tests, Marimo check, and HTML export.
+
 ## 2026-10-02
 
 ### Plot-editor title font size

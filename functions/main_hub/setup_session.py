@@ -134,6 +134,8 @@ def prepare_setup_save(
     overwrite_name: str,
     edit_config_draft: Any,
     edit_config_text: str,
+    new_config_draft: Any = None,
+    new_config_text: str = "",
 ) -> SetupSaveSpec:
     """Validate the reviewed preview and return save parameters."""
     if draft is None:
@@ -148,6 +150,9 @@ def prepare_setup_save(
     if not confirmed:
         raise ValueError("Confirm the reviewed workbook preview first.")
     is_edit = draft.mode == "edit"
+    if draft.mode == "new":
+        if new_config_draft is None or not new_config_draft.valid:
+            raise ValueError("Build and validate master_config.yaml before saving the run.")
     if is_edit:
         if overwrite_name.strip() != draft.experiment_name:
             raise ValueError(
@@ -161,6 +166,9 @@ def prepare_setup_save(
                 "before overwriting the run."
             )
     return SetupSaveSpec(
-        master_config_text=edit_config_text if is_edit else None,
+        master_config_text=(
+            edit_config_text if is_edit
+            else new_config_text if draft.mode == "new" else None
+        ),
         overwrite_existing=is_edit,
     )

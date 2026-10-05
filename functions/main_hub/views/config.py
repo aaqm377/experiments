@@ -18,6 +18,7 @@ class ConfigBuilderState:
     selected_rows: Sequence[Mapping[str, object]]
     write_error: str | None
     write_result: Any
+    pending_setup: bool = False
 
 
 @dataclass(frozen=True)
@@ -212,7 +213,7 @@ def render_config_builder(
         [
             mo.md(
                 "### Build `master_config.yaml`\n"
-                "Choose canonical step modules for the selected experiment. Analysis "
+                "Choose canonical step modules for the setup draft or selected experiment. Analysis "
                 "is optional and may contain multiple modules; an empty selection "
                 "writes `enabled: false`. Choose modules first, then edit their "
                 "parameters in YAML. Changing a module selection regenerates the "
@@ -231,9 +232,13 @@ def render_config_builder(
             _selection_table(state),
             controls.preview_editor,
             _validation_notice(state),
-            controls.write_confirm,
-            controls.write_button,
-            _write_feedback(state),
+            (mo.callout(
+                "This YAML belongs to the unsaved setup draft. Review it, then "
+                "use Save Experiment Setup below to save the full run together.",
+                kind="info",
+            ) if state.pending_setup else controls.write_confirm),
+            mo.md("") if state.pending_setup else controls.write_button,
+            mo.md("") if state.pending_setup else _write_feedback(state),
         ],
         gap=1,
     )

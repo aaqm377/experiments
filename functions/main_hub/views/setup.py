@@ -548,7 +548,7 @@ def _save_notice(state: SetupReviewState) -> Any:
             f"Created `{state.save_result.run_path.name}` with "
             "`template.xlsx`, `plate_setup.xlsx`, `master_config.yaml`, "
             f"and `gen_template_info.yaml`.{clone_note} Refresh the "
-            "experiment list to select it and finish the YAML configuration."
+            "experiment list to select it for processing."
         ),
         kind="success",
     )
@@ -561,6 +561,8 @@ def render_integrated_setup(
     layout_controls: SetupLayoutControls,
     review: SetupReviewState,
     review_controls: SetupReviewControls,
+    *,
+    configuration_panel: Any = None,
 ) -> Any:
     """Render the integrated setup workflow from explicit state and controls."""
     return mo.vstack(
@@ -587,6 +589,8 @@ def render_integrated_setup(
             mo.md("### Workbook preview"),
             review_controls.preview,
             _preview_content(review),
+            configuration_panel if configuration_panel is not None else mo.md(""),
+            mo.md("### Save experiment setup"),
             review_controls.save_confirm,
             (
                 review_controls.overwrite_name

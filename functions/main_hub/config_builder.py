@@ -611,8 +611,9 @@ def build_master_config_preview(
     df_transform: ModuleOption,
     data_analysis: Iterable[ModuleOption] = (),
     plotting: ModuleOption,
+    plate_format: int | None = None,
 ) -> ConfigPreview:
-    """Build and validate a complete config without writing it."""
+    """Build a config without writes, optionally using an unsaved draft's geometry."""
     run_path = (
         run.path if isinstance(run, RunRecord) else Path(run).expanduser().resolve()
     )
@@ -647,6 +648,14 @@ def build_master_config_preview(
         "plotting": _section_config(plotting, run_path),
     }
     config.update({key: value for key, value in existing.items() if key not in known})
+    if plate_format is not None:
+        geometry = PLATE_FORMAT_DEFAULTS[plate_format]
+        for section in (
+            config["data_import"], config["df_transform"],
+            *config["data_analysis"]["scripts"], config["plotting"],
+        ):
+            if "plate_format" in section["params"]:
+                section["params"].update(geometry)
     config["reporting"] = copy.deepcopy(
         existing.get("reporting", DEFAULT_REPORTING)
         if isinstance(existing.get("reporting", DEFAULT_REPORTING), dict)

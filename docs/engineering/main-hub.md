@@ -74,6 +74,8 @@ catalog.
 
 ### Set Up a New Run
 
+For a new-family draft, the YAML builder appears after the workbook preview and before the final **Save Experiment Setup** section. It targets the unsaved draft's run name and plate geometry rather than the selected existing run. Choose modules and edit their YAML parameters before saving; invalid YAML blocks the save. The final action atomically saves the layout and validated `master_config.yaml` together, then selects the saved run and opens **Process a run**. The standalone YAML-write controls are hidden for new drafts; clone and in-place edit configuration behavior is unchanged.
+
 The integrated setup supports three starting points:
 
 - Start a new family by entering a `YYMMDD` run date, family name, plate format, plate count, and default plate type.

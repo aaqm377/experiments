@@ -2221,6 +2221,8 @@ def _(
 @app.cell
 def _(
     experimental_condition_plan_editor,
+    config_draft,
+    config_preview_editor,
     integrated_edit_config_draft,
     integrated_edit_config_editor,
     integrated_overwrite_name,
@@ -2243,6 +2245,8 @@ def _(
                 overwrite_name=integrated_overwrite_name.value,
                 edit_config_draft=integrated_edit_config_draft,
                 edit_config_text=integrated_edit_config_editor.value,
+                new_config_draft=config_draft,
+                new_config_text=config_preview_editor.value,
             )
             is_edit = integrated_setup_draft.mode == "edit"
             with mo.status.spinner(
@@ -2311,6 +2315,20 @@ def _(config_modules, config_view):
 
 
 @app.cell
+def _(integrated_setup_draft, selected_run):
+    from functions.main_hub.controller import EXPERIMENT_ROOT
+
+    config_pending_setup = (
+        integrated_setup_draft is not None and integrated_setup_draft.mode == "new"
+    )
+    config_target = (
+        EXPERIMENT_ROOT / integrated_setup_draft.experiment_name
+        if config_pending_setup else selected_run.path if selected_run else None
+    )
+    return config_pending_setup, config_target
+
+
+@app.cell
 def _(
     build_master_config_preview,
     config_analysis_selector,
@@ -2318,14 +2336,18 @@ def _(
     config_module_lookup,
     config_plotting_selector,
     config_transform_selector,
-    selected_run,
+    config_target,
+    config_pending_setup,
+    integrated_setup_draft,
 ):
     config_preview = None
     config_preview_error = None
-    if selected_run is not None:
+    if config_target is not None:
         try:
             config_preview = build_master_config_preview(
-                selected_run,
+                config_target,
+                plate_format=(integrated_setup_draft.plate_format
+                              if config_pending_setup else None),
                 data_import=config_module_lookup[config_import_selector.value],
                 df_transform=config_module_lookup[config_transform_selector.value],
                 data_analysis=[
@@ -2363,16 +2385,16 @@ def _(
     config_preview,
     config_preview_editor,
     parse_master_config_draft,
-    selected_run,
+    config_target,
 ):
     config_draft = None
     config_draft_error = None
-    if config_preview is not None and selected_run is not None:
+    if config_preview is not None and config_target is not None:
         try:
             config_draft = parse_master_config_draft(
                 config_preview_editor.value,
                 selections=config_preview.selections,
-                expected_data_file=f"{selected_run.name}.xlsx",
+                expected_data_file=f"{config_target.name}.xlsx",
             )
         except Exception as exc:
             config_draft_error = str(exc)
@@ -2382,6 +2404,7 @@ def _(
 @app.cell
 def _(
     config_draft,
+    config_pending_setup,
     config_write_button,
     config_write_confirm,
     selected_run,
@@ -2391,6 +2414,8 @@ def _(
     config_write_result = None
     if config_write_button.value:
         try:
+            if config_pending_setup:
+                raise ValueError("Use Save Experiment Setup to save this draft's YAML.")
             if selected_run is None:
                 raise ValueError("Select the new experiment run first.")
             if config_draft is None:
@@ -4665,6 +4690,8 @@ def _(
 
 @app.cell
 def _(
+    config_builder_panel,
+    config_pending_setup,
     setup_identity_state,
     setup_layout_controls,
     setup_layout_state,
@@ -4680,6 +4707,7 @@ def _(
         setup_layout_controls,
         setup_review_state,
         setup_review_controls,
+        configuration_panel=config_builder_panel if config_pending_setup else None,
     )
     return (integrated_setup_panel,)
 
@@ -4736,6 +4764,7 @@ def _(
 def _(
     config_draft,
     config_draft_error,
+    config_pending_setup,
     config_preview_error,
     config_selected_rows,
     config_view,
@@ -4749,6 +4778,7 @@ def _(
         selected_rows=config_selected_rows,
         write_error=config_write_error,
         write_result=config_write_result,
+        pending_setup=config_pending_setup,
     )
     return (config_builder_state,)
 
@@ -4788,17 +4818,17 @@ def _(config_builder_controls, config_builder_state, config_view):
 @app.cell
 def _(
     config_builder_panel,
+    config_pending_setup,
     integrated_setup_panel,
     legacy_setup_panel,
     mo,
 ):
     setup_panel = mo.vstack(
         [
-            integrated_setup_panel,
-            mo.md("---"),
-            config_builder_panel,
-            mo.md("---"),
             legacy_setup_panel,
+            mo.md("---"),
+            integrated_setup_panel,
+            mo.md("") if config_pending_setup else config_builder_panel,
         ],
         gap=1,
     )

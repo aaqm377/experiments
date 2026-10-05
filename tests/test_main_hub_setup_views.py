@@ -135,6 +135,15 @@ def _review(**overrides) -> SetupReviewState:
 
 
 class MainHubSetupViewTests(unittest.TestCase):
+    def test_configuration_builder_precedes_final_save(self):
+        panel = render_integrated_setup(
+            _identity(), _start_controls(), _layout(), _layout_controls(),
+            _review(), _review_controls(), configuration_panel=_marker("YAML-BUILDER"),
+        )
+        self.assertLess(panel.text.index("Workbook preview"), panel.text.index("YAML-BUILDER"))
+        self.assertLess(panel.text.index("YAML-BUILDER"), panel.text.index("SAVE-CONFIRM"))
+        self.assertLess(panel.text.index("SAVE-CONFIRM"), panel.text.index(">SAVE<"))
+
     def test_bulk_field_buttons_update_checked_fields(self):
         source = Path(__file__).resolve().parents[1] / "main_hub.py"
         module = ast.parse(source.read_text(encoding="utf-8"))
