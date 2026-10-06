@@ -706,6 +706,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "gradient_negative": "#eaeaea",
         "gradient_positive": "#6f6f6f",
         "point_borders": False,
+        "data_values_visible": False,
         "light_schedule_enabled": False,
         "light_schedule_type": "intervals",
         "light_schedule_unit": "hours",
@@ -731,6 +732,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "x_label_fontsize": _font_size_default(x_axis.get("label_style"), "axes.labelsize"),
         "y_label_fontsize": _font_size_default(y_axis.get("label_style"), "axes.labelsize"),
         "legend_fontsize": _font_size_default(legend.get("text_style"), "legend.fontsize"),
+        "data_value_fontsize": _font_size_default({}, "font.size"),
     }
     defaults.update(_master_config_light_schedule_defaults(plot))
     for condition in plot.recipe.get("conditions", []):
@@ -977,6 +979,8 @@ def plot_editor_fields_from_recreation(
             fields[f"gradient_{key}"] = value
     if "point_borders" in overrides:
         fields["point_borders"] = overrides["point_borders"]
+    if "data_values_visible" in overrides:
+        fields["data_values_visible"] = bool(overrides["data_values_visible"])
     for name in FONT_SIZE_FIELDS:
         if name in overrides:
             fields[name] = overrides[name]
@@ -1166,6 +1170,8 @@ def build_plot_editor_overrides(
     if any(item.get("mark") == "point" or item.get("style", {}).get("marker", "none") not in {"none", "None", "", None}
            for item in plot.recipe.get("series", [])):
         overrides["point_borders"] = bool(fields["point_borders"])
+    if bool(fields["data_values_visible"]) != defaults["data_values_visible"]:
+        overrides["data_values_visible"] = bool(fields["data_values_visible"])
     identity_fields = normalize_legend_fields(fields["legend_identity_fields"])
     if identity_fields is None:
         raise PlotEditorError("Legend identity fields must be a checklist mapping.")

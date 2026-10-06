@@ -74,6 +74,18 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         self.assertAlmostEqual(bars[0].get_width(), 0.8)
         self.assertAlmostEqual(bars[0].get_x() + bars[0].get_width() / 2, 0.0)
         self.assertEqual(tuple(round(value, 6) for value in axes.get_xlim()), (-0.5, 0.5))
+        error_segments = [collection for collection in axes.collections if isinstance(collection, LineCollection)]
+        self.assertTrue(error_segments)
+        self.assertTrue(all(point[0] == 0.0 for point in error_segments[0].get_segments()[0]))
+
+    def test_bar_data_values_use_the_requested_font_size(self):
+        axes = render_plot_recipe(
+            self._condition_recipe(),
+            {"data_values_visible": True, "data_value_fontsize": 17},
+        ).figure.axes[0]
+
+        self.assertEqual([text.get_text() for text in axes.texts], ["2", "4"])
+        self.assertTrue(all(text.get_fontsize() == 17 for text in axes.texts))
 
     def tearDown(self) -> None:
         plt.close("all")

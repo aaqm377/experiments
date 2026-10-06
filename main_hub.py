@@ -4162,6 +4162,7 @@ def _(
     plot_editor_gradient_endpoints,
     plot_editor_color_options,
     plot_editor_font_sizes,
+    plot_editor_data_values,
     plot_editor_legend_label_fields,
     plot_editor_legend_options,
     plot_editor_default_values,
@@ -4202,6 +4203,7 @@ def _(
         "gradient_low": plot_editor_gradient_endpoints.value[f"{plot_editor_gradient_palette.value}_low"],
         "gradient_high": plot_editor_gradient_endpoints.value[f"{plot_editor_gradient_palette.value}_high"],
         **plot_editor_font_sizes.value,
+        "data_values_visible": plot_editor_data_values.value,
         "legend_label_fields": plot_editor_default_values.get("legend_label_fields", {}),
         "legend_identity_fields": {
             field: field in plot_editor_legend_label_fields.value
@@ -4278,9 +4280,15 @@ def _(legend_field_options, mo, plot_editor_default_values, selected_editable_pl
             ("x_label_fontsize", "X-label font size"),
             ("y_label_fontsize", "Y-label font size"),
             ("legend_fontsize", "Legend font size"),
+            ("data_value_fontsize", "Data-value font size"),
         )
     })
-    return plot_editor_font_sizes, plot_editor_legend_label_fields, plot_editor_legend_options
+    plot_editor_data_values = mo.ui.checkbox(
+        value=bool(plot_editor_default_values.get("data_values_visible", False)),
+        label="Show data values on bars",
+        disabled=_disabled,
+    )
+    return plot_editor_data_values, plot_editor_font_sizes, plot_editor_legend_label_fields, plot_editor_legend_options
 
 
 @app.cell
@@ -6206,6 +6214,7 @@ def _(
     plot_editor_title,
     plot_editor_view,
     plot_editor_font_sizes,
+    plot_editor_data_values,
     plot_editor_legend_label_fields,
     plot_editor_width,
     plot_editor_xlabel,
@@ -6259,6 +6268,7 @@ def _(
             legend_visible=plot_editor_legend_visible,
             legend_label_fields=plot_editor_legend_label_fields,
             font_sizes=plot_editor_font_sizes,
+            data_values=plot_editor_data_values,
             light_interval=plot_editor_light_schedule,
             master_visual_override=plot_editor_master_visual_override,
             pane_split=plot_editor_pane_split,

@@ -78,7 +78,7 @@ _MARKERS = {
 }
 FONT_SIZE_FIELDS = (
     "title_fontsize", "x_tick_fontsize", "y_tick_fontsize", "x_label_fontsize",
-    "y_label_fontsize", "legend_fontsize",
+    "y_label_fontsize", "legend_fontsize", "data_value_fontsize",
 )
 _OVERRIDE_FIELDS = {
     "gradient", "condition_colors", "point_borders",
@@ -104,6 +104,7 @@ _OVERRIDE_FIELDS = {
     "replace_light_overlay",
     "included_conditions",
     "auto_fit_conditions",
+    "data_values_visible",
 }
 _SERIES_OVERRIDE_FIELDS = {
     "visible",
@@ -482,6 +483,10 @@ def normalize_plot_recipe_overrides(
             if not math.isfinite(size) or size > 200:
                 raise PlotRecipeAdapterError(f"{name} must be between 1 and 200 points.")
             normalized[name] = size
+    if "data_values_visible" in raw:
+        if not isinstance(raw["data_values_visible"], bool):
+            raise PlotRecipeAdapterError("data_values_visible must be true or false.")
+        normalized["data_values_visible"] = raw["data_values_visible"]
     for name in ("title", "xlabel", "ylabel"):
         if name in raw:
             normalized[name] = _string(raw[name], field=name)
@@ -778,6 +783,8 @@ def _render_series(
     active_conditions: set[str] | None,
     point_borders: bool | None = None,
     bar_positions: Mapping[float, float] | None = None,
+    data_values_visible: bool = False,
+    data_value_fontsize: float | None = None,
 ) -> None:
     if override.get("visible") is False:
         return
@@ -858,6 +865,14 @@ def _render_series(
             bar_kwargs.pop("marker", None)
             bar_kwargs.pop("markersize", None)
             axes.bar(x, y, width=width, bottom=bottom, **bar_kwargs)
+            if data_values_visible:
+                offset = 3 if y >= 0 else -3
+                axes.annotate(
+                    f"{y:g}", (x, bottom + y), xytext=(0, offset),
+                    textcoords="offset points", ha="center",
+                    va="bottom" if y >= 0 else "top",
+                    fontsize=data_value_fontsize,
+                )
         return
     if mark == "errorbar":
         x_values, y_values = _pairs(series.get("x"), series.get("y"))
@@ -928,6 +943,8 @@ def _render_series(
                 [point[1] for point in raw_segment if isinstance(point, Sequence) and len(point) >= 2],
             )
             if len(x_values) >= 2:
+                if bar_positions:
+                    x_values = _remap_bar_x_values(x_values, bar_positions)
                 segments.append(list(zip(x_values, y_values)))
         if segments:
             # Matplotlib serializes a solid LineCollection pattern as
@@ -1341,6 +1358,8 @@ def render_plot_recipe(
         raise PlotRecipeAdapterError("recipe.series must be a list.")
     bar_positions = _filtered_bar_positions(series, active_conditions)
     series_overrides = _mapping(normalized.get("series", {}), field="series")
+    data_values_visible = bool(normalized.get("data_values_visible", False))
+    data_value_fontsize = normalized.get("data_value_fontsize")
     layer_order = {"bar": 0, "segments": 1, "errorbar": 2, "line": 3, "point": 4, "polygon": 5, "span": 6}
     ordered_series = sorted(
         enumerate(series),
@@ -1363,6 +1382,8 @@ def render_plot_recipe(
             active_conditions,
             normalized.get("point_borders"),
             bar_positions,
+            data_values_visible,
+            data_value_fontsize,
         )
     title_kwargs = _text_kwargs(axes_recipe.get("title_style"))
     if "title_fontsize" in normalized:

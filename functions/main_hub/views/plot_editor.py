@@ -56,6 +56,7 @@ class PlotEditorControls:
     x_label_fields: Any = None
     legend_label_fields: Any = None
     font_sizes: Any = None
+    data_values: Any = None
     light_interval: Any = None
     master_visual_override: Any = None
     pane_split: Any = None
@@ -209,7 +210,10 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 controls.legend_visible,
                 controls.legend_location,
                 controls.legend_label_fields if controls.legend_label_fields is not None else mo.md(""),
-                mo.accordion({"Font sizes (points)": controls.font_sizes}, lazy=False)
+                mo.accordion({"Font sizes (points)": mo.vstack([
+                    controls.data_values if controls.data_values is not None else mo.md(""),
+                    controls.font_sizes,
+                ])}, lazy=False)
                 if controls.font_sizes is not None else mo.md(""),
                 controls.figure_width,
                 controls.figure_height,

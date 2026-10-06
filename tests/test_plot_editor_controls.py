@@ -26,10 +26,13 @@ def _cell_defining(name):
 class PlotEditorControlTests(unittest.TestCase):
     def test_widgets_use_captured_defaults_and_fields_read_their_values(self):
         fonts = {"title_fontsize": 11, "x_tick_fontsize": 12, "y_tick_fontsize": 13,
-                 "x_label_fontsize": 14, "y_label_fontsize": 15, "legend_fontsize": 16}
-        defaults = {**fonts, "legend_identity_fields": {"parameter_1_value": True, "control": True}}
+                 "x_label_fontsize": 14, "y_label_fontsize": 15, "legend_fontsize": 16,
+                 "data_value_fontsize": 17}
+        defaults = {**fonts, "data_values_visible": True,
+                    "legend_identity_fields": {"parameter_1_value": True, "control": True}}
         factory, _ = _cell_defining("plot_editor_font_sizes")
-        font_control, legend_control, options = factory(legend_field_options, mo, defaults, SimpleNamespace(recipe={}))
+        data_values, font_control, legend_control, options = factory(legend_field_options, mo, defaults, SimpleNamespace(recipe={}))
+        self.assertTrue(data_values.value)
         self.assertEqual(font_control.value, fonts)
         self.assertEqual(legend_control.value, ["parameter_1_value", "control"])
         self.assertEqual(options, LEGEND_IDENTITY_FIELDS)
@@ -42,15 +45,16 @@ class PlotEditorControlTests(unittest.TestCase):
                       plot_editor_gradient_palette=SimpleNamespace(value="Blue"),
                       plot_editor_gradient_endpoints=SimpleNamespace(value={"Blue_low": "#d6eaff", "Blue_high": "#1e5b99"}),
                       plot_editor_color_options=SimpleNamespace(value={"gradient_flat": "#999999", "gradient_negative": "#eaeaea", "gradient_positive": "#6f6f6f", "point_borders": False}),
-                      plot_editor_x_label_fields=SimpleNamespace(value=[]))
+                      plot_editor_x_label_fields=SimpleNamespace(value=[]), plot_editor_data_values=data_values)
         fields, = assemble(**values)
         for name, size in fonts.items():
             self.assertEqual(fields[name], size)
+        self.assertTrue(fields["data_values_visible"])
         self.assertEqual(fields["legend_identity_fields"], {field: field in legend_control.value for field in options})
 
     def test_parameter_response_uses_its_own_legend_identity_fields(self):
         factory, _ = _cell_defining("plot_editor_font_sizes")
-        _, _, options = factory(legend_field_options, mo, {}, SimpleNamespace(recipe={"source": {"plot_family": "mic"}}))
+        _, _, _, options = factory(legend_field_options, mo, {}, SimpleNamespace(recipe={"source": {"plot_family": "mic"}}))
         self.assertEqual(options, PARAMETER_RESPONSE_LEGEND_FIELDS)
         self.assertIn("selection", options)
         self.assertIn("reference", options)

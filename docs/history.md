@@ -112,6 +112,13 @@ Each session entry should include:
 
 ## 2026-10-02
 
+### Editable bar values and retained uncertainty bars
+
+- Added a Show data values on bars toggle and a Data-value font size control to
+  the plot editor's font-size dictionary; both persist with visual iterations.
+- Kept error-bar segments and caps aligned to their repacked bar positions
+  whenever the condition selection changes.
+
 ### Responsive widths for filtered bar plots
 
 - Repacked selected editable-bar categories into consecutive positions and
