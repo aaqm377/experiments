@@ -28,6 +28,16 @@ The codebase currently supports two importer families:
 
 The YAML files describe the importer module to use and the plate format metadata needed for extraction. In practice, the run-specific `master_config.yaml` uses the matching importer YAML as the source block for `STEP 1: DATA IMPORT`, so the selected `.py` module and its settings stay aligned.
 
+Choose the importer from the Results layout, not the workbook's acquisition
+clock time. An endpoint export with interleaved OD600/Luminescence plate rows
+uses `platereader_snap.extract_2_wavelengths_snap_data` with the plate geometry
+(`row_num`, `col_num`, `index_num`), even though its metadata contains a Time
+cell. Feeding that layout to the time-series importer can misinterpret a
+plate-header tuple as a timestamp and raise `Unsupported time format`.
+Before rerunning, verify both readout counts and their well mappings against
+the raw Results grid. If correcting an acquisition-label typo in a run-local
+copy, retain the original export/backup and preserve measurements and styles.
+
 For the snapshot workflow, the importer now prints a numbered list of files from the experiment's `raw_data/` folder and asks the user to choose the OD/reference file first and the second wavelength file second. This keeps the two-file merge workflow aligned with the run folder contents instead of relying on arbitrary filesystem paths, typed names, or GUI selection.
 
 For the timeseries workflow, there are now two entry points:

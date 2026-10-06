@@ -11,6 +11,26 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-10-06
+
+### Correct redmap r4 endpoint import and process the run
+
+- Diagnosed failed attempt `20261006-142526-549ce609`: the time-series
+  importer was selected for an endpoint OD600/Luminescence Results grid.
+- Changed `261006_redmap_test_r4/master_config.yaml` to the snapshot importer
+  with 96-well geometry. Corrected the run-local raw workbook's B4 experiment
+  label from r5 to r4, retaining a byte-original source backup under
+  `.source_metadata_backups/20261006-143116/`; the Drive export is unchanged.
+  The XML correction changes one shared-string value only, preserving every
+  other workbook component, measurement, style, and merged range.
+- Verified 102 readout/well mappings and completed Import, Transform,
+  Plotting, and Reporting successfully in 4.71 seconds. The record validates
+  cleanly. Blank controls B1/D1 have non-positive blank-corrected OD600, so
+  their OD-normalized values remain unavailable rather than dividing by zero.
+- Added importer-selection and source-preservation guidance to
+  `docs/engineering/data-import.md`. Run data/config/results remain local and
+  ignored; no reusable importer code was changed.
+
 ## 2026-10-05
 
 ### Confirmed run renaming from Edit Run
