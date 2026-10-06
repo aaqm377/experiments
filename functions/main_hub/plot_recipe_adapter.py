@@ -872,6 +872,7 @@ def _render_series(
                     textcoords="offset points", ha="center",
                     va="bottom" if y >= 0 else "top",
                     fontsize=data_value_fontsize,
+                    bbox={"facecolor": "white", "alpha": 0.5, "edgecolor": "none", "pad": 0.25},
                 )
         return
     if mark == "errorbar":

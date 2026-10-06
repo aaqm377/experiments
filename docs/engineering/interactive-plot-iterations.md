@@ -322,7 +322,8 @@ never modify the run's configuration or measurement data.
 
 **Show data values on bars** adds the recorded bar value directly above (or
 below for a negative value) each bar. Its **Data-value font size** lives in the
-same font-size dictionary and both settings remain visual-only overrides.
+same font-size dictionary and both settings remain visual-only overrides. Value
+labels use a white 50%-alpha background so error bars remain readable behind them.
 The earlier `legend_label_fields` override remains renderable/recreatable for
 compatibility with saved iterations, but is no longer the dropdown's contract.
 

@@ -86,6 +86,7 @@ class PlotRecipeAdapterTests(unittest.TestCase):
 
         self.assertEqual([text.get_text() for text in axes.texts], ["2", "4"])
         self.assertTrue(all(text.get_fontsize() == 17 for text in axes.texts))
+        self.assertTrue(all(text.get_bbox_patch().get_facecolor() == (1.0, 1.0, 1.0, 0.5) for text in axes.texts))
 
     def tearDown(self) -> None:
         plt.close("all")

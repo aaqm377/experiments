@@ -118,6 +118,8 @@ Each session entry should include:
   the plot editor's font-size dictionary; both persist with visual iterations.
 - Kept error-bar segments and caps aligned to their repacked bar positions
   whenever the condition selection changes.
+- Added a 50%-alpha white background behind bar-value labels for contrast over
+  error bars.
 
 ### Responsive widths for filtered bar plots
 
