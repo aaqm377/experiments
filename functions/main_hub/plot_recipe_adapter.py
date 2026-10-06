@@ -745,12 +745,39 @@ def _filtered_pairs(series: Mapping[str, object], active_conditions: set[str] | 
     return [pair[0] for pair in pairs], [pair[1] for pair in pairs]
 
 
+def _filtered_bar_positions(
+    series: Sequence[object], active_conditions: set[str] | None,
+) -> dict[float, float]:
+    """Pack selected category bars into full-width, consecutive slots."""
+    if active_conditions is None:
+        return {}
+    source_positions: set[float] = set()
+    for raw_series in series:
+        if not isinstance(raw_series, Mapping) or raw_series.get("mark") != "bar":
+            continue
+        values = raw_series.get("values")
+        if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+            continue
+        for value in values:
+            if not isinstance(value, Mapping) or value.get("condition_id") not in active_conditions:
+                continue
+            x = value.get("x")
+            if isinstance(x, Real) and not isinstance(x, bool):
+                source_positions.add(float(x))
+    return {position: float(index) for index, position in enumerate(sorted(source_positions))}
+
+
+def _remap_bar_x_values(values: list[float], bar_positions: Mapping[float, float]) -> list[float]:
+    return [bar_positions.get(value, value) for value in values]
+
+
 def _render_series(
     axes,
     series: Mapping[str, object],
     override: Mapping[str, object],
     active_conditions: set[str] | None,
     point_borders: bool | None = None,
+    bar_positions: Mapping[float, float] | None = None,
 ) -> None:
     if override.get("visible") is False:
         return
@@ -764,6 +791,8 @@ def _render_series(
         kwargs["label"] = label
     if mark in {"line", "point"}:
         x_values, y_values = _filtered_pairs(series, active_conditions)
+        if bar_positions:
+            x_values = _remap_bar_x_values(x_values, bar_positions)
         if not x_values:
             return
         if mark == "line":
@@ -819,7 +848,10 @@ def _render_series(
                 continue
             x = _number(item.get("x"), field="bar x")
             y = _number(item.get("y"), field="bar y")
-            width = _number(item.get("width"), field="bar width", minimum=0)
+            width = 0.8 if bar_positions and x in bar_positions else _number(
+                item.get("width"), field="bar width", minimum=0,
+            )
+            x = bar_positions.get(x, x) if bar_positions else x
             bottom = _number(item.get("bottom", 0), field="bar bottom")
             bar_style = _mapping(item.get("style", style), field="bar style")
             bar_kwargs = _style_kwargs(bar_style, override)
@@ -851,6 +883,8 @@ def _render_series(
             errors = [value[2] for value in selected]
         if not x_values:
             return
+        if bar_positions:
+            x_values = _remap_bar_x_values(x_values, bar_positions)
         kwargs.pop("marker", None)
         kwargs.pop("markersize", None)
         kwargs.pop("hatch", None)
@@ -970,6 +1004,7 @@ def _apply_filtered_bar_ticks(
     series: Sequence[object],
     x_recipe: Mapping[str, object],
     active_conditions: set[str] | None,
+    bar_positions: Mapping[float, float],
 ) -> None:
     """Keep only category labels whose explicitly tagged bars remain visible."""
     if active_conditions is None:
@@ -1002,11 +1037,12 @@ def _apply_filtered_bar_ticks(
             x = raw_value.get("x")
             if not isinstance(x, Real) or isinstance(x, bool):
                 continue
-            x_value = float(x)
+            source_x = float(x)
+            x_value = bar_positions.get(source_x, source_x)
             if x_value in seen:
                 continue
             seen.add(x_value)
-            label = min(tick_labels, key=lambda tick: abs(tick - x_value), default=x_value)
+            label = min(tick_labels, key=lambda tick: abs(tick - source_x), default=source_x)
             selected.append((x_value, tick_labels.get(label, str(x_value))))
     if selected:
         axes.set_xticks(
@@ -1021,6 +1057,7 @@ def _apply_bar_label_fields(
     series: Sequence[object],
     fields: Mapping[str, bool],
     active_conditions: set[str] | None,
+    bar_positions: Mapping[float, float],
 ) -> None:
     """Replace bar tick text from captured condition metadata only."""
     raw_conditions = recipe.get("conditions")
@@ -1054,8 +1091,12 @@ def _apply_bar_label_fields(
                 or float(x) in seen
             ):
                 continue
-            seen.add(float(x))
-            selected.append((float(x), format_x_label(metadata, fields)))
+            source_x = float(x)
+            x_value = bar_positions.get(source_x, source_x)
+            if x_value in seen:
+                continue
+            seen.add(x_value)
+            selected.append((x_value, format_x_label(metadata, fields)))
     if selected:
         axes.set_xticks([item[0] for item in selected], [item[1] for item in selected])
 
@@ -1298,6 +1339,7 @@ def render_plot_recipe(
     series = recipe.get("series")
     if not isinstance(series, list):
         raise PlotRecipeAdapterError("recipe.series must be a list.")
+    bar_positions = _filtered_bar_positions(series, active_conditions)
     series_overrides = _mapping(normalized.get("series", {}), field="series")
     layer_order = {"bar": 0, "segments": 1, "errorbar": 2, "line": 3, "point": 4, "polygon": 5, "span": 6}
     ordered_series = sorted(
@@ -1320,6 +1362,7 @@ def render_plot_recipe(
             _mapping(series_overrides.get(str(series_item.get("id")), {}), field="series override"),
             active_conditions,
             normalized.get("point_borders"),
+            bar_positions,
         )
     title_kwargs = _text_kwargs(axes_recipe.get("title_style"))
     if "title_fontsize" in normalized:
@@ -1359,7 +1402,7 @@ def render_plot_recipe(
             _apply_recipe_ticks(axes, x_recipe, "x")
         if y_limits != "auto":
             _apply_recipe_ticks(axes, y_recipe, "y")
-    _apply_filtered_bar_ticks(axes, series, x_recipe, active_conditions)
+    _apply_filtered_bar_ticks(axes, series, x_recipe, active_conditions, bar_positions)
     x_label_fields = normalized.get("x_label_fields")
     if isinstance(x_label_fields, Mapping):
         _apply_bar_label_fields(
@@ -1368,6 +1411,7 @@ def render_plot_recipe(
             series,
             x_label_fields,
             active_conditions,
+            bar_positions,
         )
     rotation = normalized.get("x_tick_rotation", x_recipe.get("tick_label_rotation"))
     if rotation is not None:
@@ -1393,6 +1437,8 @@ def render_plot_recipe(
         if auto_fit_conditions and name not in normalized:
             continue
         _apply_limits_if_valid(setter, limits, field=name, scale=scale)
+    if bar_positions and "xlim" not in normalized:
+        axes.set_xlim(-0.5, len(bar_positions) - 0.5)
     if refresh_x_ticks:
         # Recipe capture stores the canonical ticks as fixed positions and,
         # sometimes, fixed labels. Reusing either after a short custom range

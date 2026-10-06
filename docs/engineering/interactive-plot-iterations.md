@@ -332,6 +332,11 @@ Instead, an explicit saved iteration records the resolved `bar_timepoint` and
 the current Transform fingerprint in its sidecar. Other data-selection changes
 still belong in a configured pipeline rerun.
 
+When conditions are removed from an editable bar plot, the remaining category
+bars are repacked into consecutive slots, widened to 80% of each slot, and the
+automatic x-range follows those slots. This keeps a sparse selection legible
+without changing bar values, condition identities, or grouping.
+
 Bar recipes replay bars before their error bars and individual observations,
 preserve Matplotlib error-bar caps, and place grids below bar patches. This
 keeps an interactive preview visually consistent with the canonical Seaborn

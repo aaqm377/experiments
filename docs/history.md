@@ -112,6 +112,12 @@ Each session entry should include:
 
 ## 2026-10-02
 
+### Responsive widths for filtered bar plots
+
+- Repacked selected editable-bar categories into consecutive positions and
+  expanded each to the normal 80% category width, so filtered previews no
+  longer leave skinny bars separated by stale empty slots.
+
 ### Plot-editor title font size
 
 - Added a title-size control to the plot editor's Font sizes list. It starts

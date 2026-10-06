@@ -64,6 +64,17 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         }).figure.axes[0]
         self.assertEqual(to_hex(axes.lines[0].get_color()), "#0000ff")
 
+    def test_condition_filtered_bars_reflow_and_expand_to_fill_the_plot(self):
+        recipe = self._condition_recipe()
+
+        axes = render_plot_recipe(recipe, {"included_conditions": ["condition-b"]}).figure.axes[0]
+
+        bars = [patch for patch in axes.patches if isinstance(patch, Rectangle)]
+        self.assertEqual(len(bars), 1)
+        self.assertAlmostEqual(bars[0].get_width(), 0.8)
+        self.assertAlmostEqual(bars[0].get_x() + bars[0].get_width() / 2, 0.0)
+        self.assertEqual(tuple(round(value, 6) for value in axes.get_xlim()), (-0.5, 0.5))
+
     def tearDown(self) -> None:
         plt.close("all")
 
