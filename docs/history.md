@@ -13,6 +13,17 @@ Each session entry should include:
 
 ## 2026-10-07
 
+### Keep invalid condition edits local to the Plot Editor
+
+- Added per-condition style validation before preview rendering. Invalid style
+  cells are outlined and annotated in the Conditions table, with a corrective
+  error callout below the table.
+- The Plot Editor retains the last valid live preview while a condition cell is
+  invalid, disables the invalid preview/save path, and no longer replaces the
+  full editor with a reload-triggering error state.
+- Verified 20 focused editor tests, Marimo check, and HTML export. Existing
+  local SVG deletions and untracked notes were not changed.
+
 ### Keep custom bar colors and grouped legend swatches in sync
 
 - Aligned experimental bar condition cells with the gradient-off flat color

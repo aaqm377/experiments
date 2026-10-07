@@ -1162,6 +1162,28 @@ def _condition_style_overrides(
     return overrides
 
 
+def condition_style_validation_errors(
+    plot: EditablePlotRecipe,
+    value: object,
+) -> dict[str, str]:
+    """Return per-condition validation messages without aborting a preview.
+
+    The condition table is edited one cell at a time, so callers need to mark
+    the offending cell instead of treating a temporary typo as a notebook-wide
+    rendering failure. The authoritative override builder still validates the
+    complete mapping before rendering or saving.
+    """
+    if not isinstance(value, Mapping):
+        return {"__table__": "Condition styles must be a condition-to-style mapping."}
+    errors: dict[str, str] = {}
+    for condition_id, raw_text in value.items():
+        try:
+            _condition_style_overrides(plot, {str(condition_id): raw_text})
+        except PlotEditorError as error:
+            errors[str(condition_id)] = str(error)
+    return errors
+
+
 def build_plot_editor_overrides(
     plot: EditablePlotRecipe,
     fields: Mapping[str, object],

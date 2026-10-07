@@ -14,6 +14,7 @@ from functions.main_hub.plot_editor import (
     PlotEditorError,
     PlotEditorBarTimepoint,
     build_plot_editor_overrides,
+    condition_style_validation_errors,
     list_editable_plot_recipes,
     list_plot_editor_recreation_sources,
     master_visual_override_json,
@@ -285,6 +286,15 @@ class PlotEditorTests(unittest.TestCase):
             fields["condition_styles"]["condition-a"] = "1, 0, 0 | - | o"
             with self.assertRaisesRegex(PlotEditorError, "hex color"):
                 build_plot_editor_overrides(plot, fields)
+            self.assertEqual(
+                condition_style_validation_errors(plot, fields["condition_styles"]),
+                {
+                    "condition-a": (
+                        "Condition style for 'condition-a' must be a six-digit "
+                        "hex color such as #3B82F6."
+                    )
+                },
+            )
 
     def test_legacy_replicate_recipe_styles_all_replicates_per_condition(self):
         with tempfile.TemporaryDirectory() as tmpdir:

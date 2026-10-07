@@ -149,6 +149,7 @@ def _():
         plot_editor_bar_timepoints,
         plot_editor_condition_filter_message,
         plot_editor_conditions,
+        condition_style_validation_errors,
         plot_editor_defaults,
         plot_editor_fields_from_recreation,
         preview_plot_editor,
@@ -306,6 +307,7 @@ def _():
         plot_editor_bar_timepoints,
         plot_editor_condition_filter_message,
         plot_editor_conditions,
+        condition_style_validation_errors,
         plotly_x_range,
         export_interactive_fit,
         save_integrated_setup,
@@ -380,13 +382,18 @@ def _(mo):
     get_plot_editor_bar_timepoint_state, set_plot_editor_bar_timepoint_state = mo.state(
         (None, None)
     )
+    get_plot_editor_preview_state, set_plot_editor_preview_state = mo.state(
+        (None, None, None)
+    )
     return (
         get_plot_editor_bar_timepoint_state,
         get_plot_editor_conditions_state,
         get_plot_editor_feedback,
+        get_plot_editor_preview_state,
         set_plot_editor_bar_timepoint_state,
         set_plot_editor_conditions_state,
         set_plot_editor_feedback,
+        set_plot_editor_preview_state,
     )
 
 
@@ -3717,36 +3724,6 @@ def _(
         },
         label="Condition line styles",
     )
-    plot_editor_condition_table = mo.vstack(
-        [
-            mo.hstack(
-                [
-                    mo.md("**Include**"),
-                    mo.md("**Condition**"),
-                    mo.md("**Properties - Hex color | Style | Marker**"),
-                ],
-                widths=[1, 4, 5],
-                align="center",
-                gap=0.5,
-            ),
-            *[
-                mo.hstack(
-                    [
-                        plot_editor_condition_selection_fields.elements[condition.id],
-                        mo.plain_text(condition.id),
-                        plot_editor_condition_style_fields.elements[condition.id],
-                    ],
-                    widths=[1, 4, 5],
-                    align="center",
-                    gap=0.5,
-                )
-                for condition in plot_editor_available_conditions
-            ],
-        ],
-        gap=0.35,
-    ) if plot_editor_available_conditions else mo.callout(
-        "This plot has no filterable experimental conditions.", kind="info"
-    )
     plot_editor_condition_select_all = mo.ui.button(
         label="Select all",
         kind="neutral",
@@ -3775,8 +3752,8 @@ def _(
         plot_editor_auto_fit_conditions,
         plot_editor_condition_clear_all,
         plot_editor_condition_select_all,
+        plot_editor_condition_selection_fields,
         plot_editor_condition_style_fields,
-        plot_editor_condition_table,
     )
 
 
@@ -4253,6 +4230,88 @@ def _(
 
 
 @app.cell
+def _(
+    condition_style_validation_errors,
+    plot_editor_condition_style_fields,
+    selected_editable_plot,
+):
+    plot_editor_condition_style_errors = (
+        condition_style_validation_errors(
+            selected_editable_plot,
+            plot_editor_condition_style_fields.value,
+        )
+        if selected_editable_plot is not None
+        else {}
+    )
+    return (plot_editor_condition_style_errors,)
+
+
+@app.cell
+def _(
+    mo,
+    plot_editor_available_conditions,
+    plot_editor_condition_selection_fields,
+    plot_editor_condition_style_errors,
+    plot_editor_condition_style_fields,
+):
+    def _style_cell(condition):
+        field = plot_editor_condition_style_fields.elements[condition.id]
+        error = plot_editor_condition_style_errors.get(condition.id)
+        if not error:
+            return field
+        return mo.vstack(
+            [
+                field,
+                mo.md(f"<span style='color:#b91c1c'>{error}</span>"),
+            ],
+            gap=0.2,
+        ).style({"border": "1px solid #dc2626", "border-radius": "0.35rem", "padding": "0.3rem"})
+
+    rows = [
+        mo.hstack(
+            [
+                plot_editor_condition_selection_fields.elements[condition.id],
+                mo.plain_text(condition.id),
+                _style_cell(condition),
+            ],
+            widths=[1, 4, 5],
+            align="center",
+            gap=0.5,
+        )
+        for condition in plot_editor_available_conditions
+    ]
+    table = mo.vstack(
+        [
+            mo.hstack(
+                [
+                    mo.md("**Include**"),
+                    mo.md("**Condition**"),
+                    mo.md("**Properties - Hex color | Style | Marker**"),
+                ],
+                widths=[1, 4, 5],
+                align="center",
+                gap=0.5,
+            ),
+            *rows,
+        ],
+        gap=0.35,
+    ) if plot_editor_available_conditions else mo.callout(
+        "This plot has no filterable experimental conditions.", kind="info"
+    )
+    plot_editor_condition_table = mo.vstack(
+        [
+            table,
+            mo.callout(
+                "Fix the highlighted condition entry. The live preview remains on its last valid state.",
+                kind="danger",
+            ) if plot_editor_condition_style_errors else mo.md(""),
+        ],
+        gap=0.5,
+    )
+    return (plot_editor_condition_table,)
+
+
+@app.cell
 def _(legend_field_options, mo, plot_editor_default_values, selected_editable_plot):
     _disabled = selected_editable_plot is None
     plot_editor_legend_options = legend_field_options(selected_editable_plot.recipe if selected_editable_plot else {})
@@ -4294,30 +4353,51 @@ def _(legend_field_options, mo, plot_editor_default_values, selected_editable_pl
 @app.cell
 def _(
     PlotEditorError,
+    get_plot_editor_preview_state,
+    plot_editor_condition_style_errors,
     plot_editor_fields,
     preview_plot_editor,
     selected_editable_plot,
     selected_run,
+    set_plot_editor_preview_state,
 ):
     plot_editor_preview = None
     plot_editor_preview_error = None
-    if selected_editable_plot is not None:
+    plot_key = (
+        (selected_run.name, selected_editable_plot.id)
+        if selected_run is not None and selected_editable_plot is not None
+        else None
+    )
+    cached_key, cached_fields, cached_preview = get_plot_editor_preview_state()
+    if plot_editor_condition_style_errors:
+        if cached_key == plot_key:
+            plot_editor_preview = cached_preview
+    elif selected_editable_plot is not None:
         try:
             plot_editor_preview = preview_plot_editor(
                 selected_run,
                 selected_editable_plot,
                 plot_editor_fields,
             )
+            field_signature = repr(plot_editor_fields)
+            if (cached_key, cached_fields) != (plot_key, field_signature):
+                set_plot_editor_preview_state(
+                    (plot_key, field_signature, plot_editor_preview)
+                )
         except PlotEditorError as error:
             plot_editor_preview_error = str(error)
     return plot_editor_preview, plot_editor_preview_error
 
 
 @app.cell
-def _(mo, plot_editor_preview, selected_editable_plot):
+def _(mo, plot_editor_condition_style_errors, plot_editor_preview, selected_editable_plot):
     plot_editor_save_confirm = mo.ui.checkbox(
         label="Save this visual correction as a new immutable iteration",
-        disabled=selected_editable_plot is None or plot_editor_preview is None,
+        disabled=(
+            selected_editable_plot is None
+            or plot_editor_preview is None
+            or bool(plot_editor_condition_style_errors)
+        ),
     )
     return (plot_editor_save_confirm,)
 
@@ -4325,6 +4405,7 @@ def _(mo, plot_editor_preview, selected_editable_plot):
 @app.cell
 def _(
     mo,
+    plot_editor_condition_style_errors,
     plot_editor_preview,
     plot_editor_save_confirm,
     selected_editable_plot,
@@ -4336,6 +4417,7 @@ def _(
         disabled=(
             selected_editable_plot is None
             or plot_editor_preview is None
+            or bool(plot_editor_condition_style_errors)
             or not plot_editor_preview.changed
             or not plot_editor_save_confirm.value
         ),
@@ -4347,6 +4429,7 @@ def _(
 def _(
     PlotEditorError,
     get_plot_editor_feedback,
+    plot_editor_condition_style_errors,
     plot_editor_preview,
     plot_editor_save_button,
     save_plot_editor_preview,
@@ -4369,6 +4452,8 @@ def _(
         plot_editor_save_message = _feedback[2]
     if plot_editor_save_button.value:
         try:
+            if plot_editor_condition_style_errors:
+                raise PlotEditorError("Fix the highlighted condition entry before saving.")
             if selected_run is None or plot_editor_preview is None:
                 raise PlotEditorError("Select a valid plot preview before saving.")
             _saved_iteration = save_plot_editor_preview(
