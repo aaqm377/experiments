@@ -1210,6 +1210,48 @@ def _legend_handles(
         return [], []
     handles: list[object] = []
     labels: list[str] = []
+
+    def style_for_conditions(condition_ids: set[str]) -> dict[str, object] | None:
+        """Find the rendered style for the first linked visible artist.
+
+        Bar recipes store one artist with one style per value, rather than one
+        series per condition. Looking only at ``series.condition_id`` therefore
+        leaves grouped bar legend swatches at their pre-editor color.
+        """
+        for raw_series in series:
+            if not isinstance(raw_series, Mapping):
+                continue
+            series_id = str(raw_series.get("id"))
+            override = series_overrides.get(series_id)
+            series_condition = raw_series.get("condition_id")
+            if (
+                series_condition in condition_ids
+                and _is_included(str(series_condition), active_conditions)
+            ):
+                style = raw_series.get("style")
+                resolved = dict(style) if isinstance(style, Mapping) else {}
+                if isinstance(override, Mapping):
+                    resolved.update(override)
+                return resolved
+            if raw_series.get("mark") != "bar":
+                continue
+            values = raw_series.get("values")
+            if not isinstance(values, Sequence) or isinstance(values, (str, bytes)):
+                continue
+            for raw_value in values:
+                if (
+                    not isinstance(raw_value, Mapping)
+                    or raw_value.get("condition_id") not in condition_ids
+                    or not _is_included(str(raw_value.get("condition_id")), active_conditions)
+                ):
+                    continue
+                style = raw_value.get("style", raw_series.get("style", {}))
+                resolved = dict(style) if isinstance(style, Mapping) else {}
+                if isinstance(override, Mapping):
+                    resolved.update(override)
+                return resolved
+        return None
+
     for raw_item in raw_items:
         item = _mapping(raw_item, field="recipe legend item")
         label = item.get("label")
@@ -1248,20 +1290,21 @@ def _legend_handles(
                     selected_labels.append(text)
             label = " / ".join(selected_labels)
         # The condition-table editor changes recipe series. Reuse that exact
-        # resolved visual style for the matching legend item.
-        for raw_series in series:
-            if not isinstance(raw_series, Mapping):
-                continue
-            series_condition = raw_series.get("condition_id")
-            series_id = str(raw_series.get("id"))
-            override = series_overrides.get(series_id)
-            if series_condition in condition_ids and isinstance(override, Mapping):
-                resolved_style.update(override)
-                break
+        # rendered style for the matching legend item, including bar values
+        # that each carry their own condition ID and color.
+        linked_style = style_for_conditions(condition_ids)
+        if linked_style is not None:
+            resolved_style.update(linked_style)
         if item.get("mark") == "line":
             handles.append(Line2D([], [], **_style_kwargs(resolved_style, {})))
         elif item.get("mark") == "patch":
-            facecolor = _color_from_style(resolved_style, "facecolor")
+            # Condition recoloring writes the portable ``color`` property.
+            # Prefer it over the captured patch facecolor so the legend and
+            # rendered condition use the same custom HEX value.
+            facecolor = (
+                _color_from_style(resolved_style, "color")
+                or _color_from_style(resolved_style, "facecolor")
+            )
             edgecolor = _color_from_style(resolved_style, "edgecolor")
             handles.append(Patch(facecolor=facecolor, edgecolor=edgecolor, hatch=resolved_style.get("hatch")))
         else:

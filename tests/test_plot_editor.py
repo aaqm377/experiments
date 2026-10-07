@@ -45,7 +45,7 @@ class PlotEditorTests(unittest.TestCase):
             index_path.write_text(json.dumps(index))
             plot = list_editable_plot_recipes(run)[0]
             fields = plot_editor_defaults(plot)
-            self.assertEqual(fields["condition_styles"]["condition-a"], "#336699 | - | none")
+            self.assertEqual(fields["condition_styles"]["condition-a"], "#999999 | - | none")
             fields["gradient_enabled"] = True
             fields["condition_styles"]["condition-a"] = "#ff00ff | - | none"
             preview = preview_plot_editor(plot, fields)

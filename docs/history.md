@@ -11,6 +11,22 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-10-07
+
+### Keep custom bar colors and grouped legend swatches in sync
+
+- Aligned experimental bar condition cells with the gradient-off flat color
+  that the plot preview actually renders, so a displayed HEX value cannot be
+  silently replaced by the flat fallback. A custom HEX entry now remains an
+  explicit, reliable per-condition choice even when it matches a bar's former
+  canonical color.
+- Updated grouped patch legends to resolve their swatch from the rendered
+  linked bar style, including per-bar condition colors, rather than retaining
+  a stale captured facecolor. Added editor and adapter regressions for both
+  behaviors.
+- Verified 41 focused plot-editor and recipe-adapter tests. Existing local
+  SVG deletions and untracked notes were not changed.
+
 ## 2026-10-06
 
 ### Correct redmap r4 endpoint import and process the run

@@ -735,8 +735,27 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "data_value_fontsize": _font_size_default({}, "font.size"),
     }
     defaults.update(_master_config_light_schedule_defaults(plot))
+    bar_condition_ids = {
+        str(bar.get("condition_id"))
+        for series in plot.recipe.get("series", [])
+        if isinstance(series, Mapping) and series.get("mark") == "bar"
+        for bar in series.get("values", [])
+        if isinstance(bar, Mapping) and bar.get("condition_id")
+    }
     for condition in plot.recipe.get("conditions", []):
         role = condition_role(condition)
+        if role == "experimental" and condition["id"] in bar_condition_ids:
+            # With the gradient disabled, the renderer uses the flat
+            # experimental color. Reflect that actual starting color in each
+            # condition cell so an unchanged-looking cell cannot silently
+            # render a different color. This also lets a user explicitly set
+            # a color that happens to match the canonical recipe color.
+            text = defaults["condition_styles"].get(condition["id"])
+            if text:
+                parts = [part.strip() for part in text.split("|", maxsplit=2)]
+                if len(parts) == 3:
+                    parts[0] = str(defaults["gradient_flat"])
+                    defaults["condition_styles"][condition["id"]] = " | ".join(parts)
         if role in {"negative", "positive"}:
             text = defaults["condition_styles"].get(condition["id"])
             if text:

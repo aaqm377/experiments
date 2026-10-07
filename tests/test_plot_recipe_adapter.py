@@ -46,6 +46,26 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         self.assertEqual(to_hex(off.lines[0].get_color()), "#ff00ff")
         self.assertEqual(to_hex(off.lines[1].get_color()), "#cc8844")
 
+    def test_grouped_bar_legend_uses_the_rendered_condition_color(self):
+        recipe = self._condition_recipe()
+        recipe["axes"]["legend"]["items"] = [
+            {
+                "label": "Experimental",
+                "mark": "patch",
+                "condition_ids": ["condition-a", "condition-b"],
+                "style": {"facecolor": "#cccccc", "edgecolor": "black"},
+            }
+        ]
+
+        axes = render_plot_recipe(
+            recipe,
+            {"condition_colors": {"condition-a": "#5875a4", "condition-b": "#5875a4"}},
+        ).figure.axes[0]
+
+        bars = [patch for patch in axes.patches if isinstance(patch, Rectangle)]
+        self.assertEqual([to_hex(bar.get_facecolor()) for bar in bars], ["#5875a4", "#5875a4"])
+        self.assertEqual(to_hex(axes.get_legend().get_patches()[0].get_facecolor()), "#5875a4")
+
     def test_gradient_validation_rejects_invalid_hex_and_missing_provenance(self):
         recipe = self._condition_recipe()
         for bad in ("blue", "#123", "#zzzzzz"):
