@@ -32,6 +32,47 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_manual_invalid_inputs_are_recoverable_and_never_write_artifacts(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            originals = {p: p.read_bytes() for p in run.rglob("*") if p.is_file()}
+            cases = [
+                {"light_schedule_enabled": True, "light_schedule_intervals": value}
+                for value in ("[", "[[0,]]", "null", "[[0]]", "[[2, 1]]", "[[NaN, 1]]", "[[0, Infinity]]")
+            ] + [
+                {"xlim": "["}, {"ylim": "[0]"}, {"ylim": "[0, Infinity]"},
+                {"x_tick_rotation": None}, {"x_tick_rotation": "unfinished"},
+                {"x_tick_fontsize": None}, {"y_tick_fontsize": float('nan')},
+                {"x_label_fontsize": -1}, {"y_label_fontsize": 300},
+                {"title_fontsize": None}, {"legend_fontsize": float('inf')},
+                {"data_value_fontsize": 0}, {"width_inches": None},
+                {"height_inches": float('inf')}, {"legend_location": "nowhere"},
+                {"gradient_low": "#"}, {"gradient_high": "unfinished"},
+                {"gradient_flat": "nope"}, {"gradient_negative": ""}, {"gradient_positive": "#123"},
+                {"series": "{"}, {"series": "[]"},
+                {"series": '{"line-1":{"linewidth":NaN}}'},
+                {"master_visual_override": "{"}, {"master_visual_override": "null"},
+                {"title": r"$\notacommand$"},
+                {"light_schedule_enabled": True, "light_schedule_color": "#"},
+                {"light_schedule_enabled": True, "light_schedule_alpha": None},
+                {"light_schedule_enabled": True, "light_schedule_height": float('nan')},
+                {"light_schedule_enabled": True, "light_schedule_type": "duty_cycle", "light_schedule_end": None},
+                {"light_schedule_enabled": True, "light_schedule_type": "duty_cycle", "light_schedule_start": None},
+                {"light_schedule_enabled": True, "light_schedule_type": "duty_cycle", "light_schedule_light_duration": None},
+                {"light_schedule_enabled": True, "light_schedule_type": "duty_cycle", "light_schedule_dark_duration": -1},
+                {"light_schedule_enabled": True, "light_schedule_type": "duty_cycle",
+                 "light_schedule_light_duration": 1e-30, "light_schedule_dark_duration": 1e-30},
+            ]
+            for changes in cases:
+                with self.subTest(changes=changes):
+                    fields = {**plot_editor_defaults(plot), **changes}
+                    with self.assertRaises(PlotEditorError):
+                        preview_plot_editor(plot, fields)
+                    recovered = preview_plot_editor(plot, plot_editor_defaults(plot))
+                    self.assertIn('<svg', recovered.svg)
+            self.assertEqual(originals, {p: p.read_bytes() for p in run.rglob("*") if p.is_file()})
+
     def test_bar_condition_hex_edit_overrides_gradient_and_survives_reload(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))

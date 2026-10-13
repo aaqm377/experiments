@@ -169,6 +169,8 @@ def _number(value: object, *, field: str, minimum: float | None = None) -> float
     if isinstance(value, bool) or not isinstance(value, Real):
         raise PlotRecipeAdapterError(f"{field} must be numeric.")
     result = float(value)
+    if not math.isfinite(result):
+        raise PlotRecipeAdapterError(f"{field} must be a finite number.")
     if minimum is not None and result < minimum:
         raise PlotRecipeAdapterError(f"{field} must be at least {minimum:g}.")
     return result
@@ -411,11 +413,18 @@ def _light_schedule_override(value: object) -> dict[str, object]:
             dark_duration = _number(schedule.get("dark_duration"), field="light_schedule.dark_duration", minimum=0)
             if end <= start or not light_duration or not dark_duration:
                 raise PlotRecipeAdapterError("Duty-cycle end must follow start; light and dark durations must be positive.")
+            period = light_duration + dark_duration
+            if (not math.isfinite(period) or start + period <= start
+                    or (end - start) / period > 10000):
+                raise PlotRecipeAdapterError("Duty cycle must advance time and contain at most 10000 intervals.")
             current = start
             while current < end:
                 next_time = min(current + light_duration, end)
                 intervals.append([current * scale, next_time * scale])
-                current += light_duration + dark_duration
+                next_cycle = current + period
+                if next_cycle <= current:
+                    raise PlotRecipeAdapterError("Duty-cycle durations are too small to advance time.")
+                current = next_cycle
     else:
         raise PlotRecipeAdapterError("light_schedule.type must be 'intervals' or 'duty_cycle'.")
     result = {

@@ -3,9 +3,11 @@
 import ast
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 import unittest
 
 import marimo as mo
+from functions.main_hub.plot_editor import PlotEditorError, nearest_bar_timepoint
 from functions.plotting.legend_labels import legend_field_options, LEGEND_IDENTITY_FIELDS, PARAMETER_RESPONSE_LEGEND_FIELDS
 
 
@@ -24,6 +26,66 @@ def _cell_defining(name):
 
 
 class PlotEditorControlTests(unittest.TestCase):
+    def test_invalid_input_keeps_same_plot_preview_and_blocks_save_until_recovered(self):
+        factory, _ = _cell_defining("plot_editor_preview")
+        plot, run = SimpleNamespace(id="plot-a", index_sha256="index-a"), SimpleNamespace(name="run-a")
+        cached = SimpleNamespace(changed=True)
+        render, store = Mock(side_effect=PlotEditorError("Light intervals must be JSON")), Mock()
+        args = dict(PlotEditorError=PlotEditorError, get_plot_editor_preview_state=lambda: ((run.name, plot.id, "index-a"), "valid", cached),
+                    nearest_bar_timepoint=nearest_bar_timepoint, plot_editor_bar_timepoint_input=SimpleNamespace(value=0),
+                    plot_editor_bar_timepoint_options=(), plot_editor_condition_style_errors={}, plot_editor_fields={},
+                    preview_plot_editor=render, selected_editable_plot=plot, selected_run=run,
+                    set_plot_editor_preview_state=store)
+        preview, error = factory(**args)
+        self.assertIs(preview, cached)
+        self.assertIn("JSON", error)
+        store.assert_not_called()
+        confirm, _ = _cell_defining("plot_editor_save_confirm")
+        button, _ = _cell_defining("plot_editor_save_button")
+        # Capture widget contracts instead of relying on Marimo internals.
+        ui = SimpleNamespace(ui=SimpleNamespace(checkbox=lambda **kw: kw, run_button=lambda **kw: kw))
+        self.assertTrue(confirm(ui, {}, cached, error, plot)[0]["disabled"])
+        self.assertTrue(button(ui, {}, cached, error, SimpleNamespace(value=True), plot)[0]["disabled"])
+        args["selected_editable_plot"] = SimpleNamespace(id="plot-b", index_sha256="index-a")
+        self.assertIsNone(factory(**args)[0])  # Never show another plot's cached preview.
+        args["selected_editable_plot"] = SimpleNamespace(id="plot-a", index_sha256="index-b")
+        self.assertIsNone(factory(**args)[0])  # Nor an obsolete canonical baseline.
+        args["selected_editable_plot"] = plot
+        render.side_effect = None
+        render.return_value = cached
+        self.assertEqual(factory(**args), (cached, None))
+        self.assertFalse(button(ui, {}, cached, None, SimpleNamespace(value=True), plot)[0]["disabled"])
+        store.assert_called_once()
+
+    def test_invalid_input_cannot_save_a_retained_preview_even_with_forced_click(self):
+        function, _ = _cell_defining("plot_editor_save_message")
+        run, plot = SimpleNamespace(name="run"), SimpleNamespace(id="plot")
+        save, feedback = Mock(), Mock()
+        error, message = function(
+            PlotEditorError=PlotEditorError,
+            get_plot_editor_feedback=lambda: (("run", "plot"), None, None),
+            plot_editor_condition_style_errors={}, plot_editor_preview=SimpleNamespace(changed=True),
+            plot_editor_preview_error="Light intervals must be JSON",
+            plot_editor_save_button=SimpleNamespace(value=True), save_plot_editor_preview=save,
+            selected_editable_plot=plot, selected_run=run, set_plot_editor_feedback=feedback,
+        )
+        self.assertIn("Fix the invalid plot input", error)
+        self.assertIsNone(message)
+        save.assert_not_called()
+
+    def test_cleared_or_invalid_typed_bar_time_does_not_crash_callback(self):
+        factory, _ = _cell_defining("plot_editor_bar_timepoint_input")
+        options = (SimpleNamespace(hours=0., label="0h"), SimpleNamespace(hours=2., label="2h"))
+        create = lambda **kw: SimpleNamespace(**kw)
+        ui = SimpleNamespace(ui=SimpleNamespace(slider=create, number=create))
+        setter = Mock()
+        number, _ = factory(ui, nearest_bar_timepoint, "key", options, 0., setter)
+        for value in (None, "unfinished", float('nan'), float('inf')):
+            number.on_change(value)
+        setter.assert_not_called()
+        number.on_change(1.8)
+        setter.assert_called_once_with(("key", 2.))
+
     def test_widgets_use_captured_defaults_and_fields_read_their_values(self):
         fonts = {"title_fontsize": 11, "x_tick_fontsize": 12, "y_tick_fontsize": 13,
                  "x_label_fontsize": 14, "y_label_fontsize": 15, "legend_fontsize": 16,

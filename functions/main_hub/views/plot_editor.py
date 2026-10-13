@@ -23,6 +23,7 @@ class PlotEditorState:
     condition_filter_message: str | None = None
     recreation_source: Any = None
     recreation_error: str | None = None
+    input_warning: str | None = None
 
 
 @dataclass(frozen=True)
@@ -195,6 +196,11 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
         control_panel = mo.vstack(
             [
                 mo.md("#### Visual controls"),
+                mo.callout(
+                    f"{state.input_warning} Fix the input to update the preview or save. "
+                    "Any visible preview is the last valid version, not the invalid edits.",
+                    kind="warn",
+                ) if state.input_warning else mo.md(""),
                 controls.title,
                 controls.bar_timepoint_slider,
                 controls.bar_timepoint_input,

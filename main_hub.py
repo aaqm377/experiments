@@ -3454,6 +3454,7 @@ def _(
 @app.cell
 def _(
     mo,
+    nearest_bar_timepoint,
     plot_editor_bar_timepoint_key,
     plot_editor_bar_timepoint_options,
     plot_editor_selected_bar_timepoint,
@@ -3469,6 +3470,11 @@ def _(
         0,
     )
     _disabled = not _options
+    def _snap_typed_time(value):
+        nearest = nearest_bar_timepoint(_options, value)
+        if nearest is not None:
+            set_plot_editor_bar_timepoint_state((plot_editor_bar_timepoint_key, nearest))
+
     plot_editor_bar_timepoint_slider = mo.ui.slider(
         start=0,
         stop=max(0, len(_options) - 1),
@@ -3497,16 +3503,7 @@ def _(
         label="Type time (h); snaps to nearest measured timepoint",
         full_width=True,
         disabled=_disabled,
-        on_change=(
-            lambda value: set_plot_editor_bar_timepoint_state(
-                (
-                    plot_editor_bar_timepoint_key,
-                    min(_options, key=lambda option: (abs(option.hours - float(value)), option.hours)).hours,
-                )
-            )
-            if _options
-            else None
-        ),
+        on_change=_snap_typed_time if _options else None,
     )
     return plot_editor_bar_timepoint_input, plot_editor_bar_timepoint_slider
 
@@ -4354,6 +4351,9 @@ def _(legend_field_options, mo, plot_editor_default_values, selected_editable_pl
 def _(
     PlotEditorError,
     get_plot_editor_preview_state,
+    nearest_bar_timepoint,
+    plot_editor_bar_timepoint_input,
+    plot_editor_bar_timepoint_options,
     plot_editor_condition_style_errors,
     plot_editor_fields,
     preview_plot_editor,
@@ -4364,12 +4364,17 @@ def _(
     plot_editor_preview = None
     plot_editor_preview_error = None
     plot_key = (
-        (selected_run.name, selected_editable_plot.id)
+        (selected_run.name, selected_editable_plot.id, selected_editable_plot.index_sha256)
         if selected_run is not None and selected_editable_plot is not None
         else None
     )
     cached_key, cached_fields, cached_preview = get_plot_editor_preview_state()
-    if plot_editor_condition_style_errors:
+    invalid_bar_timepoint = bool(plot_editor_bar_timepoint_options) and nearest_bar_timepoint(
+        plot_editor_bar_timepoint_options, plot_editor_bar_timepoint_input.value
+    ) is None
+    if plot_editor_condition_style_errors or invalid_bar_timepoint:
+        if invalid_bar_timepoint:
+            plot_editor_preview_error = "Bar timepoint must be a finite number of hours."
         if cached_key == plot_key:
             plot_editor_preview = cached_preview
     elif selected_editable_plot is not None:
@@ -4386,17 +4391,20 @@ def _(
                 )
         except PlotEditorError as error:
             plot_editor_preview_error = str(error)
+            if cached_key == plot_key:
+                plot_editor_preview = cached_preview
     return plot_editor_preview, plot_editor_preview_error
 
 
 @app.cell
-def _(mo, plot_editor_condition_style_errors, plot_editor_preview, selected_editable_plot):
+def _(mo, plot_editor_condition_style_errors, plot_editor_preview, plot_editor_preview_error, selected_editable_plot):
     plot_editor_save_confirm = mo.ui.checkbox(
         label="Save this visual correction as a new immutable iteration",
         disabled=(
             selected_editable_plot is None
             or plot_editor_preview is None
             or bool(plot_editor_condition_style_errors)
+            or bool(plot_editor_preview_error)
         ),
     )
     return (plot_editor_save_confirm,)
@@ -4407,6 +4415,7 @@ def _(
     mo,
     plot_editor_condition_style_errors,
     plot_editor_preview,
+    plot_editor_preview_error,
     plot_editor_save_confirm,
     selected_editable_plot,
 ):
@@ -4418,6 +4427,7 @@ def _(
             selected_editable_plot is None
             or plot_editor_preview is None
             or bool(plot_editor_condition_style_errors)
+            or bool(plot_editor_preview_error)
             or not plot_editor_preview.changed
             or not plot_editor_save_confirm.value
         ),
@@ -4431,6 +4441,7 @@ def _(
     get_plot_editor_feedback,
     plot_editor_condition_style_errors,
     plot_editor_preview,
+    plot_editor_preview_error,
     plot_editor_save_button,
     save_plot_editor_preview,
     selected_editable_plot,
@@ -4454,6 +4465,8 @@ def _(
         try:
             if plot_editor_condition_style_errors:
                 raise PlotEditorError("Fix the highlighted condition entry before saving.")
+            if plot_editor_preview_error:
+                raise PlotEditorError("Fix the invalid plot input before saving.")
             if selected_run is None or plot_editor_preview is None:
                 raise PlotEditorError("Select a valid plot preview before saving.")
             _saved_iteration = save_plot_editor_preview(
@@ -6319,12 +6332,12 @@ def _(
         or plot_editor_default_error
         or plot_editor_recreation_selection_error
         or plot_editor_recreation_sources_error
-        or plot_editor_preview_error
     )
     plot_editor_panel = plot_editor_view.render_plot_editor(
         plot_editor_view.PlotEditorState(
             condition_filter_message=plot_editor_conditions_message,
             error=plot_editor_error,
+            input_warning=plot_editor_preview_error,
             plot=selected_editable_plot,
             plot_count=len(editable_plot_recipes),
             preview=plot_editor_preview,

@@ -11,6 +11,27 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-10-13
+
+### Keep all manual Plot Editor input failures recoverable
+
+- Separated preview-input warnings from fatal recipe-load errors in
+  `main_hub.py` and `views/plot_editor.py`. Invalid input preserves visible
+  controls and the last valid preview for the same canonical index; all save
+  paths remain blocked until correction, including a forced button action.
+- Hardened input conversion/render error boundaries in `plot_editor.py`,
+  finite-number and bounded duty-cycle validation in `plot_recipe_adapter.py`,
+  and the typed Bar-time callback. No plots, configs, evidence, or run data
+  are changed by these validation paths.
+- Added regressions spanning incomplete/malformed JSON, limits, palette/control
+  HEX fields, all font-size fields, dimensions, invalid rendered text,
+  light-schedule fields, typed times, cache identity, recovery, and save guards.
+  Updated `docs/engineering/interactive-plot-iterations.md`.
+- Verified 27 editor/control tests and 21 adapter tests, Marimo check and HTML
+  export. The broader view suite retains two pre-existing mock errors caused
+  by preview fixtures without recipe metadata; the new warning-view check
+  passes.
+
 ## 2026-10-07
 
 ### Keep invalid condition edits local to the Plot Editor

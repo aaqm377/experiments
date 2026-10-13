@@ -501,6 +501,10 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("SELECT-ALL", render_plot_editor(state, controls).text)
         self.assertIn("LEGEND-FIELDS", render_plot_editor(state, controls).text)
         self.assertIn("FONT-SIZES", render_plot_editor(state, controls).text)
+        invalid = PlotEditorState(**{**state.__dict__, "input_warning": "Light intervals must be JSON"})
+        invalid_panel = render_plot_editor(invalid, controls).text
+        for label in ("TITLE", "XLIM", "SERIES", "SAVE-CONFIRM", "Light intervals must be JSON", "last valid version"):
+            self.assertIn(label, invalid_panel)
         legacy = PlotEditorState(**{**state.__dict__, "condition_filter_message": "Rerun Plotting"})
         self.assertIn("Rerun Plotting", render_plot_editor(legacy, controls).text)
 

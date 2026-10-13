@@ -526,7 +526,8 @@ def nearest_bar_timepoint(
     requested_hours: object,
 ) -> float | None:
     """Snap a typed Bar time to the nearest valid cached transform timepoint."""
-    if not candidates or not isinstance(requested_hours, (int, float)):
+    if (not candidates or isinstance(requested_hours, bool)
+            or not isinstance(requested_hours, (int, float)) or not math.isfinite(requested_hours)):
         return None
     requested = float(requested_hours)
     return min((item.hours for item in candidates), key=lambda hours: (abs(hours - requested), hours))
@@ -1188,6 +1189,19 @@ def build_plot_editor_overrides(
     plot: EditablePlotRecipe,
     fields: Mapping[str, object],
 ) -> dict[str, object]:
+    """Expose user-input conversion failures through the editor error contract."""
+    try:
+        return _build_plot_editor_overrides(plot, fields)
+    except PlotEditorError:
+        raise
+    except (ValueError, TypeError, OverflowError) as error:
+        raise PlotEditorError(f"Invalid plot input: {error}") from error
+
+
+def _build_plot_editor_overrides(
+    plot: EditablePlotRecipe,
+    fields: Mapping[str, object],
+) -> dict[str, object]:
     """Turn UI field values into only the visual decisions that differ from v0."""
     defaults = plot_editor_defaults(plot)
     required = set(defaults)
@@ -1237,8 +1251,11 @@ def build_plot_editor_overrides(
             overrides[name] = value
     if bool(fields["grid"]) != defaults["grid"]:
         overrides["grid"] = bool(fields["grid"])
-    if float(fields["x_tick_rotation"]) != defaults["x_tick_rotation"]:
-        overrides["x_tick_rotation"] = float(fields["x_tick_rotation"])
+    rotation = fields["x_tick_rotation"]
+    if isinstance(rotation, bool) or not isinstance(rotation, (int, float)) or not math.isfinite(rotation):
+        raise PlotEditorError("X-label rotation must be a finite number of degrees.")
+    if rotation != defaults["x_tick_rotation"]:
+        overrides["x_tick_rotation"] = float(rotation)
     fields_selection = normalize_x_label_fields(fields["x_label_fields"])
     if fields_selection is None:
         raise PlotEditorError("X-label fields must be a checklist mapping.")
@@ -1406,6 +1423,10 @@ def preview_plot_editor(
         svg, _normalized, renderer = render_plot_recipe_svg(recipe, overrides)
     except PlotRecipeAdapterError as error:
         raise PlotEditorError(str(error)) from error
+    except (ValueError, TypeError, OverflowError) as error:
+        # Matplotlib also validates freeform text (e.g. MathText), colors and
+        # dimensions during drawing. Keep these failures recoverable in the UI.
+        raise PlotEditorError(f"Cannot render these plot inputs: {error}") from error
     return PlotEditorPreview(
         plot=plot,
         svg=svg,

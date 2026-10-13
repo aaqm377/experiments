@@ -595,6 +595,25 @@ iteration. A confirmed save produces a distinct new current-baseline `vN`.
 
 ## Stage 10 validation and rollout
 
+### Recoverable manual-input validation
+
+Invalid or unfinished manual values produce a warning inside the Plot Editor,
+not a fatal panel replacement. This covers light interval/duty-cycle input,
+limits, colors, typography, dimensions, advanced series JSON, Master Visual
+Override JSON, typed Bar timepoints, and text that Matplotlib cannot render.
+Controls remain available so the input can be corrected without reloading.
+The last valid preview is retained only for the same run, plot, and canonical
+index hash. The warning explicitly identifies it as the last valid version;
+confirmation and Save are disabled, and the save handler also rejects a
+forced click until validation succeeds. No invalid input writes an iteration.
+
+The service converts expected input/conversion and renderer errors into
+`PlotEditorError`; unrelated programming/I/O errors are not silently swallowed.
+The adapter rejects non-finite numbers and duty cycles that cannot advance
+time or would create more than 10000 intervals. The notebook owns cache/state
+and save gates; the view distinguishes recoverable input warnings from fatal
+recipe-loading errors. Correcting the value resumes the normal preview path.
+
 Stage 10 verifies the complete workflow without changing experiment artifacts.
 The focused validation suite covers:
 
