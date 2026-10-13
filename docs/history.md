@@ -13,6 +13,20 @@ Each session entry should include:
 
 ## 2026-10-13
 
+### Stabilize Apply after a paste
+
+- Confirmed typing/pasting recreated Apply's UI instance. Separated a stable
+  click-counter button from the reactive action and feedback in `main_hub.py`, so an
+  immediate click uses current values rather than a replaced callback widget.
+  Pending restoration now gives an explicit retry warning instead of a no-op.
+  Each click is consumed before restoration to prevent repeated application.
+- Updated action/button regressions in `tests/test_plot_editor_controls.py`
+  and the interactive plot workflow.
+- Verified immediate paste/one-click Apply with unchanged button identity,
+  Undo/Redo, editable settings, invalid input warning, and retry in the browser.
+  All 42 focused control/editor/history tests, Marimo check and HTML export
+  passed; no saved plot was changed.
+
 ### Apply portable visual options to editable controls
 
 - Removed pasted-JSON precedence from the preview builder. Added explicit

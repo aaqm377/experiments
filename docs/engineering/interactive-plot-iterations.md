@@ -636,6 +636,12 @@ and rendering before changing any controls, leaves unspecified fields unchanged,
 and is one Undo/Redo operation. Subsequent edits always drive the graph normally;
 the remaining JSON is just a reusable paste buffer, not a precedence layer.
 Invalid/incompatible Apply gives a warning and leaves controls untouched.
+The Apply button is created independently of field/history updates so a
+paste cannot replace its UI identity and discard an immediate click. The action
+consumes each click counter once before restoring controls, preventing reactive
+state updates from applying it repeatedly. It reads current fields after the
+click; a pending restoration gives an
+explicit retry warning instead of silently ignoring it.
 Palette endpoints, condition styles/selections, legend identities, font sizes,
 dimensions, and schedules are translated to their existing controls. Advanced
 series properties remain visible in the series JSON field. Legacy single light

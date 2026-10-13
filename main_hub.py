@@ -4333,19 +4333,34 @@ def _(
 @app.cell
 def _(mo):
     get_master_apply_feedback, set_master_apply_feedback = mo.state(None)
-    return get_master_apply_feedback, set_master_apply_feedback
+    get_master_apply_consumed, set_master_apply_consumed = mo.state(None)
+    return get_master_apply_feedback, set_master_apply_feedback, get_master_apply_consumed, set_master_apply_consumed
+
+
+@app.cell
+def _(mo, selected_editable_plot):
+    # Do not depend on editor values/history: rebuilding the button during a
+    # paste can invalidate a click already sent from the browser.
+    plot_editor_master_apply_button = mo.ui.button(
+        value=0, on_click=lambda count: count + 1,
+        label="Apply visual options", disabled=selected_editable_plot is None)
+    return (plot_editor_master_apply_button,)
 
 
 @app.cell
 def _(mo, PlotEditorError, EditHistory, plot_editor_fields, plot_editor_master_visual_override,
+      plot_editor_master_apply_button,
       plot_edit_context, selected_editable_plot, selected_run, preview_plot_editor,
       get_plot_edit_history, get_plot_edit_pending, get_plot_edit_restore,
       set_plot_edit_history, set_plot_edit_pending, set_plot_edit_restore,
-      get_master_apply_feedback, set_master_apply_feedback):
+      set_master_apply_feedback, get_master_apply_consumed, set_master_apply_consumed):
     from functions.main_hub.plot_editor import apply_master_visual_override
 
     def apply_pasted_visual_options(_):
-        if selected_editable_plot is None or get_plot_edit_pending() is not None:
+        if selected_editable_plot is None:
+            return
+        if get_plot_edit_pending() is not None:
+            set_master_apply_feedback((plot_edit_context, "warn", "Wait for the previous control update to finish, then click Apply again."))
             return
         try:
             updated_fields = apply_master_visual_override(
@@ -4367,10 +4382,21 @@ def _(mo, PlotEditorError, EditHistory, plot_editor_fields, plot_editor_master_v
         set_plot_edit_restore((plot_edit_context, get_plot_edit_restore()[1] + 1, updated_fields))
         set_master_apply_feedback((plot_edit_context, "success", "Applied to editor controls. You can now edit them normally."))
 
+    event = (plot_edit_context, plot_editor_master_apply_button.value)
+    plot_editor_master_apply_ran = bool(event[1]) and get_master_apply_consumed() != event
+    if plot_editor_master_apply_ran:
+        # Consume before restoring controls: those state changes rerun this cell,
+        # but must never apply the same click twice or repeatedly reset history.
+        set_master_apply_consumed(event)
+        apply_pasted_visual_options(None)
+    return (plot_editor_master_apply_ran,)
+
+
+@app.cell
+def _(mo, plot_editor_master_apply_button, get_master_apply_feedback, plot_edit_context):
     feedback = get_master_apply_feedback()
     plot_editor_master_apply_panel = mo.vstack([
-        mo.ui.button(label="Apply visual options", on_click=apply_pasted_visual_options,
-                     disabled=selected_editable_plot is None or get_plot_edit_pending() is not None),
+        plot_editor_master_apply_button,
         mo.callout(feedback[2], kind=feedback[1])
         if feedback is not None and feedback[0] == plot_edit_context else mo.md(""),
     ], gap=0.5)
