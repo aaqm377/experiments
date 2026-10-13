@@ -28,6 +28,37 @@ def _cell_defining(name):
 
 
 class PlotEditorControlTests(unittest.TestCase):
+    def test_apply_commits_one_history_change_and_rejects_invalid_input_atomically(self):
+        from functions.main_hub.plot_edit_history import EditHistory
+        factory, _ = _cell_defining("plot_editor_master_apply_panel")
+        key, fields = ("run", "plot"), {"title": "Before", "master_visual_override": "payload"}
+        updated = {**fields, "title": "Applied"}
+        button = Mock(return_value=mo.md("Apply"))
+        setters = {name: Mock() for name in ("set_plot_edit_history", "set_plot_edit_pending",
+                    "set_plot_edit_restore", "set_master_apply_feedback")}
+        args = dict(mo=SimpleNamespace(ui=SimpleNamespace(button=button), vstack=mo.vstack,
+                    callout=mo.callout, md=mo.md), PlotEditorError=PlotEditorError, EditHistory=EditHistory,
+                    plot_editor_fields=fields, plot_editor_master_visual_override=SimpleNamespace(value="payload"),
+                    plot_edit_context=key, selected_editable_plot=object(), selected_run=object(),
+                    preview_plot_editor=Mock(return_value=SimpleNamespace(overrides={})),
+                    get_plot_edit_history=lambda: EditHistory.start(key, fields), get_plot_edit_pending=lambda: None,
+                    get_plot_edit_restore=lambda: (key, 0, {}), get_master_apply_feedback=lambda: None, **setters)
+        with patch('functions.main_hub.plot_editor.apply_master_visual_override', return_value=updated):
+            factory(**args)
+            button.call_args.kwargs['on_click'](None)
+        history = setters["set_plot_edit_history"].call_args.args[0]
+        self.assertEqual(len(history.undo), 1)
+        self.assertEqual(history.step(False).current, fields)
+        self.assertEqual(setters["set_plot_edit_restore"].call_args.args[0], (key, 1, updated))
+        for setter in setters.values():
+            setter.reset_mock()
+        with patch('functions.main_hub.plot_editor.apply_master_visual_override', side_effect=PlotEditorError("Invalid JSON")):
+            factory(**args)
+            button.call_args.kwargs['on_click'](None)
+        for name in ("set_plot_edit_history", "set_plot_edit_pending", "set_plot_edit_restore"):
+            setters[name].assert_not_called()
+        setters["set_master_apply_feedback"].assert_called_once_with((key, "warn", "Invalid JSON"))
+
     def test_plot_editor_wrapping_css_is_loaded_and_widget_scoped(self):
         root = Path(__file__).resolve().parents[1]
         tree = ast.parse((root / "main_hub.py").read_text())

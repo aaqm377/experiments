@@ -63,6 +63,7 @@ class PlotEditorControls:
     pane_split: Any = None
     history: Any = None
     condition_presets: Any = None
+    master_apply: Any = None
 
 
 def restorable_number(ui, **options):
@@ -249,10 +250,11 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 mo.md("#### Master Visual Override"),
                 mo.md(
                     "Paste a one-line payload copied from **Review visual overrides** "
-                    "to apply it to a compatible plot. It takes precedence over "
-                    "the local controls."
+                    "and click **Apply visual options** to populate this plot's controls. "
+                    "Pasting alone changes nothing; applied options remain individually editable."
                 ),
                 controls.master_visual_override or mo.md(""),
+                controls.master_apply if controls.master_apply is not None else mo.md(""),
                 _feedback(state),
                 mo.md("#### Save an immutable iteration"),
                 controls.confirm_save,

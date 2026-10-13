@@ -981,7 +981,16 @@ def plot_editor_fields_from_recreation(
         return fields
     if not source.reusable:
         return fields
-    overrides = source.overrides
+    return _fields_from_overrides(plot, source.overrides, fields)
+
+
+def _fields_from_overrides(
+    plot: EditablePlotRecipe, overrides: Mapping[str, object], current_fields: Mapping[str, object],
+) -> dict[str, object]:
+    """Translate safe override properties to editable controls without UI effects."""
+    fields = copy.deepcopy(dict(current_fields))
+    if "grid" in overrides:
+        fields["grid"] = bool(overrides["grid"])
     if isinstance(overrides.get("gradient"), Mapping):
         for key, value in overrides["gradient"].items():
             fields[f"gradient_{key}"] = value
@@ -1032,7 +1041,7 @@ def plot_editor_fields_from_recreation(
             for series in items
             if series.get("id") is not None
         }
-        remaining_series: dict[str, object] = {}
+        remaining_series: dict[str, object] = dict(_parse_series_text(str(fields["series"])))
         for series_id, raw_style in overrides["series"].items():
             editable = editable_by_series_id.get(str(series_id))
             if (
@@ -1081,7 +1090,36 @@ def plot_editor_fields_from_recreation(
         fields["included_conditions"] = tuple(
             str(value) for value in overrides["included_conditions"]
         )
-    fields["auto_fit_conditions"] = bool(overrides.get("auto_fit_conditions", False))
+    if "included_conditions" in overrides or "auto_fit_conditions" in overrides:
+        fields["auto_fit_conditions"] = bool(overrides.get("auto_fit_conditions", False))
+    return fields
+
+
+def apply_master_visual_override(
+    plot: EditablePlotRecipe, current_fields: Mapping[str, object], value: object,
+) -> dict[str, object]:
+    """Validate a portable payload and return editable fields; never mask controls.
+
+    Only supplied properties change. The paste buffer remains available for
+    reference, and active palette endpoints are synchronized for restoration.
+    """
+    if not isinstance(value, str) or not value.strip():
+        raise PlotEditorError("Paste a Master Visual Override before applying.")
+    overrides = parse_master_visual_override(plot, value)
+    if "light_interval" in overrides:
+        interval = overrides.pop("light_interval")
+        overrides["light_schedule"] = {
+            **interval, "type": "intervals", "unit": "hours",
+            "intervals": [[interval["start"], interval["end"]]],
+        }
+    fields = _fields_from_overrides(plot, overrides, current_fields)
+    gradient = overrides.get("gradient")
+    if isinstance(gradient, Mapping) and "_history_aux" in fields:
+        endpoints = fields["_history_aux"].setdefault("endpoints", {})
+        for endpoint in ("low", "high"):
+            endpoints[f'{fields["gradient_palette"]}_{endpoint}'] = fields[f"gradient_{endpoint}"]
+    fields["master_visual_override"] = value
+    build_plot_editor_overrides(plot, fields)
     return fields
 
 
@@ -1360,11 +1398,6 @@ def _build_plot_editor_overrides(
         # normalized representation (for example, hex colors).
         if "light_schedule" in overrides:
             normalized["light_schedule"] = overrides["light_schedule"]
-        # A pasted master override deliberately wins over the local controls:
-        # it is the explicit request to reproduce a reviewed visual treatment.
-        normalized.update(
-            parse_master_visual_override(plot, fields["master_visual_override"])
-        )
         return normalized
     except PlotRecipeAdapterError as error:
         raise PlotEditorError(str(error)) from error

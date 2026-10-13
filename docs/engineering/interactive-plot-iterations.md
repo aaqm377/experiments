@@ -630,6 +630,16 @@ retain their normal styling.
 The **Master Visual Override** JSON editor also soft-wraps within the pane.
 Wrapping is display-only: copied and submitted JSON retains its original
 contents, including a single logical line when pasted as one line.
+Paste JSON and click **Apply visual options** to populate editor controls.
+Pasting alone has no effect on preview or saving. Apply validates compatibility
+and rendering before changing any controls, leaves unspecified fields unchanged,
+and is one Undo/Redo operation. Subsequent edits always drive the graph normally;
+the remaining JSON is just a reusable paste buffer, not a precedence layer.
+Invalid/incompatible Apply gives a warning and leaves controls untouched.
+Palette endpoints, condition styles/selections, legend identities, font sizes,
+dimensions, and schedules are translated to their existing controls. Advanced
+series properties remain visible in the series JSON field. Legacy single light
+intervals are translated to explicit schedules; Bar times snap to measured data.
 **Review visual overrides** uses the same soft-wrapping for its read-only JSON.
 Both actual pane wrappers have `min-width: 0`, so expanding the review cannot
 force the preview wider and proportionally enlarge the graph. This changes
@@ -644,8 +654,9 @@ restorable numeric controls. The pure services have no UI or filesystem effects.
 
 Invalid or unfinished manual values produce a warning inside the Plot Editor,
 not a fatal panel replacement. This covers light interval/duty-cycle input,
-limits, colors, typography, dimensions, advanced series JSON, Master Visual
-Override JSON, typed Bar timepoints, and text that Matplotlib cannot render.
+limits, colors, typography, dimensions, advanced series JSON,
+typed Bar timepoints, and text that Matplotlib cannot render. Master Visual
+Override JSON is validated separately on Apply and never masks local controls.
 Controls remain available so the input can be corrected without reloading.
 The last valid preview is retained only for the same run, plot, and canonical
 index hash. The warning explicitly identifies it as the last valid version;

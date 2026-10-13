@@ -79,7 +79,10 @@ The repository is organized around a small set of stable responsibilities.
   delegates pure palette/condition-color rules to `plot_gradients.py`,
   prepares/staleness-checks previews, lists verified stale iterations for
   explicit comparison/recreation, and explicitly joins a confirmed SVG to the
-  immutable iteration service. `views/plot_editor.py` renders the corresponding
+  immutable iteration service. Its portable-JSON adapter converts pasted visual
+  options into editable fields; the notebook commits Apply as one history change,
+  rather than layering a persistent override over the controls.
+  `views/plot_editor.py` renders the corresponding
   stateless Run Hub tab.
 - `functions/main_hub/plot_recompute.py` defines the narrow, data-affecting
   configuration draft boundary for normalization, aggregation, and curve-fit

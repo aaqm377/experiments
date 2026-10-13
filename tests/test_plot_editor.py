@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import copy
 import tempfile
 import unittest
 from pathlib import Path
@@ -18,6 +19,7 @@ from functions.main_hub.plot_editor import (
     list_editable_plot_recipes,
     list_plot_editor_recreation_sources,
     master_visual_override_json,
+    apply_master_visual_override,
     nearest_bar_timepoint,
     parse_master_visual_override,
     plot_editor_defaults,
@@ -52,7 +54,6 @@ class PlotEditorTests(unittest.TestCase):
                 {"gradient_negative": ""}, {"gradient_positive": "#123"},
                 {"series": "{"}, {"series": "[]"},
                 {"series": '{"line-1":{"linewidth":NaN}}'},
-                {"master_visual_override": "{"}, {"master_visual_override": "null"},
                 {"title": r"$\notacommand$"},
                 {"light_schedule_enabled": True, "light_schedule_color": "#"},
                 {"light_schedule_enabled": True, "light_schedule_alpha": None},
@@ -267,7 +268,7 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual(json.loads(saved.sidecar_path.read_text())["overrides"], preview.overrides)
             payload = master_visual_override_json(plot, preview.overrides)
             copied = plot_editor_defaults(plot)
-            copied["master_visual_override"] = payload
+            copied = apply_master_visual_override(plot, copied, payload)
             self.assertEqual(build_plot_editor_overrides(plot, copied), preview.overrides)
             sources = list_plot_editor_recreation_sources(run, plot)
             replay = plot_editor_fields_from_recreation(plot, sources[0])
@@ -292,7 +293,7 @@ class PlotEditorTests(unittest.TestCase):
             self.assertNotIn("\n", payload)
             target = list_editable_plot_recipes(self._create_run(Path(tmpdir) / "target"))[0]
             target_fields = plot_editor_defaults(target)
-            target_fields["master_visual_override"] = payload
+            target_fields = apply_master_visual_override(target, target_fields, payload)
             target_preview = preview_plot_editor(target, target_fields)
 
             self.assertEqual(
@@ -303,6 +304,55 @@ class PlotEditorTests(unittest.TestCase):
                 target_preview.overrides["legend"],
                 {"visible": True, "location": "lower right"},
             )
+            self.assertEqual(target_fields["master_visual_override"], payload)
+            target_fields["title"] = "Edited after Apply"
+            target_fields["grid"] = False
+            changed = preview_plot_editor(target, target_fields)
+            self.assertEqual(changed.overrides["title"], "Edited after Apply")
+            self.assertNotEqual(changed.overrides.get("grid"), True)
+
+    def test_master_paste_is_inert_and_apply_is_atomic_and_partial(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            fields = plot_editor_defaults(plot)
+            fields["title"] = "Keep this"
+            original = copy.deepcopy(fields)
+            for value in ('{', 'null', ''):
+                pasted = {**fields, "master_visual_override": value}
+                self.assertEqual(build_plot_editor_overrides(plot, pasted), build_plot_editor_overrides(plot, fields))
+                with self.assertRaises(PlotEditorError):
+                    apply_master_visual_override(plot, fields, value)
+                self.assertEqual(fields, original)
+            applied = apply_master_visual_override(plot, fields, master_visual_override_json(plot, {
+                "grid": True, "x_tick_fontsize": 14,
+                "gradient": {"enabled": True, "palette": "Custom", "low": "#123456", "high": "#abcdef"},
+                "light_schedule": {"type": "intervals", "unit": "minutes", "intervals": [[0, 60]]},
+            }))
+            self.assertEqual(applied["title"], "Keep this")
+            self.assertTrue(applied["grid"])
+            self.assertTrue(applied["gradient_enabled"])
+            self.assertEqual(applied["gradient_low"], "#123456")
+            self.assertEqual(applied["x_tick_fontsize"], 14)
+            self.assertTrue(applied["light_schedule_enabled"])
+            self.assertEqual(applied["light_schedule_unit"], "minutes")
+            self.assertEqual(json.loads(applied["light_schedule_intervals"]), [[0, 60]])
+            self.assertEqual(fields, original)
+            fields["_history_aux"] = {"endpoints": {"Blue_low": "#ffffff", "Custom_low": "#000000"}}
+            applied = apply_master_visual_override(plot, fields, master_visual_override_json(plot, {
+                "gradient": {"enabled": True, "palette": "Custom", "low": "#123456", "high": "#abcdef"},
+                "condition_colors": {"condition-a": "#654321"},
+                "included_conditions": ["condition-a"],
+                "auto_fit_conditions": True,
+                "figure": {"width_inches": 10, "height_inches": 4},
+                "point_borders": True,
+            }))
+            self.assertEqual(applied["_history_aux"]["endpoints"]["Custom_low"], "#123456")
+            self.assertEqual(applied["_history_aux"]["endpoints"]["Blue_low"], "#ffffff")
+            self.assertTrue(applied["condition_styles"]["condition-a"].startswith("#654321"))
+            self.assertEqual(applied["included_conditions"], ("condition-a",))
+            self.assertTrue(applied["auto_fit_conditions"])
+            self.assertEqual((applied["width_inches"], applied["height_inches"]), (10, 4))
+            self.assertTrue(applied["point_borders"])
 
     def test_master_visual_override_rejects_an_incompatible_plot_type(self):
         with tempfile.TemporaryDirectory() as tmpdir:

@@ -13,6 +13,21 @@ Each session entry should include:
 
 ## 2026-10-13
 
+### Apply portable visual options to editable controls
+
+- Removed pasted-JSON precedence from the preview builder. Added explicit
+  Apply visual options: validates compatibility/rendering, translates supplied
+  settings into visible controls, preserves unspecified values, and records one
+  undoable change. Invalid Apply leaves controls/history unchanged.
+- Reused the pure saved-edit field adapter in `plot_editor.py`, fixing grid
+  replay and preserving independent styles/auto-fit during partial application.
+  Synchronized palette endpoint state and measured Bar-time snapping.
+- Updated `main_hub.py`, the editor view, workflow/architecture docs, and service
+  and callback regressions. Existing saved artifacts are untouched.
+- Verified 64 focused service/adapter/control/history tests, Marimo check,
+  and HTML export. Browser QA covered inert paste, populated controls, invalid
+  Apply/recovery, editing after Apply, and one-step Undo/Redo. No plot was saved.
+
 ### Keep override review from enlarging the graph
 
 - Reproduced review expansion: unwrapped read-only JSON forced a flex item's

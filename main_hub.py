@@ -4331,6 +4331,53 @@ def _(
 
 
 @app.cell
+def _(mo):
+    get_master_apply_feedback, set_master_apply_feedback = mo.state(None)
+    return get_master_apply_feedback, set_master_apply_feedback
+
+
+@app.cell
+def _(mo, PlotEditorError, EditHistory, plot_editor_fields, plot_editor_master_visual_override,
+      plot_edit_context, selected_editable_plot, selected_run, preview_plot_editor,
+      get_plot_edit_history, get_plot_edit_pending, get_plot_edit_restore,
+      set_plot_edit_history, set_plot_edit_pending, set_plot_edit_restore,
+      get_master_apply_feedback, set_master_apply_feedback):
+    from functions.main_hub.plot_editor import apply_master_visual_override
+
+    def apply_pasted_visual_options(_):
+        if selected_editable_plot is None or get_plot_edit_pending() is not None:
+            return
+        try:
+            updated_fields = apply_master_visual_override(
+                selected_editable_plot, plot_editor_fields, plot_editor_master_visual_override.value)
+            # Rendering also validates text/math and cache-backed timepoint input
+            # before any control or history changes are committed.
+            applied_preview = preview_plot_editor(selected_run, selected_editable_plot, updated_fields)
+            if "bar_timepoint" in applied_preview.overrides:
+                updated_fields["bar_timepoint"] = applied_preview.overrides["bar_timepoint"]
+        except PlotEditorError as error:
+            set_master_apply_feedback((plot_edit_context, "warn", str(error)))
+            return
+        current = get_plot_edit_history()
+        if current is None or current.key != plot_edit_context:
+            current = EditHistory.start(plot_edit_context, plot_editor_fields)
+        updated = current.record(updated_fields)
+        set_plot_edit_pending((plot_edit_context, updated_fields))
+        set_plot_edit_history(updated)
+        set_plot_edit_restore((plot_edit_context, get_plot_edit_restore()[1] + 1, updated_fields))
+        set_master_apply_feedback((plot_edit_context, "success", "Applied to editor controls. You can now edit them normally."))
+
+    feedback = get_master_apply_feedback()
+    plot_editor_master_apply_panel = mo.vstack([
+        mo.ui.button(label="Apply visual options", on_click=apply_pasted_visual_options,
+                     disabled=selected_editable_plot is None or get_plot_edit_pending() is not None),
+        mo.callout(feedback[2], kind=feedback[1])
+        if feedback is not None and feedback[0] == plot_edit_context else mo.md(""),
+    ], gap=0.5)
+    return (plot_editor_master_apply_panel,)
+
+
+@app.cell
 def _(
     condition_style_validation_errors,
     plot_editor_condition_style_fields,
@@ -6399,6 +6446,7 @@ def _(
     plot_editor_legend_visible,
     plot_editor_light_schedule,
     plot_editor_master_visual_override,
+    plot_editor_master_apply_panel,
     plot_editor_pane_split,
     plot_editor_listing_error,
     plot_editor_preview,
@@ -6477,6 +6525,7 @@ def _(
             data_values=plot_editor_data_values,
             light_interval=plot_editor_light_schedule,
             master_visual_override=plot_editor_master_visual_override,
+            master_apply=plot_editor_master_apply_panel,
             pane_split=plot_editor_pane_split,
             plot_selector=plot_editor_selector,
             recreation_selector=plot_editor_recreation_selector,
