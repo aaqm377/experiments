@@ -627,6 +627,9 @@ Selected preset labels wrap within the editor pane rather than forcing a wide
 single-line bar. `views/plot_editor.css`, loaded by the notebook's `css_file`,
 scopes these rules to the preset multiselect's shadow root; other dropdowns
 retain their normal styling.
+The **Master Visual Override** JSON editor also soft-wraps within the pane.
+Wrapping is display-only: copied and submitted JSON retains its original
+contents, including a single logical line when pasted as one line.
 
 Responsibilities: `condition_presets.py` owns matching and control inclusion;
 `plot_edit_history.py` owns reversible changes; the notebook owns state and

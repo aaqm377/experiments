@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-10-13
 
+### Soft-wrapped Master Visual Override
+
+- Extended `views/plot_editor.css` to soft-wrap the Master Visual Override
+  CodeMirror input while retaining its original JSON contents. Other code
+  editors are unchanged. Updated the scoped-style regression and workflow docs.
+- Browser QA verified a valid long payload stays one logical line, wraps
+  visually, and has no horizontal editor overflow. All 28 focused control/editor
+  tests and Marimo check passed; no plot iteration was saved during QA.
+
 ### Responsive Condition presets bar
 
 - Added `functions/main_hub/views/plot_editor.css` and registered it in

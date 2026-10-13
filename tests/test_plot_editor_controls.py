@@ -1,6 +1,7 @@
 """Exercise the notebook's reactive legend/typography cell boundaries."""
 
 import ast
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -27,21 +28,27 @@ def _cell_defining(name):
 
 
 class PlotEditorControlTests(unittest.TestCase):
-    def test_condition_preset_wrapping_css_is_loaded_and_widget_scoped(self):
+    def test_plot_editor_wrapping_css_is_loaded_and_widget_scoped(self):
         root = Path(__file__).resolve().parents[1]
         tree = ast.parse((root / "main_hub.py").read_text())
         app = next(node.value for node in tree.body if isinstance(node, ast.Assign)
                    and any(isinstance(target, ast.Name) and target.id == "app" for target in node.targets))
         css_file = ast.literal_eval(next(arg.value for arg in app.keywords if arg.arg == "css_file"))
         css = (root / css_file).read_text()
-        rules = css.split("*/", 1)[1].strip().split("}")
+        rules = re.sub(r"/\*.*?\*/", "", css, flags=re.S).strip().split("}")
         for rule in filter(str.strip, rules):
             selectors = rule.split("{", 1)[0].split(",")
             self.assertTrue(all(selector.strip().startswith(
-                ':host(marimo-multiselect[data-label*="Condition presets"])') for selector in selectors))
+                (':host(marimo-multiselect[data-label*="Condition presets"])',
+                 ':host(marimo-code-editor[data-label*="Master Visual Override"])')) for selector in selectors))
         for declaration in ("white-space: normal", "overflow-wrap: anywhere",
                             "height: auto", "flex-wrap: wrap", "min-width: 0", "max-width: 100%"):
             self.assertIn(declaration, css)
+        content_rule = css.split(".cm-content {", 1)[1].split("}", 1)[0]
+        for declaration in ("flex-shrink: 1", "min-width: 0", "white-space: pre-wrap"):
+            self.assertIn(declaration, content_rule)
+        self.assertIn('overflow-wrap: anywhere;', css)
+
 
     def test_invalid_input_keeps_same_plot_preview_and_blocks_save_until_recovered(self):
         factory, _ = _cell_defining("plot_editor_preview")

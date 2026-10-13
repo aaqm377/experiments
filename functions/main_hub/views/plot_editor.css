@@ -35,3 +35,25 @@
     text-overflow: clip;
     text-align: left;
 }
+
+/* Soft-wrap JSON without changing the underlying one-line payload. */
+:host(marimo-code-editor[data-label*="Master Visual Override"]) {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+}
+
+:host(marimo-code-editor[data-label*="Master Visual Override"]) .cm-editor,
+:host(marimo-code-editor[data-label*="Master Visual Override"]) .cm-scroller {
+    min-width: 0;
+    max-width: 100%;
+}
+
+:host(marimo-code-editor[data-label*="Master Visual Override"]) .cm-content {
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
