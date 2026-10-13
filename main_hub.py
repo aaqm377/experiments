@@ -4092,9 +4092,8 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
                 label=label, full_width=True, disabled=selected_editable_plot is None,
             )
             for key, fallback, label in (
-                ("flat", "#999999", "Experimental flat HEX · Gradient off"),
-                ("negative", "#eaeaea", "Negative control HEX"),
-                ("positive", "#6f6f6f", "Positive control HEX"),
+                ("negative", "#eaeaea", "Negative control HEX · Gradient on"),
+                ("positive", "#6f6f6f", "Positive control HEX · Gradient on"),
             )
         },
         "point_borders": mo.ui.checkbox(
@@ -4116,7 +4115,7 @@ def _(mo, plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_edito
                 plot_editor_gradient_endpoints.elements[f"{plot_editor_gradient_palette.value}_high"],
             ], widths="equal"),
             mo.md("Gradient applies only to experimental bars/lines. Individual HEX edits override it; bar data-point colors stay unchanged."),
-        ]) if plot_editor_gradient_enabled.value else plot_editor_color_options.elements["gradient_flat"],
+        ]) if plot_editor_gradient_enabled.value else mo.md("Standard unique condition colors; individual HEX edits override the cycle. Control HEX fields apply with Gradient on."),
         mo.hstack([
             plot_editor_color_options.elements["gradient_negative"],
             plot_editor_color_options.elements["gradient_positive"],

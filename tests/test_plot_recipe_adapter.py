@@ -44,7 +44,36 @@ class PlotRecipeAdapterTests(unittest.TestCase):
             "condition_colors": {"condition-a": "#ff00ff"},
         }).figure.axes[0]
         self.assertEqual(to_hex(off.lines[0].get_color()), "#ff00ff")
-        self.assertEqual(to_hex(off.lines[1].get_color()), "#cc8844")
+        self.assertEqual(to_hex(off.lines[1].get_color()), "#ff7f0e")
+
+    def test_standard_cycle_recolors_controls_and_splits_grouped_legend_swatches(self):
+        recipe = self._condition_recipe()
+        recipe["conditions"][0]["control"] = "negative"
+        recipe["conditions"][1]["control"] = "positive"
+        recipe["axes"]["legend"]["items"] = [{
+            "label": "Controls", "mark": "patch", "condition_ids": ["condition-a", "condition-b"],
+            "style": {"facecolor": "#999999"},
+        }]
+        off = {"enabled": False, "negative": "#111111", "positive": "#222222"}
+        axes = render_plot_recipe(recipe, {"gradient": off}).figure.axes[0]
+        colors = ["#1f77b4", "#ff7f0e"]
+        self.assertEqual([to_hex(p.get_facecolor()) for p in axes.patches[:2]], colors)
+        self.assertEqual([to_hex(p.get_facecolor()) for p in axes.get_legend().get_patches()], colors)
+        filtered = render_plot_recipe(recipe, {"gradient": off, "included_conditions": ["condition-b"]}).figure.axes[0]
+        self.assertEqual(to_hex(filtered.patches[0].get_facecolor()), colors[1])
+        self.assertEqual(to_hex(filtered.get_legend().get_patches()[0].get_facecolor()), colors[1])
+
+    def test_standard_cycle_bar_legend_ignores_replicate_point_color(self):
+        recipe = self._condition_recipe()
+        point = copy.deepcopy(recipe["series"][0])
+        point.update(id="replicate-point")
+        point["style"].update(color="#030303", linestyle="none", marker="o")
+        recipe["series"].insert(0, point)
+        recipe["axes"]["legend"]["items"][0]["mark"] = "patch"
+        axes = render_plot_recipe(recipe, {"gradient": {"enabled": False}}).figure.axes[0]
+        self.assertEqual(to_hex(axes.lines[0].get_color()), "#030303")
+        self.assertEqual(to_hex(axes.patches[0].get_facecolor()), "#1f77b4")
+        self.assertEqual(to_hex(axes.get_legend().get_patches()[0].get_facecolor()), "#1f77b4")
 
     def test_grouped_bar_legend_uses_the_rendered_condition_color(self):
         recipe = self._condition_recipe()

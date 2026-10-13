@@ -49,7 +49,7 @@ class PlotEditorTests(unittest.TestCase):
                 {"data_value_fontsize": 0}, {"width_inches": None},
                 {"height_inches": float('inf')}, {"legend_location": "nowhere"},
                 {"gradient_low": "#"}, {"gradient_high": "unfinished"},
-                {"gradient_flat": "nope"}, {"gradient_negative": ""}, {"gradient_positive": "#123"},
+                {"gradient_negative": ""}, {"gradient_positive": "#123"},
                 {"series": "{"}, {"series": "[]"},
                 {"series": '{"line-1":{"linewidth":NaN}}'},
                 {"master_visual_override": "{"}, {"master_visual_override": "null"},
@@ -87,7 +87,7 @@ class PlotEditorTests(unittest.TestCase):
             index_path.write_text(json.dumps(index))
             plot = list_editable_plot_recipes(run)[0]
             fields = plot_editor_defaults(plot)
-            self.assertEqual(fields["condition_styles"]["condition-a"], "#999999 | - | none")
+            self.assertEqual(fields["condition_styles"]["condition-a"], "#1f77b4 | - | none")
             fields["gradient_enabled"] = True
             fields["condition_styles"]["condition-a"] = "#ff00ff | - | none"
             preview = preview_plot_editor(plot, fields)
@@ -103,10 +103,10 @@ class PlotEditorTests(unittest.TestCase):
             fields = plot_editor_defaults(plot)
             fields.update(gradient_enabled=True, gradient_palette="Green",
                           gradient_low="#eeeeee", gradient_high="#008000",
-                          gradient_flat="#998877", gradient_negative="#123456",
+                          gradient_negative="#123456",
                           gradient_positive="#654321", point_borders=True)
             # A marker-only edit must not freeze the original color over the gradient.
-            fields["condition_styles"]["condition-a"] = "#336699 | -- | s"
+            fields["condition_styles"]["condition-a"] = "#1f77b4 | -- | s"
             preview = preview_plot_editor(plot, fields)
             self.assertNotIn("color", preview.overrides["series"]["line-1"])
             fields["condition_styles"]["condition-b"] = "#ff00ff | - | none"
@@ -124,7 +124,7 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual(restored["gradient_high"], "#008000")
             self.assertEqual(restored["gradient_negative"], "#123456")
             self.assertEqual(restored["gradient_positive"], "#654321")
-            self.assertEqual(restored["gradient_flat"], "#998877")
+            self.assertNotIn("gradient_flat", restored)
             self.assertTrue(restored["point_borders"])
             self.assertEqual(build_plot_editor_overrides(plot, restored), preview.overrides)
             restored["gradient_enabled"] = False
@@ -237,12 +237,19 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual(sidecar["overrides"]["included_conditions"], ["condition-a"])
             self.assertTrue(sidecar["overrides"]["auto_fit_conditions"])
 
-    def test_gradient_off_flattens_canonical_gradient_and_disables_point_borders(self):
+    def test_gradient_off_uses_standard_cycle_and_disables_point_borders(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
             overrides = build_plot_editor_overrides(plot, plot_editor_defaults(plot))
             self.assertFalse(overrides["gradient"]["enabled"])
-            self.assertEqual(overrides["gradient"]["flat"], "#999999")
+            self.assertNotIn("flat", overrides["gradient"])
+            self.assertNotIn("gradient_flat", plot_editor_defaults(plot))
+            axes = render_plot_recipe(plot.recipe, overrides).figure.axes[0]
+            from matplotlib.colors import to_hex
+            colors = [to_hex(line.get_color()) for line in axes.lines[:2]]
+            self.assertEqual(colors, ["#1f77b4", "#ff7f0e"])
+            self.assertEqual([to_hex(line.get_color()) for line in axes.get_legend().get_lines()], colors)
+            self.assertEqual([text.split('|')[0].strip() for text in plot_editor_defaults(plot)["condition_styles"].values()], colors)
             self.assertFalse(overrides["point_borders"])
 
     def test_fonts_and_legend_fields_save_copy_and_recreate(self):
@@ -312,7 +319,7 @@ class PlotEditorTests(unittest.TestCase):
             fields = plot_editor_defaults(plot)
             self.assertEqual(
                 fields["condition_styles"]["condition-a"],
-                "#336699 | -- | o",
+                "#1f77b4 | -- | o",
             )
             fields["condition_styles"]["condition-a"] = "#ff0000 | : | s"
 

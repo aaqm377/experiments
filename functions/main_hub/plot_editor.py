@@ -39,7 +39,7 @@ from functions.main_hub.plot_recipe_adapter import (
 )
 from functions.plotting.plot_labels import X_LABEL_FIELDS, normalize_x_label_fields
 from functions.plotting.legend_labels import normalize_legend_fields
-from functions.main_hub.plot_gradients import condition_role
+from functions.main_hub.plot_gradients import condition_role, standard_condition_colors
 
 
 PLOT_INDEX_NAME = "plot_index.json"
@@ -703,7 +703,6 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "gradient_palette": "Blue",
         "gradient_low": "#d6eaff",
         "gradient_high": "#1e5b99",
-        "gradient_flat": "#999999",
         "gradient_negative": "#eaeaea",
         "gradient_positive": "#6f6f6f",
         "point_borders": False,
@@ -736,31 +735,20 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "data_value_fontsize": _font_size_default({}, "font.size"),
     }
     defaults.update(_master_config_light_schedule_defaults(plot))
-    bar_condition_ids = {
-        str(bar.get("condition_id"))
-        for series in plot.recipe.get("series", [])
-        if isinstance(series, Mapping) and series.get("mark") == "bar"
-        for bar in series.get("values", [])
-        if isinstance(bar, Mapping) and bar.get("condition_id")
-    }
+    standard_colors = standard_condition_colors(plot.recipe)
     for condition in plot.recipe.get("conditions", []):
         role = condition_role(condition)
-        if role == "experimental" and condition["id"] in bar_condition_ids:
-            # With the gradient disabled, the renderer uses the flat
-            # experimental color. Reflect that actual starting color in each
-            # condition cell so an unchanged-looking cell cannot silently
-            # render a different color. This also lets a user explicitly set
-            # a color that happens to match the canonical recipe color.
-            text = defaults["condition_styles"].get(condition["id"])
-            if text:
-                parts = [part.strip() for part in text.split("|", maxsplit=2)]
-                if len(parts) == 3:
-                    parts[0] = str(defaults["gradient_flat"])
-                    defaults["condition_styles"][condition["id"]] = " | ".join(parts)
         if role in {"negative", "positive"}:
             text = defaults["condition_styles"].get(condition["id"])
             if text:
                 defaults[f"gradient_{role}"] = text.split("|")[0].strip()
+        if condition["id"] in standard_colors:
+            text = defaults["condition_styles"].get(condition["id"])
+            if text:
+                parts = [part.strip() for part in text.split("|", maxsplit=2)]
+                if len(parts) == 3:
+                    parts[0] = standard_colors[condition["id"]]
+                    defaults["condition_styles"][condition["id"]] = " | ".join(parts)
     return defaults
 
 
@@ -1057,6 +1045,9 @@ def plot_editor_fields_from_recreation(
             condition_id, base_series = editable
             base_style = base_series.get("style")
             style = dict(base_style) if isinstance(base_style, Mapping) else {}
+            # Marker/line-only edits must not turn a captured canonical color
+            # into an explicit override over the new cycle or gradient.
+            style["color"] = fields["condition_styles"][condition_id].split("|")[0].strip()
             style.update(raw_style)
             fields["condition_styles"][condition_id] = _style_text(style)
         fields["series"] = json.dumps(remaining_series, sort_keys=True)
@@ -1126,7 +1117,7 @@ def _condition_style_overrides(
     if not isinstance(value, Mapping):
         raise PlotEditorError("Condition styles must be a condition-to-style mapping.")
     line_series = _condition_line_series(plot)
-    defaults = plot_editor_condition_style_texts(plot)
+    defaults = plot_editor_defaults(plot)["condition_styles"]
     overrides: dict[str, dict[str, object]] = {}
     for condition_id, raw_text in value.items():
         condition_id = str(condition_id)
@@ -1210,17 +1201,9 @@ def _build_plot_editor_overrides(
         raise PlotEditorError(f"Editor fields are missing: {', '.join(missing)}.")
     overrides: dict[str, object] = {}
     gradient = {
-        key: fields[f"gradient_{key}"] for key in ("enabled", "palette", "low", "high", "flat", "negative", "positive")
+        key: fields[f"gradient_{key}"] for key in ("enabled", "palette", "low", "high", "negative", "positive")
     }
-    needs_flat = any(
-        condition_role(condition) == "experimental"
-        and defaults["condition_styles"].get(condition["id"], "").split("|")[0].strip() != gradient["flat"]
-        for condition in plot.recipe.get("conditions", [])
-    )
-    if gradient["enabled"] or any(
-        fields[f"gradient_{key}"] != defaults[f"gradient_{key}"]
-        for key in ("palette", "low", "high", "flat", "negative", "positive")
-    ) or needs_flat:
+    if plot.recipe.get("conditions"):
         overrides["gradient"] = gradient
     if any(item.get("mark") == "point" or item.get("style", {}).get("marker", "none") not in {"none", "None", "", None}
            for item in plot.recipe.get("series", [])):

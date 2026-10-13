@@ -13,6 +13,22 @@ Each session entry should include:
 
 ## 2026-10-13
 
+### Restore standard unique colors with Gradient Off
+
+- Removed the flat HEX control/default from the Plot Editor. Shared color
+  rules in `plot_gradients.py` now map all linked conditions to the standard
+  categorical cycle when gradients are disabled, with stable full-condition
+  ordering across filtering and individual HEX override precedence.
+- Aligned line/bar condition-field defaults and marker-only reload behavior
+  in `plot_editor.py` with the renderer. Gradient-on control colors remain
+  independently configurable. Updated `main_hub.py` labels and guidance.
+- Split differently colored grouped legend entries into condition swatches
+  and made bar swatches prefer bar faces over replicate-point colors in the
+  recipe adapter. Scientific data and existing immutable artifacts are untouched;
+  explicit legacy flat payloads remain replayable.
+- Updated workflow documentation and editor/control/adapter regressions;
+  verified 57 focused tests, Marimo check and HTML export.
+
 ### Keep all manual Plot Editor input failures recoverable
 
 - Separated preview-input warnings from fatal recipe-load errors in

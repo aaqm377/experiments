@@ -5,6 +5,7 @@ import re
 from collections.abc import Mapping
 
 from matplotlib.colors import to_hex, to_rgb
+from matplotlib import rcParamsDefault
 
 
 GRADIENT_PALETTES = {
@@ -13,6 +14,13 @@ GRADIENT_PALETTES = {
     "Red": ("#FFB3B3", "#CC0000"),
     "Custom": ("#d6eaff", "#1e5b99"),
 }
+
+
+def standard_condition_colors(recipe: Mapping[str, object]) -> dict[str, str]:
+    """Stable standard cycle by full condition order, independent of filters."""
+    cycle = rcParamsDefault["axes.prop_cycle"].by_key()["color"]
+    return {item["id"]: to_hex(cycle[index % len(cycle)])
+            for index, item in enumerate(recipe.get("conditions", []))}
 
 
 def condition_role(condition: Mapping[str, object]) -> str | None:
@@ -56,8 +64,9 @@ def apply_condition_colors(
 ) -> dict[str, object]:
     """Color experimental bars/lines; controls and point faces remain separate.
 
-    Only explicitly classified experimental conditions receive gradients or
-    flat colors. Individual edits override experimental/control group colors.
+    Gradients apply only to classified experimental conditions. With gradients
+    off, the standard cycle applies to every linked condition. Individual edits
+    override either mode; explicit legacy flat payloads remain replayable.
     Only explicitly linked bars/lines/legend entries are recolored; standalone
     point faces can follow colors on non-bar plots, never on bar plots.
     Shared or unlinked artists are never assigned identities by position.
@@ -72,9 +81,14 @@ def apply_condition_colors(
             colors[condition_id] = to_hex([
                 a + fraction * (b - a) for a, b in zip(low, high)
             ])
-    elif gradient and "flat" in gradient:
-        colors.update({identity: gradient["flat"] for identity in ids})
-    if gradient:
+    elif gradient:
+        # Explicit legacy flat payloads can still replay historical snapshots.
+        # New editor payloads omit flat and always use the standard cycle.
+        if "flat" in gradient:
+            colors.update({identity: gradient["flat"] for identity in ids})
+        else:
+            colors.update(standard_condition_colors(recipe))
+    if gradient and (gradient["enabled"] or "flat" in gradient):
         for condition in conditions:
             role = condition_role(condition)
             if role in {"negative", "positive"} and role in gradient:
@@ -109,6 +123,22 @@ def apply_condition_colors(
         if item.get("mark") == "bar":
             for bar in item.get("values", []):
                 paint(bar, item.get("style"))
-    for item in result.get("axes", {}).get("legend", {}).get("items", []):
-        paint(item)
+    legend = result.get("axes", {}).get("legend", {})
+    items = []
+    labels = {item["id"]: item.get("label", item["id"]) for item in conditions}
+    for item in legend.get("items", []):
+        linked = item.get("condition_ids", [])
+        if len(linked) > 1 and len({colors.get(identity) for identity in linked}) > 1:
+            # A single grouped swatch cannot represent several unique colors.
+            for identity in linked:
+                entry = deepcopy(item)
+                entry["condition_ids"] = [identity]
+                entry["label"] = f"{item.get('label', '')} · {labels.get(identity, identity)}"
+                paint(entry)
+                items.append(entry)
+        else:
+            paint(item)
+            items.append(item)
+    if "items" in legend:
+        legend["items"] = items
     return result

@@ -106,7 +106,7 @@ class PlotEditorControlTests(unittest.TestCase):
                       plot_editor_legend_options=options, plot_editor_default_values=defaults,
                       plot_editor_gradient_palette=SimpleNamespace(value="Blue"),
                       plot_editor_gradient_endpoints=SimpleNamespace(value={"Blue_low": "#d6eaff", "Blue_high": "#1e5b99"}),
-                      plot_editor_color_options=SimpleNamespace(value={"gradient_flat": "#999999", "gradient_negative": "#eaeaea", "gradient_positive": "#6f6f6f", "point_borders": False}),
+                      plot_editor_color_options=SimpleNamespace(value={"gradient_negative": "#eaeaea", "gradient_positive": "#6f6f6f", "point_borders": False}),
                       plot_editor_x_label_fields=SimpleNamespace(value=[]), plot_editor_data_values=data_values)
         fields, = assemble(**values)
         for name, size in fonts.items():
@@ -145,7 +145,8 @@ class PlotEditorControlTests(unittest.TestCase):
             self.assertIn("Negative control HEX", panel.text)
             self.assertIn("Positive control HEX", panel.text)
             self.assertIn("Black data-point borders", panel.text)
-        self.assertIn("Experimental flat HEX", off.text)
+        self.assertNotIn("Experimental flat HEX", off.text)
+        self.assertIn("Standard unique condition colors", off.text)
         self.assertEqual(endpoints.value["Red_low"], "#abcdef")
 
 

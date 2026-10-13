@@ -1227,7 +1227,9 @@ def _legend_handles(
         series per condition. Looking only at ``series.condition_id`` therefore
         leaves grouped bar legend swatches at their pre-editor color.
         """
-        for raw_series in series:
+        # Bar legends must follow the bar face, not an independently colored
+        # replicate-point Line2D that happened to be captured first.
+        for raw_series in sorted(series, key=lambda item: 0 if isinstance(item, Mapping) and item.get("mark") == "bar" else 1):
             if not isinstance(raw_series, Mapping):
                 continue
             series_id = str(raw_series.get("id"))
