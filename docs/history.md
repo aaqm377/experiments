@@ -13,6 +13,17 @@ Each session entry should include:
 
 ## 2026-10-13
 
+### Responsive Condition presets bar
+
+- Added `functions/main_hub/views/plot_editor.css` and registered it in
+  `main_hub.py`. Preset labels wrap, and the selector grows vertically while
+  staying bounded by the editor pane; unrelated dropdowns are untouched.
+- Added a scoped-CSS/loading regression in `tests/test_plot_editor_controls.py`
+  and updated the interactive plot workflow. Browser QA confirmed long and
+  multiple selected labels wrap with no page overflow at 900px and 1100px,
+  and verified preset application. All 17 focused control/history tests,
+  Marimo check and HTML export passed.
+
 ### Delta-based Plot Editor Undo/Redo and editable condition presets
 
 - Added Undo/Redo left of the pane-width slider, restoring plot fields,

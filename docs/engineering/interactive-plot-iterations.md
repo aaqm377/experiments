@@ -623,6 +623,10 @@ guesses from names, colors, or artist order. Numeric values such as `100` and
 including controls, can then be added, removed, or restyled independently.
 Preset application and later checkbox/style edits are themselves undoable.
 Selection-widget rebuilds do not reset the independently owned style fields.
+Selected preset labels wrap within the editor pane rather than forcing a wide
+single-line bar. `views/plot_editor.css`, loaded by the notebook's `css_file`,
+scopes these rules to the preset multiselect's shadow root; other dropdowns
+retain their normal styling.
 
 Responsibilities: `condition_presets.py` owns matching and control inclusion;
 `plot_edit_history.py` owns reversible changes; the notebook owns state and

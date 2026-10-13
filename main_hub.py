@@ -4,7 +4,7 @@
 import marimo
 
 __generated_with = "0.23.14"
-app = marimo.App(width="full")
+app = marimo.App(width="full", css_file="functions/main_hub/views/plot_editor.css")
 
 
 @app.cell
