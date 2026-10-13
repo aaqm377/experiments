@@ -630,6 +630,10 @@ retain their normal styling.
 The **Master Visual Override** JSON editor also soft-wraps within the pane.
 Wrapping is display-only: copied and submitted JSON retains its original
 contents, including a single logical line when pasted as one line.
+**Review visual overrides** uses the same soft-wrapping for its read-only JSON.
+Both actual pane wrappers have `min-width: 0`, so expanding the review cannot
+force the preview wider and proportionally enlarge the graph. This changes
+screen layout only, not figure dimensions or exported artifacts.
 
 Responsibilities: `condition_presets.py` owns matching and control inclusion;
 `plot_edit_history.py` owns reversible changes; the notebook owns state and

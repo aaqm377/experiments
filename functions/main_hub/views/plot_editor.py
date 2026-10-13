@@ -119,6 +119,7 @@ def _preview(state: PlotEditorState) -> Any:
                         language="json",
                         min_height=80,
                         max_height=120,
+                        label="Visual Override Review (one-line JSON)",
                         show_copy_button=True,
                         disabled=True,
                     )
@@ -152,6 +153,11 @@ def _preview(state: PlotEditorState) -> Any:
         ],
         gap=1,
     )
+
+
+def _bounded_editor_panes(panes: Any) -> Any:
+    """Constrain the actual flex-item wrappers, not only their children."""
+    return mo.Html(f'<div class="plot-editor-panes" style="min-width:0;max-width:100%;">{panes.text}</div>')
 
 
 def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> Any:
@@ -284,7 +290,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                     controls.history if controls.history is not None else mo.md(""),
                     controls.pane_split if controls.pane_split is not None else mo.md(""),
                 ], widths=[1, 4], align="center", gap=0.5),
-                mo.hstack(
+                _bounded_editor_panes(mo.hstack(
                     [
                         control_panel,
                         preview_panel,
@@ -297,7 +303,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                     align="start",
                     wrap=False,
                     gap=1,
-                ),
+                )),
             ],
             gap=0.75,
         )

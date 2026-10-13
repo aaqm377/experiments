@@ -37,7 +37,8 @@
 }
 
 /* Soft-wrap JSON without changing the underlying one-line payload. */
-:host(marimo-code-editor[data-label*="Master Visual Override"]) {
+:host(marimo-code-editor[data-label*="Master Visual Override"]),
+:host(marimo-code-editor[data-label*="Visual Override Review"]) {
     display: block;
     min-width: 0;
     max-width: 100%;
@@ -45,15 +46,25 @@
 }
 
 :host(marimo-code-editor[data-label*="Master Visual Override"]) .cm-editor,
-:host(marimo-code-editor[data-label*="Master Visual Override"]) .cm-scroller {
+:host(marimo-code-editor[data-label*="Master Visual Override"]) .cm-scroller,
+:host(marimo-code-editor[data-label*="Visual Override Review"]) .cm-editor,
+:host(marimo-code-editor[data-label*="Visual Override Review"]) .cm-scroller {
     min-width: 0;
     max-width: 100%;
 }
 
-:host(marimo-code-editor[data-label*="Master Visual Override"]) .cm-content {
+:host(marimo-code-editor[data-label*="Master Visual Override"]) .cm-content,
+:host(marimo-code-editor[data-label*="Visual Override Review"]) .cm-content {
     flex-shrink: 1;
     min-width: 0;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     word-break: break-word;
+}
+
+/* Styled children are wrapped again by hstack. Their wrappers must shrink too,
+   otherwise a code editor's min-content width expands the preview and image. */
+.plot-editor-panes > div > div {
+    min-width: 0;
+    max-width: 100%;
 }

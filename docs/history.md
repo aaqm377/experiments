@@ -13,6 +13,18 @@ Each session entry should include:
 
 ## 2026-10-13
 
+### Keep override review from enlarging the graph
+
+- Reproduced review expansion: unwrapped read-only JSON forced a flex item's
+  intrinsic width from 1344px to 4473px, tripling the preview's height.
+- Soft-wrapped the review output and bounded actual pane wrappers in
+  `views/plot_editor.py` and `views/plot_editor.css`. Scientific figure sizes
+  and saved artifacts are untouched. Added layout regression coverage and
+  updated the workflow documentation.
+- Browser QA confirmed identical preview dimensions before/after opening review,
+  applying valid JSON, and reviewing again; bottom save controls remained
+  reachable. All 29 focused control/editor tests and Marimo check passed.
+
 ### Soft-wrapped Master Visual Override
 
 - Extended `views/plot_editor.css` to soft-wrap the Master Visual Override

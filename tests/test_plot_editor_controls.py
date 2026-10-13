@@ -4,7 +4,7 @@ import ast
 import re
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import unittest
 
 import marimo as mo
@@ -40,7 +40,9 @@ class PlotEditorControlTests(unittest.TestCase):
             selectors = rule.split("{", 1)[0].split(",")
             self.assertTrue(all(selector.strip().startswith(
                 (':host(marimo-multiselect[data-label*="Condition presets"])',
-                 ':host(marimo-code-editor[data-label*="Master Visual Override"])')) for selector in selectors))
+                 ':host(marimo-code-editor[data-label*="Master Visual Override"])',
+                 ':host(marimo-code-editor[data-label*="Visual Override Review"])',
+                 '.plot-editor-panes > div > div')) for selector in selectors))
         for declaration in ("white-space: normal", "overflow-wrap: anywhere",
                             "height: auto", "flex-wrap: wrap", "min-width: 0", "max-width: 100%"):
             self.assertIn(declaration, css)
@@ -48,6 +50,18 @@ class PlotEditorControlTests(unittest.TestCase):
         for declaration in ("flex-shrink: 1", "min-width: 0", "white-space: pre-wrap"):
             self.assertIn(declaration, content_rule)
         self.assertIn('overflow-wrap: anywhere;', css)
+
+    def test_review_json_and_actual_flex_wrappers_are_bounded(self):
+        payload = '{"title":"' + 'long text ' * 100 + '"}'
+        state = SimpleNamespace(preview=SimpleNamespace(svg='<svg/>', overrides={}),
+                                plot=SimpleNamespace(title='Signal'), recreation_source=None)
+        with patch.object(editor_view, 'master_visual_override_json', return_value=payload):
+            preview = editor_view._preview(state)
+        self.assertIn('Visual Override Review', preview.text)
+        self.assertIn('max-width:100%;height:auto;', preview.text)
+        panes = editor_view._bounded_editor_panes(mo.hstack([mo.md('Controls'), preview], widths=[3, 7]))
+        self.assertIn('class="plot-editor-panes"', panes.text)
+        self.assertIn('flex: 7', panes.text)
 
 
     def test_invalid_input_keeps_same_plot_preview_and_blocks_save_until_recovered(self):
