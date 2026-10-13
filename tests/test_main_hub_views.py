@@ -497,10 +497,13 @@ class MainHubResultsViewTests(unittest.TestCase):
             condition_select_all=_marker("SELECT-ALL"), condition_clear_all=_marker("CLEAR-ALL"),
             condition_table=_marker("CONDITIONS"), auto_fit_conditions=_marker("AUTO-FIT"),
             legend_label_fields=_marker("LEGEND-FIELDS"), font_sizes=_marker("FONT-SIZES"),
+            history=_marker("UNDO-REDO"), condition_presets=_marker("CONDITION-PRESETS"),
         )
         self.assertIn("SELECT-ALL", render_plot_editor(state, controls).text)
         self.assertIn("LEGEND-FIELDS", render_plot_editor(state, controls).text)
         self.assertIn("FONT-SIZES", render_plot_editor(state, controls).text)
+        self.assertIn("UNDO-REDO", render_plot_editor(state, controls).text)
+        self.assertIn("CONDITION-PRESETS", render_plot_editor(state, controls).text)
         invalid = PlotEditorState(**{**state.__dict__, "input_warning": "Light intervals must be JSON"})
         invalid_panel = render_plot_editor(invalid, controls).text
         for label in ("TITLE", "XLIM", "SERIES", "SAVE-CONFIRM", "Light intervals must be JSON", "last valid version"):

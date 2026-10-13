@@ -595,6 +595,40 @@ iteration. A confirmed save produces a distinct new current-baseline `vN`.
 
 ## Stage 10 validation and rollout
 
+### Session Undo/Redo and condition presets
+
+**Undo** and **Redo** sit left of the Conditions editor width slider. They
+restore the editable plot parameters and condition selections/styles, including
+light schedule text, typography, colors, and cached Bar timepoint choices.
+History is session-local and resets when the run, plot, canonical index, or
+loaded saved-edit context changes. A new edit after Undo clears the Redo branch.
+The width slider is workspace layout, not a plot parameter, and is not undone.
+Undo/Redo never changes an already saved iteration or writes scientific files.
+
+`plot_edit_history.py` keeps one current value set and up to 100 reversible
+change transactions. Each entry stores only changed leaf paths with before/after
+values and presence flags, not a complete parameter snapshot. Changed selection
+lists and raw JSON/style text are atomic values; nested palette/condition maps
+use leaf changes. Initial widget seeds and the latest restore seed are constant
+session overhead, not per-edit snapshots. An explicit restoration acknowledgment
+prevents intermediate widget rebuilds from being recorded as edits or clearing
+Redo. Cleared numeric values remain cleared during restoration.
+
+Use **Condition presets** to choose one or more recorded metadata-value sets
+(for example `parameter_2_value = 100`) and click **Apply presets**. The selected
+sets are combined by union and always include every positive and negative
+control. Available fields come from captured condition/legend metadata, not
+guesses from names, colors, or artist order. Numeric values such as `100` and
+`100.0` share a preset. The result is a one-time selection: individual conditions,
+including controls, can then be added, removed, or restyled independently.
+Preset application and later checkbox/style edits are themselves undoable.
+Selection-widget rebuilds do not reset the independently owned style fields.
+
+Responsibilities: `condition_presets.py` owns matching and control inclusion;
+`plot_edit_history.py` owns reversible changes; the notebook owns state and
+widget replay; `views/plot_editor.py` owns toolbar/preset presentation and
+restorable numeric controls. The pure services have no UI or filesystem effects.
+
 ### Recoverable manual-input validation
 
 Invalid or unfinished manual values produce a warning inside the Plot Editor,

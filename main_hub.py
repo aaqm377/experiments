@@ -3420,6 +3420,7 @@ def _(
     plot_editor_default_values,
     plot_editor_recreation_source,
     selected_editor_base_plot,
+    plot_editor_restore_revision,
     set_plot_editor_bar_timepoint_state,
 ):
     plot_editor_bar_timepoint_key = None
@@ -3428,6 +3429,7 @@ def _(
         plot_editor_bar_timepoint_key = (
             selected_editor_base_plot.id,
             selected_editor_base_plot.index_sha256,
+            plot_editor_restore_revision,
             (
                 plot_editor_recreation_source.id
                 if plot_editor_recreation_source is not None
@@ -3459,6 +3461,8 @@ def _(
     plot_editor_bar_timepoint_options,
     plot_editor_selected_bar_timepoint,
     set_plot_editor_bar_timepoint_state,
+    plot_editor_default_values,
+    plot_editor_view,
 ):
     _options = plot_editor_bar_timepoint_options
     _selected_index = next(
@@ -3495,7 +3499,7 @@ def _(
             else None
         ),
     )
-    plot_editor_bar_timepoint_input = mo.ui.number(
+    plot_editor_bar_timepoint_input = plot_editor_view.restorable_number(mo,
         start=_options[0].hours if _options else 0,
         stop=_options[-1].hours if _options else 0,
         step=0.001,
@@ -3577,16 +3581,118 @@ def _(
     selected_editable_plot,
 ):
     plot_editor_default_error = None
-    plot_editor_default_values = {}
+    plot_editor_initial_values = {}
     if selected_editable_plot is not None:
         try:
-            plot_editor_default_values = plot_editor_fields_from_recreation(
+            plot_editor_initial_values = plot_editor_fields_from_recreation(
                 selected_editable_plot,
                 plot_editor_recreation_source,
             )
         except PlotEditorError as error:
             plot_editor_default_error = str(error)
-    return plot_editor_default_error, plot_editor_default_values
+    return plot_editor_default_error, plot_editor_initial_values
+
+
+@app.cell
+def _(mo):
+    from functions.main_hub.plot_edit_history import EditHistory
+    from functions.main_hub.condition_presets import condition_presets, apply_condition_presets
+    get_plot_edit_history, set_plot_edit_history = mo.state(None)
+    get_plot_edit_restore, set_plot_edit_restore = mo.state((None, 0, {}))
+    get_plot_edit_pending, set_plot_edit_pending = mo.state(None)
+    return EditHistory, apply_condition_presets, condition_presets, get_plot_edit_history, get_plot_edit_restore, get_plot_edit_pending, set_plot_edit_history, set_plot_edit_restore, set_plot_edit_pending
+
+
+@app.cell
+def _(selected_editable_plot, selected_run, plot_editor_recreation_source):
+    plot_edit_context = (
+        (selected_run.name, selected_editable_plot.id, selected_editable_plot.index_sha256,
+         plot_editor_recreation_source.id if plot_editor_recreation_source else "canonical")
+        if selected_run is not None and selected_editable_plot is not None else None
+    )
+    return (plot_edit_context,)
+
+
+@app.cell
+def _(get_plot_edit_restore, plot_edit_context, plot_editor_initial_values, set_plot_edit_restore):
+    restore_key, restore_revision, restored = get_plot_edit_restore()
+    if restore_key is not None and restore_key != plot_edit_context:
+        set_plot_edit_restore((None, restore_revision, {}))
+    plot_editor_restore_revision = restore_revision if restore_key == plot_edit_context else 0
+    plot_editor_default_values = (
+        dict(restored) if restore_key == plot_edit_context else dict(plot_editor_initial_values)
+    )
+    return plot_editor_default_values, plot_editor_restore_revision
+
+
+@app.cell
+def _(EditHistory, get_plot_edit_history, get_plot_edit_pending, plot_edit_context, plot_editor_fields,
+      set_plot_edit_history, set_plot_edit_pending):
+    if plot_edit_context is None:
+        if get_plot_edit_history() is not None:
+            set_plot_edit_history(None)
+        if get_plot_edit_pending() is not None:
+            set_plot_edit_pending(None)
+    else:
+        _history = get_plot_edit_history()
+        pending = get_plot_edit_pending()
+        if pending is not None and pending[0] == plot_edit_context:
+            if plot_editor_fields == pending[1]:
+                set_plot_edit_pending(None)
+        else:
+            if pending is not None:
+                set_plot_edit_pending(None)
+            updated = (EditHistory.start(plot_edit_context, plot_editor_fields)
+                       if _history is None or _history.key != plot_edit_context else _history.record(plot_editor_fields))
+            if updated is not _history:
+                set_plot_edit_history(updated)
+    return
+
+
+@app.cell
+def _(mo, get_plot_edit_history, get_plot_edit_restore, get_plot_edit_pending, plot_edit_context,
+      set_plot_edit_history, set_plot_edit_restore, set_plot_edit_pending):
+    _history = get_plot_edit_history()
+    ready = _history is not None and _history.key == plot_edit_context and get_plot_edit_pending() is None
+    def restore_edit(forward):
+        current = get_plot_edit_history()
+        if current is None or current.key != plot_edit_context or get_plot_edit_pending() is not None:
+            return
+        updated = current.step(forward)
+        if updated is current:
+            return
+        set_plot_edit_pending((plot_edit_context, updated.current))
+        set_plot_edit_history(updated)
+        revision = get_plot_edit_restore()[1] + 1
+        set_plot_edit_restore((plot_edit_context, revision, updated.current))
+    plot_editor_history_controls = mo.hstack([
+        mo.ui.button(label="Undo", disabled=not ready or not _history.undo, on_click=lambda _: restore_edit(False)),
+        mo.ui.button(label="Redo", disabled=not ready or not _history.redo, on_click=lambda _: restore_edit(True)),
+    ], gap=0.5, justify="start")
+    return (plot_editor_history_controls,)
+
+
+@app.cell
+def _(mo, condition_presets, apply_condition_presets, selected_editable_plot,
+      plot_editor_condition_key, plot_editor_auto_fit_value, set_plot_editor_conditions_state):
+    plot_editor_condition_presets = condition_presets(selected_editable_plot.recipe) if selected_editable_plot else ()
+    plot_editor_preset_selector = mo.ui.multiselect(
+        options={preset.label: preset.id for preset in plot_editor_condition_presets},
+        value=[], label="Condition presets", full_width=True,
+        disabled=not plot_editor_condition_presets,
+    )
+    def apply_selected_presets(_):
+        selected = apply_condition_presets(plot_editor_condition_presets, plot_editor_preset_selector.value,
+                                          [item["id"] for item in selected_editable_plot.recipe["conditions"]])
+        if selected:
+            set_plot_editor_conditions_state((plot_editor_condition_key, selected, plot_editor_auto_fit_value))
+    plot_editor_preset_apply = mo.ui.button(label="Apply presets", disabled=not plot_editor_condition_presets,
+                                          on_click=apply_selected_presets)
+    plot_editor_presets_panel = mo.vstack([
+        plot_editor_preset_selector, plot_editor_preset_apply,
+        mo.md("Selected presets are combined and include all positive/negative controls. Apply once, then edit individual conditions freely."),
+    ])
+    return plot_editor_condition_presets, plot_editor_presets_panel
 
 
 @app.cell
@@ -3596,6 +3702,7 @@ def _(
     plot_editor_default_values,
     plot_editor_recreation_source,
     selected_editable_plot,
+    plot_editor_restore_revision,
     set_plot_editor_conditions_state,
 ):
     plot_editor_available_conditions = ()
@@ -3607,6 +3714,7 @@ def _(
         plot_editor_condition_key = (
             selected_editable_plot.id,
             selected_editable_plot.index_sha256,
+            plot_editor_restore_revision,
             (
                 plot_editor_recreation_source.id
                 if plot_editor_recreation_source is not None
@@ -3690,7 +3798,6 @@ def _(
             )
         )
 
-    _condition_style_defaults = plot_editor_default_values.get("condition_styles", {})
     plot_editor_condition_selection_fields = mo.ui.dictionary(
         {
             condition.id: mo.ui.checkbox(
@@ -3704,22 +3811,6 @@ def _(
             for condition in plot_editor_available_conditions
         },
         label="Included conditions",
-    )
-    plot_editor_condition_style_fields = mo.ui.dictionary(
-        {
-            condition.id: mo.ui.text(
-                value=str(
-                    _condition_style_defaults.get(
-                        condition.id, "Shared artist (advanced JSON)"
-                    )
-                ),
-                placeholder="#336699 | - | o",
-                disabled=_disabled or condition.id not in _condition_style_defaults,
-                full_width=True,
-            )
-            for condition in plot_editor_available_conditions
-        },
-        label="Condition line styles",
     )
     plot_editor_condition_select_all = mo.ui.button(
         label="Select all",
@@ -3750,8 +3841,20 @@ def _(
         plot_editor_condition_clear_all,
         plot_editor_condition_select_all,
         plot_editor_condition_selection_fields,
-        plot_editor_condition_style_fields,
     )
+
+
+@app.cell
+def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_conditions):
+    styles = plot_editor_default_values.get("condition_styles", {})
+    conditions = plot_editor_conditions(selected_editable_plot) if selected_editable_plot else ()
+    plot_editor_condition_style_fields = mo.ui.dictionary({
+        condition.id: mo.ui.text(value=str(styles.get(condition.id, "Shared artist (advanced JSON)")),
+                                placeholder="#336699 | - | o", full_width=True,
+                                disabled=condition.id not in styles)
+        for condition in conditions
+    }, label="Condition line styles")
+    return (plot_editor_condition_style_fields,)
 
 
 @app.cell
@@ -3765,9 +3868,10 @@ def _(plot_editor_condition_filter_message, selected_editable_plot):
 
 
 @app.cell
-def _(mo, plot_editor_default_values, selected_editable_plot):
+def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
     _defaults = plot_editor_default_values
     _disabled = selected_editable_plot is None
+    number = lambda **options: plot_editor_view.restorable_number(mo, **options)
     plot_editor_title = mo.ui.text(
         value=str(_defaults.get("title", "")),
         label="Title",
@@ -3806,11 +3910,11 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_x_tick_rotation = mo.ui.number(
+    plot_editor_x_tick_rotation = number(
         start=-180,
         stop=180,
         step=5,
-        value=float(_defaults.get("x_tick_rotation", 0)),
+        value=_defaults.get("x_tick_rotation", 0),
         label="X-label rotation (degrees)",
         full_width=True,
         disabled=_disabled,
@@ -3860,20 +3964,20 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_width = mo.ui.number(
+    plot_editor_width = number(
         start=2,
         stop=30,
         step=0.5,
-        value=float(_defaults.get("width_inches", 8)),
+        value=_defaults.get("width_inches", 8),
         label="Width (inches)",
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_height = mo.ui.number(
+    plot_editor_height = number(
         start=2,
         stop=30,
         step=0.5,
-        value=float(_defaults.get("height_inches", 5)),
+        value=_defaults.get("height_inches", 5),
         label="Height (inches)",
         full_width=True,
         disabled=_disabled,
@@ -3906,28 +4010,28 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_schedule_start = mo.ui.number(
-        value=float(_defaults.get("light_schedule_start", 0)),
+    plot_editor_light_schedule_start = number(
+        value=_defaults.get("light_schedule_start", 0),
         label="Start",
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_schedule_end = mo.ui.number(
-        value=float(_defaults.get("light_schedule_end", 1)),
+    plot_editor_light_schedule_end = number(
+        value=_defaults.get("light_schedule_end", 1),
         label="End",
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_schedule_light_duration = mo.ui.number(
+    plot_editor_light_schedule_light_duration = number(
         start=0.001,
-        value=float(_defaults.get("light_schedule_light_duration", 0.25)),
+        value=_defaults.get("light_schedule_light_duration", 0.25),
         label="Light duration",
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_schedule_dark_duration = mo.ui.number(
+    plot_editor_light_schedule_dark_duration = number(
         start=0.001,
-        value=float(_defaults.get("light_schedule_dark_duration", 0.75)),
+        value=_defaults.get("light_schedule_dark_duration", 0.75),
         label="Dark duration",
         full_width=True,
         disabled=_disabled,
@@ -3946,14 +4050,15 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_schedule_height = mo.ui.number(
+    plot_editor_light_schedule_height = number(
         start=0.01,
         stop=1,
         step=0.005,
         # Legacy master configs occasionally stored a display height outside
         # Marimo's valid axis-fraction range. Clamp only the UI seed so the Hub
         # remains openable; any saved override is still adapter-validated.
-        value=min(1.0, max(0.01, float(_defaults.get("light_schedule_height", 0.045)))),
+        value=(None if _defaults.get("light_schedule_height", 0.045) is None
+               else min(1.0, max(0.01, _defaults.get("light_schedule_height", 0.045)))),
         label="Height (axis fraction)",
         full_width=True,
         disabled=_disabled,
@@ -3965,11 +4070,11 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_schedule_alpha = mo.ui.number(
+    plot_editor_light_schedule_alpha = number(
         start=0,
         stop=1,
         step=0.05,
-        value=float(_defaults.get("light_schedule_alpha", 0.45)),
+        value=_defaults.get("light_schedule_alpha", 0.45),
         label="Opacity",
         full_width=True,
         disabled=_disabled,
@@ -4014,16 +4119,6 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         ],
         gap=0.5,
     )
-    plot_editor_pane_split = mo.ui.slider(
-        start=20,
-        stop=80,
-        step=1,
-        value=30,
-        label="Conditions editor width (%)",
-        full_width=True,
-        show_value=True,
-        disabled=_disabled,
-    )
     return (
         plot_editor_grid,
         plot_editor_height,
@@ -4043,7 +4138,6 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         plot_editor_light_schedule_tabs,
         plot_editor_light_schedule_unit,
         plot_editor_master_visual_override,
-        plot_editor_pane_split,
         plot_editor_series,
         plot_editor_title,
         plot_editor_width,
@@ -4056,6 +4150,14 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         plot_editor_ylim,
         plot_editor_yscale,
     )
+
+
+@app.cell
+def _(mo, selected_editable_plot):
+    plot_editor_pane_split = mo.ui.slider(start=20, stop=80, step=1, value=30,
+        label="Conditions editor width (%)", full_width=True, show_value=True,
+        disabled=selected_editable_plot is None)
+    return (plot_editor_pane_split,)
 
 
 @app.cell
@@ -4073,8 +4175,9 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
     )
     plot_editor_gradient_endpoints = mo.ui.dictionary({
         f"{palette}_{endpoint}": mo.ui.text(
-            value=str(plot_editor_default_values.get(f"gradient_{endpoint}", color))
-            if palette == plot_editor_default_values.get("gradient_palette", "Blue") else color,
+            value=str(plot_editor_default_values.get("_history_aux", {}).get("endpoints", {}).get(
+                f"{palette}_{endpoint}", plot_editor_default_values.get(f"gradient_{endpoint}", color)
+                if palette == plot_editor_default_values.get("gradient_palette", "Blue") else color)),
             label=f"{endpoint.title()} HEX", full_width=True,
         )
         for palette, colors in GRADIENT_PALETTES.items()
@@ -4165,11 +4268,13 @@ def _(
     plot_editor_x_tick_rotation,
     plot_editor_x_label_fields,
     plot_editor_selected_bar_timepoint,
+    plot_editor_bar_timepoint_input,
     plot_editor_ylabel,
     plot_editor_ylim,
     plot_editor_yscale,
 ):
     plot_editor_fields = {
+        "_history_aux": {"endpoints": plot_editor_gradient_endpoints.value},
         **plot_editor_color_options.value,
         "gradient_enabled": plot_editor_gradient_enabled.value,
         "gradient_palette": plot_editor_gradient_palette.value,
@@ -4308,7 +4413,7 @@ def _(
 
 
 @app.cell
-def _(legend_field_options, mo, plot_editor_default_values, selected_editable_plot):
+def _(legend_field_options, mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
     _disabled = selected_editable_plot is None
     plot_editor_legend_options = legend_field_options(selected_editable_plot.recipe if selected_editable_plot else {})
     plot_editor_legend_label_fields = mo.ui.multiselect(
@@ -4319,11 +4424,11 @@ def _(legend_field_options, mo, plot_editor_default_values, selected_editable_pl
         disabled=_disabled,
     )
     plot_editor_font_sizes = mo.ui.dictionary({
-        name: mo.ui.number(
+        name: plot_editor_view.restorable_number(mo,
             start=1,
-            stop=max(200, float(plot_editor_default_values.get(name, 10))),
+            stop=max(200, plot_editor_default_values.get(name, 10) or 10),
             step=0.5,
-            value=float(plot_editor_default_values.get(name, 10)),
+            value=plot_editor_default_values.get(name, 10),
             label=label,
             full_width=True,
             disabled=_disabled,
@@ -6283,6 +6388,8 @@ def _(
     plot_editor_condition_clear_all,
     plot_editor_condition_select_all,
     plot_editor_condition_table,
+    plot_editor_history_controls,
+    plot_editor_presets_panel,
     plot_editor_gradient_panel,
     plot_editor_conditions_message,
     plot_editor_default_error,
@@ -6350,6 +6457,8 @@ def _(
             save_message=plot_editor_save_message,
         ),
         plot_editor_view.PlotEditorControls(
+            history=plot_editor_history_controls,
+            condition_presets=plot_editor_presets_panel,
             auto_fit_conditions=plot_editor_auto_fit_conditions,
             bar_timepoint_input=plot_editor_bar_timepoint_input,
             bar_timepoint_slider=plot_editor_bar_timepoint_slider,

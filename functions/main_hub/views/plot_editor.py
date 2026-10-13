@@ -61,6 +61,16 @@ class PlotEditorControls:
     light_interval: Any = None
     master_visual_override: Any = None
     pane_split: Any = None
+    history: Any = None
+    condition_presets: Any = None
+
+
+def restorable_number(ui, **options):
+    """A cleared numeric editor must remain cleared during Undo/Redo."""
+    if options.get("value") is None:
+        options.pop("start", None)
+        options.pop("stop", None)
+    return ui.ui.number(**options)
 
 
 def _feedback(state: PlotEditorState) -> Any:
@@ -180,6 +190,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
         else:
             condition_section = mo.vstack(
                 [
+                    controls.condition_presets if controls.condition_presets is not None else mo.md(""),
                     mo.hstack(
                         [
                             controls.condition_select_all,
@@ -269,7 +280,10 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 controls.recreation_selector,
                 recreation_notice,
                 mo.md("Drag to resize the Conditions editor and Live Preview:"),
-                controls.pane_split or mo.md(""),
+                mo.hstack([
+                    controls.history if controls.history is not None else mo.md(""),
+                    controls.pane_split if controls.pane_split is not None else mo.md(""),
+                ], widths=[1, 4], align="center", gap=0.5),
                 mo.hstack(
                     [
                         control_panel,

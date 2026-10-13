@@ -86,6 +86,11 @@ The repository is organized around a small set of stable responsibilities.
   model changes. The Run Hub queues its required downstream stages and stores
   its reviewed control/stage/diff in the job record rather than treating it as
   a cosmetic plot iteration.
+- `functions/main_hub/plot_edit_history.py` owns bounded, reversible leaf-delta
+  histories without UI or I/O. `condition_presets.py` builds metadata-value
+  condition sets with control inclusion. The notebook owns context boundaries,
+  recording/restoration acknowledgment, and one-time preset application;
+  `views/plot_editor.py` presents these controls without persistence effects.
 - `functions/main_hub/integrated_setup.py` owns experiment-family naming, replicate selection, canonical plate-layout state, workbook preview generation, cloning, and atomic setup-folder creation.
 - `functions/main_hub/run_rename.py` owns saved-run rename planning and the
   backed-up, rollback-capable identity/reference and family-ledger transaction.

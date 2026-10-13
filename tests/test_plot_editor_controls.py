@@ -8,6 +8,7 @@ import unittest
 
 import marimo as mo
 from functions.main_hub.plot_editor import PlotEditorError, nearest_bar_timepoint
+from functions.main_hub.views import plot_editor as editor_view
 from functions.plotting.legend_labels import legend_field_options, LEGEND_IDENTITY_FIELDS, PARAMETER_RESPONSE_LEGEND_FIELDS
 
 
@@ -79,7 +80,7 @@ class PlotEditorControlTests(unittest.TestCase):
         create = lambda **kw: SimpleNamespace(**kw)
         ui = SimpleNamespace(ui=SimpleNamespace(slider=create, number=create))
         setter = Mock()
-        number, _ = factory(ui, nearest_bar_timepoint, "key", options, 0., setter)
+        number, _ = factory(ui, nearest_bar_timepoint, "key", options, 0., setter, {}, editor_view)
         for value in (None, "unfinished", float('nan'), float('inf')):
             number.on_change(value)
         setter.assert_not_called()
@@ -93,7 +94,7 @@ class PlotEditorControlTests(unittest.TestCase):
         defaults = {**fonts, "data_values_visible": True,
                     "legend_identity_fields": {"parameter_1_value": True, "control": True}}
         factory, _ = _cell_defining("plot_editor_font_sizes")
-        data_values, font_control, legend_control, options = factory(legend_field_options, mo, defaults, SimpleNamespace(recipe={}))
+        data_values, font_control, legend_control, options = factory(legend_field_options, mo, defaults, SimpleNamespace(recipe={}), editor_view)
         self.assertTrue(data_values.value)
         self.assertEqual(font_control.value, fonts)
         self.assertEqual(legend_control.value, ["parameter_1_value", "control"])
@@ -116,7 +117,7 @@ class PlotEditorControlTests(unittest.TestCase):
 
     def test_parameter_response_uses_its_own_legend_identity_fields(self):
         factory, _ = _cell_defining("plot_editor_font_sizes")
-        _, _, _, options = factory(legend_field_options, mo, {}, SimpleNamespace(recipe={"source": {"plot_family": "mic"}}))
+        _, _, _, options = factory(legend_field_options, mo, {}, SimpleNamespace(recipe={"source": {"plot_family": "mic"}}), editor_view)
         self.assertEqual(options, PARAMETER_RESPONSE_LEGEND_FIELDS)
         self.assertIn("selection", options)
         self.assertIn("reference", options)

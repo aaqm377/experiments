@@ -13,6 +13,26 @@ Each session entry should include:
 
 ## 2026-10-13
 
+### Delta-based Plot Editor Undo/Redo and editable condition presets
+
+- Added Undo/Redo left of the pane-width slider, restoring plot fields,
+  palette endpoints, selections and styles through session-local history.
+  `plot_edit_history.py` stores bounded reversible leaf changes rather than
+  full snapshots per edit; context changes and new branches are handled safely.
+  A restoration acknowledgment prevents replay from destroying Redo.
+- Added `condition_presets.py` and the Condition presets multiselect/Apply
+  action. Presets group recorded metadata values, combine by union, and include
+  all positive/negative controls. Subsequent checkbox/style edits are independent
+  and undoable; style widgets no longer reset on selection changes.
+- Updated `main_hub.py`, the editor view, architecture and workflow docs;
+  added history, restoration, nullable-input, context, and preset regressions.
+  Browser QA verified title Undo/Redo, parameter_2_value=100 plus all controls,
+  retained custom colors, independent control removal, and selection replay.
+  No saved plot, config, data, or evidence file was changed during QA.
+- Verified 68 focused history/preset/editor/adapter/iteration/view tests,
+  Marimo check and HTML export. History records invalid raw text and cleared
+  numeric fields without forcing a full parameter snapshot per step.
+
 ### Restore standard unique colors with Gradient Off
 
 - Removed the flat HEX control/default from the Plot Editor. Shared color
