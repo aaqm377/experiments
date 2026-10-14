@@ -989,6 +989,12 @@ def _fields_from_overrides(
 ) -> dict[str, object]:
     """Translate safe override properties to editable controls without UI effects."""
     fields = copy.deepcopy(dict(current_fields))
+    if overrides.get("auto_fit_conditions") is True:
+        # Missing axis limits in a saved auto-fit edit mean autoscaling, not the
+        # canonical numeric range shown by ordinary editor defaults.
+        for name in ("xlim", "ylim"):
+            if name not in overrides:
+                fields[name] = "auto"
     if "grid" in overrides:
         fields["grid"] = bool(overrides["grid"])
     if isinstance(overrides.get("gradient"), Mapping):
@@ -1268,7 +1274,9 @@ def _build_plot_editor_overrides(
     for name in ("xlim", "ylim"):
         value = _parse_limit_text(str(fields[name]), field=name)
         baseline = _parse_limit_text(str(defaults[name]), field=name)
-        if value != baseline:
+        if value != baseline or (bool(fields["auto_fit_conditions"]) and value != "auto"):
+            # Auto-fit otherwise ignores captured limits. A numeric field is an
+            # explicit fixed range even when it equals the captured baseline.
             overrides[name] = value
     if bool(fields["grid"]) != defaults["grid"]:
         overrides["grid"] = bool(fields["grid"])

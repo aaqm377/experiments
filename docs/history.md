@@ -11,6 +11,22 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-10-14
+
+### Honor exact canonical ranges during condition auto-fit
+
+- Fixed `plot_editor.py` dropping numeric X/Y limits equal to the canonical
+  baseline when auto-fit is enabled. Numeric bounds now remain explicit; `auto`
+  requests autoscaling. Recreated/imported auto-fit edits with omitted bounds
+  show `auto` rather than misleading canonical numeric fields.
+- Added exact-range/render and saved-edit regressions in `test_plot_editor.py`,
+  editor guidance, and workflow documentation. Verified the actual 261012
+  plot (1) v4 renders exactly `[0.17497694316787282, 1.215724839009335]`.
+  Existing v3/v4 artifacts are untouched.
+- All 47 focused editor/adapter tests and Marimo check passed. Browser QA loaded
+  v4, entered the exact range, and confirmed it in the review JSON and preview
+  without saving a new iteration.
+
 ## 2026-10-13
 
 ### Stabilize Apply after a paste

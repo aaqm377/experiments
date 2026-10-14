@@ -623,6 +623,11 @@ guesses from names, colors, or artist order. Numeric values such as `100` and
 including controls, can then be added, removed, or restyled independently.
 Preset application and later checkbox/style edits are themselves undoable.
 Selection-widget rebuilds do not reset the independently owned style fields.
+Numeric X/Y limits take precedence over condition auto-fit, even when they
+exactly match the canonical limits. Use `auto` for each axis that should rescale.
+Reloading an auto-fit saved edit with omitted axis limits displays `auto`, while
+explicit saved numeric bounds are retained. Existing immutable edits are not
+rewritten by this display/override correction.
 Selected preset labels wrap within the editor pane rather than forcing a wide
 single-line bar. `views/plot_editor.css`, loaded by the notebook's `css_file`,
 scopes these rules to the preset multiselect's shadow root; other dropdowns

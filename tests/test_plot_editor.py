@@ -28,12 +28,43 @@ from functions.main_hub.plot_editor import (
     save_plot_editor_preview,
 )
 from functions.main_hub.plot_iterations import register_plot_iteration_baseline
+from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 from functions.plotting.plot_recipes import recipe_from_matplotlib
 from functions.plotting.plot_recipes import set_plot_recipe_context
 from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_exact_baseline_limits_are_fixed_even_with_condition_auto_fit(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            plot.recipe["axes"]["y"]["limits"] = [0.17497694316787282, 1.215724839009335]
+            fields = plot_editor_defaults(plot)
+            fields.update(included_conditions=("condition-a",), auto_fit_conditions=True)
+            fields["ylim"] = "[0.17497694316787282, 1.215724839009335]"
+            overrides = build_plot_editor_overrides(plot, fields)
+            self.assertEqual(overrides["ylim"], [0.17497694316787282, 1.215724839009335])
+            rendered = render_plot_recipe(plot.recipe, overrides)
+            self.assertEqual(rendered.figure.axes[0].get_ylim(), tuple(overrides["ylim"]))
+            rendered.figure.clear()
+            fields["ylim"] = "auto"
+            auto = render_plot_recipe(plot.recipe, build_plot_editor_overrides(plot, fields))
+            self.assertNotEqual(auto.figure.axes[0].get_ylim(), tuple(overrides["ylim"]))
+            auto.figure.clear()
+
+    def test_recreated_auto_fit_edits_show_auto_for_omitted_axis_limits(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            source = SimpleNamespace(reusable=True, overrides={
+                "included_conditions": ["condition-a"], "auto_fit_conditions": True})
+            fields = plot_editor_fields_from_recreation(plot, source)
+            self.assertEqual((fields["xlim"], fields["ylim"]), ("auto", "auto"))
+            source.overrides["ylim"] = [0, 3]
+            fixed = plot_editor_fields_from_recreation(plot, source)
+            self.assertEqual(json.loads(fixed["ylim"]), [0, 3])
+            self.assertEqual(build_plot_editor_overrides(plot, fixed)["ylim"], [0, 3])
+
     def test_manual_invalid_inputs_are_recoverable_and_never_write_artifacts(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))

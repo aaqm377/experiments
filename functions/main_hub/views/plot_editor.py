@@ -208,6 +208,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                     ),
                     controls.condition_table,
                     controls.auto_fit_conditions,
+                    mo.md("Numeric X/Y limits stay fixed, including canonical ranges. Enter `auto` for an axis to rescale with the selected conditions."),
                 ],
                 gap=0.5,
             )
