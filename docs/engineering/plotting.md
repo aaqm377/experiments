@@ -130,6 +130,18 @@ index as each PDF page is saved but does not save routine SVGs. When Main Hub
 requests one of those indexed pages, it reruns the configured plotter with PDF
 writing disabled and the shared helper saves only the matching stable plot key.
 
+New SVG exports preserve labels as editable SVG `<text>` elements using a scoped
+`svg.fonttype: none` setting. This applies to shared canonical/on-demand exports,
+Run Hub recipe previews and saved iterations, and interactive-fit SVG exports.
+MathText may use multiple editable text spans for mixed fonts and superscripts.
+Curves, bars, markers, and other plot geometry remain vector; PDF/PNG rendering
+and global Matplotlib styles retain their existing settings. Fonts must be
+available in the editor for matching text appearance.
+
+Existing SVG files and immutable iteration/evidence artifacts are not rewritten.
+An existing download still returns its existing artifact; generate a new export
+or save a new plot iteration after restarting Main Hub to obtain editable text.
+
 Run Hub card captions start with their matching page number in `(n)` form, and
 each eligible card exposes its own **Download SVG** action beside **Open full
 size**. The number is interface metadata: it is not added to the title drawn

@@ -208,7 +208,9 @@ def save_figure_pdf_and_svg(
     os.makedirs(svg_folder, exist_ok=True)
     svg_file_path = os.path.join(svg_folder, f"{plot_key}.svg")
     if export_svg or target_plot_key == plot_key:
-        fig.savefig(svg_file_path, format="svg", bbox_inches="tight")
+        # Keep labels editable in vector editors instead of outlining glyphs.
+        with plt.rc_context({"svg.fonttype": "none"}):
+            fig.savefig(svg_file_path, format="svg", bbox_inches="tight")
 
 
 def _value_column_name(df: pd.DataFrame, base_name: str) -> str | None:

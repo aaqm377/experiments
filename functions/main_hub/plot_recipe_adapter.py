@@ -1583,7 +1583,9 @@ def render_plot_recipe_svg(
     rendered = render_plot_recipe(recipe, overrides)
     output = StringIO()
     try:
-        rendered.figure.savefig(output, format="svg", bbox_inches="tight")
+        # Scope the SVG setting so PDF/raster output and global styles are unchanged.
+        with matplotlib.rc_context({"svg.fonttype": "none"}):
+            rendered.figure.savefig(output, format="svg", bbox_inches="tight")
         return output.getvalue(), rendered.overrides, rendered.renderer
     finally:
         rendered.figure.clear()

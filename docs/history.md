@@ -13,6 +13,23 @@ Each session entry should include:
 
 ## 2026-10-23
 
+### Export SVG labels as editable text
+
+- Scoped `svg.fonttype: none` to shared canonical/on-demand SVG exports, recipe
+  previews/iterations, and interactive-fit SVG exports. All data geometry stays
+  vector; PDF/PNG rendering and global styles are unchanged. Existing saved
+  artifacts are retained.
+- Updated `plotting_functions.py`, `plot_recipe_adapter.py`,
+  `interactive_fit_evidence.py`, the plotting engineering guide, and SVG/export
+  tests. Verified title/axis/legend text, MathText spans, global-setting reset,
+  PDF isolation, and interactive-fit export integrity.
+- Re-rendered the 261016 intensity plot in `/tmp`: 1,493 → 556 XML elements,
+  113,824 → 56,189 bytes, and 0 → 49 SVG text elements. Visually checked both
+  versions through Inkscape. No experiment artifacts were changed.
+- All 67 focused SVG-text, recipe-adapter, plot-workspace, plot-editor, and
+  interactive-fit evidence tests passed.
+
+
 ### Prevent repeated setup saves and bound backup history
 
 - Reproduced the catalog-refresh/save feedback loop in the installed Marimo
