@@ -13,6 +13,13 @@ Each session entry should include:
 
 ## 2026-10-23
 
+### Preserve the Inkscape SVG comparison report
+
+- Moved the requested benchmark report from `/tmp` to repository-root
+  `inkscape-svg-comparison.md`, retaining the measured timings, native UI
+  observations, limitations and export-policy recommendation.
+
+
 ### Reduce SVG object count and bake scientific data layers
 
 - Centralized canonical/on-demand, recipe preview/iteration and interactive-fit
