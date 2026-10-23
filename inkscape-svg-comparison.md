@@ -30,4 +30,10 @@ Mouse drag automation deselected the object instead of producing a verified drag
 
 Each raster figure contains two images sized 4325×1130 and 4176×1090 pixels: about 36 MiB of RGBA pixel payload per figure, versus compact vector instructions. Actual Inkscape memory can differ with caching/sharing. Raster decoding/resampling adds work even though the SVG has fewer selectable objects. The unchanged-vector padding control shows that increasing byte size alone had negligible effect in these runs.
 
-For this bar-chart example, editable text plus group cleanup is the better default. Rasterization should be considered for genuinely dense datasets rather than applied to every plot. This benchmark did not change the exporter policy.
+The load/export benchmark favors editable text plus group cleanup for this bar-chart example, but does not measure the initial mouse-down/drag path. It cannot determine which format gives better interactive dragging. This benchmark did not change the exporter policy.
+
+## Follow-up: user-observed drag-start delay
+
+The user clarified that Inkscape buffers immediately after beginning a mouse drag and that keeping the mouse button held is necessary until the move starts. They report this occurs **only with older SVGs**, not the new compact exports. This is user-observed behavior, not a timed reproduction by the agent.
+
+Keep the current compact exporter for this workflow. The new format changes text outlines, wrapper groups, and data marks together; the exact source of the improvement has not been isolated. The load/export timings above should not be used to reverse the working format. Existing SVGs retain their original structure: create a new plot iteration from the saved recipe in Main Hub, export it, and replace the older imported panel. Downloading an already-generated SVG can return the existing old artifact.

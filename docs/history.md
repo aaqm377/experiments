@@ -15,6 +15,10 @@ Each session entry should include:
 
 ### Preserve the Inkscape SVG comparison report
 
+- Added the user's follow-up that drag-start buffering occurs only for older
+  SVGs. Clarified that export timings do not measure this interaction, retained
+  the current compact exporter, and documented regeneration through a new plot
+  iteration rather than reuse of an existing old download.
 - Moved the requested benchmark report from `/tmp` to repository-root
   `inkscape-svg-comparison.md`, retaining the measured timings, native UI
   observations, limitations and export-policy recommendation.
