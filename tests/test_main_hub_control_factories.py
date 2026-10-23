@@ -18,7 +18,7 @@ from functions.main_hub.views.setup_plate import (
     build_plate_selector,
     build_setup_plate_widgets,
 )
-from functions.main_hub.views.setup_review import build_setup_review_widgets
+from functions.main_hub.views.setup_review import build_setup_review_widgets, build_setup_save_button
 from functions.main_hub.views.setup_start import build_setup_start_widgets
 
 
@@ -134,7 +134,7 @@ class MainHubControlFactoryTests(unittest.TestCase):
         )
 
         self.assertIn("authorize overwrite", controls.overwrite_name.text)
-        self.assertIn("Overwrite current run setup", controls.save.text)
+        self.assertEqual(build_setup_save_button().value, 0)
 
 
 if __name__ == "__main__":

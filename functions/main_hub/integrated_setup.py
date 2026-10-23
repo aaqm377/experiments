@@ -27,7 +27,12 @@ from functions.experiment_records.plate_layouts import (
 )
 from functions.experiment_records.research_records import ensure_research_record
 
-from .condition_planning import write_condition_plan_to_note
+from .condition_planning import (
+    load_condition_plan_from_note,
+    normalize_condition_plan,
+    write_condition_plan_to_note,
+)
+from .setup_persistence import SETUP_FILES, prune_setup_backups, same_setup
 from .controller import EXPERIMENT_ROOT, PROJECT_ROOT, RunRecord, _is_within
 
 
@@ -174,6 +179,7 @@ class SetupSaveResult:
     cloned_from: Path | None
     overwritten: bool = False
     backup_path: Path | None = None
+    unchanged: bool = False
 
 
 @dataclass(frozen=True)
@@ -1178,6 +1184,14 @@ def save_integrated_setup(
                 f"master_config.yaml must use data_file: {expected_data_file}"
             )
 
+    note_path = target / f"{draft.experiment_name}.md"
+    old_plan = (
+        load_condition_plan_from_note(note_path)
+        if is_edit and note_path.is_file() else ()
+    )
+    requested_plan = normalize_condition_plan(condition_plan_rows)
+    plan_changed = bool(requested_plan) and requested_plan != old_plan
+    setup_changed = True
     temporary = Path(
         tempfile.mkdtemp(
             prefix=f".{draft.experiment_name}.",
@@ -1192,20 +1206,26 @@ def save_integrated_setup(
             draft,
             master_config_text=master_config_text,
         )
+        setup_changed = not is_edit or not same_setup(target, staged)
         if not is_edit:
             os.replace(staged, target)
-        else:
+        elif setup_changed or plan_changed:
             backup_path = target / "setup_backups" / datetime.now().strftime(
                 "%Y%m%d-%H%M%S-%f"
             )
             backup_path.mkdir(parents=True)
             filenames = tuple(path.name for path in staged_files)
+            for name in filenames:
+                current = target / name
+                if current.is_file():
+                    shutil.copy2(current, backup_path / name)
+            (backup_path / "condition_plan.json").write_text(
+                json.dumps(old_plan, indent=2) + "\n", encoding="utf-8"
+            )
             replaced: list[str] = []
             try:
-                for name in filenames:
+                for name in filenames if setup_changed else ():
                     current = target / name
-                    if current.is_file():
-                        shutil.copy2(current, backup_path / name)
                     os.replace(staged / name, current)
                     replaced.append(name)
             except Exception:
@@ -1216,8 +1236,16 @@ def save_integrated_setup(
                     else:
                         (target / name).unlink(missing_ok=True)
                 raise
+        else:
+            setup_changed = False
     finally:
         shutil.rmtree(temporary, ignore_errors=True)
+    if is_edit and not setup_changed and not plan_changed:
+        prune_setup_backups(target)
+        return SetupSaveResult(
+            run_path=target, files=tuple(target / name for name in SETUP_FILES),
+            cloned_from=draft.source_path, overwritten=False, unchanged=True,
+        )
     record_plan = ensure_research_record(target)
     if condition_plan_rows is not None:
         write_condition_plan_to_note(
@@ -1236,6 +1264,8 @@ def save_integrated_setup(
     manifest_path = target / "evidence" / "manifest.yaml"
     if manifest_path.is_file():
         record_files.append(manifest_path)
+    if is_edit:
+        prune_setup_backups(target)
     return SetupSaveResult(
         run_path=target.resolve(),
         files=tuple(

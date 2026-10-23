@@ -11,6 +11,31 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-10-23
+
+### Prevent repeated setup saves and bound backup history
+
+- Reproduced the catalog-refresh/save feedback loop in the installed Marimo
+  runtime, then replaced the setup Save run-button with a stable click counter.
+  Clicks are consumed before validation/writing; saved feedback persists and the
+  navigation/catalog handoff runs only for a newly consumed click.
+- Skip unchanged saves using workbook-content comparison that ignores ZIP and
+  created/modified timestamps, exact YAML text, and normalized condition plans.
+  Retain at most 10 distinct complete backups, including the prior condition
+  plan; preserve incomplete or unrecognized history and rollback on file-write
+  failure.
+- Updated `main_hub.py`, `integrated_setup.py`, new `setup_persistence.py`, the
+  setup review/view controls, and `docs/engineering/main-hub.md`. Added service
+  persistence/retention and real Marimo-kernel reactivity regressions; adjusted
+  control-factory coverage for the stable Save button.
+- Verification uses temporary runs and mocked writes in the Marimo kernel;
+  scientific run data and outputs remain untouched. Restart an already-running
+  Main Hub to load these notebook/control changes.
+- All 35 focused setup/configuration tests and Marimo check passed. Broader
+  hub checks passed 92 of 96 tests; all four remaining failures were reproduced
+  unchanged from `HEAD` in an isolated baseline (workspace-tab count, source
+  selector default, and two plot-editor mock fixtures).
+
 ## 2026-10-14
 
 ### Honor exact canonical ranges during condition auto-fit

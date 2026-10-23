@@ -2278,14 +2278,24 @@ def _(integrated_setup_draft, setup_review_view):
     )
     integrated_preview_button = _review_widgets.preview
     integrated_overwrite_name = _review_widgets.overwrite_name
-    integrated_save_button = _review_widgets.save
     integrated_save_confirm = _review_widgets.confirm
     return (
         integrated_preview_button,
         integrated_overwrite_name,
-        integrated_save_button,
         integrated_save_confirm,
     )
+
+
+@app.cell
+def _(setup_review_view):
+    integrated_save_button = setup_review_view.build_setup_save_button()
+    return (integrated_save_button,)
+
+
+@app.cell
+def _(mo):
+    get_setup_save_state, set_setup_save_state = mo.state((0, None, None))
+    return get_setup_save_state, set_setup_save_state
 
 
 @app.cell
@@ -2328,10 +2338,18 @@ def _(
     mo,
     save_integrated_setup,
     setup_session,
+    get_setup_save_state,
+    set_setup_save_state,
 ):
-    integrated_save_error = None
-    integrated_save_result = None
-    if integrated_save_button.value:
+    _consumed, integrated_save_error, integrated_save_result = get_setup_save_state()
+    _click = integrated_save_button.value
+    integrated_save_ran = False
+    if _click > _consumed:
+        # Consume before validation or disk writes. Refreshes cannot reuse a click.
+        set_setup_save_state((_click, None, None))
+        integrated_save_error = None
+        integrated_save_result = None
+        integrated_save_ran = True
         try:
             save_spec = setup_session.prepare_setup_save(
                 draft=integrated_setup_draft,
@@ -2362,20 +2380,22 @@ def _(
                 )
         except Exception as exc:
             integrated_save_error = str(exc)
-    return integrated_save_error, integrated_save_result
+        set_setup_save_state((_click, integrated_save_error, integrated_save_result))
+    return integrated_save_error, integrated_save_result, integrated_save_ran
 
 
 @app.cell
 def _(
     get_run_catalog_revision,
     integrated_save_result,
+    integrated_save_ran,
     set_experiment_tab,
     set_run_catalog_revision,
     set_selected_run_name,
 ):
     """Hand a successful setup directly to the selected processing workflow."""
 
-    if integrated_save_result is not None:
+    if integrated_save_ran and integrated_save_result is not None:
         set_selected_run_name(integrated_save_result.run_path.name)
         set_run_catalog_revision(get_run_catalog_revision() + 1)
         set_experiment_tab("Process a run")

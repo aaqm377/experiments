@@ -12,7 +12,6 @@ import marimo as mo
 class SetupReviewWidgets:
     preview: Any
     overwrite_name: Any
-    save: Any
     confirm: Any
 
 
@@ -46,14 +45,12 @@ def build_setup_review_widgets(draft: Any) -> SetupReviewWidgets:
             full_width=True,
             disabled=not is_edit,
         ),
-        save=mo.ui.run_button(
-            label=(
-                "Overwrite current run setup"
-                if is_edit
-                else "Save experiment setup"
-            ),
-            kind="success",
-            full_width=True,
-            disabled=draft is None,
-        ),
+    )
+
+
+def build_setup_save_button() -> Any:
+    """A stable click counter, independent of draft edits and catalog refreshes."""
+    return mo.ui.button(
+        value=0, on_click=lambda count: count + 1,
+        label="Save experiment setup", kind="success", full_width=True,
     )

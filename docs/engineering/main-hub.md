@@ -126,6 +126,29 @@ New families begin with the reference master configuration. Cloned families inhe
 
 Edit mode loads the current `master_config.yaml` into a YAML editor and validates syntax, stage order, workbook naming, parameter types, and referenced Python modules/functions before saving. An in-place save requires a current workbook preview, the review checkbox, and the exact run name typed into the overwrite field. Only `template.xlsx`, `plate_setup.xlsx`, `master_config.yaml`, and `gen_template_info.yaml` are replaced. The hub preserves `raw_data/`, `results/`, plots, reports, analysis artifacts, and every other run-local file. Previous setup files are copied to a timestamped `setup_backups/` folder before replacement.
 
+Each deliberate **Save experiment setup** click is consumed before validation or
+writing. The button remains stable while drafts/configuration change, and the
+post-save catalog refresh cannot reuse that click. A later click can retry a
+failed validation or save a new edit. Feedback persists across refreshes, while
+the navigation/catalog handoff runs only for the newly handled click.
+
+Unchanged saves leave the canonical setup files, note, and plate CSV untouched
+and create no backup. Comparison includes all four setup files and any non-empty
+condition-plan update. Workbook comparison ignores ZIP packaging and created/
+modified timestamps but preserves sheet data, formulas, formatting, and other
+workbook content. YAML text changes are retained as real edits. As before, an
+empty condition plan does not remove an existing plan.
+
+After a successful edit or unchanged-save check, history keeps the newest **10
+distinct complete setup snapshots**. Each new snapshot includes the prior four
+setup files and `condition_plan.json` with the prior normalized condition plan.
+Older duplicates and versions beyond the limit are removed only after the save
+succeeds; replacement failures restore the original setup and retain recovery
+history. Incomplete/corrupt snapshots, symlinks, and unrecognized or manually
+augmented history directories are preserved for review. New-run creation and
+cloning still refuse to overwrite an existing target.
+
+
 #### Rename a saved run
 
 Load a run in **Edit a current run**, save any pending layout/YAML edits, then

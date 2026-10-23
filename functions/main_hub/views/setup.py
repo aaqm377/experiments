@@ -527,6 +527,8 @@ def _save_notice(state: SetupReviewState) -> Any:
         return mo.callout(state.save_error, kind="danger")
     if state.save_result is None:
         return mo.md("")
+    if getattr(state.save_result, "unchanged", False):
+        return mo.callout("Setup is unchanged. No files were replaced or backed up.", kind="success")
     clone_note = (
         f" Layout and configuration cloned from "
         f"`{state.save_result.cloned_from.name}`."
