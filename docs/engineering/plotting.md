@@ -134,9 +134,26 @@ New SVG exports preserve labels as editable SVG `<text>` elements using a scoped
 `svg.fonttype: none` setting. This applies to shared canonical/on-demand exports,
 Run Hub recipe previews and saved iterations, and interactive-fit SVG exports.
 MathText may use multiple editable text spans for mixed fonts and superscripts.
-Curves, bars, markers, and other plot geometry remain vector; PDF/PNG rendering
-and global Matplotlib styles retain their existing settings. Fonts must be
-available in the editor for matching text appearance.
+The shared `functions/plotting/svg_export.py` exporter bakes plotted lines, fit
+curves, bars, markers, error bars, bands, spans and data annotations into embedded
+300-dpi PNG layers at the figure's physical dimensions. Inset axes follow the
+same rule. Data values are not resampled or altered; artist order, clipping,
+transparency and layering are preserved. Presentation text (titles, axis/tick
+labels and legends), axes, gridlines and legend symbols stay editable vectors.
+Edit data-related styling through the Main Hub recipe controls and regenerate
+rather than moving individual marks in a vector editor.
+
+SVG cleanup unwraps only attribute-free groups and Matplotlib's unreferenced
+inert automatic wrappers. It retains semantic/custom groups, referenced IDs,
+styles, transforms, opacity and clipping. Artist raster flags and global styles
+are restored even on render failure, keeping PDF/PNG rendering unchanged.
+Recipe iteration metadata records the SVG export policy/version and raster DPI.
+Fonts must be available in the editor for matching text appearance.
+
+This reduces editable object count rather than guaranteeing smaller byte size:
+embedded 300-dpi image layers can increase bytes for otherwise simple plots.
+Enlarging the figure beyond its export size magnifies the data pixels; choose
+the intended physical figure dimensions before exporting.
 
 Existing SVG files and immutable iteration/evidence artifacts are not rewritten.
 An existing download still returns its existing artifact; generate a new export

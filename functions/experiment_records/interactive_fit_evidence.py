@@ -338,7 +338,10 @@ def _render_export(record: InteractiveFitRecord, path: Path, output_format: str)
     axis.grid(True, axis="both", alpha=0.3)
     axis.legend(loc="best", title=legend_annotation, title_fontsize=8, fontsize=8)
     figure.tight_layout()
-    with plt.rc_context({"svg.fonttype": "none"} if output_format == "svg" else {}):
+    if output_format == "svg":
+        from functions.plotting.svg_export import render_editable_svg
+        path.write_text(render_editable_svg(figure), encoding="utf-8")
+    else:
         figure.savefig(path, format=output_format, dpi=200)
     plt.close(figure)
 

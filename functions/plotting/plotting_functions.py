@@ -27,6 +27,7 @@ from collections import OrderedDict
 from matplotlib.patches import Patch
 from matplotlib.lines import Line2D
 from functions.plotting.legend_labels import LEGEND_IDENTITY_FIELDS
+from functions.plotting.svg_export import render_editable_svg
 
 try:  # Supports direct-file loading used by legacy utility tests.
     from .plot_recipes import recipe_from_matplotlib, validate_plot_recipe
@@ -208,9 +209,9 @@ def save_figure_pdf_and_svg(
     os.makedirs(svg_folder, exist_ok=True)
     svg_file_path = os.path.join(svg_folder, f"{plot_key}.svg")
     if export_svg or target_plot_key == plot_key:
-        # Keep labels editable in vector editors instead of outlining glyphs.
-        with plt.rc_context({"svg.fonttype": "none"}):
-            fig.savefig(svg_file_path, format="svg", bbox_inches="tight")
+        Path(svg_file_path).write_text(
+            render_editable_svg(fig, bbox_inches="tight"), encoding="utf-8"
+        )
 
 
 def _value_column_name(df: pd.DataFrame, base_name: str) -> str | None:

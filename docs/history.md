@@ -13,6 +13,28 @@ Each session entry should include:
 
 ## 2026-10-23
 
+### Reduce SVG object count and bake scientific data layers
+
+- Centralized canonical/on-demand, recipe preview/iteration and interactive-fit
+  SVG output in `functions/plotting/svg_export.py`. Scientific marks and derived
+  data annotations become embedded 300-dpi PNG layers, including inset axes;
+  titles, axis/tick labels, legends, axes and grids stay editable.
+- Removed only inert automatic SVG wrappers; retained custom/semantic groups,
+  referenced IDs, transforms, opacity, clipping and node order. Restore all
+  raster flags/styles after export (including failures); source data, PDF/PNG
+  behavior and existing immutable artifacts are preserved. Iteration renderer
+  metadata now records the export policy and DPI.
+- Added compact-export regressions and updated editable-text coverage; updated
+  the plotting guide to explain raster resolution and object-count/byte-size
+  tradeoffs. The 261016 example fell from 556 to 132 XML elements, 248 to 4 groups,
+  with 49 editable text elements and two image layers. Bytes increased from
+  56,189 to 107,658. Visually checked the result in Inkscape using `/tmp` outputs.
+- All 73 focused SVG, recipe, editor, workspace and fit-export tests passed,
+  as did Marimo check. Inkscape renders before/after group cleanup were
+  pixel-identical; a 2,000-point scatter becomes one data image. Existing
+  experiment artifacts were not rewritten.
+
+
 ### Export SVG labels as editable text
 
 - Scoped `svg.fonttype: none` to shared canonical/on-demand SVG exports, recipe

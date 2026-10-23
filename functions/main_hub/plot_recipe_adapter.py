@@ -9,7 +9,6 @@ then preview it or hand the SVG to ``save_plot_iteration`` explicitly.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from io import StringIO
 from numbers import Real
 import math
 import re
@@ -24,6 +23,7 @@ from matplotlib.patches import Patch, Polygon
 from matplotlib.ticker import AutoLocator, ScalarFormatter
 
 from functions.plotting.plot_recipes import PLOT_RECIPE_VERSION, validate_plot_recipe
+from functions.plotting.svg_export import render_editable_svg, SVG_DATA_DPI, SVG_EXPORT_VERSION
 from .plot_gradients import normalize_gradient, apply_condition_colors
 from functions.plotting.plot_labels import X_LABEL_FIELDS, format_x_label, normalize_x_label_fields
 from functions.plotting.legend_labels import (
@@ -147,6 +147,8 @@ class RecipeRender:
             "name": "plot_recipe_adapter",
             "recipe_version": PLOT_RECIPE_VERSION,
             "matplotlib_version": matplotlib.__version__,
+            "svg_export": SVG_EXPORT_VERSION,
+            "svg_data_dpi": SVG_DATA_DPI,
         }
 
 
@@ -1581,12 +1583,8 @@ def render_plot_recipe_svg(
 ) -> tuple[str, dict[str, object], dict[str, object]]:
     """Render a recipe to standalone SVG text for preview or iteration saving."""
     rendered = render_plot_recipe(recipe, overrides)
-    output = StringIO()
     try:
-        # Scope the SVG setting so PDF/raster output and global styles are unchanged.
-        with matplotlib.rc_context({"svg.fonttype": "none"}):
-            rendered.figure.savefig(output, format="svg", bbox_inches="tight")
-        return output.getvalue(), rendered.overrides, rendered.renderer
+        svg = render_editable_svg(rendered.figure, bbox_inches="tight")
+        return svg, rendered.overrides, rendered.renderer
     finally:
         rendered.figure.clear()
-        output.close()

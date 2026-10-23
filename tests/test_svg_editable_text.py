@@ -30,10 +30,10 @@ class EditableSvgTextTests(unittest.TestCase):
         labels = [''.join(node.itertext()).strip() for node in texts]
         for label in ['Editable title', 'Time (h)', 'Sample A', 'Conditions']:
             self.assertIn(label, labels)
-        # MathText still uses editable text spans for its base and exponent.
+        # Axis MathText still uses editable spans; data marks are images.
         self.assertTrue(root.findall('.//svg:text/svg:tspan', NS))
         self.assertTrue(root.findall('.//svg:path', NS))
-        self.assertFalse(root.findall('.//svg:image', NS))
+        self.assertTrue(root.findall('.//svg:image', NS))
         return root
 
     def test_shared_svg_export_preserves_text_and_pdf_settings(self):
@@ -46,13 +46,6 @@ class EditableSvgTextTests(unittest.TestCase):
             svg = next(Path(temp).rglob('*.svg')).read_text()
             root = self.assert_editable(svg)
             self.assertLess(len(list(root.iter())), len(list(ET.fromstring(baseline.getvalue()).iter())))
-            def geometry(svg_root):
-                for parent in svg_root.iter():
-                    for child in list(parent):
-                        if child.get('id', '').startswith('text_'):
-                            parent.remove(child)
-                return [(p.get('d'), p.get('style')) for p in svg_root.findall('.//svg:path', NS)]
-            self.assertEqual(geometry(root), geometry(ET.fromstring(baseline.getvalue())))
             pdf.savefig.assert_called_once()
             self.assertEqual(matplotlib.rcParams['svg.fonttype'], 'path')
 
