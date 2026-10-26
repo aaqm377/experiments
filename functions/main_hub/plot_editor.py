@@ -1398,11 +1398,10 @@ def _build_plot_editor_overrides(
         )
     try:
         normalized = normalize_plot_recipe_overrides(plot.recipe, overrides)
-        # Preserve just the schedule's entered units for the preview and saved
-        # sidecar. The renderer performs the one required conversion to the
-        # plot's hour-based x-axis. Returning hour-normalized intervals here
-        # would cause minute-based explicit intervals to be scaled again when
-        # the preview is rendered. Other overrides retain their usual
+        # Preserve the authored schedule (including duty-cycle parameters) for
+        # the preview and sidecar. Validation retains the declared time unit;
+        # only drawing converts it to the plot's hour-based x-axis.
+        # Other overrides retain their usual
         # normalized representation (for example, hex colors).
         if "light_schedule" in overrides:
             normalized["light_schedule"] = overrides["light_schedule"]
@@ -1455,9 +1454,8 @@ def preview_plot_editor(
         plot=plot,
         svg=svg,
         # Preserve the raw editor choices in the sidecar. In particular, a
-        # minute-based light schedule must remain in minutes when reopened;
-        # the renderer's normalized form is only used during drawing and has
-        # hour-based intervals.
+        # minute-based light schedule must remain in minutes when reopened.
+        # The renderer converts to hours only when drawing schedule patches.
         overrides=overrides,
         renderer=renderer,
     )

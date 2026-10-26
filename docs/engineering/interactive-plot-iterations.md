@@ -633,6 +633,13 @@ single-line bar. `views/plot_editor.css`, loaded by the notebook's `css_file`,
 scopes these rules to the preset multiselect's shadow root; other dropdowns
 retain their normal styling.
 The **Master Visual Override** JSON editor also soft-wraps within the pane.
+Light-schedule values stay in their declared hours/minutes throughout validation,
+saved-edit reload, JSON copying, and Apply. Schedule validation is idempotent;
+only patch drawing converts times to the plot's hour-based axis. This includes
+explicit intervals and duty-cycle start/end/light/dark durations. Recopy from
+the source edit after updating if an older copied payload mixed converted values
+with a minutes label; ambiguous already-corrupted payloads are not guessed or
+automatically rewritten.
 Wrapping is display-only: copied and submitted JSON retains its original
 contents, including a single logical line when pasted as one line.
 Paste JSON and click **Apply visual options** to populate editor controls.

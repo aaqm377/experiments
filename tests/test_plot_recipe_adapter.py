@@ -21,6 +21,28 @@ from functions.plotting.plot_recipes import recipe_from_matplotlib, set_plot_rec
 
 
 class PlotRecipeAdapterTests(unittest.TestCase):
+    def test_light_schedule_validation_preserves_units_and_is_idempotent(self):
+        recipe = self._recipe()
+        for unit, scale in (("minutes", 1 / 60), ("hours", 1)):
+            for schedule in (
+                {"type": "intervals", "unit": unit, "intervals": [[60, 70], [120, 130]]},
+                {"type": "duty_cycle", "unit": unit, "start": 60, "end": 180,
+                 "light_duration": 10, "dark_duration": 50},
+                {"type": "duty_cycle", "unit": unit, "intervals": [[60, 70], [120, 130]]},
+            ):
+                with self.subTest(schedule=schedule):
+                    normalized = normalize_plot_recipe_overrides(recipe, {"light_schedule": schedule})
+                    self.assertEqual(normalized["light_schedule"]["unit"], unit)
+                    self.assertEqual(normalized["light_schedule"]["intervals"], [[60, 70], [120, 130]])
+                    for _ in range(3):
+                        self.assertEqual(normalize_plot_recipe_overrides(recipe, normalized), normalized)
+                    rendered = render_plot_recipe(recipe, normalized)
+                    patch = rendered.figure.axes[0].patches[-2]
+                    xs = patch.get_xy()[:, 0]
+                    self.assertAlmostEqual(xs.min(), 60 * scale)
+                    self.assertAlmostEqual(xs.max(), 70 * scale)
+                    rendered.figure.clear()
+
     def test_gradient_endpoints_and_individual_colors_render_without_mutating_data(self):
         recipe = self._condition_recipe()
         original = copy.deepcopy(recipe)

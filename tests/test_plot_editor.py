@@ -35,6 +35,39 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_light_schedule_values_and_unit_survive_save_reload_copy_and_apply(self):
+        for unit in ("hours", "minutes"):
+            for schedule_type in ("intervals", "duty_cycle"):
+                with self.subTest(unit=unit, schedule_type=schedule_type), tempfile.TemporaryDirectory() as tmpdir:
+                    run = self._create_run(Path(tmpdir) / "source")
+                    plot = list_editable_plot_recipes(run)[0]
+                    fields = plot_editor_defaults(plot)
+                    fields.update(light_schedule_enabled=True, light_schedule_type=schedule_type,
+                                  light_schedule_unit=unit, light_schedule_intervals="[[60, 70], [120, 130]]",
+                                  light_schedule_start=60, light_schedule_end=180,
+                                  light_schedule_light_duration=10, light_schedule_dark_duration=50)
+                    preview = preview_plot_editor(plot, fields)
+                    saved = save_plot_editor_preview(run, preview)
+                    original = saved.sidecar_path.read_bytes()
+                    source = list_plot_editor_recreation_sources(run, plot)[0]
+                    restored = plot_editor_fields_from_recreation(plot, source)
+                    target = list_editable_plot_recipes(self._create_run(Path(tmpdir) / "target"))[0]
+                    for _ in range(3):
+                        payload = master_visual_override_json(plot, build_plot_editor_overrides(plot, restored))
+                        restored = apply_master_visual_override(target, plot_editor_defaults(target), payload)
+                        self.assertEqual(restored["light_schedule_unit"], unit)
+                        if schedule_type == "intervals":
+                            self.assertEqual(json.loads(restored["light_schedule_intervals"]), [[60, 70], [120, 130]])
+                        else:
+                            for name, expected in (("start", 60), ("end", 180), ("light_duration", 10), ("dark_duration", 50)):
+                                self.assertEqual(restored[f"light_schedule_{name}"], expected)
+                        rendered = render_plot_recipe(target.recipe, build_plot_editor_overrides(target, restored))
+                        xs = rendered.figure.axes[0].patches[-2].get_xy()[:, 0]
+                        self.assertAlmostEqual(xs.min(), 1 if unit == "minutes" else 60)
+                        self.assertAlmostEqual(xs.max(), 70 / 60 if unit == "minutes" else 70)
+                        rendered.figure.clear()
+                    self.assertEqual(saved.sidecar_path.read_bytes(), original)
+
     def test_exact_baseline_limits_are_fixed_even_with_condition_auto_fit(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]

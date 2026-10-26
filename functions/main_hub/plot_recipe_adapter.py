@@ -371,13 +371,16 @@ def _light_interval_override(value: object) -> dict[str, object]:
 
 
 def _light_schedule_override(value: object) -> dict[str, object]:
-    """Validate exactly one editor-added schedule and normalize it to hours."""
+    """Validate a schedule while retaining values in its declared unit.
+
+    This representation is safe to validate repeatedly, save, copy and reopen.
+    Only the drawing boundary converts to the plot's hour-based time axis.
+    """
     schedule = _mapping(value, field="light_schedule")
     schedule_type = _string(schedule.get("type"), field="light_schedule.type", allow_empty=False)
     unit = _string(schedule.get("unit", "hours"), field="light_schedule.unit", allow_empty=False)
     if unit not in {"hours", "minutes"}:
         raise PlotRecipeAdapterError("light_schedule.unit must be 'hours' or 'minutes'.")
-    scale = 1.0 if unit == "hours" else 1 / 60
     interval = _light_interval_override({
         "start": 0,
         "end": 1,
@@ -395,10 +398,9 @@ def _light_schedule_override(value: object) -> dict[str, object]:
             pair = _limits(raw, field="light_schedule.intervals entry", scale="linear")
             if pair == "auto":
                 raise PlotRecipeAdapterError("light_schedule intervals cannot be auto.")
-            intervals.append([float(pair[0]) * scale, float(pair[1]) * scale])
+            intervals.append([float(pair[0]), float(pair[1])])
     elif schedule_type == "duty_cycle":
-        # A service may pass a once-normalized override back through this
-        # validator before rendering. Those intervals are already in hours.
+        # Expanded duty schedules retain intervals in their declared unit too.
         if "intervals" in schedule and "start" not in schedule:
             raw_intervals = schedule["intervals"]
             if not isinstance(raw_intervals, Sequence) or isinstance(raw_intervals, (str, bytes)):
@@ -422,7 +424,7 @@ def _light_schedule_override(value: object) -> dict[str, object]:
             current = start
             while current < end:
                 next_time = min(current + light_duration, end)
-                intervals.append([current * scale, next_time * scale])
+                intervals.append([current, next_time])
                 next_cycle = current + period
                 if next_cycle <= current:
                     raise PlotRecipeAdapterError("Duty-cycle durations are too small to advance time.")
@@ -1372,12 +1374,13 @@ def _render_light_interval(axes, interval: Mapping[str, object]) -> None:
 
 def _render_light_schedule(axes, schedule: Mapping[str, object]) -> None:
     """Draw the selected schedule only; schedule tabs never combine outputs."""
+    scale = 1 / 60 if schedule["unit"] == "minutes" else 1.0
     for start, end in schedule["intervals"]:
         _render_light_interval(
             axes,
             {
-                "start": start,
-                "end": end,
+                "start": start * scale,
+                "end": end * scale,
                 "position": schedule["position"],
                 "height": schedule["height"],
                 "color": schedule["color"],

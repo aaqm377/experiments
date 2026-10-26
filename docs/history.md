@@ -11,6 +11,21 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-10-26
+
+### Preserve light-cycle value/unit pairs across copied visual options
+
+- Fixed schedule normalization in `plot_recipe_adapter.py` converting interval
+  values to hours while retaining `unit: minutes`, notably during saved-edit
+  reload. Validation now keeps times in the declared unit and is idempotent;
+  conversion to hours occurs only at the patch-drawing boundary.
+- Added hour/minute explicit-interval and duty-cycle regressions covering
+  repeated normalization and save/reload/copy/Apply/recopy, checking both fields
+  and rendered positions. Updated editor comments and workflow documentation.
+  Existing saved artifacts are not rewritten or heuristically repaired.
+- All 66 focused editor, adapter, controls and iteration tests passed, along
+  with Marimo check and whitespace validation.
+
 ## 2026-10-23
 
 ### Preserve the Inkscape SVG comparison report
