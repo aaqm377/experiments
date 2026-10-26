@@ -82,6 +82,9 @@ The repository is organized around a small set of stable responsibilities.
   immutable iteration service. Its portable-JSON adapter converts pasted visual
   options into editable fields; the notebook commits Apply as one history change,
   rather than layering a persistent override over the controls.
+  `visual_override_transfer.py` owns pure compatibility and condition/artist
+  ownership mapping across experiment layouts. It has no UI, state or I/O;
+  the editor validates the mapped options, and the notebook presents warnings.
   `views/plot_editor.py` renders the corresponding
   stateless Run Hub tab.
 - `functions/main_hub/plot_recompute.py` defines the narrow, data-affecting

@@ -648,6 +648,21 @@ and rendering before changing any controls, leaves unspecified fields unchanged,
 and is one Undo/Redo operation. Subsequent edits always drive the graph normally;
 the remaining JSON is just a reusable paste buffer, not a precedence layer.
 Invalid/incompatible Apply gives a warning and leaves controls untouched.
+Cross-experiment transfer accepts the same producer and artist kinds even when
+the number/order of conditions, lines and bands differs. Newly copied JSON
+includes `source_layout` ownership metadata (no measurements or file paths).
+General settings transfer normally. Series styles map by **exact condition ID
+and artist kind**, never local `line-N` numbers. Missing, unowned or ambiguous
+styles/conditions are skipped with an Apply warning; unmatched target styles
+are left alone. Condition selection intersects source IDs with the target in
+target order; if a nonempty source selection has no matches, target selection
+and auto-fit settings are kept rather than blanking the graph.
+Legacy version-1 JSON without ownership can transfer general settings and
+explicit condition-ID settings, but numbered series styles are skipped with a
+request to copy fresh JSON. Different producers or artist kinds remain blocked.
+`visual_override_transfer.py` owns matching without UI/state/I/O; `plot_editor.py`
+owns export, validation and field conversion; the notebook commits the single
+undoable application and displays any skipped-item warnings.
 The Apply button is created independently of field/history updates so a
 paste cannot replace its UI identity and discard an immediate click. The action
 consumes each click counter once before restoring controls, preventing reactive

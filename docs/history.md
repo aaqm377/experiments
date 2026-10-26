@@ -13,6 +13,23 @@ Each session entry should include:
 
 ## 2026-10-26
 
+### Transfer visual options across related experiment layouts
+
+- Added pure `visual_override_transfer.py`: compatibility checks producer and
+  artist kinds rather than counts/order, and maps per-series styles by exact
+  condition ownership and kind. New one-line JSON includes source ownership.
+  Unmatched/ambiguous specifics are skipped with warnings; a completely
+  unmatched source selection cannot blank the target plot. Legacy JSON retains
+  general/condition-ID transfer but cannot guess numbered styles.
+- Wired export/Apply in `plot_editor.py` and warning feedback in `main_hub.py`;
+  preserved atomic validation and one-step history. Added pure mapping, field
+  conversion/render and UI-feedback regressions; updated architecture/workflow.
+- Verified 85 focused transfer/editor/control/adapter/iteration/history tests,
+  Marimo check and HTML export. Actual 261024/261012 Plot (3) browser QA covered
+  both directions, `line-5` to `line-9` NanoBiT identity mapping, unchanged
+  unrelated target styles, skipped PBS settings/warnings, and Undo/Redo.
+  No saved plot or experimental artifact was modified during QA.
+
 ### Preserve light-cycle value/unit pairs across copied visual options
 
 - Fixed schedule normalization in `plot_recipe_adapter.py` converting interval

@@ -20,6 +20,7 @@ import yaml
 from matplotlib import rcParams
 from matplotlib import colors as mcolors
 from matplotlib.font_manager import FontProperties
+from functions.main_hub.visual_override_transfer import remap_visual_overrides, visual_override_source_layout
 
 from functions.main_hub.controller import RunRecord, describe_run
 from functions.pipeline_stages import load_stage_cache
@@ -51,7 +52,7 @@ class PlotEditorError(ValueError):
 
 
 def _master_plot_type(plot: "EditablePlotRecipe") -> dict[str, object]:
-    """Return the small structural signature required for portable edits."""
+    """Describe producer/artist kinds; transfer can ignore counts and order."""
     producer = plot.recipe.get("producer")
     producer_module = (
         str(producer.get("module", ""))
@@ -84,6 +85,7 @@ def master_visual_override_json(
         {
             "master_visual_override_version": MASTER_VISUAL_OVERRIDE_VERSION,
             "plot_type": _master_plot_type(plot),
+            "source_layout": visual_override_source_layout(plot.recipe),
             "overrides": normalized,
         },
         separators=(",", ":"),
@@ -94,6 +96,7 @@ def master_visual_override_json(
 def parse_master_visual_override(
     plot: "EditablePlotRecipe",
     value: object,
+    *, warnings: list[str] | None = None,
 ) -> dict[str, object]:
     """Validate a pasted Master Visual Override for this plot's type."""
     if not isinstance(value, str) or not value.strip():
@@ -106,18 +109,18 @@ def parse_master_visual_override(
         raise PlotEditorError("Master Visual Override must be a JSON object.")
     if payload.get("master_visual_override_version") != MASTER_VISUAL_OVERRIDE_VERSION:
         raise PlotEditorError("Unsupported Master Visual Override version.")
-    if payload.get("plot_type") != _master_plot_type(plot):
-        raise PlotEditorError(
-            "This Master Visual Override was created for a different plot type. "
-            "Choose a plot with the same producer and series layout."
-        )
     raw_overrides = payload.get("overrides")
     if not isinstance(raw_overrides, Mapping):
         raise PlotEditorError("Master Visual Override must contain an overrides object.")
     try:
+        raw_overrides, skipped = remap_visual_overrides(
+            payload.get("plot_type"), _master_plot_type(plot), payload.get("source_layout"),
+            plot.recipe, raw_overrides)
         normalized = normalize_plot_recipe_overrides(plot.recipe, raw_overrides)
-    except PlotRecipeAdapterError as error:
+    except (ValueError, PlotRecipeAdapterError) as error:
         raise PlotEditorError(f"Master Visual Override is incompatible: {error}") from error
+    if warnings is not None:
+        warnings.extend(skipped)
     if "light_schedule" in raw_overrides:
         normalized["light_schedule"] = raw_overrides["light_schedule"]
     return normalized
@@ -1103,6 +1106,7 @@ def _fields_from_overrides(
 
 def apply_master_visual_override(
     plot: EditablePlotRecipe, current_fields: Mapping[str, object], value: object,
+    *, warnings: list[str] | None = None,
 ) -> dict[str, object]:
     """Validate a portable payload and return editable fields; never mask controls.
 
@@ -1111,7 +1115,7 @@ def apply_master_visual_override(
     """
     if not isinstance(value, str) or not value.strip():
         raise PlotEditorError("Paste a Master Visual Override before applying.")
-    overrides = parse_master_visual_override(plot, value)
+    overrides = parse_master_visual_override(plot, value, warnings=warnings)
     if "light_interval" in overrides:
         interval = overrides.pop("light_interval")
         overrides["light_schedule"] = {

@@ -4383,8 +4383,10 @@ def _(mo, PlotEditorError, EditHistory, plot_editor_fields, plot_editor_master_v
             set_master_apply_feedback((plot_edit_context, "warn", "Wait for the previous control update to finish, then click Apply again."))
             return
         try:
+            transfer_warnings = []
             updated_fields = apply_master_visual_override(
-                selected_editable_plot, plot_editor_fields, plot_editor_master_visual_override.value)
+                selected_editable_plot, plot_editor_fields, plot_editor_master_visual_override.value,
+                warnings=transfer_warnings)
             # Rendering also validates text/math and cache-backed timepoint input
             # before any control or history changes are committed.
             applied_preview = preview_plot_editor(selected_run, selected_editable_plot, updated_fields)
@@ -4400,7 +4402,10 @@ def _(mo, PlotEditorError, EditHistory, plot_editor_fields, plot_editor_master_v
         set_plot_edit_pending((plot_edit_context, updated_fields))
         set_plot_edit_history(updated)
         set_plot_edit_restore((plot_edit_context, get_plot_edit_restore()[1] + 1, updated_fields))
-        set_master_apply_feedback((plot_edit_context, "success", "Applied to editor controls. You can now edit them normally."))
+        message = "Applied to editor controls. You can now edit them normally."
+        if transfer_warnings:
+            message += "\n\n" + "\n\n".join(transfer_warnings)
+        set_master_apply_feedback((plot_edit_context, "warn" if transfer_warnings else "success", message))
 
     event = (plot_edit_context, plot_editor_master_apply_button.value)
     plot_editor_master_apply_ran = bool(event[1]) and get_master_apply_consumed() != event

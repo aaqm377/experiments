@@ -53,6 +53,17 @@ class PlotEditorControlTests(unittest.TestCase):
         self.assertEqual(setters["set_plot_edit_restore"].call_args.args[0], (key, 1, updated))
         for setter in setters.values():
             setter.reset_mock()
+        def apply_with_warning(*_, warnings):
+            warnings.append("Unmatched source conditions: PBS")
+            return updated
+        with patch('functions.main_hub.plot_editor.apply_master_visual_override', side_effect=apply_with_warning):
+            factory(**args)
+        feedback = setters["set_master_apply_feedback"].call_args.args[0]
+        self.assertEqual(feedback[1], "warn")
+        self.assertIn("Applied to editor controls", feedback[2])
+        self.assertIn("PBS", feedback[2])
+        for setter in setters.values():
+            setter.reset_mock()
         with patch('functions.main_hub.plot_editor.apply_master_visual_override', side_effect=PlotEditorError("Invalid JSON")):
             factory(**args)
         for name in ("set_plot_edit_history", "set_plot_edit_pending", "set_plot_edit_restore"):

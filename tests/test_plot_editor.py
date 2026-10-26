@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import copy
+from dataclasses import replace
 import tempfile
 import unittest
 from pathlib import Path
@@ -35,6 +36,37 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_cross_layout_apply_populates_controls_by_condition_not_artist_number(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            target_recipe = copy.deepcopy(source.recipe)
+            target_recipe["series"] = list(reversed(target_recipe["series"]))
+            for index, item in enumerate(target_recipe["series"], 1):
+                item["id"] = f"target-{index}"
+            extra = copy.deepcopy(target_recipe["series"][0])
+            extra.update(id="target-extra", condition_id="condition-c")
+            target_recipe["series"].append(extra)
+            target_recipe["conditions"].append({"id": "condition-c", "label": "Condition C"})
+            target = replace(source, recipe=target_recipe)
+            fields = plot_editor_defaults(source)
+            fields["condition_styles"]["condition-a"] = "#123456 | : | s"
+            fields.update(title="Shared style", x_tick_fontsize=17, light_schedule_enabled=True,
+                          light_schedule_unit="minutes", light_schedule_intervals="[[60, 70]]")
+            payload = master_visual_override_json(source, build_plot_editor_overrides(source, fields))
+            warnings = []
+            before = plot_editor_defaults(target)
+            applied = apply_master_visual_override(target, before, payload, warnings=warnings)
+            self.assertFalse(warnings)
+            self.assertEqual(applied["condition_styles"]["condition-a"], "#123456 | : | s")
+            self.assertEqual(applied["condition_styles"]["condition-b"], before["condition_styles"]["condition-b"])
+            self.assertEqual(applied["condition_styles"]["condition-c"], before["condition_styles"]["condition-c"])
+            self.assertEqual(applied["light_schedule_unit"], "minutes")
+            self.assertEqual(json.loads(applied["light_schedule_intervals"]), [[60, 70]])
+            self.assertEqual(applied["x_tick_fontsize"], 17)
+            preview = preview_plot_editor(target, applied)
+            self.assertIn("target-2", preview.overrides["series"])
+            self.assertNotIn("target-1", preview.overrides["series"])
+
     def test_light_schedule_values_and_unit_survive_save_reload_copy_and_apply(self):
         for unit in ("hours", "minutes"):
             for schedule_type in ("intervals", "duty_cycle"):
