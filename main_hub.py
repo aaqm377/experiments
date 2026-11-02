@@ -3883,10 +3883,22 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         value=bool(plot_editor_default_values.get("standard_error_visible", True)),
         label="Show standard error", disabled=selected_editable_plot is None)
     plot_editor_standard_error_colors = mo.ui.dictionary({
-        identity: mo.ui.text(value=str(color), label="Standard error HEX", full_width=True)
+        identity: mo.ui.text(value=str(color), placeholder="#RRGGBB", full_width=True)
         for identity, color in plot_editor_default_values.get("standard_error_colors", {}).items()
     })
     return plot_editor_standard_error_visible, plot_editor_standard_error_colors
+
+
+@app.cell
+def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
+    has_data_lines = selected_editable_plot is not None and any(
+        item.get("mark") == "line" and item.get("role") != "uncertainty"
+        for item in selected_editable_plot.recipe.get("series", []))
+    plot_editor_line_width = plot_editor_view.restorable_number(
+        mo, value=plot_editor_default_values.get("line_width"), step=0.25,
+        label="Line width (pt; blank = original)", full_width=True,
+        disabled=not has_data_lines)
+    return (plot_editor_line_width,)
 
 
 @app.cell
@@ -4271,6 +4283,7 @@ def _(
     plot_editor_condition_style_fields,
     plot_editor_standard_error_visible,
     plot_editor_standard_error_colors,
+    plot_editor_line_width,
     plot_editor_gradient_enabled,
     plot_editor_gradient_palette,
     plot_editor_gradient_endpoints,
@@ -4364,6 +4377,7 @@ def _(
         "condition_styles": plot_editor_condition_style_fields.value,
         "standard_error_visible": plot_editor_standard_error_visible.value,
         "standard_error_colors": plot_editor_standard_error_colors.value,
+        "line_width": plot_editor_line_width.value,
         "included_conditions": plot_editor_condition_selection,
         "auto_fit_conditions": plot_editor_auto_fit_conditions.value,
     }
@@ -4473,6 +4487,7 @@ def _(
     plot_editor_condition_style_errors,
     plot_editor_condition_style_fields,
     plot_editor_standard_error_colors,
+    plot_editor_view,
 ):
     def _style_cell(condition):
         field = plot_editor_condition_style_fields.elements[condition.id]
@@ -4488,22 +4503,14 @@ def _(
         ).style({"border": "1px solid #dc2626", "border-radius": "0.35rem", "padding": "0.3rem"})
 
     rows = [
-        mo.hstack(
-            [
-                plot_editor_condition_selection_fields.elements[condition.id],
-                mo.plain_text(condition.id),
-                mo.vstack([
-                    _style_cell(condition),
-                    plot_editor_standard_error_colors.elements[condition.id]
-                    if condition.id in plot_editor_standard_error_colors.elements
-                    else mo.md("No independent standard error"),
-                ], gap=0.2),
-            ],
-            widths=[1, 4, 5],
-            align="center",
-            gap=0.5,
+        plot_editor_view.condition_property_row(
+            plot_editor_condition_selection_fields.elements[condition.id], condition.id,
+            _style_cell(condition),
+            plot_editor_standard_error_colors.elements[condition.id]
+            if condition.id in plot_editor_standard_error_colors.elements else None,
+            separator=index < len(plot_editor_available_conditions) - 1,
         )
-        for condition in plot_editor_available_conditions
+        for index, condition in enumerate(plot_editor_available_conditions)
     ]
     table = mo.vstack(
         [
@@ -4511,7 +4518,7 @@ def _(
                 [
                     mo.md("**Include**"),
                     mo.md("**Condition**"),
-                    mo.md("**Properties - Hex color | Style | Marker; Standard error HEX**"),
+                    mo.md("**Appearance**"),
                 ],
                 widths=[1, 4, 5],
                 align="center",
@@ -6515,6 +6522,7 @@ def _(
     plot_editor_history_controls,
     plot_editor_presets_panel,
     plot_editor_standard_error_visible,
+    plot_editor_line_width,
     plot_editor_gradient_panel,
     plot_editor_conditions_message,
     plot_editor_default_error,
@@ -6586,6 +6594,7 @@ def _(
             history=plot_editor_history_controls,
             condition_presets=plot_editor_presets_panel,
             standard_error_visible=plot_editor_standard_error_visible,
+            line_width=plot_editor_line_width,
             auto_fit_conditions=plot_editor_auto_fit_conditions,
             bar_timepoint_input=plot_editor_bar_timepoint_input,
             bar_timepoint_slider=plot_editor_bar_timepoint_slider,

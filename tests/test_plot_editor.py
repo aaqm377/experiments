@@ -47,7 +47,7 @@ class PlotEditorTests(unittest.TestCase):
             index_path.write_text(json.dumps(index))
             plot = list_editable_plot_recipes(run)[0]
             fields = plot_editor_defaults(plot)
-            fields.update(markers_visible=False, standard_error_visible=False)
+            fields.update(markers_visible=False, standard_error_visible=False, line_width=4.25)
             fields["legend_identity_fields"] = {"parameter_1_value": True, "control": True}
             fields["standard_error_colors"]["condition-a"] = "#ff00ff"
             preview = preview_plot_editor(plot, fields)
@@ -56,16 +56,19 @@ class PlotEditorTests(unittest.TestCase):
             restored = plot_editor_fields_from_recreation(plot, list_plot_editor_recreation_sources(run, plot)[0])
             self.assertFalse(restored["markers_visible"])
             self.assertFalse(restored["standard_error_visible"])
+            self.assertEqual(restored["line_width"], 4.25)
             self.assertEqual(restored["standard_error_colors"]["condition-a"], "#ff00ff")
             payload = master_visual_override_json(plot, preview.overrides)
             applied = apply_master_visual_override(plot, plot_editor_defaults(plot), payload)
             from functions.plotting.legend_labels import legend_field_options
             self.assertEqual(set(applied["legend_identity_fields"]), set(legend_field_options(plot.recipe)))
             self.assertEqual(build_plot_editor_overrides(plot, applied), preview.overrides)
+            self.assertEqual(applied["line_width"], 4.25)
             applied["standard_error_visible"] = True
             rendered = render_plot_recipe(plot.recipe, build_plot_editor_overrides(plot, applied))
             self.assertEqual(len(rendered.figure.axes[0].patches), 1)
             self.assertEqual(rendered.figure.axes[0].patches[0].get_facecolor()[:3], (1, 0, 1))
+            self.assertTrue(all(line.get_linewidth() == 4.25 for line in rendered.figure.axes[0].lines))
             rendered.figure.clear()
             applied["standard_error_colors"]["condition-a"] = "#"
             with self.assertRaisesRegex(PlotEditorError, "Standard error color"):

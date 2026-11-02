@@ -252,7 +252,31 @@ class PlotEditorControlTests(unittest.TestCase):
                                      "standard_error_colors": {"a": "#123456"}}, object())
         self.assertFalse(visible.value)
         self.assertEqual(colors.value, {"a": "#123456"})
-        self.assertIn("Standard error HEX", colors.text)
+        self.assertIn("#RRGGBB", colors.text)
+        self.assertNotIn("Standard error HEX", colors.text)
+
+    def test_line_width_control_preserves_blank_and_restores_numbers(self):
+        factory, dependencies = _cell_defining("plot_editor_line_width")
+        self.assertNotIn("plot_editor_condition_selection", dependencies)
+        plot = SimpleNamespace(recipe={"series": [{"mark": "line"}]})
+        original, = factory(mo, {}, plot, editor_view)
+        restored, = factory(mo, {"line_width": 3.5}, plot, editor_view)
+        self.assertIsNone(original.value)
+        self.assertEqual(restored.value, 3.5)
+
+    def test_condition_property_rows_use_bold_side_labels_and_gray_separators(self):
+        properties, error = mo.ui.text(value="#123456 | - | o"), mo.ui.text(value="#abcdef")
+        row = editor_view.condition_property_row(mo.ui.checkbox(), "Condition <A>", properties, error)
+        self.assertIn("<strong>Properties:</strong>", row.text)
+        self.assertIn("<strong>StdE:</strong>", row.text)
+        self.assertIn("border-bottom:1px solid #d1d5db", row.text)
+        self.assertIn("minmax(0,1fr)", row.text)
+        self.assertIn("white-space:pre-wrap", row.text)
+        self.assertIn("overflow-wrap:anywhere", row.text)
+        self.assertNotIn("Condition <A>", row.text)
+        last = editor_view.condition_property_row(mo.ui.checkbox(), "A", properties, separator=False)
+        self.assertIn("border-bottom:none", last.text)
+        self.assertIn("Not available", last.text)
 
 
 if __name__ == "__main__":

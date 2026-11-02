@@ -13,6 +13,24 @@ Each session entry should include:
 
 ## 2026-11-02
 
+### Line-width control and separated condition properties
+
+- Added a point-based line-width input directly below the condition table.
+  Blank preserves existing widths; numeric values set data-line widths and
+  legend swatches without changing bars, uncertainty, axes or grid styling.
+  Validation, reload, JSON Apply and history include the new setting.
+- Added responsive condition rows/property grids with bold left-side `Properties:`
+  and `StdE:` labels, removed the stacked standard-error label, and separated
+  adjacent conditions with thin gray rules. Long names wrap in their own column;
+  narrow panes put the fields below the name to keep inputs readable. The
+  control pane can shrink without overlapping the preview. No experimental
+  artifacts changed.
+- Added rendering, validation, blank restoration, save/reload/Apply and layout
+  regressions; updated the interactive plot workflow.
+- All 109 focused tests, Marimo check and HTML export passed. Browser checks
+  verified reactive inline fields, 3.5pt rendered strokes/JSON, width Undo/Redo,
+  separators, and readable wrapping without horizontal overflow at 1000px.
+
 ### Independent data-marker and standard-error display controls
 
 - Added Show markers above Black data-point borders and Show standard error

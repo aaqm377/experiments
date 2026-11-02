@@ -597,6 +597,14 @@ iteration. A confirmed save produces a distinct new current-baseline `vN`.
 
 ### Session Undo/Redo and condition presets
 
+The condition table uses thin gray separators between conditions and bold
+**Properties:** / **StdE:** labels to the left of the corresponding inputs.
+The **Line width (pt; blank = original)** input sits immediately below the table.
+Enter 0.1–30 points to set connecting data-line widths, including their legend
+swatches; bars, error caps/segments and grid lines are unaffected. Blank keeps
+existing per-series widths. Plots without connecting data lines disable the
+control. Width changes participate in Undo/Redo, saved edits and JSON Apply.
+
 **Show markers**, immediately above **Black data-point borders**, is a master
 visibility gate for line markers and replicate/scatter points. Off preserves
 connecting lines and error-bar caps; On restores each condition's chosen marker

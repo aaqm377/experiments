@@ -1,4 +1,4 @@
-"""Pure display controls for data markers and condition-linked uncertainty.
+"""Pure display controls for data lines, markers and condition-linked uncertainty.
 
 Controls never recalculate uncertainty or alter the canonical recipe. Legacy
 bands/segments require condition provenance; caps additionally require matching
@@ -85,7 +85,7 @@ def standard_error_color_defaults(recipe):
 
 
 def prepare_artist_controls(recipe, series_overrides, *, markers_visible=True,
-                            standard_error_visible=True, standard_error_colors=None):
+                            standard_error_visible=True, standard_error_colors=None, line_width=None):
     """Return a display recipe and effective artist overrides, without I/O."""
     result, effective = deepcopy(recipe), deepcopy(dict(series_overrides))
     errors = uncertainty_series_ids(recipe)
@@ -119,6 +119,8 @@ def prepare_artist_controls(recipe, series_overrides, *, markers_visible=True,
                     style["visible"] = False
                 elif part.get("mark") == "line":
                     style["marker"] = "none"
+            if line_width is not None and not is_error and part.get("mark") == "line":
+                style["linewidth"] = line_width
             effective[part["id"]] = style
             prepared.append(part)
     result["series"] = prepared

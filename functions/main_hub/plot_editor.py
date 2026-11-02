@@ -711,6 +711,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "gradient_positive": "#6f6f6f",
         "point_borders": False,
         "markers_visible": True,
+        "line_width": None,
         "standard_error_visible": True,
         "standard_error_colors": standard_error_color_defaults(plot.recipe),
         "data_values_visible": False,
@@ -1009,6 +1010,8 @@ def _fields_from_overrides(
             fields[f"gradient_{key}"] = value
     if "point_borders" in overrides:
         fields["point_borders"] = overrides["point_borders"]
+    if "line_width" in overrides:
+        fields["line_width"] = overrides["line_width"]
     for name in ("markers_visible", "standard_error_visible"):
         if name in overrides:
             fields[name] = overrides[name]
@@ -1271,6 +1274,8 @@ def _build_plot_editor_overrides(
     if missing:
         raise PlotEditorError(f"Editor fields are missing: {', '.join(missing)}.")
     overrides: dict[str, object] = {}
+    if fields["line_width"] is not None:
+        overrides["line_width"] = fields["line_width"]
     for name in ("markers_visible", "standard_error_visible"):
         if not isinstance(fields[name], bool):
             raise PlotEditorError(f"{name} must be true or false.")

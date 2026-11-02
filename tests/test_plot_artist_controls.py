@@ -34,6 +34,35 @@ def example_recipe(bar=False):
 
 
 class PlotArtistControlTests(unittest.TestCase):
+    def test_line_width_changes_only_data_lines_without_mutating_recipe(self):
+        recipe = example_recipe()
+        original = copy.deepcopy(recipe)
+        mean = next(item for item in recipe["series"] if item.get("role") == "data")
+        baseline = render_plot_recipe(recipe).figure.axes[0]
+        rendered = render_plot_recipe(recipe, {"line_width": 4.25, "series": {mean["id"]: {"linewidth": 8}}})
+        axes = rendered.figure.axes[0]
+        data_line = next(line for line in axes.lines if line.get_marker() == "o")
+        self.assertEqual(data_line.get_linewidth(), 4.25)
+        self.assertEqual([line.get_linewidth() for line in axes.lines if line.get_marker() == "_"],
+                         [line.get_linewidth() for line in baseline.lines if line.get_marker() == "_"])
+        self.assertEqual([line.get_linewidth() for line in axes.get_xgridlines()],
+                         [line.get_linewidth() for line in baseline.get_xgridlines()])
+        self.assertEqual(recipe, original)
+        rendered.figure.clear()
+        baseline.figure.clear()
+
+    def test_blank_line_width_preserves_original_and_invalid_widths_are_rejected(self):
+        recipe = example_recipe()
+        baseline = render_plot_recipe(recipe)
+        original = render_plot_recipe(recipe, {"line_width": None})
+        self.assertEqual([line.get_linewidth() for line in original.figure.axes[0].lines],
+                         [line.get_linewidth() for line in baseline.figure.axes[0].lines])
+        baseline.figure.clear()
+        original.figure.clear()
+        for width in (-1, 0, 0.01, 31, True, "4", float("nan"), float("inf")):
+            with self.subTest(width=width), self.assertRaises(PlotRecipeAdapterError):
+                render_plot_recipe(recipe, {"line_width": width})
+
     def test_capture_marks_caps_and_segments_but_not_mean_as_uncertainty(self):
         recipe = example_recipe()
         errors = uncertainty_series_ids(recipe)

@@ -82,6 +82,7 @@ FONT_SIZE_FIELDS = (
     "y_label_fontsize", "legend_fontsize", "data_value_fontsize",
 )
 _OVERRIDE_FIELDS = {
+    "line_width",
     "markers_visible", "standard_error_visible", "standard_error_colors",
     "gradient", "condition_colors", "point_borders",
     *FONT_SIZE_FIELDS,
@@ -477,6 +478,11 @@ def normalize_plot_recipe_overrides(
         if not isinstance(raw["point_borders"], bool):
             raise PlotRecipeAdapterError("point_borders must be true or false.")
         normalized["point_borders"] = raw["point_borders"]
+    if "line_width" in raw:
+        width = None if raw["line_width"] is None else _number(raw["line_width"], field="Line width", minimum=0.1)
+        if width is not None and width > 30:
+            raise PlotRecipeAdapterError("Line width must be between 0.1 and 30 points.")
+        normalized["line_width"] = width
     for name in ("markers_visible", "standard_error_visible"):
         if name in raw:
             if not isinstance(raw[name], bool):
@@ -1416,7 +1422,8 @@ def render_plot_recipe(
         recipe, normalized.get("series", {}),
         markers_visible=normalized.get("markers_visible", True),
         standard_error_visible=normalized.get("standard_error_visible", True),
-        standard_error_colors=normalized.get("standard_error_colors"))
+        standard_error_colors=normalized.get("standard_error_colors"),
+        line_width=normalized.get("line_width"))
     axes_recipe = _mapping(recipe["axes"], field="recipe.axes")
     x_recipe = _mapping(axes_recipe.get("x"), field="recipe.axes.x")
     y_recipe = _mapping(axes_recipe.get("y"), field="recipe.axes.y")

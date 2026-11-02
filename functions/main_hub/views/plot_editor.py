@@ -65,6 +65,36 @@ class PlotEditorControls:
     condition_presets: Any = None
     master_apply: Any = None
     standard_error_visible: Any = None
+    line_width: Any = None
+
+
+def condition_property_fields(properties: Any, standard_error: Any = None) -> Any:
+    """Keep bold labels beside their fields without widening a narrow pane."""
+    error_field = standard_error if standard_error is not None else mo.md("Not available")
+    return mo.Html(
+        '<div class="plot-condition-property-fields" style="display:grid;'
+        'grid-template-columns:max-content minmax(0,1fr);align-items:center;'
+        'column-gap:0.35rem;row-gap:0.3rem;min-width:0;max-width:100%;">'
+        '<strong>Properties:</strong><div style="min-width:0;max-width:100%;">'
+        f'{properties.text}</div>'
+        '<strong>StdE:</strong><div style="min-width:0;max-width:100%;">'
+        f'{error_field.text}</div></div>'
+    )
+
+
+def condition_property_row(include: Any, condition: str, properties: Any,
+                           standard_error: Any = None, *, separator: bool = True) -> Any:
+    fields = condition_property_fields(properties, standard_error)
+    border = "1px solid #d1d5db" if separator else "none"
+    return mo.Html(
+        '<div class="plot-condition-row" style="display:flex;flex-wrap:wrap;'
+        'align-items:center;gap:0.5rem;min-width:0;max-width:100%;'
+        f'border-bottom:{border};padding:0.25rem 0 0.5rem;">'
+        f'<div style="min-width:0;flex:0 0 1.25rem;">{include.text}</div>'
+        '<div style="min-width:0;flex:1 1 8rem;overflow-wrap:anywhere;white-space:pre-wrap;'
+        f'font-family:monospace;font-size:0.85em;">{escape(condition)}</div>'
+        f'<div style="min-width:0;max-width:100%;flex:1.25 1 13rem;">{fields.text}</div></div>'
+    )
 
 
 def restorable_number(ui, **options):
@@ -192,9 +222,12 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
             else mo.md("")
         )
         if state.condition_filter_message:
-            condition_section = mo.callout(state.condition_filter_message, kind="info")
+            condition_section = mo.vstack([
+                mo.callout(state.condition_filter_message, kind="info"),
+                controls.line_width if controls.line_width is not None else mo.md(""),
+            ])
         elif controls.condition_table is None:
-            condition_section = mo.md("")
+            condition_section = controls.line_width if controls.line_width is not None else mo.md("")
         else:
             condition_section = mo.vstack(
                 [
@@ -208,6 +241,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                         gap=0.5,
                     ),
                     controls.condition_table,
+                    controls.line_width if controls.line_width is not None else mo.md(""),
                     controls.auto_fit_conditions,
                     mo.md("Numeric X/Y limits stay fixed, including canonical ranges. Enter `auto` for an axis to rescale with the selected conditions."),
                 ],
@@ -269,7 +303,9 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 "align-self": "flex-start",
                 "box-sizing": "border-box",
                 "max-height": "calc(100vh - 12rem)",
-                "min-width": "20rem",
+                "min-width": "0",
+                "width": "100%",
+                "max-width": "100%",
                 "overflow-y": "auto",
                 "padding-right": "0.5rem",
             }
