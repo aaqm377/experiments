@@ -1089,7 +1089,7 @@ def _fields_from_overrides(
         fields["series"] = json.dumps(remaining_series, sort_keys=True)
     for condition_id, color in overrides.get("condition_colors", {}).items():
         if condition_id in fields["condition_styles"]:
-            parts = fields["condition_styles"][condition_id].split("|")
+            parts = fields["condition_styles"][condition_id].split("|", 2)
             parts[0] = str(color)
             fields["condition_styles"][condition_id] = " | ".join(part.strip() for part in parts)
     light_interval = overrides.get("light_interval")
@@ -1208,7 +1208,7 @@ def _condition_style_overrides(
             raise PlotEditorError(f"Condition style for {condition_id!r} must be text.")
         if raw_text == defaults[condition_id]:
             continue
-        parts = [part.strip() for part in raw_text.split("|")]
+        parts = [part.strip() for part in raw_text.split("|", 2)]
         if len(parts) != 3 or not all(parts):
             raise PlotEditorError(
                 "Condition styles must use 'color | line style | marker', "
@@ -1216,7 +1216,7 @@ def _condition_style_overrides(
             )
         color, linestyle, marker = parts
         _require_hex_color(color, field=f"Condition style for {condition_id!r}")
-        baseline_parts = [part.strip() for part in defaults[condition_id].split("|")]
+        baseline_parts = [part.strip() for part in defaults[condition_id].split("|", 2)]
         if condition_id not in line_series and parts[1:] != baseline_parts[1:]:
             raise PlotEditorError("Bar conditions support HEX color edits only; keep style and marker unchanged.")
         for series in line_series.get(condition_id, ()):

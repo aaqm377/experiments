@@ -311,7 +311,7 @@ condition name. It never invents control, selection, or reference metadata.
 Only recipes lacking both that recorded label data and an unambiguous link
 require a Plotting rerun before this control can relabel their legends.
 
-The **Font sizes (points)** controls independently set the plot title, X ticks,
+Font-size controls beside their corresponding objects independently set the plot title, X ticks,
 Y ticks, X label, Y label, and legend text (including its title). They start from captured recipe
 styles, using Matplotlib defaults only for missing legacy styles. Explicit sizes
 must be finite numbers from 1 to 200 points. `title_fontsize`, `x_tick_fontsize`, `y_tick_fontsize`,
@@ -597,9 +597,34 @@ iteration. A confirmed save produces a distinct new current-baseline `vN`.
 
 ### Session Undo/Redo and condition presets
 
-The condition table uses thin gray separators between conditions and bold
-**Properties:** / **StdE:** labels to the left of the corresponding inputs.
-The **Line width (pt; blank = original)** input sits immediately below the table.
+The **Editor section** selector displays one task group at a time: Conditions,
+Appearance, Axes, Title & legend, Light schedule, Figure, or Transfer & advanced.
+The preview, Undo/Redo toolbar and explicit save controls remain outside section
+navigation. Individual fonts sit with their axes/title/legend/data labels.
+Bar timepoint, bar-label fields and bar-value labels are shown only for bar plots.
+
+The compact Conditions list retains visibility checkboxes and thin gray
+separators, adds appearance swatches, and opens the corresponding Appearance
+inspector through **Edit appearance**. The inspector keeps the full condition
+identity visible and wraps long text. It exposes separate main color picker/HEX,
+illustrated line-style and marker-symbol choices, and an independent StdE
+color picker/HEX. Plot-wide appearance controls are grouped in a collapsed
+**Plot defaults** accordion above the inspector. Bars disable line/marker fields; shared artists remain under
+advanced series JSON. Invalid HEX is retained for correction and uses the
+existing last-valid-preview/save-blocking gate. Color gestures commit on
+change/blur; duplicate commits do not create duplicate changes.
+
+`views/plot_style_controls.py` owns the input widgets and lossless translation to
+the existing condition-style strings used by history, saved iterations and JSON
+Apply. The notebook reads live child values explicitly because AnyWidget's
+initial composite wire values are model references. Inspector selection has a
+separate state-reader cell from its callbacks, so navigation updates immediately
+without resetting appearance widgets or recording visual history. Condition IDs
+and plot/index context bound the inspector selection; changing plot context
+selects the first available condition rather than reusing an unrelated ID.
+
+The **Line width (pt; blank = original)** input lives in Appearance beside
+palette, marker and standard-error visibility controls.
 Enter 0.1–30 points to set connecting data-line widths, including their legend
 swatches; bars, error caps/segments and grid lines are unaffected. Blank keeps
 existing per-series widths. Plots without connecting data lines disable the
@@ -610,9 +635,9 @@ visibility gate for line markers and replicate/scatter points. Off preserves
 connecting lines and error-bar caps; On restores each condition's chosen marker
 (it does not replace a deliberately selected `none` with a new symbol).
 
-**Show standard error**, before **Condition presets**, controls existing captured
+**Show standard error**, in Appearance, controls existing captured
 uncertainty bands, bars and caps without changing their calculations. Each
-independently owned condition exposes **Standard error HEX**, separate from its
+independently owned condition exposes **StdE color**, separate from its
 main series color and gradients. The HEX remains editable while errors are
 hidden. Invalid input gives the normal recoverable preview warning.
 Captured errorbar roles and explicit condition ownership distinguish uncertainty

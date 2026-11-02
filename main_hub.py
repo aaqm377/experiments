@@ -3865,28 +3865,90 @@ def _(
 
 
 @app.cell
-def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_conditions):
+def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
     styles = plot_editor_default_values.get("condition_styles", {})
-    conditions = plot_editor_conditions(selected_editable_plot) if selected_editable_plot else ()
+    line_ids = {item.get("condition_id") for item in selected_editable_plot.recipe.get("series", [])
+                if item.get("mark") == "line"} if selected_editable_plot else set()
     plot_editor_condition_style_fields = mo.ui.dictionary({
-        condition.id: mo.ui.text(value=str(styles.get(condition.id, "Shared artist (advanced JSON)")),
-                                placeholder="#336699 | - | o", full_width=True,
-                                disabled=condition.id not in styles)
-        for condition in conditions
+        identity: plot_editor_view.style_controls.condition_style_input(mo, text, has_line=identity in line_ids)
+        for identity, text in styles.items()
     }, label="Condition line styles")
     return (plot_editor_condition_style_fields,)
 
 
 @app.cell
-def _(mo, plot_editor_default_values, selected_editable_plot):
+def _(plot_editor_condition_style_fields, plot_editor_view):
+    # AnyWidget's initial composite wire value is a model reference. Read each
+    # live child explicitly so initial state and later frontend edits agree.
+    plot_editor_condition_style_values = plot_editor_view.style_controls.condition_style_texts(
+        {identity: {name: field.value for name, field in style.elements.items()}
+         for identity, style in plot_editor_condition_style_fields.elements.items()})
+    return (plot_editor_condition_style_values,)
+
+
+@app.cell
+def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
     plot_editor_standard_error_visible = mo.ui.checkbox(
         value=bool(plot_editor_default_values.get("standard_error_visible", True)),
         label="Show standard error", disabled=selected_editable_plot is None)
     plot_editor_standard_error_colors = mo.ui.dictionary({
-        identity: mo.ui.text(value=str(color), placeholder="#RRGGBB", full_width=True)
+        identity: plot_editor_view.style_controls.color_input(mo, color, label="StdE color")
         for identity, color in plot_editor_default_values.get("standard_error_colors", {}).items()
     })
     return plot_editor_standard_error_visible, plot_editor_standard_error_colors
+
+
+@app.cell
+def _(plot_editor_standard_error_colors, plot_editor_view):
+    plot_editor_standard_error_color_values = plot_editor_view.style_controls.color_values(
+        {identity: field.value for identity, field in plot_editor_standard_error_colors.elements.items()})
+    return (plot_editor_standard_error_color_values,)
+
+
+@app.cell
+def _(mo):
+    get_plot_inspector, set_plot_inspector = mo.state((None, None))
+    get_plot_editor_section, set_plot_editor_section = mo.state("Conditions")
+    return get_plot_inspector, set_plot_inspector, get_plot_editor_section, set_plot_editor_section
+
+
+@app.cell
+def _(mo, get_plot_editor_section, set_plot_editor_section):
+    plot_editor_section = mo.ui.dropdown(
+        options=["Conditions", "Appearance", "Axes", "Title & legend", "Light schedule", "Figure", "Transfer & advanced"],
+        value=get_plot_editor_section(), allow_select_none=False, label="Editor section", full_width=True,
+        on_change=set_plot_editor_section)
+    return (plot_editor_section,)
+
+
+@app.cell
+def _(get_plot_inspector, selected_editable_plot, plot_editor_conditions):
+    # Navigation is independent of restore revisions and visual edit history.
+    plot_editor_inspector_key = (selected_editable_plot.id, selected_editable_plot.index_sha256) if selected_editable_plot else None
+    plot_editor_inspector_conditions = plot_editor_conditions(selected_editable_plot) if selected_editable_plot else ()
+    stored_key, stored_id = get_plot_inspector()
+    _choices = plot_editor_inspector_conditions
+    plot_editor_inspected_id = stored_id if stored_key == plot_editor_inspector_key and any(c.id == stored_id for c in _choices) else (_choices[0].id if _choices else None)
+    return plot_editor_inspected_id, plot_editor_inspector_key, plot_editor_inspector_conditions
+
+
+@app.cell
+def _(mo, set_plot_inspector, set_plot_editor_section, plot_editor_inspector_key,
+      plot_editor_inspected_id, plot_editor_inspector_conditions):
+    choices = plot_editor_inspector_conditions
+    def inspect_condition(identity):
+        set_plot_inspector((plot_editor_inspector_key, identity))
+    def open_appearance(identity):
+        inspect_condition(identity)
+        set_plot_editor_section("Appearance")
+    plot_editor_inspector_selector = mo.ui.dropdown(
+        options={c.id: c.id for c in choices}, value=plot_editor_inspected_id,
+        searchable=True, label="Inspect condition appearance", full_width=True,
+        disabled=not choices, on_change=inspect_condition)
+    plot_editor_inspect_buttons = {
+        c.id: mo.ui.button(label="Edit appearance", on_click=lambda _, identity=c.id: open_appearance(identity))
+        for c in choices}
+    return plot_editor_inspector_selector, plot_editor_inspect_buttons
 
 
 @app.cell
@@ -4280,9 +4342,9 @@ def _(mo, plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_edito
 def _(
     plot_editor_auto_fit_conditions,
     plot_editor_condition_selection,
-    plot_editor_condition_style_fields,
+    plot_editor_condition_style_values,
     plot_editor_standard_error_visible,
-    plot_editor_standard_error_colors,
+    plot_editor_standard_error_color_values,
     plot_editor_line_width,
     plot_editor_gradient_enabled,
     plot_editor_gradient_palette,
@@ -4374,9 +4436,9 @@ def _(
         "height_inches": plot_editor_height.value,
         "master_visual_override": plot_editor_master_visual_override.value,
         "series": plot_editor_series.value,
-        "condition_styles": plot_editor_condition_style_fields.value,
+        "condition_styles": plot_editor_condition_style_values,
         "standard_error_visible": plot_editor_standard_error_visible.value,
-        "standard_error_colors": plot_editor_standard_error_colors.value,
+        "standard_error_colors": plot_editor_standard_error_color_values,
         "line_width": plot_editor_line_width.value,
         "included_conditions": plot_editor_condition_selection,
         "auto_fit_conditions": plot_editor_auto_fit_conditions.value,
@@ -4465,13 +4527,13 @@ def _(mo, plot_editor_master_apply_button, get_master_apply_feedback, plot_edit_
 @app.cell
 def _(
     condition_style_validation_errors,
-    plot_editor_condition_style_fields,
+    plot_editor_condition_style_values,
     selected_editable_plot,
 ):
     plot_editor_condition_style_errors = (
         condition_style_validation_errors(
             selected_editable_plot,
-            plot_editor_condition_style_fields.value,
+            plot_editor_condition_style_values,
         )
         if selected_editable_plot is not None
         else {}
@@ -4486,28 +4548,18 @@ def _(
     plot_editor_condition_selection_fields,
     plot_editor_condition_style_errors,
     plot_editor_condition_style_fields,
+    plot_editor_condition_style_values,
     plot_editor_standard_error_colors,
+    plot_editor_inspected_id,
+    plot_editor_inspector_selector,
+    plot_editor_inspect_buttons,
     plot_editor_view,
 ):
-    def _style_cell(condition):
-        field = plot_editor_condition_style_fields.elements[condition.id]
-        error = plot_editor_condition_style_errors.get(condition.id)
-        if not error:
-            return field
-        return mo.vstack(
-            [
-                field,
-                mo.md(f"<span style='color:#b91c1c'>{error}</span>"),
-            ],
-            gap=0.2,
-        ).style({"border": "1px solid #dc2626", "border-radius": "0.35rem", "padding": "0.3rem"})
-
     rows = [
-        plot_editor_view.condition_property_row(
+        plot_editor_view.condition_list_row(
             plot_editor_condition_selection_fields.elements[condition.id], condition.id,
-            _style_cell(condition),
-            plot_editor_standard_error_colors.elements[condition.id]
-            if condition.id in plot_editor_standard_error_colors.elements else None,
+            plot_editor_inspect_buttons[condition.id],
+            plot_editor_condition_style_values.get(condition.id),
             separator=index < len(plot_editor_available_conditions) - 1,
         )
         for index, condition in enumerate(plot_editor_available_conditions)
@@ -4518,9 +4570,8 @@ def _(
                 [
                     mo.md("**Include**"),
                     mo.md("**Condition**"),
-                    mo.md("**Appearance**"),
                 ],
-                widths=[1, 4, 5],
+                widths=[1, 9],
                 align="center",
                 gap=0.5,
             ),
@@ -4540,7 +4591,14 @@ def _(
         ],
         gap=0.5,
     )
-    return (plot_editor_condition_table,)
+    plot_editor_condition_inspector = plot_editor_view.condition_inspector(
+        plot_editor_inspector_selector,
+        plot_editor_condition_style_fields.elements.get(plot_editor_inspected_id),
+        plot_editor_standard_error_colors.elements.get(plot_editor_inspected_id),
+        plot_editor_condition_style_errors.get(plot_editor_inspected_id),
+        plot_editor_inspected_id,
+    )
+    return plot_editor_condition_table, plot_editor_condition_inspector
 
 
 @app.cell
@@ -6519,6 +6577,8 @@ def _(
     plot_editor_condition_clear_all,
     plot_editor_condition_select_all,
     plot_editor_condition_table,
+    plot_editor_condition_inspector,
+    plot_editor_section,
     plot_editor_history_controls,
     plot_editor_presets_panel,
     plot_editor_standard_error_visible,
@@ -6601,6 +6661,8 @@ def _(
             condition_clear_all=plot_editor_condition_clear_all,
             condition_select_all=plot_editor_condition_select_all,
             condition_table=plot_editor_condition_table,
+            condition_inspector=plot_editor_condition_inspector,
+            section=plot_editor_section,
             gradient=plot_editor_gradient_panel,
             confirm_save=plot_editor_save_confirm,
             figure_height=plot_editor_height,

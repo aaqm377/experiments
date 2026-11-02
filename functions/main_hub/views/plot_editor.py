@@ -10,6 +10,7 @@ from typing import Any
 import marimo as mo
 
 from functions.main_hub.plot_editor import master_visual_override_json
+from functions.main_hub.views import plot_style_controls as style_controls
 
 
 @dataclass(frozen=True)
@@ -66,35 +67,90 @@ class PlotEditorControls:
     master_apply: Any = None
     standard_error_visible: Any = None
     line_width: Any = None
+    section: Any = None
+    condition_inspector: Any = None
 
 
-def condition_property_fields(properties: Any, standard_error: Any = None) -> Any:
-    """Keep bold labels beside their fields without widening a narrow pane."""
-    error_field = standard_error if standard_error is not None else mo.md("Not available")
-    return mo.Html(
-        '<div class="plot-condition-property-fields" style="display:grid;'
-        'grid-template-columns:max-content minmax(0,1fr);align-items:center;'
-        'column-gap:0.35rem;row-gap:0.3rem;min-width:0;max-width:100%;">'
-        '<strong>Properties:</strong><div style="min-width:0;max-width:100%;">'
-        f'{properties.text}</div>'
-        '<strong>StdE:</strong><div style="min-width:0;max-width:100%;">'
-        f'{error_field.text}</div></div>'
-    )
-
-
-def condition_property_row(include: Any, condition: str, properties: Any,
-                           standard_error: Any = None, *, separator: bool = True) -> Any:
-    fields = condition_property_fields(properties, standard_error)
+def condition_list_row(include: Any, condition: str, edit: Any, style: str | None,
+                       *, separator: bool = True) -> Any:
     border = "1px solid #d1d5db" if separator else "none"
+    swatch = style_controls.style_swatch(style) if style else ""
     return mo.Html(
-        '<div class="plot-condition-row" style="display:flex;flex-wrap:wrap;'
-        'align-items:center;gap:0.5rem;min-width:0;max-width:100%;'
-        f'border-bottom:{border};padding:0.25rem 0 0.5rem;">'
-        f'<div style="min-width:0;flex:0 0 1.25rem;">{include.text}</div>'
-        '<div style="min-width:0;flex:1 1 8rem;overflow-wrap:anywhere;white-space:pre-wrap;'
-        f'font-family:monospace;font-size:0.85em;">{escape(condition)}</div>'
-        f'<div style="min-width:0;max-width:100%;flex:1.25 1 13rem;">{fields.text}</div></div>'
-    )
+        '<div class="plot-condition-list-row" style="display:flex;flex-wrap:wrap;'
+        f'gap:.4rem;align-items:center;min-width:0;border-bottom:{border};padding:.35rem 0;">'
+        f'<span style="flex:0 0 1.25rem;">{include.text}</span>{swatch}'
+        '<span style="flex:1 1 10rem;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;">'
+        f'{escape(condition)}</span><span>{edit.text}</span></div>')
+
+
+def condition_inspector(selector: Any, style: Any, error_color: Any, error: str | None,
+                        identity: str | None = None) -> Any:
+    if style is None:
+        body = mo.callout("This condition has shared artists. Use advanced series JSON for its appearance.", kind="info")
+    else:
+        body = mo.vstack([
+            style.elements["color"],
+            mo.hstack([style.elements["linestyle"], style.elements["marker"]], widths="equal", wrap=True),
+        ], gap=0.6)
+    return mo.vstack([
+        mo.md("#### Individual condition appearance"), selector,
+        mo.Html('<div style="white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;">'
+                f'<strong>{escape(identity or "")}</strong></div>'), body,
+        error_color if error_color is not None else mo.md("**StdE:** No independently editable uncertainty."),
+        mo.callout(error, kind="warn") if error else mo.md(""),
+        mo.md("Main color edits override the palette for this condition. StdE color is independent. Line and marker choices apply to condition-owned data lines."),
+    ], gap=0.5)
+
+
+def _font(controls: PlotEditorControls, name: str) -> Any:
+    return controls.font_sizes.elements[name] if controls.font_sizes is not None else mo.md("")
+
+
+def _optional(widget: Any) -> Any:
+    return widget if widget is not None else mo.md("")
+
+
+def editor_sections(controls: PlotEditorControls, condition_section: Any, *, has_bars: bool = True) -> dict[str, Any]:
+    """Group existing live controls without owning or rebuilding their state."""
+    return {
+        "Conditions": mo.vstack([
+            mo.md("#### Conditions to display"),
+            *([controls.bar_timepoint_slider, controls.bar_timepoint_input] if has_bars else []), condition_section,
+        ], gap=0.65),
+        "Appearance": mo.vstack([
+            mo.md("#### Plot appearance"),
+            mo.accordion({"Plot defaults: colors, lines, markers & standard error": mo.vstack([
+                controls.gradient, controls.line_width, controls.standard_error_visible,
+            ], gap=0.65)}, lazy=False),
+            _optional(controls.condition_inspector),
+        ], gap=0.65),
+        "Axes": mo.vstack([
+            mo.md("#### X axis"), controls.xscale, controls.xlim, controls.xlabel,
+            _font(controls, "x_label_fontsize"), _font(controls, "x_tick_fontsize"),
+            controls.x_tick_rotation, *([controls.x_label_fields] if has_bars else []),
+            mo.md("#### Y axis"), controls.yscale, controls.ylim, controls.ylabel,
+            _font(controls, "y_label_fontsize"), _font(controls, "y_tick_fontsize"),
+            controls.grid, controls.auto_fit_conditions,
+            mo.md("Numeric limits stay fixed. Enter `auto` for an axis to rescale with the selected conditions."),
+        ], gap=0.65),
+        "Title & legend": mo.vstack([
+            mo.md("#### Title"), controls.title, _font(controls, "title_fontsize"),
+            mo.md("#### Legend"), controls.legend_visible, controls.legend_location,
+            _optional(controls.legend_label_fields), _font(controls, "legend_fontsize"),
+        ], gap=0.65),
+        "Light schedule": mo.vstack([mo.md("#### Light schedule"), _optional(controls.light_interval)]),
+        "Figure": mo.vstack([
+            mo.md("#### Figure dimensions"), controls.figure_width, controls.figure_height,
+            *([mo.md("#### Bar data labels"), _optional(controls.data_values),
+               _font(controls, "data_value_fontsize")] if has_bars else []),
+        ], gap=0.65),
+        "Transfer & advanced": mo.vstack([
+            mo.md("#### Master Visual Override"),
+            mo.md("Paste one-line JSON from **Review visual overrides** and click **Apply visual options** to populate the controls. Applied options remain editable."),
+            _optional(controls.master_visual_override), _optional(controls.master_apply),
+            mo.accordion({"Advanced series-style JSON": controls.series_styles}, lazy=False),
+        ], gap=0.65),
+    }
 
 
 def restorable_number(ui, **options):
@@ -122,8 +178,7 @@ def _feedback(state: PlotEditorState) -> Any:
             kind="info",
         )
     return mo.callout(
-        "This is an unsaved visual preview. It does not change the canonical "
-        "PDF, `master_config.yaml`, or other plots.",
+        "Unsaved visual changes. Save to create a new iteration.",
         kind="warn",
     )
 
@@ -222,12 +277,9 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
             else mo.md("")
         )
         if state.condition_filter_message:
-            condition_section = mo.vstack([
-                mo.callout(state.condition_filter_message, kind="info"),
-                controls.line_width if controls.line_width is not None else mo.md(""),
-            ])
+            condition_section = mo.callout(state.condition_filter_message, kind="info")
         elif controls.condition_table is None:
-            condition_section = controls.line_width if controls.line_width is not None else mo.md("")
+            condition_section = mo.md("")
         else:
             condition_section = mo.vstack(
                 [
@@ -241,59 +293,26 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                         gap=0.5,
                     ),
                     controls.condition_table,
-                    controls.line_width if controls.line_width is not None else mo.md(""),
-                    controls.auto_fit_conditions,
-                    mo.md("Numeric X/Y limits stay fixed, including canonical ranges. Enter `auto` for an axis to rescale with the selected conditions."),
                 ],
                 gap=0.5,
             )
+        sections = editor_sections(controls, condition_section, has_bars=any(
+            item.get("mark") == "bar" for item in state.plot.recipe.get("series", [])))
+        active = controls.section.value if controls.section is not None else "Conditions"
+        section_body = sections[active].style({
+            "max-height": "55vh", "overflow-y": "auto", "min-width": "0",
+            "max-width": "100%", "padding-right": "0.5rem",
+        })
         control_panel = mo.vstack(
             [
-                mo.md("#### Visual controls"),
+                controls.section if controls.section is not None else mo.md("#### Visual controls"),
                 mo.callout(
                     f"{state.input_warning} Fix the input to update the preview or save. "
                     "Any visible preview is the last valid version, not the invalid edits.",
                     kind="warn",
                 ) if state.input_warning else mo.md(""),
-                controls.title,
-                controls.bar_timepoint_slider,
-                controls.bar_timepoint_input,
-                controls.xlabel,
-                controls.x_tick_rotation,
-                controls.x_label_fields,
-                controls.ylabel,
-                controls.xscale,
-                controls.xlim,
-                controls.yscale,
-                controls.ylim,
-                controls.grid,
-                controls.legend_visible,
-                controls.legend_location,
-                controls.legend_label_fields if controls.legend_label_fields is not None else mo.md(""),
-                mo.accordion({"Font sizes (points)": mo.vstack([
-                    controls.data_values if controls.data_values is not None else mo.md(""),
-                    controls.font_sizes,
-                ])}, lazy=False)
-                if controls.font_sizes is not None else mo.md(""),
-                controls.figure_width,
-                controls.figure_height,
-                controls.light_interval or mo.md(""),
-                controls.series_styles,
-                mo.md("#### Colors and data points"),
-                controls.gradient if controls.gradient is not None else mo.md(""),
-                mo.md("#### Conditions"),
-                controls.standard_error_visible if controls.standard_error_visible is not None else mo.md(""),
-                condition_section,
-                mo.md("#### Master Visual Override"),
-                mo.md(
-                    "Paste a one-line payload copied from **Review visual overrides** "
-                    "and click **Apply visual options** to populate this plot's controls. "
-                    "Pasting alone changes nothing; applied options remain individually editable."
-                ),
-                controls.master_visual_override or mo.md(""),
-                controls.master_apply if controls.master_apply is not None else mo.md(""),
+                section_body,
                 _feedback(state),
-                mo.md("#### Save an immutable iteration"),
                 controls.confirm_save,
                 controls.save,
             ],
@@ -302,11 +321,9 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
             {
                 "align-self": "flex-start",
                 "box-sizing": "border-box",
-                "max-height": "calc(100vh - 12rem)",
                 "min-width": "0",
                 "width": "100%",
                 "max-width": "100%",
-                "overflow-y": "auto",
                 "padding-right": "0.5rem",
             }
         )
@@ -326,7 +343,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 ),
                 controls.recreation_selector,
                 recreation_notice,
-                mo.md("Drag to resize the Conditions editor and Live Preview:"),
+                mo.md("Resize the editor and Live Preview:"),
                 mo.hstack([
                     controls.history if controls.history is not None else mo.md(""),
                     controls.pane_split if controls.pane_split is not None else mo.md(""),

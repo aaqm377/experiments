@@ -35,6 +35,31 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_visual_inspector_choices_render_and_survive_copy_reload(self):
+        import marimo as mo
+        from functions.main_hub.views.plot_style_controls import condition_style_input, condition_style_texts
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            # Vertical markers contain the legacy field separator themselves.
+            fields["condition_styles"]["condition-a"] = "#123456 | -- | |"
+            preview = preview_plot_editor(plot, fields)
+            save_plot_editor_preview(run, preview)
+            restored = plot_editor_fields_from_recreation(plot, list_plot_editor_recreation_sources(run, plot)[0])
+            widget = condition_style_input(mo, restored["condition_styles"]["condition-a"], has_line=True)
+            values = condition_style_texts({"condition-a": {name: child.value for name, child in widget.elements.items()}})
+            self.assertEqual(values["condition-a"], "#123456 | -- | |")
+            payload = master_visual_override_json(plot, preview.overrides)
+            applied = apply_master_visual_override(plot, plot_editor_defaults(plot), payload)
+            self.assertEqual(applied["condition_styles"]["condition-a"], values["condition-a"])
+            rendered = render_plot_recipe(plot.recipe, build_plot_editor_overrides(plot, applied))
+            line = rendered.figure.axes[0].lines[0]
+            self.assertEqual(line.get_marker(), "|")
+            self.assertEqual(line.get_linestyle(), "--")
+            self.assertEqual(line.get_color(), "#123456")
+            rendered.figure.clear()
+
     def test_marker_and_error_controls_survive_save_reload_copy_and_apply(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))

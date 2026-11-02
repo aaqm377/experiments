@@ -198,6 +198,8 @@ class PlotEditorControlTests(unittest.TestCase):
         assemble, arguments = _cell_defining("plot_editor_fields")
         values = {name: SimpleNamespace(value=0) for name in arguments}
         values.update(plot_editor_font_sizes=font_control, plot_editor_legend_label_fields=legend_control,
+                      plot_editor_condition_style_values={"a": "#123456 | -- | o"},
+                      plot_editor_standard_error_color_values={"a": "#abcdef"},
                       plot_editor_legend_options=options, plot_editor_default_values=defaults,
                       plot_editor_gradient_palette=SimpleNamespace(value="Blue"),
                       plot_editor_gradient_endpoints=SimpleNamespace(value={"Blue_low": "#d6eaff", "Blue_high": "#1e5b99"}),
@@ -207,6 +209,8 @@ class PlotEditorControlTests(unittest.TestCase):
         for name, size in fonts.items():
             self.assertEqual(fields[name], size)
         self.assertTrue(fields["data_values_visible"])
+        self.assertEqual(fields["condition_styles"], {"a": "#123456 | -- | o"})
+        self.assertEqual(fields["standard_error_colors"], {"a": "#abcdef"})
         self.assertEqual(fields["legend_identity_fields"], {field: field in legend_control.value for field in options})
 
     def test_parameter_response_uses_its_own_legend_identity_fields(self):
@@ -247,12 +251,12 @@ class PlotEditorControlTests(unittest.TestCase):
 
     def test_standard_error_widgets_restore_without_selection_dependencies(self):
         factory, dependencies = _cell_defining("plot_editor_standard_error_visible")
-        self.assertEqual(dependencies, ["mo", "plot_editor_default_values", "selected_editable_plot"])
+        self.assertNotIn("plot_editor_condition_selection", dependencies)
         visible, colors = factory(mo, {"standard_error_visible": False,
-                                     "standard_error_colors": {"a": "#123456"}}, object())
+                                     "standard_error_colors": {"a": "#123456"}}, object(), editor_view)
         self.assertFalse(visible.value)
-        self.assertEqual(colors.value, {"a": "#123456"})
-        self.assertIn("#RRGGBB", colors.text)
+        collect, _ = _cell_defining("plot_editor_standard_error_color_values")
+        self.assertEqual(collect(colors, editor_view), ({"a": "#123456"},))
         self.assertNotIn("Standard error HEX", colors.text)
 
     def test_line_width_control_preserves_blank_and_restores_numbers(self):
@@ -264,19 +268,73 @@ class PlotEditorControlTests(unittest.TestCase):
         self.assertIsNone(original.value)
         self.assertEqual(restored.value, 3.5)
 
-    def test_condition_property_rows_use_bold_side_labels_and_gray_separators(self):
-        properties, error = mo.ui.text(value="#123456 | - | o"), mo.ui.text(value="#abcdef")
-        row = editor_view.condition_property_row(mo.ui.checkbox(), "Condition <A>", properties, error)
-        self.assertIn("<strong>Properties:</strong>", row.text)
-        self.assertIn("<strong>StdE:</strong>", row.text)
+    def test_visual_style_widgets_round_trip_legacy_fields_without_navigation_dependencies(self):
+        factory, dependencies = _cell_defining("plot_editor_condition_style_fields")
+        self.assertNotIn("plot_editor_inspected_id", dependencies)
+        self.assertNotIn("plot_editor_section", dependencies)
+        collect, _ = _cell_defining("plot_editor_condition_style_values")
+        for text in ("#123456 | -- | o", "#abcdef | none | |", "#112233 | None | None"):
+            with self.subTest(text=text):
+                fields, = factory(mo, {"condition_styles": {"a": text}},
+                                  SimpleNamespace(recipe={"series": [{"mark": "line", "condition_id": "a"}]}), editor_view)
+                self.assertEqual(collect(fields, editor_view), ({"a": text},))
+                self.assertIn("Line style", fields.text)
+                self.assertIn("Marker symbol", fields.text)
+                inspector = editor_view.condition_inspector(mo.ui.dropdown(["a"], value="a"), fields.elements["a"], None, None)
+                self.assertIn("Main color", inspector.text)
+
+    def test_navigation_is_separate_from_display_selection_and_visual_history(self):
+        factory, deps = _cell_defining("plot_editor_inspector_selector")
+        self.assertNotIn("plot_editor_default_values", deps)
+        self.assertNotIn("plot_editor_condition_selection", deps)
+        set_inspector, set_section = Mock(), Mock()
+        plot = SimpleNamespace(id="p", index_sha256="sha")
+        conditions = lambda _: [SimpleNamespace(id="a"), SimpleNamespace(id="b")]
+        select, _ = _cell_defining("plot_editor_inspected_id")
+        current, key, choices = select(lambda: (("p", "sha"), "b"), plot, conditions)
+        selector, buttons = factory(mo, set_inspector, set_section, key, current, choices)
+        self.assertEqual(current, "b")
+        self.assertEqual(selector.value, "b")
+        buttons["a"]._on_click(None)
+        set_inspector.assert_called_once_with((("p", "sha"), "a"))
+        set_section.assert_called_once_with("Appearance")
+        reset, _, _ = select(lambda: (("other", "sha"), "b"), plot, conditions)
+        self.assertEqual(reset, "a")
+
+    def test_sections_group_fonts_with_objects_and_omit_bar_controls_for_lines(self):
+        from dataclasses import fields
+        controls = SimpleNamespace(**{field.name: mo.md(field.name) for field in fields(editor_view.PlotEditorControls)})
+        controls.font_sizes = SimpleNamespace(elements={name: mo.md(name) for name in (
+            "title_fontsize", "legend_fontsize", "x_label_fontsize", "x_tick_fontsize",
+            "y_label_fontsize", "y_tick_fontsize", "data_value_fontsize")})
+        lines = editor_view.editor_sections(controls, mo.md("condition selection"), has_bars=False)
+        self.assertEqual(tuple(lines), ("Conditions", "Appearance", "Axes", "Title & legend", "Light schedule", "Figure", "Transfer & advanced"))
+        self.assertIn("x_tick_fontsize", lines["Axes"].text)
+        self.assertIn("legend_fontsize", lines["Title & legend"].text)
+        self.assertNotIn("bar_timepoint_slider", lines["Conditions"].text)
+        self.assertNotIn("x_label_fields", lines["Axes"].text)
+        self.assertNotIn("data_value_fontsize", lines["Figure"].text)
+        bars = editor_view.editor_sections(controls, mo.md("condition selection"), has_bars=True)
+        self.assertIn("bar_timepoint_slider", bars["Conditions"].text)
+        self.assertIn("x_label_fields", bars["Axes"].text)
+        self.assertIn("data_value_fontsize", bars["Figure"].text)
+
+    def test_shared_main_artists_do_not_hide_independently_owned_error_color(self):
+        inspector = editor_view.condition_inspector(mo.md("selector"), None, mo.md("StdE color widget"), None, "Condition <A>")
+        self.assertIn("shared artists", inspector.text)
+        self.assertIn("StdE color widget", inspector.text)
+        self.assertIn("Condition &lt;A&gt;", inspector.text)
+
+    def test_compact_condition_rows_escape_names_and_keep_gray_separators(self):
+        row = editor_view.condition_list_row(mo.ui.checkbox(), "Condition <A>", mo.ui.button(label="Edit appearance"), "#123456 | - | o")
+        self.assertNotIn("Main color", row.text)
+        self.assertIn("Edit appearance", row.text)
         self.assertIn("border-bottom:1px solid #d1d5db", row.text)
-        self.assertIn("minmax(0,1fr)", row.text)
         self.assertIn("white-space:pre-wrap", row.text)
         self.assertIn("overflow-wrap:anywhere", row.text)
         self.assertNotIn("Condition <A>", row.text)
-        last = editor_view.condition_property_row(mo.ui.checkbox(), "A", properties, separator=False)
+        last = editor_view.condition_list_row(mo.ui.checkbox(), "A", mo.ui.button(), None, separator=False)
         self.assertIn("border-bottom:none", last.text)
-        self.assertIn("Not available", last.text)
 
 
 if __name__ == "__main__":

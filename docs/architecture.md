@@ -91,7 +91,11 @@ The repository is organized around a small set of stable responsibilities.
   ownership mapping across experiment layouts. It has no UI, state or I/O;
   the editor validates the mapped options, and the notebook presents warnings.
   `views/plot_editor.py` renders the corresponding
-  stateless Run Hub tab.
+  stateless Run Hub tab and task-based editor sections.
+  `views/plot_style_controls.py` owns the native color-picker/HEX widget,
+  illustrated style catalogs and lossless saved-field conversion. The notebook
+  owns live widget reads and separate navigation state for its condition
+  inspector; changing navigation does not enter visual history.
 - `functions/main_hub/plot_recompute.py` defines the narrow, data-affecting
   configuration draft boundary for normalization, aggregation, and curve-fit
   model changes. The Run Hub queues its required downstream stages and stores

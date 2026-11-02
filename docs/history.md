@@ -13,6 +13,25 @@ Each session entry should include:
 
 ## 2026-11-02
 
+### Plot editor sections and condition appearance inspector
+
+- Replaced the long control panel with seven task sections, keeping preview,
+  Undo/Redo and saving accessible outside section scrolling. Fonts now sit with
+  the objects they affect, and bar-only controls are omitted from line plots.
+- Conditions uses compact visibility/swatch rows and opens a single appearance
+  inspector with independent main/StdE color pickers and HEX fields, illustrated
+  line/marker choices, and a full wrapped identity. Navigation preserves edits
+  without adding history; existing save/reload/JSON contracts are retained,
+  including vertical-line markers whose token is the legacy field separator.
+- Validation: 69 focused editor/adapter tests, Marimo check and HTML export;
+  browser checks covered condition navigation, independent colors, invalid HEX
+  recovery, Undo/Redo, JSON Apply and a 1,000-pixel viewport without horizontal
+  overflow. Browser testing did not save any experiment artifacts.
+- Files: `main_hub.py`, `functions/main_hub/plot_editor.py`,
+  `functions/main_hub/views/{plot_editor,plot_style_controls}.py`,
+  `tests/test_plot_editor{,_controls}.py`, `docs/architecture.md`,
+  `docs/engineering/{main-hub,interactive-plot-iterations}.md`, `docs/history.md`.
+
 ### Line-width control and separated condition properties
 
 - Added a point-based line-width input directly below the condition table.
