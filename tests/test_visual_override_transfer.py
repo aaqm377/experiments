@@ -41,9 +41,11 @@ class VisualOverrideTransferTests(unittest.TestCase):
         source, target = recipe(["A", "B", "C"]), recipe(["B"])
         mapped, warnings = transfer(source, target, {
             "title": "Shared", "condition_colors": {"A": "red", "B": "blue"},
+            "standard_error_colors": {"A": "red", "B": "cyan"},
             "included_conditions": ["A", "B"], "auto_fit_conditions": True,
             "series": {"line-1": {"marker": "s"}, "line-2": {"marker": "o"}}})
         self.assertEqual(mapped["condition_colors"], {"B": "blue"})
+        self.assertEqual(mapped["standard_error_colors"], {"B": "cyan"})
         self.assertEqual(mapped["included_conditions"], ["B"])
         self.assertEqual(mapped["series"], {"line-1": {"marker": "o"}})
         self.assertIn("Unmatched source conditions", " ".join(warnings))

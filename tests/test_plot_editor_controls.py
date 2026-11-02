@@ -240,9 +240,19 @@ class PlotEditorControlTests(unittest.TestCase):
             self.assertIn("Negative control HEX", panel.text)
             self.assertIn("Positive control HEX", panel.text)
             self.assertIn("Black data-point borders", panel.text)
+            self.assertLess(panel.text.index("Show markers"), panel.text.index("Black data-point borders"))
         self.assertNotIn("Experimental flat HEX", off.text)
         self.assertIn("Standard unique condition colors", off.text)
         self.assertEqual(endpoints.value["Red_low"], "#abcdef")
+
+    def test_standard_error_widgets_restore_without_selection_dependencies(self):
+        factory, dependencies = _cell_defining("plot_editor_standard_error_visible")
+        self.assertEqual(dependencies, ["mo", "plot_editor_default_values", "selected_editable_plot"])
+        visible, colors = factory(mo, {"standard_error_visible": False,
+                                     "standard_error_colors": {"a": "#123456"}}, object())
+        self.assertFalse(visible.value)
+        self.assertEqual(colors.value, {"a": "#123456"})
+        self.assertIn("Standard error HEX", colors.text)
 
 
 if __name__ == "__main__":

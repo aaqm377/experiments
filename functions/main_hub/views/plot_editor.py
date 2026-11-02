@@ -64,6 +64,7 @@ class PlotEditorControls:
     history: Any = None
     condition_presets: Any = None
     master_apply: Any = None
+    standard_error_visible: Any = None
 
 
 def restorable_number(ui, **options):
@@ -247,6 +248,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 mo.md("#### Colors and data points"),
                 controls.gradient if controls.gradient is not None else mo.md(""),
                 mo.md("#### Conditions"),
+                controls.standard_error_visible if controls.standard_error_visible is not None else mo.md(""),
                 condition_section,
                 mo.md("#### Master Visual Override"),
                 mo.md(

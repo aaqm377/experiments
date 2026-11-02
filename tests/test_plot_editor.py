@@ -29,13 +29,49 @@ from functions.main_hub.plot_editor import (
     save_plot_editor_preview,
 )
 from functions.main_hub.plot_iterations import register_plot_iteration_baseline
-from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 from functions.plotting.plot_recipes import recipe_from_matplotlib
 from functions.plotting.plot_recipes import set_plot_recipe_context
 from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_marker_and_error_controls_survive_save_reload_copy_and_apply(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            # Add a captured, condition-owned uncertainty band to the fixture.
+            index_path = run / "results" / "svg" / "lum_graphs" / "plot_index.json"
+            index = json.loads(index_path.read_text())
+            index["plots"][0]["recipe"]["series"].append({"id": "band-a", "mark": "polygon", "condition_id": "condition-a",
+                "polygons": [[[0, 0.8], [1, 1.8], [1, 2.2], [0, 1.2]]],
+                "style": {"facecolor": "#8899aa", "alpha": 0.2}})
+            index_path.write_text(json.dumps(index))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            fields.update(markers_visible=False, standard_error_visible=False)
+            fields["legend_identity_fields"] = {"parameter_1_value": True, "control": True}
+            fields["standard_error_colors"]["condition-a"] = "#ff00ff"
+            preview = preview_plot_editor(plot, fields)
+            saved = save_plot_editor_preview(run, preview)
+            original = saved.sidecar_path.read_bytes()
+            restored = plot_editor_fields_from_recreation(plot, list_plot_editor_recreation_sources(run, plot)[0])
+            self.assertFalse(restored["markers_visible"])
+            self.assertFalse(restored["standard_error_visible"])
+            self.assertEqual(restored["standard_error_colors"]["condition-a"], "#ff00ff")
+            payload = master_visual_override_json(plot, preview.overrides)
+            applied = apply_master_visual_override(plot, plot_editor_defaults(plot), payload)
+            from functions.plotting.legend_labels import legend_field_options
+            self.assertEqual(set(applied["legend_identity_fields"]), set(legend_field_options(plot.recipe)))
+            self.assertEqual(build_plot_editor_overrides(plot, applied), preview.overrides)
+            applied["standard_error_visible"] = True
+            rendered = render_plot_recipe(plot.recipe, build_plot_editor_overrides(plot, applied))
+            self.assertEqual(len(rendered.figure.axes[0].patches), 1)
+            self.assertEqual(rendered.figure.axes[0].patches[0].get_facecolor()[:3], (1, 0, 1))
+            rendered.figure.clear()
+            applied["standard_error_colors"]["condition-a"] = "#"
+            with self.assertRaisesRegex(PlotEditorError, "Standard error color"):
+                build_plot_editor_overrides(plot, applied)
+            self.assertEqual(saved.sidecar_path.read_bytes(), original)
+
     def test_cross_layout_apply_populates_controls_by_condition_not_artist_number(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             source = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
@@ -369,7 +405,11 @@ class PlotEditorTests(unittest.TestCase):
             sources = list_plot_editor_recreation_sources(run, plot)
             replay = plot_editor_fields_from_recreation(plot, sources[0])
             for name in edits:
-                self.assertEqual(replay[name], preview.overrides[name])
+                if name == "legend_identity_fields":
+                    self.assertEqual({k for k, v in replay[name].items() if v},
+                                     {k for k, v in preview.overrides[name].items() if v})
+                else:
+                    self.assertEqual(replay[name], preview.overrides[name])
 
     def test_master_visual_override_round_trips_to_a_compatible_plot(self):
         with tempfile.TemporaryDirectory() as tmpdir:

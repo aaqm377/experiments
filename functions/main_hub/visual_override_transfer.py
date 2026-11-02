@@ -59,10 +59,11 @@ def remap_visual_overrides(
     available = [str(item["id"]) for item in target_recipe.get("conditions", [])]
     available_set = set(available)
     missing: set[str] = set()
-    colors = result.get("condition_colors")
-    if isinstance(colors, Mapping):
-        missing.update(set(colors) - available_set)
-        result["condition_colors"] = {key: value for key, value in colors.items() if key in available_set}
+    for name in ("condition_colors", "standard_error_colors"):
+        colors = result.get(name)
+        if isinstance(colors, Mapping):
+            missing.update(set(colors) - available_set)
+            result[name] = {key: value for key, value in colors.items() if key in available_set}
     selected = result.get("included_conditions")
     if isinstance(selected, list) and all(isinstance(value, str) for value in selected):
         missing.update(set(selected) - available_set)

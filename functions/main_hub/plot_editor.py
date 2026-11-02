@@ -21,6 +21,7 @@ from matplotlib import rcParams
 from matplotlib import colors as mcolors
 from matplotlib.font_manager import FontProperties
 from functions.main_hub.visual_override_transfer import remap_visual_overrides, visual_override_source_layout
+from functions.main_hub.plot_artist_controls import standard_error_color_defaults
 
 from functions.main_hub.controller import RunRecord, describe_run
 from functions.pipeline_stages import load_stage_cache
@@ -39,7 +40,7 @@ from functions.main_hub.plot_recipe_adapter import (
     render_plot_recipe_svg,
 )
 from functions.plotting.plot_labels import X_LABEL_FIELDS, normalize_x_label_fields
-from functions.plotting.legend_labels import normalize_legend_fields
+from functions.plotting.legend_labels import normalize_legend_fields, legend_field_options
 from functions.main_hub.plot_gradients import condition_role, standard_condition_colors
 
 
@@ -709,6 +710,9 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "gradient_negative": "#eaeaea",
         "gradient_positive": "#6f6f6f",
         "point_borders": False,
+        "markers_visible": True,
+        "standard_error_visible": True,
+        "standard_error_colors": standard_error_color_defaults(plot.recipe),
         "data_values_visible": False,
         "light_schedule_enabled": False,
         "light_schedule_type": "intervals",
@@ -1005,6 +1009,12 @@ def _fields_from_overrides(
             fields[f"gradient_{key}"] = value
     if "point_borders" in overrides:
         fields["point_borders"] = overrides["point_borders"]
+    for name in ("markers_visible", "standard_error_visible"):
+        if name in overrides:
+            fields[name] = overrides[name]
+    for condition_id, color in overrides.get("standard_error_colors", {}).items():
+        if condition_id in fields["standard_error_colors"]:
+            fields["standard_error_colors"][condition_id] = _hex_color(color)
     if "data_values_visible" in overrides:
         fields["data_values_visible"] = bool(overrides["data_values_visible"])
     for name in FONT_SIZE_FIELDS:
@@ -1013,7 +1023,12 @@ def _fields_from_overrides(
     if isinstance(overrides.get("legend_label_fields"), Mapping):
         fields["legend_label_fields"] = dict(overrides["legend_label_fields"])
     if isinstance(overrides.get("legend_identity_fields"), Mapping):
-        fields["legend_identity_fields"] = dict(overrides["legend_identity_fields"])
+        # The widget snapshot contains its producer's visible catalog, not all
+        # fields recognized across every producer. Match it exactly so Apply
+        # and Undo/Redo can acknowledge restoration instead of waiting forever.
+        fields["legend_identity_fields"] = {
+            name: bool(overrides["legend_identity_fields"].get(name, False))
+            for name in legend_field_options(plot.recipe)}
     for name in ("title", "xlabel", "ylabel", "xscale", "yscale"):
         if name in overrides:
             fields[name] = str(overrides[name])
@@ -1116,6 +1131,14 @@ def apply_master_visual_override(
     if not isinstance(value, str) or not value.strip():
         raise PlotEditorError("Paste a Master Visual Override before applying.")
     overrides = parse_master_visual_override(plot, value, warnings=warnings)
+    unavailable_legend_fields = {
+        key for key, selected in overrides.get("legend_identity_fields", {}).items()
+        if selected and key not in legend_field_options(plot.recipe)}
+    if unavailable_legend_fields and warnings is not None:
+        warnings.append("Skipped legend fields unavailable in the target selector: " + ", ".join(sorted(unavailable_legend_fields)))
+    unsupported_errors = set(overrides.get("standard_error_colors", {})) - set(standard_error_color_defaults(plot.recipe))
+    if unsupported_errors and warnings is not None:
+        warnings.append("Skipped standard-error colors with no independently owned error artist: " + "; ".join(sorted(unsupported_errors)))
     if "light_interval" in overrides:
         interval = overrides.pop("light_interval")
         overrides["light_schedule"] = {
@@ -1248,6 +1271,22 @@ def _build_plot_editor_overrides(
     if missing:
         raise PlotEditorError(f"Editor fields are missing: {', '.join(missing)}.")
     overrides: dict[str, object] = {}
+    for name in ("markers_visible", "standard_error_visible"):
+        if not isinstance(fields[name], bool):
+            raise PlotEditorError(f"{name} must be true or false.")
+        overrides[name] = fields[name]
+    error_colors = fields["standard_error_colors"]
+    if not isinstance(error_colors, Mapping):
+        raise PlotEditorError("Standard error colors must be a condition-to-HEX mapping.")
+    changed_errors = {}
+    for condition_id, color in error_colors.items():
+        if condition_id not in defaults["standard_error_colors"]:
+            raise PlotEditorError(f"No independently editable standard error for {condition_id!r}.")
+        color = _require_hex_color(color, field="Standard error color")
+        if color != defaults["standard_error_colors"][condition_id]:
+            changed_errors[condition_id] = color
+    if changed_errors:
+        overrides["standard_error_colors"] = changed_errors
     gradient = {
         key: fields[f"gradient_{key}"] for key in ("enabled", "palette", "low", "high", "negative", "positive")
     }

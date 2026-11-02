@@ -3878,6 +3878,18 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_condit
 
 
 @app.cell
+def _(mo, plot_editor_default_values, selected_editable_plot):
+    plot_editor_standard_error_visible = mo.ui.checkbox(
+        value=bool(plot_editor_default_values.get("standard_error_visible", True)),
+        label="Show standard error", disabled=selected_editable_plot is None)
+    plot_editor_standard_error_colors = mo.ui.dictionary({
+        identity: mo.ui.text(value=str(color), label="Standard error HEX", full_width=True)
+        for identity, color in plot_editor_default_values.get("standard_error_colors", {}).items()
+    })
+    return plot_editor_standard_error_visible, plot_editor_standard_error_colors
+
+
+@app.cell
 def _(plot_editor_condition_filter_message, selected_editable_plot):
     plot_editor_conditions_message = (
         plot_editor_condition_filter_message(selected_editable_plot)
@@ -4209,6 +4221,9 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
 @app.cell
 def _(mo, plot_editor_default_values, selected_editable_plot):
     plot_editor_color_options = mo.ui.dictionary({
+        "markers_visible": mo.ui.checkbox(
+            value=bool(plot_editor_default_values.get("markers_visible", True)),
+            label="Show markers", disabled=selected_editable_plot is None),
         **{
             f"gradient_{key}": mo.ui.text(
                 value=str(plot_editor_default_values.get(f"gradient_{key}", fallback)),
@@ -4243,6 +4258,7 @@ def _(mo, plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_edito
             plot_editor_color_options.elements["gradient_negative"],
             plot_editor_color_options.elements["gradient_positive"],
         ], widths="equal"),
+        plot_editor_color_options.elements["markers_visible"],
         plot_editor_color_options.elements["point_borders"],
     ])
     return (plot_editor_gradient_panel,)
@@ -4253,6 +4269,8 @@ def _(
     plot_editor_auto_fit_conditions,
     plot_editor_condition_selection,
     plot_editor_condition_style_fields,
+    plot_editor_standard_error_visible,
+    plot_editor_standard_error_colors,
     plot_editor_gradient_enabled,
     plot_editor_gradient_palette,
     plot_editor_gradient_endpoints,
@@ -4344,6 +4362,8 @@ def _(
         "master_visual_override": plot_editor_master_visual_override.value,
         "series": plot_editor_series.value,
         "condition_styles": plot_editor_condition_style_fields.value,
+        "standard_error_visible": plot_editor_standard_error_visible.value,
+        "standard_error_colors": plot_editor_standard_error_colors.value,
         "included_conditions": plot_editor_condition_selection,
         "auto_fit_conditions": plot_editor_auto_fit_conditions.value,
     }
@@ -4452,6 +4472,7 @@ def _(
     plot_editor_condition_selection_fields,
     plot_editor_condition_style_errors,
     plot_editor_condition_style_fields,
+    plot_editor_standard_error_colors,
 ):
     def _style_cell(condition):
         field = plot_editor_condition_style_fields.elements[condition.id]
@@ -4471,7 +4492,12 @@ def _(
             [
                 plot_editor_condition_selection_fields.elements[condition.id],
                 mo.plain_text(condition.id),
-                _style_cell(condition),
+                mo.vstack([
+                    _style_cell(condition),
+                    plot_editor_standard_error_colors.elements[condition.id]
+                    if condition.id in plot_editor_standard_error_colors.elements
+                    else mo.md("No independent standard error"),
+                ], gap=0.2),
             ],
             widths=[1, 4, 5],
             align="center",
@@ -4485,7 +4511,7 @@ def _(
                 [
                     mo.md("**Include**"),
                     mo.md("**Condition**"),
-                    mo.md("**Properties - Hex color | Style | Marker**"),
+                    mo.md("**Properties - Hex color | Style | Marker; Standard error HEX**"),
                 ],
                 widths=[1, 4, 5],
                 align="center",
@@ -6488,6 +6514,7 @@ def _(
     plot_editor_condition_table,
     plot_editor_history_controls,
     plot_editor_presets_panel,
+    plot_editor_standard_error_visible,
     plot_editor_gradient_panel,
     plot_editor_conditions_message,
     plot_editor_default_error,
@@ -6558,6 +6585,7 @@ def _(
         plot_editor_view.PlotEditorControls(
             history=plot_editor_history_controls,
             condition_presets=plot_editor_presets_panel,
+            standard_error_visible=plot_editor_standard_error_visible,
             auto_fit_conditions=plot_editor_auto_fit_conditions,
             bar_timepoint_input=plot_editor_bar_timepoint_input,
             bar_timepoint_slider=plot_editor_bar_timepoint_slider,

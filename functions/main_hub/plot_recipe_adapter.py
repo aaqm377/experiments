@@ -29,6 +29,7 @@ from functions.plotting.plot_labels import X_LABEL_FIELDS, format_x_label, norma
 from functions.plotting.legend_labels import (
     ALL_LEGEND_FIELDS, format_legend_identity, legend_field_options, normalize_legend_fields,
 )
+from functions.main_hub.plot_artist_controls import prepare_artist_controls
 
 
 _SCALES = {"linear", "log", "symlog", "logit"}
@@ -81,6 +82,7 @@ FONT_SIZE_FIELDS = (
     "y_label_fontsize", "legend_fontsize", "data_value_fontsize",
 )
 _OVERRIDE_FIELDS = {
+    "markers_visible", "standard_error_visible", "standard_error_colors",
     "gradient", "condition_colors", "point_borders",
     *FONT_SIZE_FIELDS,
     "legend_label_fields",
@@ -475,6 +477,18 @@ def normalize_plot_recipe_overrides(
         if not isinstance(raw["point_borders"], bool):
             raise PlotRecipeAdapterError("point_borders must be true or false.")
         normalized["point_borders"] = raw["point_borders"]
+    for name in ("markers_visible", "standard_error_visible"):
+        if name in raw:
+            if not isinstance(raw[name], bool):
+                raise PlotRecipeAdapterError(f"{name} must be true or false.")
+            normalized[name] = raw[name]
+    if "standard_error_colors" in raw:
+        colors = _mapping(raw["standard_error_colors"], field="standard_error_colors")
+        available = {item["id"] for item in recipe_conditions(recipe)}
+        if set(colors) - available:
+            raise PlotRecipeAdapterError("Standard error colors contain unknown condition IDs.")
+        normalized["standard_error_colors"] = {
+            key: _color(value, field=f"standard_error_colors.{key}") for key, value in colors.items()}
     if "gradient" in raw:
         try:
             normalized["gradient"] = normalize_gradient(raw["gradient"])
@@ -1398,6 +1412,11 @@ def render_plot_recipe(
     recipe = apply_condition_colors(
         recipe, normalized.get("gradient"), normalized.get("condition_colors"),
     )
+    recipe, effective_series_overrides = prepare_artist_controls(
+        recipe, normalized.get("series", {}),
+        markers_visible=normalized.get("markers_visible", True),
+        standard_error_visible=normalized.get("standard_error_visible", True),
+        standard_error_colors=normalized.get("standard_error_colors"))
     axes_recipe = _mapping(recipe["axes"], field="recipe.axes")
     x_recipe = _mapping(axes_recipe.get("x"), field="recipe.axes.x")
     y_recipe = _mapping(axes_recipe.get("y"), field="recipe.axes.y")
@@ -1417,7 +1436,7 @@ def render_plot_recipe(
     if not isinstance(series, list):
         raise PlotRecipeAdapterError("recipe.series must be a list.")
     bar_positions = _filtered_bar_positions(series, active_conditions)
-    series_overrides = _mapping(normalized.get("series", {}), field="series")
+    series_overrides = effective_series_overrides
     data_values_visible = bool(normalized.get("data_values_visible", False))
     data_value_fontsize = normalized.get("data_value_fontsize")
     layer_order = {"bar": 0, "segments": 1, "errorbar": 2, "line": 3, "point": 4, "polygon": 5, "span": 6}

@@ -136,11 +136,12 @@ def tag_new_condition_artists(
 
 def tag_errorbar_artists(container, condition_ids: str | Sequence[str]) -> None:
     """Tag lines, caps, and segment collections returned by ``errorbar``."""
-    for group in getattr(container, "lines", ()):
+    for position, group in enumerate(getattr(container, "lines", ())):
         if group is None:
             continue
         artists = group if isinstance(group, (list, tuple)) else (group,)
         for artist in artists:
+            setattr(artist, "_experiment_artist_role", "uncertainty" if position > 0 else "data")
             if isinstance(condition_ids, Sequence) and not isinstance(condition_ids, (str, bytes)):
                 setattr(artist, "_experiment_condition_ids", tuple(str(value) for value in condition_ids))
             else:
@@ -381,15 +382,20 @@ def _span_series(ax: matplotlib.axes.Axes) -> list[dict[str, object]]:
 
 def _artist_conditions(artist) -> dict[str, object]:
     """Return producer-supplied condition provenance for a rendered artist."""
+    result = {}
     condition_id = getattr(artist, "_experiment_condition_id", None)
     if isinstance(condition_id, str) and condition_id:
-        return {"condition_id": condition_id}
-    condition_ids = getattr(artist, "_experiment_condition_ids", None)
-    if isinstance(condition_ids, Sequence) and not isinstance(condition_ids, (str, bytes)):
-        normalized = [str(value) for value in condition_ids if str(value)]
-        if normalized:
-            return {"condition_ids": normalized}
-    return {}
+        result["condition_id"] = condition_id
+    else:
+        condition_ids = getattr(artist, "_experiment_condition_ids", None)
+        if isinstance(condition_ids, Sequence) and not isinstance(condition_ids, (str, bytes)):
+            normalized = [str(value) for value in condition_ids if str(value)]
+            if normalized:
+                result["condition_ids"] = normalized
+    role = getattr(artist, "_experiment_artist_role", None)
+    if role in {"data", "uncertainty"}:
+        result["role"] = role
+    return result
 
 
 def _text_style(text) -> dict[str, object]:

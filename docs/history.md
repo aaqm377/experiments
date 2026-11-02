@@ -13,6 +13,30 @@ Each session entry should include:
 
 ## 2026-11-02
 
+### Independent data-marker and standard-error display controls
+
+- Added Show markers above Black data-point borders and Show standard error
+  immediately before condition presets, plus a Standard error HEX input in each
+  independently owned condition's properties. Values participate in history,
+  immutable reload, JSON Apply and identity-based cross-experiment transfers.
+- Added pure `plot_artist_controls.py` for visibility and error coloring. Marker
+  hiding preserves means and error caps; error hiding preserves bars and data
+  points. Condition-aligned caps/segments/bands are styled independently without
+  recoloring main data or recalculating uncertainty. Unowned/unaligned shapes
+  are not guessed. New errorbar captures record uncertainty roles explicitly;
+  condition-linked legacy bands/segments/caps remain supported.
+- Updated adapter validation, editor conversion, notebook/view wiring and
+  transfer filtering. Added capture, render, non-mutation, malformed input,
+  reload/copy/Apply, UI ordering and restoration regressions.
+- Fixed Apply/Undo restoration comparing producer-visible legend fields to
+  a larger normalized catalog, which could leave Undo pending after JSON Apply.
+  Unavailable selected target legend fields are now reported rather than hidden.
+- Verified 105 focused formatter/capture/artist/editor/control/adapter/transfer/
+  history/iteration/view tests, Marimo check and HTML export. Browser QA covered
+  readable legends, marker/error toggles, independent error color, invalid HEX
+  warning/recovery, combined JSON Apply and Undo/Redo. Scientific data and saved
+  experiment artifacts were not changed.
+
 ### Readable parameter components in edited legends
 
 - Updated `legend_labels.py` to compose selected parameter names and value/unit

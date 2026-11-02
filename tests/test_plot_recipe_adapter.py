@@ -342,10 +342,10 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         overrides = {"legend_identity_fields": {"parameter_1_value": True, "parameter_1_units": True, "control": True}}
         axes = render_plot_recipe(recipe, overrides).figure.axes[0]
         self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()],
-                         ["5 | mM | experimental", "10 | mM | experimental"])
+                         ["5mM | experimental", "10mM | experimental"])
         overrides["included_conditions"] = ["condition-b"]
         axes = render_plot_recipe(recipe, overrides).figure.axes[0]
-        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["10 | mM | experimental"])
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["10mM | experimental"])
         for fields in ({"condition": True}, {"reference": True}, {}, {"control": "true"}):
             with self.subTest(fields=fields), self.assertRaises(PlotRecipeAdapterError):
                 normalize_plot_recipe_overrides(recipe, {"legend_identity_fields": fields})
@@ -360,7 +360,7 @@ class PlotRecipeAdapterTests(unittest.TestCase):
             legacy,
             {"legend_identity_fields": {"parameter_1_value": True, "parameter_1_units": True}},
         ).figure.axes[0]
-        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["5 | mM", "10 | mM"])
+        self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["5mM", "10mM"])
 
     def test_legacy_legend_entries_infer_unique_condition_links(self):
         recipe = self._condition_recipe()

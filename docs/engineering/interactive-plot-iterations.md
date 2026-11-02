@@ -597,6 +597,29 @@ iteration. A confirmed save produces a distinct new current-baseline `vN`.
 
 ### Session Undo/Redo and condition presets
 
+**Show markers**, immediately above **Black data-point borders**, is a master
+visibility gate for line markers and replicate/scatter points. Off preserves
+connecting lines and error-bar caps; On restores each condition's chosen marker
+(it does not replace a deliberately selected `none` with a new symbol).
+
+**Show standard error**, before **Condition presets**, controls existing captured
+uncertainty bands, bars and caps without changing their calculations. Each
+independently owned condition exposes **Standard error HEX**, separate from its
+main series color and gradients. The HEX remains editable while errors are
+hidden. Invalid input gives the normal recoverable preview warning.
+Captured errorbar roles and explicit condition ownership distinguish uncertainty
+from data points. Legacy condition-linked bands/segments and their matching caps
+are supported; unowned/unaligned geometry is not assigned a guessed condition.
+Grouped uncertainty artists are split only along recorded condition alignment
+for display, leaving source coordinates and canonical recipes untouched.
+
+`plot_artist_controls.py` owns pure artist classification/display preparation;
+the adapter owns validation/rendering, the editor owns field/reload conversion,
+and the notebook/view own controls/history. `markers_visible`,
+`standard_error_visible` and `standard_error_colors` persist through saved edits
+and portable JSON; error colors transfer by exact condition ID, with unmatched
+or non-editable target uncertainty reported instead of misapplied.
+
 Legend identity fields compose selected parameter components as
 `440nm blue light (100%)`. Parameter values and units concatenate; standalone
 names or values have no parentheses. Other identities remain pipe-separated.
