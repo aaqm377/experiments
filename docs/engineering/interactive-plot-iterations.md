@@ -597,6 +597,10 @@ iteration. A confirmed save produces a distinct new current-baseline `vN`.
 
 ### Session Undo/Redo and condition presets
 
+Legend identity fields compose selected parameter components as
+`440nm blue light (100%)`. Parameter values and units concatenate; standalone
+names or values have no parentheses. Other identities remain pipe-separated.
+
 **Undo** and **Redo** sit left of the Conditions editor width slider. They
 restore the editable plot parameters and condition selections/styles, including
 light schedule text, typography, colors, and cached Bar timepoint choices.

@@ -11,6 +11,15 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-02
+
+### Readable parameter components in edited legends
+
+- Updated `legend_labels.py` to compose selected parameter names and value/unit
+  components as `name (valueunit)`, keeping other identities separated by pipes.
+  Names or values alone have no parentheses; missing/unselected parts stay absent.
+- Added formatter regressions and updated the interactive plot workflow.
+
 ## 2026-10-26
 
 ### Transfer visual options across related experiment layouts

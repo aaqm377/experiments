@@ -58,6 +58,23 @@ def format_legend_identity(
     metadata: Mapping[str, object], fields: Mapping[str, bool],
     *, order: Sequence[str] = ALL_LEGEND_FIELDS,
 ) -> str:
-    """Join selected identity parts in canonical order; never change grouping."""
-    return " | ".join(str(metadata.get(field, "")).strip() for field in order
-                      if fields.get(field) and str(metadata.get(field, "")).strip())
+    """Join identities, composing each selected parameter as name (value+unit)."""
+    parts = []
+    consumed = set()
+    for field in order:
+        if field in consumed:
+            continue
+        parameter = next((f"parameter_{number}" for number in (1, 2)
+                          if field in {f"parameter_{number}", f"parameter_{number}_value", f"parameter_{number}_units"}), None)
+        if parameter:
+            group = (parameter, f"{parameter}_value", f"{parameter}_units")
+            consumed.update(group)
+            name, value, unit = (str(metadata.get(key, "")).strip()
+                                 if key in order and fields.get(key) else "" for key in group)
+            detail = value + unit
+            text = f"{name} ({detail})" if name and detail else name or detail
+        else:
+            text = str(metadata.get(field, "")).strip() if fields.get(field) else ""
+        if text:
+            parts.append(text)
+    return " | ".join(parts)

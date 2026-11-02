@@ -14,6 +14,26 @@ from functions.plotting.plotting_functions import build_legend_handles, make_col
 
 
 class LegendLabelTests(unittest.TestCase):
+    def test_parameter_name_value_and_unit_form_readable_components(self):
+        metadata = {"parameter_2": "440nm blue light", "parameter_2_value": "100", "parameter_2_units": "%"}
+        cases = (
+            (("parameter_2", "parameter_2_value", "parameter_2_units"), "440nm blue light (100%)"),
+            (("parameter_2",), "440nm blue light"),
+            (("parameter_2_value", "parameter_2_units"), "100%"),
+            (("parameter_2_value",), "100"),
+            (("parameter_2_units",), "%"),
+            (("parameter_2", "parameter_2_value"), "440nm blue light (100)"),
+        )
+        for keys, expected in cases:
+            with self.subTest(keys=keys):
+                self.assertEqual(format_legend_identity(metadata, dict.fromkeys(keys, True)), expected)
+        metadata.update(condition_reporter="WT", parameter_1="IPTG", parameter_1_value="5", parameter_1_units="mM")
+        self.assertEqual(format_legend_identity(metadata, dict.fromkeys(metadata, True)),
+                         "WT | IPTG (5mM) | 440nm blue light (100%)")
+        metadata["parameter_2_value"] = ""
+        metadata["parameter_2_units"] = ""
+        self.assertEqual(format_legend_identity(metadata, {"parameter_2": True, "parameter_2_value": True}), "440nm blue light")
+
     def tearDown(self):
         plt.close("all")
 
