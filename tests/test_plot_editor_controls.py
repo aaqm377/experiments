@@ -28,6 +28,50 @@ def _cell_defining(name):
 
 
 class PlotEditorControlTests(unittest.TestCase):
+    def test_starting_reference_is_captured_once_and_changes_with_plot_context(self):
+        from copy import deepcopy
+        factory, _ = _cell_defining("plot_editor_starting_fields")
+        state = [(None, {})]
+        setter = lambda value: state.__setitem__(0, value)
+        initial = {"title": "Loaded v3"}
+        self.assertEqual(factory(lambda: state[0], setter, "v3", initial, deepcopy), (initial,))
+        changed = {"title": "Edited"}
+        self.assertEqual(factory(lambda: state[0], setter, "v3", changed, deepcopy), (initial,))
+        self.assertEqual(factory(lambda: state[0], setter, "v4", changed, deepcopy), (changed,))
+        initial["title"] = "Mutated caller"
+        self.assertEqual(state[0][1], changed)
+
+    def test_reset_callbacks_restore_one_history_step_without_cross_scope_changes(self):
+        from functions.main_hub.plot_edit_changes import reset_section, reset_condition, describe_changes
+        from functions.main_hub.plot_edit_history import EditHistory
+        factory, _ = _cell_defining("plot_editor_reset_section")
+        starting = {"title": "Loaded", "line_width": 2, "condition_styles": {"a": "#123456 | - | o"}}
+        current = {**starting, "title": "Edited", "line_width": 4}
+        pending = [None]
+        buttons = {}
+        def button(**options):
+            buttons[options['label']] = options
+            return options
+        setters = {name: Mock() for name in ("set_plot_edit_pending", "set_plot_edit_history", "set_plot_edit_restore")}
+        factory(mo=SimpleNamespace(ui=SimpleNamespace(button=button)), EditHistory=EditHistory,
+            reset_section=reset_section, reset_condition=reset_condition,
+            plot_editor_view=SimpleNamespace(changes_summary=lambda changes: changes),
+            plot_editor_changes=describe_changes(starting, current), plot_editor_starting_fields=starting,
+            plot_editor_fields=current, plot_editor_section=SimpleNamespace(value="Appearance"),
+            plot_editor_inspected_id="a", plot_edit_context="key", get_plot_edit_pending=lambda: pending[0],
+            get_plot_edit_history=lambda: EditHistory.start("key", current), get_plot_edit_restore=lambda: ("key", 0, {}), **setters)
+        self.assertTrue(buttons["Reset condition appearance"]["disabled"])
+        buttons["Reset section"]["on_click"](None)
+        history = setters["set_plot_edit_history"].call_args.args[0]
+        self.assertEqual(history.current["title"], "Edited")
+        self.assertEqual(history.current["line_width"], 2)
+        self.assertEqual(len(history.undo), 1)
+        self.assertEqual(history.step().current, current)
+        pending[0] = ("key", history.current)
+        for setter in setters.values(): setter.reset_mock()
+        buttons["Reset section"]["on_click"](None)
+        for setter in setters.values(): setter.assert_not_called()
+
     def test_styling_selection_is_independent_of_visibility_and_visual_history(self):
         factory, dependencies = _cell_defining("plot_batch_targets")
         for name in ("plot_editor_condition_selection", "plot_editor_default_values", "plot_editor_fields"):

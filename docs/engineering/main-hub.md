@@ -368,6 +368,18 @@ Apply validates the complete proposal and restores the ordinary controls in one
 Undo/Redo step. Unsupported targets are skipped with a warning; controls change
 only when explicitly selected. Visibility and unchecked properties stay unchanged.
 
+Below **Editor section**, **Edited sections** lists groups changed from the
+settings opened in this editing session: canonical v0 or the loaded saved edit.
+**Reset section** restores only the active group's starting settings. Appearance
+also offers **Reset condition appearance** for the inspected condition's main
+style and StdE color; plot-wide palettes, other conditions and visibility remain
+independent. Resets form one Undo/Redo step and can recover unfinished inputs
+without requiring unrelated drafts to validate first. Unchanged scopes disable
+their reset button. **Changes from starting settings** above saving reviews
+starting/current values, including unapplied override drafts. Opening another
+plot or saved edit establishes a fresh reference. Navigation and preset/batch
+draft choices are not tracked as visual edits.
+
 Axes offers **Auto / Manual** limits independently for X and Y. Manual exposes
 separate minimum/maximum numeric fields, preserving full captured precision.
 Auto rescales that axis; returning to Manual within the current editor keeps

@@ -35,6 +35,30 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_resets_use_loaded_iteration_and_leave_other_sections_editable(self):
+        from functions.main_hub.plot_edit_changes import reset_section, reset_condition, SECTION_FIELDS
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            original = plot_editor_defaults(plot)
+            self.assertFalse(set(original) - {key for fields in SECTION_FIELDS.values() for key in fields})
+            saved = {**original, "title": "Saved reference", "line_width": 3.5}
+            saved["condition_styles"] = {**original["condition_styles"], "condition-a": "#123456 | -- | D"}
+            save_plot_editor_preview(run, preview_plot_editor(plot, saved))
+            starting = plot_editor_fields_from_recreation(plot, list_plot_editor_recreation_sources(run, plot)[0])
+            current = copy.deepcopy(starting)
+            current.update(title="New title", line_width=6.0)
+            current["condition_styles"]["condition-a"] = "#ffffff | : | o"
+            reset = reset_condition(starting, current, "condition-a")
+            self.assertEqual(reset["condition_styles"]["condition-a"], "#123456 | -- | D")
+            self.assertEqual(reset["line_width"], 6)
+            reset = reset_section(starting, reset, "Appearance")
+            self.assertEqual(reset["line_width"], 3.5)
+            self.assertEqual(reset["title"], "New title")
+            preview = preview_plot_editor(plot, reset)
+            self.assertEqual(preview.overrides["title"], "New title")
+            self.assertEqual(preview.overrides["line_width"], 3.5)
+
     def test_batch_appearance_is_one_undoable_edit_and_survives_save_and_transfer(self):
         from functions.main_hub.condition_batch import batch_appearance_update
         from functions.main_hub.plot_edit_history import EditHistory

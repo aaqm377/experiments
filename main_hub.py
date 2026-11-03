@@ -3624,6 +3624,61 @@ def _(mo):
 
 
 @app.cell
+def _(mo):
+    from copy import deepcopy as copy_edit_values
+    from functions.main_hub.plot_edit_changes import describe_changes, reset_section, reset_condition
+    get_edit_starting, set_edit_starting = mo.state((None, {}))
+    return copy_edit_values, describe_changes, reset_section, reset_condition, get_edit_starting, set_edit_starting
+
+
+@app.cell
+def _(get_edit_starting, set_edit_starting, plot_edit_context, plot_editor_fields, copy_edit_values):
+    starting_key, starting_fields = get_edit_starting()
+    if starting_key != plot_edit_context:
+        starting_fields = copy_edit_values(plot_editor_fields) if plot_edit_context else {}
+        set_edit_starting((plot_edit_context, starting_fields))
+    plot_editor_starting_fields = starting_fields
+    return (plot_editor_starting_fields,)
+
+
+@app.cell
+def _(describe_changes, plot_editor_starting_fields, plot_editor_fields, plot_edit_context):
+    plot_editor_changes = describe_changes(plot_editor_starting_fields, plot_editor_fields) if plot_edit_context else ()
+    return (plot_editor_changes,)
+
+
+@app.cell
+def _(mo, EditHistory, reset_section, reset_condition, plot_editor_view,
+      plot_editor_changes, plot_editor_starting_fields, plot_editor_fields,
+      plot_editor_section, plot_editor_inspected_id, plot_edit_context,
+      get_plot_edit_pending, get_plot_edit_history, get_plot_edit_restore,
+      set_plot_edit_pending, set_plot_edit_history, set_plot_edit_restore):
+    def reset_visual_scope(condition=False):
+        if plot_edit_context is None or get_plot_edit_pending() is not None:
+            return
+        values = (reset_condition(plot_editor_starting_fields, plot_editor_fields, plot_editor_inspected_id)
+                  if condition else reset_section(plot_editor_starting_fields, plot_editor_fields, plot_editor_section.value))
+        if values == plot_editor_fields:
+            return
+        history = get_plot_edit_history()
+        if history is None or history.key != plot_edit_context:
+            history = EditHistory.start(plot_edit_context, plot_editor_fields)
+        set_plot_edit_pending((plot_edit_context, values))
+        set_plot_edit_history(history.record(values))
+        set_plot_edit_restore((plot_edit_context, get_plot_edit_restore()[1] + 1, values))
+    reset_ready = plot_edit_context is not None and get_plot_edit_pending() is None
+    plot_editor_reset_section = mo.ui.button(label="Reset section", disabled=not reset_ready or not any(
+        item.section == plot_editor_section.value for item in plot_editor_changes),
+        on_click=lambda _: reset_visual_scope())
+    condition_reset_values = reset_condition(plot_editor_starting_fields, plot_editor_fields, plot_editor_inspected_id)
+    plot_editor_reset_condition = mo.ui.button(label="Reset condition appearance",
+        disabled=not reset_ready or condition_reset_values == plot_editor_fields,
+        on_click=lambda _: reset_visual_scope(True))
+    plot_editor_changes_panel = plot_editor_view.changes_summary(plot_editor_changes)
+    return plot_editor_reset_section, plot_editor_reset_condition, plot_editor_changes_panel
+
+
+@app.cell
 def _(selected_editable_plot, selected_run, plot_editor_recreation_source):
     plot_edit_context = (
         (selected_run.name, selected_editable_plot.id, selected_editable_plot.index_sha256,
@@ -6703,6 +6758,10 @@ def _(
     plot_editor_condition_inspector,
     plot_batch_panel,
     plot_editor_section,
+    plot_editor_changes,
+    plot_editor_reset_section,
+    plot_editor_reset_condition,
+    plot_editor_changes_panel,
     plot_editor_history_controls,
     plot_editor_presets_panel,
     plot_editor_standard_error_visible,
@@ -6788,6 +6847,10 @@ def _(
             condition_inspector=plot_editor_condition_inspector,
             batch_appearance=plot_batch_panel,
             section=plot_editor_section,
+            changes=plot_editor_changes,
+            reset_section=plot_editor_reset_section,
+            reset_condition=plot_editor_reset_condition,
+            changes_summary=plot_editor_changes_panel,
             gradient=plot_editor_gradient_panel,
             confirm_save=plot_editor_save_confirm,
             figure_height=plot_editor_height,

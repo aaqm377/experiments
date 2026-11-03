@@ -807,6 +807,21 @@ restorable numeric controls. The pure services have no UI or filesystem effects.
 
 ### Recoverable manual-input validation
 
+`plot_edit_changes.py` assigns each editable field to its UI section, compares
+current fields with the values initially opened, and returns immutable scoped
+reset proposals. JSON whitespace and list/tuple representation do not create
+false change indicators. A single starting snapshot is captured per run/plot/
+baseline/loaded-iteration context; it does not move when Undo/Redo or reset runs.
+This snapshot is separate from the bounded delta history, not repeated per edit.
+
+The UI lists edited sections, offers active-section and inspected-condition
+appearance resets, and shows a compact escaped starting/current summary before
+saving. Palette endpoint memory belongs to Appearance; automatic axis fitting
+belongs to Axes. Condition reset changes only that identity's main style and
+StdE color. Reset callbacks record one history action and use the existing
+pending-restoration acknowledgment. They preserve unrelated invalid drafts and
+do not require a valid preview first; normal preview/save validation still applies.
+
 Appearance's **Batch appearance** panel selects styling targets independently
 of visibility. Main color, line style, marker and StdE color each have an explicit
 change checkbox, draft input, current/mixed summary and supported-target count.

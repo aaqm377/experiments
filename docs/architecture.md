@@ -117,6 +117,11 @@ The repository is organized around a small set of stable responsibilities.
   changes and reports mixed values/capability counts without UI or I/O. The
   notebook validates proposals before atomically restoring controls and history;
   styling targets are independent of displayed-condition selection.
+- `functions/main_hub/plot_edit_changes.py` owns section field membership,
+  change descriptions and scoped resets against an editor's loaded starting
+  settings. It has no UI or I/O. The notebook captures one reference per editing
+  context and uses the existing delta history/restore protocol for reset actions;
+  the view renders indicators and an escaped pre-save summary.
 - `functions/main_hub/integrated_setup.py` owns experiment-family naming, replicate selection, canonical plate-layout state, workbook preview generation, cloning, and atomic setup-folder creation.
 - `functions/main_hub/run_rename.py` owns saved-run rename planning and the
   backed-up, rollback-capable identity/reference and family-ledger transaction.

@@ -13,6 +13,24 @@ Each session entry should include:
 
 ## 2026-11-03
 
+### Plot editor change tracking and scoped resets
+
+- Added edited-section indicators, Reset section, Reset condition appearance,
+  and an escaped starting/current summary immediately before saving. The
+  reference is the canonical or saved version opened in the editor, captured
+  once per context. Each reset uses one Undo/Redo action, preserves other
+  sections/conditions and can recover invalid drafts. Palette endpoint memory
+  resets with Appearance; pasted override drafts are identified separately.
+- Validation: 86 focused change/history/editor/view tests, Marimo check and
+  HTML export, plus browser checks for clean initial state, cross-section
+  tracking, section/condition reset and Undo/Redo, pre-save review, and a
+  1,000-pixel viewport without horizontal overflow. No experiment artifacts saved.
+- Files: `functions/main_hub/plot_edit_changes.py`,
+  `functions/main_hub/views/plot_editor.py`, `main_hub.py`,
+  `tests/test_plot_edit_changes.py`, `tests/test_plot_editor{,_controls}.py`,
+  `docs/architecture.md`, `docs/engineering/{main-hub,interactive-plot-iterations}.md`,
+  `docs/history.md`.
+
 ### Batch condition appearance editing
 
 - Added Appearance → Batch appearance with an independent styling selection,

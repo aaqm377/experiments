@@ -99,6 +99,10 @@ class PlotEditorControls:
     section: Any = None
     condition_inspector: Any = None
     batch_appearance: Any = None
+    changes: tuple = ()
+    reset_section: Any = None
+    reset_condition: Any = None
+    changes_summary: Any = None
 
 
 def condition_list_row(include: Any, condition: str, edit: Any, style: str | None,
@@ -155,6 +159,8 @@ def editor_sections(controls: PlotEditorControls, condition_section: Any, *, has
             mo.accordion({"Batch appearance": controls.batch_appearance}, lazy=False)
             if controls.batch_appearance is not None else mo.md(""),
             _optional(controls.condition_inspector),
+            _optional(controls.reset_condition),
+            mo.md("Reset restores this condition's individual style and StdE color. The plot palette still applies."),
         ], gap=0.65),
         "Axes": mo.vstack([
             mo.md("#### X axis"), controls.xscale, controls.xlim, controls.xlabel,
@@ -191,6 +197,18 @@ def restorable_number(ui, **options):
         options.pop("start", None)
         options.pop("stop", None)
     return ui.ui.number(**options)
+
+
+def changes_summary(changes):
+    """Escaped, compact review against the loaded starting settings."""
+    rows = "".join('<tr>' + ''.join(f'<td style="padding:.25rem;overflow-wrap:anywhere;">{escape(text)}</td>'
+        for text in (change.section, change.label, change.before, change.after)) + '</tr>' for change in changes)
+    body = mo.Html('<div style="max-height:16rem;overflow:auto;min-width:0;">'
+        '<table style="width:100%;table-layout:fixed;font-size:.85em;"><thead><tr>'
+        '<th>Section</th><th>Setting</th><th>Starting</th><th>Current</th></tr></thead>'
+        f'<tbody>{rows}</tbody></table></div>') if rows else mo.md("No changes from the loaded starting settings.")
+    return mo.accordion({f"Changes from starting settings ({len(changes)})": mo.vstack([
+        mo.md("Compared with the version opened in this editor. Pasted JSON is a draft until Apply."), body])}, lazy=False)
 
 
 def _feedback(state: PlotEditorState) -> Any:
@@ -338,6 +356,10 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
         control_panel = mo.vstack(
             [
                 controls.section if controls.section is not None else mo.md("#### Visual controls"),
+                mo.Html('<div style="font-size:.85em;overflow-wrap:anywhere;">Edited sections: '
+                    + escape(", ".join(dict.fromkeys(item.section for item in controls.changes))) + '</div>')
+                    if controls.changes else mo.md("No sections edited from starting settings."),
+                _optional(controls.reset_section),
                 mo.callout(
                     f"{state.input_warning} Fix the input to update the preview or save. "
                     "Any visible preview is the last valid version, not the invalid edits.",
@@ -345,6 +367,7 @@ def render_plot_editor(state: PlotEditorState, controls: PlotEditorControls) -> 
                 ) if state.input_warning else mo.md(""),
                 section_body,
                 _feedback(state),
+                _optional(controls.changes_summary),
                 controls.confirm_save,
                 controls.save,
             ],
