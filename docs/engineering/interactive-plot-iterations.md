@@ -595,6 +595,40 @@ iteration. A confirmed save produces a distinct new current-baseline `vN`.
 
 ## Stage 10 validation and rollout
 
+### Structured axis limits and light intervals
+
+The Axes section replaces range text syntax with an independent **Auto / Manual**
+selector and numeric minimum/maximum fields for each axis. Manual values are
+authoritative, including values equal to the canonical baseline; Auto explicitly
+requests rescaling. Full-precision numbers are preserved. The last manual pair
+is retained locally while switching Auto/Manual; an initially automatic axis
+uses its captured canonical range as the manual seed.
+
+The Light schedule section puts the unit before all time inputs and uses a
+stable **Explicit intervals / Duty cycle** selector. Explicit intervals expose
+numbered Start/End rows, **Add interval**, and per-row **Remove**. New rows begin
+at the preceding row's end and span one selected time unit. Removing a row
+preserves other values and renumbers the remaining rows. An empty list is an
+explicit schedule with no light periods. **Advanced: interval JSON** is a second
+view of the same underlying value, with no Apply/masking layer. Invalid raw JSON
+is retained, opens the advanced editor, and disables Add until corrected.
+
+Each range widget commits its complete string on change/blur, with duplicate
+commit suppression. Blank numeric endpoints serialize as `null` and reach the
+normal warning/last-valid-preview/save gate instead of becoming zero or Auto.
+Existing adapter rules still reject invalid, nonfinite, unordered or
+scale-incompatible active ranges. Disabled schedules keep their draft values.
+Changing the unit or schedule type updates presentation without recreating the
+interval widget or converting the numbers; units are converted only for drawing.
+
+`views/plot_range_controls.py` owns the AnyWidget contract, and its local
+`plot_range_controls.mjs` owns native input/row rendering. The notebook explicitly
+reads each widget's `value` trait into the established `xlim`, `ylim`, and
+`light_schedule_intervals` string fields. Existing immutable revisions, portable
+JSON Apply and bounded delta history require no schema migration. Widgets are
+recreated from restored fields on Undo/Redo or loading a saved edit; adding or
+removing an interval restores the corresponding full row list.
+
 ### Session Undo/Redo and condition presets
 
 The **Editor section** selector displays one task group at a time: Conditions,
@@ -685,7 +719,7 @@ Preset application and later checkbox/style edits are themselves undoable.
 Selection-widget rebuilds do not reset the independently owned style fields.
 Numeric X/Y limits take precedence over condition auto-fit, even when they
 exactly match the canonical limits. Use `auto` for each axis that should rescale.
-Reloading an auto-fit saved edit with omitted axis limits displays `auto`, while
+Reloading an auto-fit saved edit with omitted axis limits selects **Auto**, while
 explicit saved numeric bounds are retained. Existing immutable edits are not
 rewritten by this display/override correction.
 Selected preset labels wrap within the editor pane rather than forcing a wide

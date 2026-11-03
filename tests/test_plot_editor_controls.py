@@ -198,6 +198,8 @@ class PlotEditorControlTests(unittest.TestCase):
         assemble, arguments = _cell_defining("plot_editor_fields")
         values = {name: SimpleNamespace(value=0) for name in arguments}
         values.update(plot_editor_font_sizes=font_control, plot_editor_legend_label_fields=legend_control,
+                      plot_editor_xlim_value="[-1, 2]", plot_editor_ylim_value="auto",
+                      plot_editor_interval_value="[[60, 70]]",
                       plot_editor_condition_style_values={"a": "#123456 | -- | o"},
                       plot_editor_standard_error_color_values={"a": "#abcdef"},
                       plot_editor_legend_options=options, plot_editor_default_values=defaults,
@@ -209,6 +211,9 @@ class PlotEditorControlTests(unittest.TestCase):
         for name, size in fonts.items():
             self.assertEqual(fields[name], size)
         self.assertTrue(fields["data_values_visible"])
+        self.assertEqual(fields["xlim"], "[-1, 2]")
+        self.assertEqual(fields["ylim"], "auto")
+        self.assertEqual(fields["light_schedule_intervals"], "[[60, 70]]")
         self.assertEqual(fields["condition_styles"], {"a": "#123456 | -- | o"})
         self.assertEqual(fields["standard_error_colors"], {"a": "#abcdef"})
         self.assertEqual(fields["legend_identity_fields"], {field: field in legend_control.value for field in options})
@@ -267,6 +272,21 @@ class PlotEditorControlTests(unittest.TestCase):
         restored, = factory(mo, {"line_width": 3.5}, plot, editor_view)
         self.assertIsNone(original.value)
         self.assertEqual(restored.value, 3.5)
+
+    def test_range_controls_restore_exact_values_without_unit_or_view_dependencies(self):
+        factory, dependencies = _cell_defining("plot_editor_xlim")
+        self.assertNotIn("plot_editor_light_schedule_unit", dependencies)
+        self.assertNotIn("plot_editor_section", dependencies)
+        bounds = "[0.17497694316787282, 1.215724839009335]"
+        plot = SimpleNamespace(recipe={"axes": {"x": {"limits": [-1, 2]}, "y": {"limits": [0, 1]}}})
+        fields = {"xlim": "auto", "ylim": bounds, "light_schedule_intervals": "[[60, 70], [120, 130]]"}
+        x, y, intervals = factory(mo, fields, plot, editor_view)
+        collect, _ = _cell_defining("plot_editor_xlim_value")
+        self.assertEqual(collect(x, y, intervals), ("auto", bounds, fields["light_schedule_intervals"]))
+        self.assertEqual(x.value["seed"], "[-1, 2]")
+        incomplete = {"xlim": "[null, 2]", "ylim": "[1, 1]", "light_schedule_intervals": "[[0,"}
+        self.assertEqual(collect(*factory(mo, incomplete, plot, editor_view)),
+                         (incomplete["xlim"], incomplete["ylim"], incomplete["light_schedule_intervals"]))
 
     def test_visual_style_widgets_round_trip_legacy_fields_without_navigation_dependencies(self):
         factory, dependencies = _cell_defining("plot_editor_condition_style_fields")

@@ -13,6 +13,25 @@ Each session entry should include:
 
 ## 2026-11-02
 
+### Structured axis limits and light schedule intervals
+
+- Replaced X/Y range strings with independent Auto/Manual selectors and precise
+  minimum/maximum fields. Explicit light schedules now use editable Start/End
+  rows with Add/Remove, the selected unit above all time inputs, and advanced
+  JSON editing of the same value. Duty cycle remains available.
+- Retained the saved-field contract, atomic edit history, copied-override Apply,
+  and recoverable invalid-input behavior. Unit changes retain numbers; blank
+  endpoints remain incomplete instead of becoming zero or Auto.
+- Validation: 71 focused editor/adapter tests, Marimo check and HTML export;
+  browser checks covered full-precision limits, short-range tick regeneration,
+  Auto/Manual switching, interval Add/Remove, Undo, schedule-mode retention and
+  malformed-JSON recovery, JSON Apply and a 1,000-pixel viewport without page
+  overflow. No experiment artifacts were saved during UI checks.
+- Files: `main_hub.py`, `functions/main_hub/views/plot_editor.py`,
+  `functions/main_hub/views/plot_range_controls.{py,mjs}`,
+  `tests/test_plot_editor{,_controls}.py`, `docs/architecture.md`,
+  `docs/engineering/{main-hub,interactive-plot-iterations}.md`, `docs/history.md`.
+
 ### Plot editor sections and condition appearance inspector
 
 - Replaced the long control panel with seven task sections, keeping preview,

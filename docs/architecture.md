@@ -96,6 +96,10 @@ The repository is organized around a small set of stable responsibilities.
   illustrated style catalogs and lossless saved-field conversion. The notebook
   owns live widget reads and separate navigation state for its condition
   inspector; changing navigation does not enter visual history.
+  `views/plot_range_controls.py` and its local `.mjs` renderer provide atomic
+  Auto/Manual axis-limit and editable interval-row inputs. They retain existing
+  string fields for history/reload/JSON transfer; scientific range and schedule
+  validation remains in the editor/adapter.
 - `functions/main_hub/plot_recompute.py` defines the narrow, data-affecting
   configuration draft boundary for normalization, aggregation, and curve-fit
   model changes. The Run Hub queues its required downstream stages and stores

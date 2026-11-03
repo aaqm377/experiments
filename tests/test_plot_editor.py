@@ -35,6 +35,39 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_structured_ranges_keep_precision_and_schedule_units_through_save_and_apply(self):
+        import marimo as mo
+        from functions.main_hub.views.plot_range_controls import axis_limit_input, interval_input
+        from functions.main_hub.plot_edit_history import EditHistory
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            bounds = "[0.17497694316787282, 1.215724839009335]"
+            fields.update(xlim="auto", ylim=bounds, light_schedule_enabled=True,
+                          light_schedule_unit="minutes", light_schedule_intervals="[[60, 70], [120, 130]]")
+            preview = preview_plot_editor(plot, fields)
+            saved = save_plot_editor_preview(run, preview)
+            original = saved.sidecar_path.read_bytes()
+            restored = plot_editor_fields_from_recreation(plot, list_plot_editor_recreation_sources(run, plot)[0])
+            for name in ("xlim", "ylim"):
+                restored[name] = axis_limit_input(mo, name[0], restored[name]).value["value"]
+            restored["light_schedule_intervals"] = interval_input(mo, restored["light_schedule_intervals"]).value["value"]
+            self.assertEqual(json.loads(restored["ylim"]), json.loads(bounds))
+            self.assertEqual(restored["xlim"], "auto")
+            payload = master_visual_override_json(plot, build_plot_editor_overrides(plot, restored))
+            applied = apply_master_visual_override(plot, plot_editor_defaults(plot), payload)
+            self.assertEqual(applied["light_schedule_unit"], "minutes")
+            self.assertEqual(json.loads(applied["light_schedule_intervals"]), [[60, 70], [120, 130]])
+            history = EditHistory.start("plot", applied)
+            for name, invalid in (("ylim", "[null, 2]"), ("light_schedule_intervals", "[[60,"),
+                                  ("light_schedule_intervals", "[[70, 60]]")):
+                broken = {**applied, name: invalid}
+                with self.subTest(name=name, invalid=invalid), self.assertRaises(PlotEditorError):
+                    preview_plot_editor(plot, broken)
+                self.assertEqual(history.record(broken).step(False).current, applied)
+            self.assertEqual(saved.sidecar_path.read_bytes(), original)
+
     def test_visual_inspector_choices_render_and_survive_copy_reload(self):
         import marimo as mo
         from functions.main_hub.views.plot_style_controls import condition_style_input, condition_style_texts

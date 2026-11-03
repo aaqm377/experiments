@@ -3975,6 +3975,29 @@ def _(plot_editor_condition_filter_message, selected_editable_plot):
 
 @app.cell
 def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
+    axes = selected_editable_plot.recipe.get("axes", {}) if selected_editable_plot else {}
+    plot_editor_xlim = plot_editor_view.range_controls.axis_limit_input(
+        mo, "X", plot_editor_default_values.get("xlim", "auto"),
+        fallback=axes.get("x", {}).get("limits"), disabled=selected_editable_plot is None)
+    plot_editor_ylim = plot_editor_view.range_controls.axis_limit_input(
+        mo, "Y", plot_editor_default_values.get("ylim", "auto"),
+        fallback=axes.get("y", {}).get("limits"), disabled=selected_editable_plot is None)
+    plot_editor_light_schedule_intervals = plot_editor_view.range_controls.interval_input(
+        mo, plot_editor_default_values.get("light_schedule_intervals", "[[0, 1]]"),
+        disabled=selected_editable_plot is None)
+    return plot_editor_xlim, plot_editor_ylim, plot_editor_light_schedule_intervals
+
+
+@app.cell
+def _(plot_editor_xlim, plot_editor_ylim, plot_editor_light_schedule_intervals):
+    plot_editor_xlim_value = plot_editor_xlim.value["value"]
+    plot_editor_ylim_value = plot_editor_ylim.value["value"]
+    plot_editor_interval_value = plot_editor_light_schedule_intervals.value["value"]
+    return plot_editor_xlim_value, plot_editor_ylim_value, plot_editor_interval_value
+
+
+@app.cell
+def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
     _defaults = plot_editor_default_values
     _disabled = selected_editable_plot is None
     number = lambda **options: plot_editor_view.restorable_number(mo, **options)
@@ -4010,12 +4033,6 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_xlim = mo.ui.text(
-        value=str(_defaults.get("xlim", "auto")),
-        label="X limits (auto or [low, high])",
-        full_width=True,
-        disabled=_disabled,
-    )
     plot_editor_x_tick_rotation = number(
         start=-180,
         stop=180,
@@ -4032,12 +4049,6 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
             if selected
         ],
         label="Bar x-label fields",
-        full_width=True,
-        disabled=_disabled,
-    )
-    plot_editor_ylim = mo.ui.text(
-        value=str(_defaults.get("ylim", "auto")),
-        label="Y limits (auto or [low, high])",
         full_width=True,
         disabled=_disabled,
     )
@@ -4109,13 +4120,6 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
         label="Add a light schedule",
         disabled=_disabled,
     )
-    plot_editor_light_schedule_intervals = mo.ui.text_area(
-        value=str(_defaults.get("light_schedule_intervals", "[[0, 1]]")),
-        label="Intervals (JSON [start, end] pairs)",
-        rows=3,
-        full_width=True,
-        disabled=_disabled,
-    )
     plot_editor_light_schedule_start = number(
         value=_defaults.get("light_schedule_start", 0),
         label="Start",
@@ -4185,77 +4189,59 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_schedule_tabs = mo.ui.tabs(
-        {
-            "Explicit intervals": plot_editor_light_schedule_intervals,
-            "Duty cycle": mo.vstack(
-                [
-                    mo.hstack(
-                        [plot_editor_light_schedule_start, plot_editor_light_schedule_end],
-                        widths="equal",
-                        gap=0.5,
-                    ),
-                    mo.hstack(
-                        [plot_editor_light_schedule_light_duration, plot_editor_light_schedule_dark_duration],
-                        widths="equal",
-                        gap=0.5,
-                    ),
-                ],
-                gap=0.5,
-            ),
-        },
+    plot_editor_light_schedule_type = mo.ui.dropdown(
+        options=["Explicit intervals", "Duty cycle"],
         value=("Explicit intervals" if _defaults.get("light_schedule_type") == "intervals" else "Duty cycle"),
-        lazy=True,
-        label="Schedule type",
-    )
-    plot_editor_light_schedule = mo.vstack(
-        [
-            plot_editor_light_schedule_enabled,
-            plot_editor_light_schedule_tabs,
-            mo.hstack(
-                [plot_editor_light_schedule_unit, plot_editor_light_schedule_position, plot_editor_light_schedule_height],
-                widths=[1, 1, 1],
-                gap=0.5,
-            ),
-            mo.hstack(
-                [plot_editor_light_schedule_color, plot_editor_light_schedule_alpha],
-                widths="equal",
-                gap=0.5,
-            ),
-        ],
-        gap=0.5,
-    )
+        allow_select_none=False, label="Schedule type", full_width=True, disabled=_disabled)
     return (
         plot_editor_grid,
         plot_editor_height,
         plot_editor_legend_location,
         plot_editor_legend_visible,
-        plot_editor_light_schedule,
         plot_editor_light_schedule_alpha,
         plot_editor_light_schedule_color,
         plot_editor_light_schedule_dark_duration,
         plot_editor_light_schedule_enabled,
         plot_editor_light_schedule_end,
         plot_editor_light_schedule_height,
-        plot_editor_light_schedule_intervals,
         plot_editor_light_schedule_light_duration,
         plot_editor_light_schedule_position,
         plot_editor_light_schedule_start,
-        plot_editor_light_schedule_tabs,
+        plot_editor_light_schedule_type,
         plot_editor_light_schedule_unit,
         plot_editor_master_visual_override,
         plot_editor_series,
         plot_editor_title,
         plot_editor_width,
         plot_editor_xlabel,
-        plot_editor_xlim,
         plot_editor_xscale,
         plot_editor_x_tick_rotation,
         plot_editor_x_label_fields,
         plot_editor_ylabel,
-        plot_editor_ylim,
         plot_editor_yscale,
     )
+
+
+@app.cell
+def _(mo, plot_editor_light_schedule_type, plot_editor_light_schedule_enabled,
+      plot_editor_light_schedule_unit, plot_editor_light_schedule_intervals,
+      plot_editor_light_schedule_start, plot_editor_light_schedule_end,
+      plot_editor_light_schedule_light_duration, plot_editor_light_schedule_dark_duration,
+      plot_editor_light_schedule_position, plot_editor_light_schedule_height,
+      plot_editor_light_schedule_color, plot_editor_light_schedule_alpha):
+    schedule_fields = plot_editor_light_schedule_intervals if plot_editor_light_schedule_type.value == "Explicit intervals" else mo.vstack([
+        mo.hstack([plot_editor_light_schedule_start, plot_editor_light_schedule_end], widths="equal", wrap=True),
+        mo.hstack([plot_editor_light_schedule_light_duration, plot_editor_light_schedule_dark_duration], widths="equal", wrap=True),
+    ])
+    plot_editor_light_schedule = mo.vstack([
+        plot_editor_light_schedule_enabled, plot_editor_light_schedule_type,
+        plot_editor_light_schedule_unit,
+        mo.md(f"All schedule times below are in **{plot_editor_light_schedule_unit.value}**. Changing the unit keeps the entered numbers."),
+        schedule_fields,
+        mo.hstack([plot_editor_light_schedule_position, plot_editor_light_schedule_height], widths="equal", wrap=True),
+        mo.hstack([plot_editor_light_schedule_color, plot_editor_light_schedule_alpha], widths="equal", wrap=True),
+    ], gap=0.65)
+    return (plot_editor_light_schedule,)
 
 
 @app.cell
@@ -4365,25 +4351,25 @@ def _(
     plot_editor_light_schedule_enabled,
     plot_editor_light_schedule_end,
     plot_editor_light_schedule_height,
-    plot_editor_light_schedule_intervals,
+    plot_editor_interval_value,
     plot_editor_light_schedule_light_duration,
     plot_editor_light_schedule_position,
     plot_editor_light_schedule_start,
-    plot_editor_light_schedule_tabs,
+    plot_editor_light_schedule_type,
     plot_editor_light_schedule_unit,
     plot_editor_master_visual_override,
     plot_editor_series,
     plot_editor_title,
     plot_editor_width,
     plot_editor_xlabel,
-    plot_editor_xlim,
+    plot_editor_xlim_value,
     plot_editor_xscale,
     plot_editor_x_tick_rotation,
     plot_editor_x_label_fields,
     plot_editor_selected_bar_timepoint,
     plot_editor_bar_timepoint_input,
     plot_editor_ylabel,
-    plot_editor_ylim,
+    plot_editor_ylim_value,
     plot_editor_yscale,
 ):
     plot_editor_fields = {
@@ -4405,25 +4391,25 @@ def _(
         "ylabel": plot_editor_ylabel.value,
         "xscale": plot_editor_xscale.value,
         "yscale": plot_editor_yscale.value,
-        "xlim": plot_editor_xlim.value,
+        "xlim": plot_editor_xlim_value,
         "x_tick_rotation": plot_editor_x_tick_rotation.value,
         "x_label_fields": {
             field: field in plot_editor_x_label_fields.value
             for field in ("condition", "reporter", "condition_reporter", "parameter_1", "parameter_2")
         },
         "bar_timepoint": plot_editor_selected_bar_timepoint,
-        "ylim": plot_editor_ylim.value,
+        "ylim": plot_editor_ylim_value,
         "grid": plot_editor_grid.value,
         "legend_visible": plot_editor_legend_visible.value,
         "legend_location": plot_editor_legend_location.value,
         "light_schedule_enabled": plot_editor_light_schedule_enabled.value,
         "light_schedule_type": (
             "intervals"
-            if plot_editor_light_schedule_tabs.value == "Explicit intervals"
+            if plot_editor_light_schedule_type.value == "Explicit intervals"
             else "duty_cycle"
         ),
         "light_schedule_unit": plot_editor_light_schedule_unit.value,
-        "light_schedule_intervals": plot_editor_light_schedule_intervals.value,
+        "light_schedule_intervals": plot_editor_interval_value,
         "light_schedule_start": plot_editor_light_schedule_start.value,
         "light_schedule_end": plot_editor_light_schedule_end.value,
         "light_schedule_light_duration": plot_editor_light_schedule_light_duration.value,

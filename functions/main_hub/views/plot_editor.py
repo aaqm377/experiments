@@ -11,6 +11,7 @@ import marimo as mo
 
 from functions.main_hub.plot_editor import master_visual_override_json
 from functions.main_hub.views import plot_style_controls as style_controls
+from functions.main_hub.views import plot_range_controls as range_controls
 
 
 @dataclass(frozen=True)
@@ -131,7 +132,7 @@ def editor_sections(controls: PlotEditorControls, condition_section: Any, *, has
             mo.md("#### Y axis"), controls.yscale, controls.ylim, controls.ylabel,
             _font(controls, "y_label_fontsize"), _font(controls, "y_tick_fontsize"),
             controls.grid, controls.auto_fit_conditions,
-            mo.md("Numeric limits stay fixed. Enter `auto` for an axis to rescale with the selected conditions."),
+            mo.md("Manual limits stay fixed. Choose Auto for an axis to rescale with the selected conditions."),
         ], gap=0.65),
         "Title & legend": mo.vstack([
             mo.md("#### Title"), controls.title, _font(controls, "title_fontsize"),
