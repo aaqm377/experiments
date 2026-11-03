@@ -35,6 +35,31 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_batch_appearance_is_one_undoable_edit_and_survives_save_and_transfer(self):
+        from functions.main_hub.condition_batch import batch_appearance_update
+        from functions.main_hub.plot_edit_history import EditHistory
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            before = plot_editor_defaults(plot)
+            proposal = batch_appearance_update(plot, before, ("condition-a", "condition-b"),
+                {"color": "#123456", "linestyle": "--", "marker": "D"})
+            history = EditHistory.start("plot", before).record(proposal.fields)
+            self.assertEqual(len(history.undo), 1)
+            self.assertEqual(history.step(False).current, before)
+            self.assertEqual(proposal.fields["included_conditions"], before["included_conditions"])
+            preview = preview_plot_editor(plot, proposal.fields)
+            save_plot_editor_preview(run, preview)
+            restored = plot_editor_fields_from_recreation(plot, list_plot_editor_recreation_sources(run, plot)[0])
+            applied = apply_master_visual_override(plot, before, master_visual_override_json(plot, preview.overrides))
+            for values in (restored, applied):
+                for identity in ("condition-a", "condition-b"):
+                    self.assertEqual(values["condition_styles"][identity], "#123456 | -- | D")
+            rendered = render_plot_recipe(plot.recipe, preview.overrides)
+            for line in rendered.figure.axes[0].lines:
+                self.assertEqual((line.get_color(), line.get_linestyle(), line.get_marker()), ("#123456", "--", "D"))
+            rendered.figure.clear()
+
     def test_paired_numeric_controls_preserve_precise_values_and_reject_invalid_entries(self):
         import marimo as mo
         from functions.main_hub.views.plot_range_controls import slider_number_input, number_value

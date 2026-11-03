@@ -3940,6 +3940,125 @@ def _(mo, get_plot_editor_section, set_plot_editor_section):
 
 
 @app.cell
+def _(mo):
+    from functions.main_hub.condition_batch import batch_appearance_update, batch_appearance_summary
+    get_batch_targets, set_batch_targets = mo.state((None, (), 0))
+    get_batch_feedback, set_batch_feedback = mo.state(None)
+    get_batch_consumed, set_batch_consumed = mo.state(None)
+    return batch_appearance_update, batch_appearance_summary, get_batch_targets, set_batch_targets, get_batch_feedback, set_batch_feedback, get_batch_consumed, set_batch_consumed
+
+
+@app.cell
+def _(get_batch_targets, plot_edit_context):
+    batch_target_key, batch_saved_targets, batch_seed_revision = get_batch_targets()
+    plot_batch_target_seed = (batch_saved_targets if batch_target_key == plot_edit_context else (), batch_seed_revision)
+    return (plot_batch_target_seed,)
+
+
+@app.cell
+def _(mo, plot_batch_target_seed, selected_editable_plot):
+    target_options = {item["id"]: item["id"] for item in selected_editable_plot.recipe.get("conditions", [])} if selected_editable_plot else {}
+    plot_batch_targets = mo.ui.multiselect(options=target_options, value=list(plot_batch_target_seed[0]),
+        label="Conditions to style", full_width=True, disabled=not target_options)
+    return (plot_batch_targets,)
+
+
+@app.cell
+def _(plot_batch_targets):
+    plot_batch_selected = tuple(plot_batch_targets.value)
+    return (plot_batch_selected,)
+
+
+@app.cell
+def _(mo, plot_edit_context, selected_editable_plot, set_batch_targets, plot_editor_condition_selection):
+    batch_selection_disabled = selected_editable_plot is None or not selected_editable_plot.recipe.get("conditions")
+    plot_batch_selection_actions = mo.hstack([
+        mo.ui.button(label="Use displayed conditions", disabled=batch_selection_disabled,
+            on_click=lambda _: set_batch_targets(lambda current: (plot_edit_context, tuple(plot_editor_condition_selection), current[2] + 1))),
+        mo.ui.button(label="Clear styling selection", disabled=batch_selection_disabled,
+            on_click=lambda _: set_batch_targets(lambda current: (plot_edit_context, (), current[2] + 1))),
+    ], widths="equal", wrap=True)
+    return (plot_batch_selection_actions,)
+
+
+@app.cell
+def _(mo, selected_editable_plot, plot_editor_view):
+    disabled_batch = selected_editable_plot is None or not selected_editable_plot.recipe.get("conditions")
+    plot_batch_flags = mo.ui.dictionary({
+        name: mo.ui.checkbox(value=False, label=label, disabled=disabled_batch)
+        for name, label in (("color", "Change main color"), ("linestyle", "Change line style"),
+                            ("marker", "Change marker"), ("standard_error_color", "Change StdE color"))})
+    plot_batch_color = plot_editor_view.style_controls.color_input(mo, "#336699", label="Batch main color")
+    plot_batch_error_color = plot_editor_view.style_controls.color_input(mo, "#888888", label="Batch StdE color")
+    plot_batch_line = mo.ui.dropdown(options=plot_editor_view.style_controls.LINE_CHOICES,
+        value="━━ Solid", label="Batch line style", full_width=True, disabled=disabled_batch)
+    plot_batch_marker = mo.ui.dropdown(options=plot_editor_view.style_controls.MARKER_CHOICES,
+        value="○ Circle", label="Batch marker", full_width=True, disabled=disabled_batch)
+    return plot_batch_flags, plot_batch_color, plot_batch_error_color, plot_batch_line, plot_batch_marker
+
+
+@app.cell
+def _(mo, selected_editable_plot):
+    plot_batch_apply = mo.ui.button(value=0, on_click=lambda count: count + 1,
+        label="Apply batch appearance", disabled=selected_editable_plot is None or not selected_editable_plot.recipe.get("conditions"))
+    return (plot_batch_apply,)
+
+
+@app.cell
+def _(PlotEditorError, EditHistory, batch_appearance_update, plot_batch_apply, plot_batch_selected,
+      plot_batch_flags, plot_batch_color, plot_batch_error_color, plot_batch_line, plot_batch_marker,
+      selected_editable_plot, selected_run, plot_editor_fields, plot_edit_context, preview_plot_editor,
+      get_batch_consumed, set_batch_consumed, set_batch_feedback,
+      get_plot_edit_pending, get_plot_edit_history, get_plot_edit_restore,
+      set_plot_edit_pending, set_plot_edit_history, set_plot_edit_restore):
+    batch_event = (plot_edit_context, plot_batch_apply.value)
+    plot_batch_applied = bool(batch_event[1]) and get_batch_consumed() != batch_event
+    if plot_batch_applied:
+        set_batch_consumed(batch_event)
+        try:
+            if get_plot_edit_pending() is not None:
+                raise PlotEditorError("Wait for the previous control update, then Apply again.")
+            draft_changes = {"color": plot_batch_color.value["value"], "linestyle": plot_batch_line.value,
+                             "marker": plot_batch_marker.value, "standard_error_color": plot_batch_error_color.value["value"]}
+            checked_changes = {name: value for name, value in draft_changes.items() if plot_batch_flags.elements[name].value}
+            proposal = batch_appearance_update(selected_editable_plot, plot_editor_fields, plot_batch_selected, checked_changes)
+            # Validate the entire proposal before changing any controls/history.
+            preview_plot_editor(selected_run, selected_editable_plot, proposal.fields)
+            if proposal.changed_conditions:
+                before = get_plot_edit_history()
+                if before is None or before.key != plot_edit_context:
+                    before = EditHistory.start(plot_edit_context, plot_editor_fields)
+                after = before.record(proposal.fields)
+                set_plot_edit_pending((plot_edit_context, proposal.fields))
+                set_plot_edit_history(after)
+                set_plot_edit_restore((plot_edit_context, get_plot_edit_restore()[1] + 1, proposal.fields))
+            batch_message = (f"Updated appearance for {len(proposal.changed_conditions)} of {len(plot_batch_selected)} selected conditions."
+                             if proposal.changed_conditions else "The selected conditions already have these settings.")
+            if proposal.warnings:
+                batch_message += "\n\n" + "\n\n".join(proposal.warnings)
+            set_batch_feedback((plot_edit_context, "warn" if proposal.warnings else "success", batch_message))
+        except PlotEditorError as error:
+            set_batch_feedback((plot_edit_context, "warn", str(error)))
+    return (plot_batch_applied,)
+
+
+@app.cell
+def _(mo, plot_editor_view, batch_appearance_summary, plot_batch_targets, plot_batch_selection_actions,
+      plot_batch_selected, plot_batch_flags, plot_batch_color, plot_batch_error_color,
+      plot_batch_line, plot_batch_marker, plot_batch_apply, get_batch_feedback,
+      plot_edit_context, selected_editable_plot, plot_editor_fields):
+    batch_summary = batch_appearance_summary(selected_editable_plot, plot_editor_fields, plot_batch_selected) if selected_editable_plot else {}
+    batch_feedback = get_batch_feedback()
+    plot_batch_panel = plot_editor_view.batch_appearance_panel(
+        plot_batch_targets, plot_batch_selection_actions, len(plot_batch_selected), batch_summary,
+        plot_batch_flags.elements, plot_batch_flags.value,
+        {"color": plot_batch_color, "linestyle": plot_batch_line, "marker": plot_batch_marker,
+         "standard_error_color": plot_batch_error_color}, plot_batch_apply,
+        mo.callout(batch_feedback[2], kind=batch_feedback[1]) if batch_feedback and batch_feedback[0] == plot_edit_context else mo.md(""))
+    return (plot_batch_panel,)
+
+
+@app.cell
 def _(get_plot_inspector, selected_editable_plot, plot_editor_conditions):
     # Navigation is independent of restore revisions and visual edit history.
     plot_editor_inspector_key = (selected_editable_plot.id, selected_editable_plot.index_sha256) if selected_editable_plot else None
@@ -6582,6 +6701,7 @@ def _(
     plot_editor_condition_select_all,
     plot_editor_condition_table,
     plot_editor_condition_inspector,
+    plot_batch_panel,
     plot_editor_section,
     plot_editor_history_controls,
     plot_editor_presets_panel,
@@ -6666,6 +6786,7 @@ def _(
             condition_select_all=plot_editor_condition_select_all,
             condition_table=plot_editor_condition_table,
             condition_inspector=plot_editor_condition_inspector,
+            batch_appearance=plot_batch_panel,
             section=plot_editor_section,
             gradient=plot_editor_gradient_panel,
             confirm_save=plot_editor_save_confirm,

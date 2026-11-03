@@ -807,6 +807,19 @@ restorable numeric controls. The pure services have no UI or filesystem effects.
 
 ### Recoverable manual-input validation
 
+Appearance's **Batch appearance** panel selects styling targets independently
+of visibility. Main color, line style, marker and StdE color each have an explicit
+change checkbox, draft input, current/mixed summary and supported-target count.
+Unchecked properties are preserved. Only condition-owned data lines accept line
+or marker edits; shared artists remain on the advanced path. Controls require
+explicit selection and global marker visibility still applies.
+
+`condition_batch.py` creates an immutable proposal and skip warnings. The notebook
+consumes each Apply event once, validates the full proposal with the normal
+preview path, and restores ordinary controls as a single history action. Invalid
+proposals change nothing; no-op applications add no history. These ordinary
+fields participate in saving, reloading and portable override JSON.
+
 Invalid or unfinished manual values produce a warning inside the Plot Editor,
 not a fatal panel replacement. This covers light interval/duty-cycle input,
 limits, colors, typography, dimensions, advanced series JSON,

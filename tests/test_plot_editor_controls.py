@@ -28,6 +28,53 @@ def _cell_defining(name):
 
 
 class PlotEditorControlTests(unittest.TestCase):
+    def test_styling_selection_is_independent_of_visibility_and_visual_history(self):
+        factory, dependencies = _cell_defining("plot_batch_targets")
+        for name in ("plot_editor_condition_selection", "plot_editor_default_values", "plot_editor_fields"):
+            self.assertNotIn(name, dependencies)
+        plot = SimpleNamespace(recipe={"conditions": [{"id": "a"}, {"id": "b"}]})
+        widget, = factory(mo, (("a",), 1), plot)
+        widget._update(["a", "b"])
+        collect, _ = _cell_defining("plot_batch_selected")
+        self.assertEqual(collect(widget), (("a", "b"),))
+        seed, _ = _cell_defining("plot_batch_target_seed")
+        self.assertEqual(seed(lambda: ("old", ("a",), 3), "new"), (((), 3),))
+
+    def test_batch_apply_is_atomic_and_consumes_each_click_once(self):
+        from functions.main_hub.plot_edit_history import EditHistory
+        factory, _ = _cell_defining("plot_batch_applied")
+        before = {"condition_styles": {"a": "#111111 | - | o"}, "included_conditions": ("a", "b")}
+        after = {**before, "condition_styles": {"a": "#123456 | - | o"}}
+        setters = {name: Mock() for name in ("set_batch_consumed", "set_batch_feedback", "set_plot_edit_pending", "set_plot_edit_history", "set_plot_edit_restore")}
+        propose = Mock(return_value=SimpleNamespace(fields=after, changed_conditions=("a",), warnings=()))
+        preview = Mock()
+        arguments = dict(PlotEditorError=PlotEditorError, EditHistory=EditHistory, batch_appearance_update=propose,
+            plot_batch_apply=SimpleNamespace(value=1), plot_batch_selected=("a",),
+            plot_batch_flags=SimpleNamespace(elements={name: SimpleNamespace(value=name == "color") for name in ("color", "linestyle", "marker", "standard_error_color")}),
+            plot_batch_color=SimpleNamespace(value={"value": "#123456"}), plot_batch_error_color=SimpleNamespace(value={"value": "#888888"}),
+            plot_batch_line=SimpleNamespace(value="-"), plot_batch_marker=SimpleNamespace(value="o"),
+            selected_editable_plot=object(), selected_run=object(), plot_editor_fields=before, plot_edit_context="key",
+            preview_plot_editor=preview, get_batch_consumed=lambda: None, get_plot_edit_pending=lambda: None,
+            get_plot_edit_history=lambda: EditHistory.start("key", before), get_plot_edit_restore=lambda: ("key", 0, {}), **setters)
+        factory(**arguments)
+        self.assertEqual(propose.call_args.args[-1], {"color": "#123456"})
+        history = setters["set_plot_edit_history"].call_args.args[0]
+        self.assertEqual(len(history.undo), 1)
+        self.assertEqual(history.step(False).current, before)
+        self.assertEqual(setters["set_plot_edit_restore"].call_args.args[0], ("key", 1, after))
+        for setter in setters.values(): setter.reset_mock()
+        arguments["get_batch_consumed"] = lambda: ("key", 1)
+        propose.reset_mock()
+        factory(**arguments)
+        propose.assert_not_called()
+        for setter in setters.values(): setter.assert_not_called()
+        arguments["get_batch_consumed"] = lambda: None
+        preview.side_effect = PlotEditorError("Invalid draft")
+        factory(**arguments)
+        for name in ("set_plot_edit_history", "set_plot_edit_pending", "set_plot_edit_restore"):
+            setters[name].assert_not_called()
+        setters["set_batch_feedback"].assert_called_once_with(("key", "warn", "Invalid draft"))
+
     def test_apply_commits_one_history_change_and_rejects_invalid_input_atomically(self):
         from functions.main_hub.plot_edit_history import EditHistory
         factory, _ = _cell_defining("plot_editor_master_apply_ran")
@@ -97,6 +144,7 @@ class PlotEditorControlTests(unittest.TestCase):
             selectors = rule.split("{", 1)[0].split(",")
             self.assertTrue(all(selector.strip().startswith(
                 (':host(marimo-multiselect[data-label*="Condition presets"])',
+                 ':host(marimo-multiselect[data-label*="Conditions to style"])',
                  ':host(marimo-code-editor[data-label*="Master Visual Override"])',
                  ':host(marimo-code-editor[data-label*="Visual Override Review"])',
                  '.plot-editor-panes > div > div')) for selector in selectors))

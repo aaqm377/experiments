@@ -113,6 +113,10 @@ The repository is organized around a small set of stable responsibilities.
   condition sets with control inclusion. The notebook owns context boundaries,
   recording/restoration acknowledgment, and one-time preset application;
   `views/plot_editor.py` presents these controls without persistence effects.
+- `functions/main_hub/condition_batch.py` plans selected-condition appearance
+  changes and reports mixed values/capability counts without UI or I/O. The
+  notebook validates proposals before atomically restoring controls and history;
+  styling targets are independent of displayed-condition selection.
 - `functions/main_hub/integrated_setup.py` owns experiment-family naming, replicate selection, canonical plate-layout state, workbook preview generation, cloning, and atomic setup-folder creation.
 - `functions/main_hub/run_rename.py` owns saved-run rename planning and the
   backed-up, rollback-capable identity/reference and family-ledger transaction.

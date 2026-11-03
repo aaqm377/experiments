@@ -13,6 +13,23 @@ Each session entry should include:
 
 ## 2026-11-03
 
+### Batch condition appearance editing
+
+- Added Appearance → Batch appearance with an independent styling selection,
+  displayed-condition shortcut, explicit per-property change checkboxes,
+  mixed-setting summaries and supported-target counts. Full-proposal validation
+  precedes a single Undo/Redo action; visibility and unchecked properties stay
+  unchanged, with warnings for unsupported targets.
+- Validation: 107 focused batch/editor/history/view/adapter tests, Marimo check
+  and HTML export. Browser checks covered combined color/marker Apply, one-step
+  Undo/Redo and a 1,000-pixel viewport without horizontal overflow. No run
+  artifacts saved. Fixed conditional color-widget mounting and read checkbox
+  children directly to keep all enabled properties in the batch.
+- Files: `main_hub.py`, `functions/main_hub/condition_batch.py`,
+  `functions/main_hub/views/plot_editor.{py,css}`, three editor/view test files
+  plus `tests/test_condition_batch.py`, `docs/architecture.md`,
+  `docs/engineering/{main-hub,interactive-plot-iterations}.md`, `docs/history.md`.
+
 ### Metadata-field condition preset builder
 
 - Replaced the flat preset list with metadata-field and value selectors, retained

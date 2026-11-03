@@ -1,6 +1,7 @@
 /* Marimo adopts app CSS inside widget shadow roots. Scope this to the preset
    selector: ordinary page descendant selectors cannot reach its button. */
-:host(marimo-multiselect[data-label*="Condition presets"]) {
+:host(marimo-multiselect[data-label*="Condition presets"]),
+:host(marimo-multiselect[data-label*="Conditions to style"]) {
     display: block;
     min-width: 0;
     max-width: 100%;
@@ -8,13 +9,16 @@
 }
 
 :host(marimo-multiselect[data-label*="Condition presets"]) .mo-label,
-:host(marimo-multiselect[data-label*="Condition presets"]) [data-slot="select-root"] {
+:host(marimo-multiselect[data-label*="Condition presets"]) [data-slot="select-root"],
+:host(marimo-multiselect[data-label*="Conditions to style"]) .mo-label,
+:host(marimo-multiselect[data-label*="Conditions to style"]) [data-slot="select-root"] {
     min-width: 0;
     max-width: 100%;
     width: 100%;
 }
 
-:host(marimo-multiselect[data-label*="Condition presets"]) button[aria-haspopup="dialog"] {
+:host(marimo-multiselect[data-label*="Condition presets"]) button[aria-haspopup="dialog"],
+:host(marimo-multiselect[data-label*="Conditions to style"]) button[aria-haspopup="dialog"] {
     height: auto;
     min-height: 1.5rem;
     min-width: 0;
@@ -22,7 +26,8 @@
     padding-block: 0.25rem;
 }
 
-:host(marimo-multiselect[data-label*="Condition presets"]) button[aria-haspopup="dialog"] span {
+:host(marimo-multiselect[data-label*="Condition presets"]) button[aria-haspopup="dialog"] span,
+:host(marimo-multiselect[data-label*="Conditions to style"]) button[aria-haspopup="dialog"] span {
     white-space: normal;
     overflow-wrap: anywhere;
     flex-wrap: wrap;
@@ -30,7 +35,8 @@
     max-width: 100%;
 }
 
-:host(marimo-multiselect[data-label*="Condition presets"]) button[aria-haspopup="dialog"] > span {
+:host(marimo-multiselect[data-label*="Condition presets"]) button[aria-haspopup="dialog"] > span,
+:host(marimo-multiselect[data-label*="Conditions to style"]) button[aria-haspopup="dialog"] > span {
     overflow: visible;
     text-overflow: clip;
     text-align: left;

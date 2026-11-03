@@ -26,6 +26,22 @@ def preset_builder(field, values, selections, matched_count, apply):
     ], gap=0.5)
 
 
+def batch_appearance_panel(targets, actions, count, summary, flags, enabled, proposed, apply, feedback):
+    rows = [mo.md("Styling selection is separate from plot visibility."), targets, actions,
+            mo.md(f"**{count} conditions selected for styling**")]
+    for name in ("color", "linestyle", "marker", "standard_error_color"):
+        current = summary.get(name, {"count": 0, "value": "Not available"})
+        display = current["value"]
+        catalog = style_controls.LINE_CHOICES if name == "linestyle" else style_controls.MARKER_CHOICES if name == "marker" else {}
+        display = next((label for label, value in catalog.items() if value == display), display)
+        rows.extend([flags[name], mo.Html('<div style="font-size:.85em;overflow-wrap:anywhere;">'
+            f'Current individual setting: <strong>{escape(str(display))}</strong> · {current["count"]} editable</div>')])
+        rows.append(proposed[name])
+    rows.extend([apply, feedback,
+                 mo.md("Unchecked properties stay unchanged. Controls are styled only when selected. Global marker visibility still applies.")])
+    return mo.vstack(rows, gap=0.5)
+
+
 @dataclass(frozen=True)
 class PlotEditorState:
     error: str | None
@@ -82,6 +98,7 @@ class PlotEditorControls:
     line_width: Any = None
     section: Any = None
     condition_inspector: Any = None
+    batch_appearance: Any = None
 
 
 def condition_list_row(include: Any, condition: str, edit: Any, style: str | None,
@@ -135,6 +152,8 @@ def editor_sections(controls: PlotEditorControls, condition_section: Any, *, has
             mo.accordion({"Plot defaults: colors, lines, markers & standard error": mo.vstack([
                 controls.gradient, controls.line_width, controls.standard_error_visible,
             ], gap=0.65)}, lazy=False),
+            mo.accordion({"Batch appearance": controls.batch_appearance}, lazy=False)
+            if controls.batch_appearance is not None else mo.md(""),
             _optional(controls.condition_inspector),
         ], gap=0.65),
         "Axes": mo.vstack([

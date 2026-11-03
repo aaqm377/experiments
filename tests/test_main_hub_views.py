@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
+from unittest.mock import patch
 from types import SimpleNamespace
 
 import marimo as mo
@@ -426,12 +428,14 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("Range rationale", panel.text)
         self.assertIn("Exported IF01", panel.text)
 
-    def test_plot_editor_renders_unsaved_preview_and_save_controls(self):
+    @patch("functions.main_hub.views.plot_editor.master_visual_override_json", return_value="{}")
+    def test_plot_editor_renders_unsaved_preview_and_save_controls(self, _json):
         panel = render_plot_editor(
             PlotEditorState(
                 error=None,
                 plot=SimpleNamespace(
                     title="Signal over time",
+                    recipe={},
                     identity=SimpleNamespace(
                         output_stem="lum_graphs",
                         plot_key="01_signal_over_time",
@@ -470,7 +474,7 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("Edit one plot", panel.text)
         self.assertIn("Signal over time", panel.text)
         self.assertIn("Visual controls", panel.text)
-        self.assertIn("unsaved visual preview", panel.text)
+        self.assertIn("Unsaved visual changes", panel.text)
         self.assertIn("SAVE-CONFIRM", panel.text)
         self.assertIn("data:image/svg+xml;base64", panel.text)
 
@@ -479,6 +483,7 @@ class MainHubResultsViewTests(unittest.TestCase):
             error=None,
             plot=SimpleNamespace(
                 title="Signal",
+                recipe={},
                 identity=SimpleNamespace(output_stem="lum", plot_key="01_signal"),
             ),
             plot_count=1,
@@ -496,24 +501,30 @@ class MainHubResultsViewTests(unittest.TestCase):
             ylim=_marker("YLIM"), yscale=_marker("YSCALE"),
             condition_select_all=_marker("SELECT-ALL"), condition_clear_all=_marker("CLEAR-ALL"),
             condition_table=_marker("CONDITIONS"), auto_fit_conditions=_marker("AUTO-FIT"),
-            legend_label_fields=_marker("LEGEND-FIELDS"), font_sizes=_marker("FONT-SIZES"),
+            legend_label_fields=_marker("LEGEND-FIELDS"),
+            font_sizes=SimpleNamespace(elements={name: _marker("FONT-SIZES") for name in
+                ("title_fontsize", "legend_fontsize", "x_label_fontsize", "x_tick_fontsize", "y_label_fontsize", "y_tick_fontsize", "data_value_fontsize")}),
             history=_marker("UNDO-REDO"), condition_presets=_marker("CONDITION-PRESETS"),
             standard_error_visible=_marker("ERROR-TOGGLE"),
             line_width=_marker("LINE-WIDTH"),
         )
         self.assertIn("SELECT-ALL", render_plot_editor(state, controls).text)
-        self.assertIn("LEGEND-FIELDS", render_plot_editor(state, controls).text)
-        self.assertIn("FONT-SIZES", render_plot_editor(state, controls).text)
+        text_controls = replace(controls, section=SimpleNamespace(value="Title & legend"))
+        self.assertIn("LEGEND-FIELDS", render_plot_editor(state, text_controls).text)
+        self.assertIn("FONT-SIZES", render_plot_editor(state, text_controls).text)
         self.assertIn("UNDO-REDO", render_plot_editor(state, controls).text)
         self.assertIn("CONDITION-PRESETS", render_plot_editor(state, controls).text)
         panel_text = render_plot_editor(state, controls).text
-        self.assertLess(panel_text.index("ERROR-TOGGLE"), panel_text.index("CONDITION-PRESETS"))
-        self.assertLess(panel_text.index("CONDITIONS"), panel_text.index("LINE-WIDTH"))
-        self.assertLess(panel_text.index("LINE-WIDTH"), panel_text.index("AUTO-FIT"))
+        appearance = render_plot_editor(state, replace(controls, section=SimpleNamespace(value="Appearance"), batch_appearance=_marker("BATCH-STYLE"))).text
+        self.assertIn("ERROR-TOGGLE", appearance)
+        self.assertIn("LINE-WIDTH", appearance)
+        self.assertIn("BATCH-STYLE", appearance)
+        self.assertNotIn("CONDITION-PRESETS", appearance)
         invalid = PlotEditorState(**{**state.__dict__, "input_warning": "Light intervals must be JSON"})
-        invalid_panel = render_plot_editor(invalid, controls).text
-        for label in ("TITLE", "XLIM", "SERIES", "SAVE-CONFIRM", "Light intervals must be JSON", "last valid version"):
-            self.assertIn(label, invalid_panel)
+        for section, label in (("Title & legend", "TITLE"), ("Axes", "XLIM"), ("Transfer & advanced", "SERIES")):
+            invalid_panel = render_plot_editor(invalid, replace(controls, section=SimpleNamespace(value=section))).text
+            for text in (label, "SAVE-CONFIRM", "Light intervals must be JSON", "last valid version"):
+                self.assertIn(text, invalid_panel)
         legacy = PlotEditorState(**{**state.__dict__, "condition_filter_message": "Rerun Plotting"})
         self.assertIn("Rerun Plotting", render_plot_editor(legacy, controls).text)
 
@@ -522,6 +533,7 @@ class MainHubResultsViewTests(unittest.TestCase):
             error=None,
             plot=SimpleNamespace(
                 title="Signal",
+                recipe={},
                 identity=SimpleNamespace(output_stem="lum", plot_key="01_signal"),
             ),
             plot_count=1,
@@ -552,11 +564,13 @@ class MainHubResultsViewTests(unittest.TestCase):
         self.assertIn("Reviewing saved `v1`", panel.text)
         self.assertIn("never changes the old artifact", panel.text)
 
-    def test_plot_editor_places_stale_preview_below_live_preview_in_accordion(self):
+    @patch("functions.main_hub.views.plot_editor.master_visual_override_json", return_value="{}")
+    def test_plot_editor_places_stale_preview_below_live_preview_in_accordion(self, _json):
         state = PlotEditorState(
             error=None,
             plot=SimpleNamespace(
                 title="Signal",
+                recipe={},
                 identity=SimpleNamespace(output_stem="lum", plot_key="01_signal"),
             ),
             plot_count=1,

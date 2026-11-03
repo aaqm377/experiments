@@ -359,6 +359,15 @@ condition count. Groups combine with OR and always include positive/negative
 controls. **Apply presets** applies once; later visibility changes remain
 independent and undoable. Merely choosing preset groups changes no plot settings.
 
+Appearance → **Batch appearance** has a separate **Conditions to style** selection,
+with shortcuts to use the displayed conditions or clear the styling selection.
+Check only the properties to change: main color, line style, marker, or StdE color.
+Each property reports its current individual setting (or **Mixed**) and supported
+target count. Draft values do not affect the plot until **Apply batch appearance**.
+Apply validates the complete proposal and restores the ordinary controls in one
+Undo/Redo step. Unsupported targets are skipped with a warning; controls change
+only when explicitly selected. Visibility and unchecked properties stay unchanged.
+
 Axes offers **Auto / Manual** limits independently for X and Y. Manual exposes
 separate minimum/maximum numeric fields, preserving full captured precision.
 Auto rescales that axis; returning to Manual within the current editor keeps
