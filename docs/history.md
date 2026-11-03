@@ -11,6 +11,21 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-03
+
+### Metadata-field condition preset builder
+
+- Replaced the flat preset list with metadata-field and value selectors, retained
+  choices across fields, numeric value ordering, and a combined selection/count
+  preview. Apply preserves OR semantics, automatic control inclusion, source
+  condition order, later manual edits and Undo/Redo. Choosing groups is UI-only.
+- Validation: 30 focused history/preset/control tests, Marimo check and HTML
+  export; browser verification of retained choices, 8→6 conditions including
+  controls, and Undo back to all eight. No experiment artifacts saved.
+- Files: `main_hub.py`, `functions/main_hub/condition_presets.py`,
+  `functions/main_hub/views/plot_editor.py`, `tests/test_plot_edit_history.py`,
+  `docs/engineering/{main-hub,interactive-plot-iterations}.md`, `docs/history.md`.
+
 ## 2026-11-02
 
 ### Paired plot sliders and exact numeric entry

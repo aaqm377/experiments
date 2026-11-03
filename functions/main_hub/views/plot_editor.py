@@ -14,6 +14,18 @@ from functions.main_hub.views import plot_style_controls as style_controls
 from functions.main_hub.views import plot_range_controls as range_controls
 
 
+def preset_builder(field, values, selections, matched_count, apply):
+    summary = "".join(f'<li><strong>{escape(label)}:</strong> {escape(", ".join(items))}</li>'
+                      for label, items in selections.items())
+    return mo.vstack([
+        field, values,
+        mo.Html(f'<div style="overflow-wrap:anywhere;min-width:0;"><ul>{summary}</ul></div>') if summary else mo.md("Choose a field, then one or more values."),
+        mo.md(f"**{matched_count} conditions**, including controls."),
+        apply,
+        mo.md("Switch fields to add groups. Groups use OR and include controls. Apply once, then edit visibility freely."),
+    ], gap=0.5)
+
+
 @dataclass(frozen=True)
 class PlotEditorState:
     error: str | None

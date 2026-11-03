@@ -3616,11 +3616,11 @@ def _(
 @app.cell
 def _(mo):
     from functions.main_hub.plot_edit_history import EditHistory
-    from functions.main_hub.condition_presets import condition_presets, apply_condition_presets
+    from functions.main_hub.condition_presets import condition_presets, apply_condition_presets, group_condition_presets, FIELD_LABELS
     get_plot_edit_history, set_plot_edit_history = mo.state(None)
     get_plot_edit_restore, set_plot_edit_restore = mo.state((None, 0, {}))
     get_plot_edit_pending, set_plot_edit_pending = mo.state(None)
-    return EditHistory, apply_condition_presets, condition_presets, get_plot_edit_history, get_plot_edit_restore, get_plot_edit_pending, set_plot_edit_history, set_plot_edit_restore, set_plot_edit_pending
+    return EditHistory, apply_condition_presets, condition_presets, group_condition_presets, FIELD_LABELS, get_plot_edit_history, get_plot_edit_restore, get_plot_edit_pending, set_plot_edit_history, set_plot_edit_restore, set_plot_edit_pending
 
 
 @app.cell
@@ -3693,26 +3693,44 @@ def _(mo, get_plot_edit_history, get_plot_edit_restore, get_plot_edit_pending, p
 
 
 @app.cell
-def _(mo, condition_presets, apply_condition_presets, selected_editable_plot,
-      plot_editor_condition_key, plot_editor_auto_fit_value, set_plot_editor_conditions_state):
+def _(condition_presets, group_condition_presets, selected_editable_plot):
     plot_editor_condition_presets = condition_presets(selected_editable_plot.recipe) if selected_editable_plot else ()
-    plot_editor_preset_selector = mo.ui.multiselect(
-        options={preset.label: preset.id for preset in plot_editor_condition_presets},
-        value=[], label="Condition presets", full_width=True,
-        disabled=not plot_editor_condition_presets,
-    )
+    plot_editor_preset_groups = group_condition_presets(plot_editor_condition_presets)
+    return plot_editor_condition_presets, plot_editor_preset_groups
+
+
+@app.cell
+def _(mo, plot_editor_preset_groups, FIELD_LABELS):
+    field_options = {FIELD_LABELS[field]: field for field in plot_editor_preset_groups}
+    plot_editor_preset_field = mo.ui.dropdown(
+        options=field_options, value=next(iter(field_options), None),
+        label="Preset metadata field", full_width=True, disabled=not field_options)
+    plot_editor_preset_values = mo.ui.dictionary({
+        field: mo.ui.multiselect(options={preset.value: preset.id for preset in presets}, value=[],
+                                label=f"Condition presets · {FIELD_LABELS[field]}", full_width=True)
+        for field, presets in plot_editor_preset_groups.items()})
+    return plot_editor_preset_field, plot_editor_preset_values
+
+
+@app.cell
+def _(mo, apply_condition_presets, selected_editable_plot, plot_editor_condition_presets,
+      plot_editor_preset_groups, plot_editor_preset_field, plot_editor_preset_values, FIELD_LABELS,
+      plot_editor_condition_key, plot_editor_auto_fit_value, set_plot_editor_conditions_state, plot_editor_view):
+    selected_presets = [identity for identities in plot_editor_preset_values.value.values() for identity in identities]
+    preset_selection = apply_condition_presets(plot_editor_condition_presets, selected_presets,
+        [item["id"] for item in selected_editable_plot.recipe["conditions"]] if selected_editable_plot else ())
     def apply_selected_presets(_):
-        selected = apply_condition_presets(plot_editor_condition_presets, plot_editor_preset_selector.value,
-                                          [item["id"] for item in selected_editable_plot.recipe["conditions"]])
-        if selected:
-            set_plot_editor_conditions_state((plot_editor_condition_key, selected, plot_editor_auto_fit_value))
-    plot_editor_preset_apply = mo.ui.button(label="Apply presets", disabled=not plot_editor_condition_presets,
+        if preset_selection:
+            set_plot_editor_conditions_state((plot_editor_condition_key, preset_selection, plot_editor_auto_fit_value))
+    plot_editor_preset_apply = mo.ui.button(label="Apply presets", disabled=not selected_presets or selected_editable_plot is None,
                                           on_click=apply_selected_presets)
-    plot_editor_presets_panel = mo.vstack([
-        plot_editor_preset_selector, plot_editor_preset_apply,
-        mo.md("Selected presets are combined and include all positive/negative controls. Apply once, then edit individual conditions freely."),
-    ])
-    return plot_editor_condition_presets, plot_editor_presets_panel
+    preset_summary = {FIELD_LABELS[field]: [preset.value for preset in presets if preset.id in selected_presets]
+                      for field, presets in plot_editor_preset_groups.items() if plot_editor_preset_values.value[field]}
+    plot_editor_presets_panel = plot_editor_view.preset_builder(
+        plot_editor_preset_field,
+        plot_editor_preset_values.elements[plot_editor_preset_field.value] if plot_editor_preset_field.value else mo.md("No metadata presets available."),
+        preset_summary, len(preset_selection), plot_editor_preset_apply)
+    return (plot_editor_presets_panel,)
 
 
 @app.cell

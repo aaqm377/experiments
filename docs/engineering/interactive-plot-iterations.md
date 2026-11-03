@@ -733,8 +733,11 @@ session overhead, not per-edit snapshots. An explicit restoration acknowledgment
 prevents intermediate widget rebuilds from being recorded as edits or clearing
 Redo. Cleared numeric values remain cleared during restoration.
 
-Use **Condition presets** to choose one or more recorded metadata-value sets
-(for example `parameter_2_value = 100`) and click **Apply presets**. The selected
+Choose a **Preset metadata field**, then one or more **Condition presets** values
+for that field. Switching fields preserves earlier selections. A summary lists
+all selected field/value groups and the total condition count before Apply.
+Numeric values sort numerically. The builder uses recorded metadata-value sets
+(for example `parameter_2_value = 100`). Click **Apply presets**. The selected
 sets are combined by union and always include every positive and negative
 control. Available fields come from captured condition/legend metadata, not
 guesses from names, colors, or artist order. Numeric values such as `100` and

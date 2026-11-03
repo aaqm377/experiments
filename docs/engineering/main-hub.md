@@ -353,6 +353,12 @@ sections or inspected conditions preserves edits without adding history entries.
 The inspector displays the full wrapped condition identity, and the empty
 condition list remains safe to render.
 
+The Conditions preset builder first selects a **Preset metadata field**, then
+its values. Choices are retained across fields and summarized with the resulting
+condition count. Groups combine with OR and always include positive/negative
+controls. **Apply presets** applies once; later visibility changes remain
+independent and undoable. Merely choosing preset groups changes no plot settings.
+
 Axes offers **Auto / Manual** limits independently for X and Y. Manual exposes
 separate minimum/maximum numeric fields, preserving full captured precision.
 Auto rescales that axis; returning to Manual within the current editor keeps

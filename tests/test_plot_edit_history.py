@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import marimo as mo
 from functions.main_hub.plot_edit_history import EditHistory
-from functions.main_hub.condition_presets import condition_presets, apply_condition_presets
+from functions.main_hub.condition_presets import condition_presets, apply_condition_presets, group_condition_presets, FIELD_LABELS
 from functions.main_hub.views import plot_editor as view
 from test_plot_editor_controls import _cell_defining
 
@@ -64,7 +64,10 @@ class PlotEditHistoryTests(unittest.TestCase):
         controls = factory(mo, values, object(), view)
         # These are returned widget values, not private Marimo implementation state.
         self.assertIn("Restored", [item.value for item in controls if hasattr(item, "value")])
-        self.assertGreaterEqual(sum(item.value is None for item in controls if hasattr(item, "value")), 3)
+        decoded = [view.range_controls.number_value(item.value)
+                   if isinstance(item.value, dict) and item.value.get("kind") == "number" else item.value
+                   for item in controls if hasattr(item, "value")]
+        self.assertGreaterEqual(sum(value is None for value in decoded), 3)
         self.assertIsNone(view.restorable_number(mo, start=2, stop=30, value=None).value)
 
     def test_history_buttons_replay_without_writing_or_recording_an_extra_step(self):
@@ -112,6 +115,30 @@ class PlotEditHistoryTests(unittest.TestCase):
 
 
 class ConditionPresetTests(unittest.TestCase):
+    def test_grouped_builder_preserves_choices_and_applies_or_groups_in_source_order(self):
+        presets = condition_presets(self.recipe())
+        groups = group_condition_presets(presets)
+        self.assertEqual([p.value for p in groups["parameter_2_value"]], ["0", "100", "200"])
+        factory, dependencies = _cell_defining("plot_editor_preset_values")
+        self.assertNotIn("plot_editor_condition_key", dependencies)
+        field, values = factory(mo, groups, FIELD_LABELS)
+        values._update({"parameter_2_value": ["100"]})
+        field._update(["Selection"])
+        values._update({"selection": ["amp"]})
+        self.assertEqual(values.value["parameter_2_value"], [next(p.id for p in groups["parameter_2_value"] if p.value == "100")])
+        render, _ = _cell_defining("plot_editor_presets_panel")
+        buttons, applied = [], []
+        def button(**options):
+            buttons.append(options)
+            return mo.md(options["label"])
+        ui = SimpleNamespace(ui=SimpleNamespace(button=button), md=mo.md)
+        panel, = render(ui, apply_condition_presets, SimpleNamespace(recipe=self.recipe()), presets,
+            groups, field, values, FIELD_LABELS, "key", False, applied.append, view)
+        self.assertIn("Parameter 2 value", panel.text)
+        self.assertIn("Selection", panel.text)
+        buttons[0]["on_click"](None)
+        self.assertEqual(applied, [("key", ("n", "a", "b", "p", "c"), False)])
+
     def recipe(self):
         return {"conditions": [
             {"id": "n", "legend_metadata": {"control": "negative", "parameter_2_value": 0}},

@@ -11,12 +11,39 @@ FILTER_FIELDS = (
     "parameter_2_units", "control", "reference", "replicate",
 )
 
+FIELD_LABELS = {field: field.replace("_", " ").capitalize() for field in FILTER_FIELDS}
+
 
 @dataclass(frozen=True)
 class ConditionPreset:
     id: str
     label: str
     condition_ids: tuple[str, ...]
+
+    @property
+    def field(self):
+        return json.loads(self.id)[0]
+
+    @property
+    def value(self):
+        return json.loads(self.id)[1]
+
+
+def group_condition_presets(presets):
+    """Group the existing identity-safe presets without changing OR semantics."""
+    groups = {}
+    for field in FILTER_FIELDS:
+        values = [preset for preset in presets if preset.field == field]
+        if field.endswith("_value"):
+            def sort_value(preset):
+                try:
+                    return (0, Decimal(preset.value))
+                except InvalidOperation:
+                    return (1, preset.value.casefold())
+            values.sort(key=sort_value)
+        if values:
+            groups[field] = tuple(values)
+    return groups
 
 
 def condition_presets(recipe):
