@@ -201,12 +201,20 @@ def restorable_number(ui, **options):
 
 def changes_summary(changes):
     """Escaped, compact review against the loaded starting settings."""
-    rows = "".join('<tr>' + ''.join(f'<td style="padding:.25rem;overflow-wrap:anywhere;">{escape(text)}</td>'
-        for text in (change.section, change.label, change.before, change.after)) + '</tr>' for change in changes)
-    body = mo.Html('<div style="max-height:16rem;overflow:auto;min-width:0;">'
-        '<table style="width:100%;table-layout:fixed;font-size:.85em;"><thead><tr>'
-        '<th>Section</th><th>Setting</th><th>Starting</th><th>Current</th></tr></thead>'
-        f'<tbody>{rows}</tbody></table></div>') if rows else mo.md("No changes from the loaded starting settings.")
+    groups = []
+    for section in dict.fromkeys(change.section for change in changes):
+        entries = []
+        for change in (item for item in changes if item.section == section):
+            if change.details:
+                for identity, name, before, after in change.details:
+                    entries.append(f'<li><strong style="white-space:pre-wrap">{escape(identity)}</strong><br>'
+                        f'{escape(name)}: {escape(before)} → {escape(after)}</li>')
+            else:
+                entries.append(f'<li><strong>{escape(change.label)}</strong><br>'
+                    f'{escape(change.before)} → {escape(change.after)}</li>')
+        groups.append(f'<div><strong>{escape(section)}</strong><ul>{"".join(entries)}</ul></div>')
+    body = mo.Html('<div style="max-height:16rem;overflow:auto;min-width:0;overflow-wrap:anywhere;font-size:.9em;">'
+        + ''.join(groups) + '</div>') if groups else mo.md("No changes from the loaded starting settings.")
     return mo.accordion({f"Changes from starting settings ({len(changes)})": mo.vstack([
         mo.md("Compared with the version opened in this editor. Pasted JSON is a draft until Apply."), body])}, lazy=False)
 

@@ -24,6 +24,12 @@ class PlotEditChangesTests(unittest.TestCase):
         self.assertEqual({item.section for item in changes}, {"Title & legend", "Axes", "Appearance"})
         self.assertEqual(len(changes), 4)
         self.assertEqual(next(item.after for item in changes if item.field == "condition_styles"), "1 entry changed")
+        details = next(item.details for item in changes if item.field == "condition_styles")
+        self.assertEqual(details, (("a", "Color", "#123456", "#abcdef"), ("a", "Line style", "--", ":"), ("a", "Marker", "|", "D")))
+        from functions.main_hub.views.plot_editor import changes_summary
+        rendered = changes_summary(changes).text
+        self.assertIn("#123456 → #abcdef", rendered)
+        self.assertIn("Marker: | → D", rendered)
 
     def test_section_reset_is_atomic_preserves_other_invalid_drafts_and_palette_memory(self):
         current = deepcopy(self.starting)
@@ -62,3 +68,12 @@ class PlotEditChangesTests(unittest.TestCase):
         self.assertIn("&lt;script&gt;", text)
         self.assertNotIn("<script>", text)
         self.assertIn("Changes from starting settings (1)", text)
+
+    def test_condition_and_error_color_details_are_escaped(self):
+        from functions.main_hub.views.plot_editor import changes_summary
+        initial = {"standard_error_colors": {"<condition>": "#111111"}}
+        current = {"standard_error_colors": {"<condition>": "#222222"}}
+        text = changes_summary(describe_changes(initial, current)).text
+        self.assertIn("&lt;condition&gt;", text)
+        self.assertIn("StdE color: #111111 → #222222", text)
+        self.assertNotIn("<condition>", text)

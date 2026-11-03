@@ -376,7 +376,9 @@ style and StdE color; plot-wide palettes, other conditions and visibility remain
 independent. Resets form one Undo/Redo step and can recover unfinished inputs
 without requiring unrelated drafts to validate first. Unchanged scopes disable
 their reset button. **Changes from starting settings** above saving reviews
-starting/current values, including unapplied override drafts. Opening another
+starting/current values, including unapplied override drafts. Its wrapped list
+groups settings by section and names conditions with changed color, line style,
+marker or StdE color. Opening another
 plot or saved edit establishes a fresh reference. Navigation and preset/batch
 draft choices are not tracked as visual edits.
 

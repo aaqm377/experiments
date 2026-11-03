@@ -56,6 +56,7 @@ class FieldChange:
     label: str
     before: str
     after: str
+    details: tuple = ()
 
 
 def describe_changes(starting, current):
@@ -67,12 +68,26 @@ def describe_changes(starting, current):
                 continue
             before, after = starting.get(field), current.get(field)
             label = LABELS.get(field, field.replace("_", " ").capitalize())
+            details = []
+            if field in {"condition_styles", "standard_error_colors"} and isinstance(before, dict) and isinstance(after, dict):
+                for identity in sorted(before.keys() | after.keys()):
+                    old, new = before.get(identity), after.get(identity)
+                    if old == new:
+                        continue
+                    if field == "condition_styles" and isinstance(old, str) and isinstance(new, str):
+                        old_parts, new_parts = old.split("|", 2), new.split("|", 2)
+                        if len(old_parts) == len(new_parts) == 3:
+                            for name, left, right in zip(("Color", "Line style", "Marker"), old_parts, new_parts):
+                                if left.strip() != right.strip():
+                                    details.append((identity, name, _display(left.strip()), _display(right.strip())))
+                            continue
+                    details.append((identity, "StdE color" if field == "standard_error_colors" else "Style", _display(old), _display(new)))
             if isinstance(before, dict) and isinstance(after, dict):
                 count = sum(before.get(key) != after.get(key) for key in before.keys() | after.keys())
                 after_text = f"{count} entr{'y' if count == 1 else 'ies'} changed"
             else:
                 after_text = _display(after)
-            changes.append(FieldChange(section, field, label, _display(before), after_text))
+            changes.append(FieldChange(section, field, label, _display(before), after_text, tuple(details)))
     return tuple(changes)
 
 

@@ -13,6 +13,14 @@ Each session entry should include:
 
 ## 2026-11-03
 
+### Readable plot change summary
+
+- Replaced the narrow four-column table with a wrapped list grouped by section;
+  condition changes identify the condition and each changed appearance value.
+- Validated with 21 focused change-summary and view tests and Marimo check.
+- Files: `functions/main_hub/{plot_edit_changes.py,views/plot_editor.py}`,
+  `tests/test_plot_edit_changes.py`, `docs/engineering/main-hub.md`, `docs/history.md`.
+
 ### Plot editor change tracking and scoped resets
 
 - Added edited-section indicators, Reset section, Reset condition appearance,
