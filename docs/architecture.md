@@ -100,6 +100,9 @@ The repository is organized around a small set of stable responsibilities.
   Auto/Manual axis-limit and editable interval-row inputs. They retain existing
   string fields for history/reload/JSON transfer; scientific range and schedule
   validation remains in the editor/adapter.
+  The same widget boundary pairs bounded sliders with exact numeric entry for
+  line width, light opacity and X-label rotation; the notebook decodes their
+  values back to existing scalar fields before validation/history.
 - `functions/main_hub/plot_recompute.py` defines the narrow, data-affecting
   configuration draft boundary for normalization, aggregation, and curve-fit
   model changes. The Run Hub queues its required downstream stages and stores

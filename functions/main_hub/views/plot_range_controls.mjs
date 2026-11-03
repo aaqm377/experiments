@@ -54,7 +54,64 @@ function render({model, el}) {
   };
 
   let sync;
-  if (model.get('kind') === 'axis') {
+  if (model.get('kind') === 'number') {
+    const title = document.createElement('span'); title.textContent = model.get('label');
+    const row = document.createElement('div');
+    row.style.cssText = 'display:flex;align-items:center;gap:.5rem;min-width:0';
+    const slider = document.createElement('input'); slider.type = 'range';
+    const minimum = model.get('minimum'), maximum = model.get('maximum'), step = model.get('step');
+    slider.min = String(minimum); slider.max = String(maximum); slider.step = 'any';
+    slider.disabled = disabled; slider.setAttribute('aria-label', model.get('label') + ' slider');
+    slider.style.cssText = 'min-width:0;flex:1 1 5rem;width:100%';
+    const field = numeric(model.get('label'), () => commit(JSON.stringify(numberValue(field.input))));
+    field.input.step = String(step);
+    field.wrapper.firstChild.remove();
+    field.wrapper.style.cssText = 'min-width:0;flex:0 1 6.5rem';
+    const emptyLabel = model.get('empty_label');
+    const status = document.createElement('div');
+    status.style.cssText = 'display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.3rem;min-width:0;font-size:.9em';
+    const note = document.createElement('span'); note.style.overflowWrap = 'anywhere';
+    status.append(note);
+    if (emptyLabel) {
+      field.input.placeholder = 'Original';
+      status.append(button('Original', () => commit('null')));
+    }
+    const clamp = value => Math.min(maximum, Math.max(minimum, value));
+    const snap = value => clamp(Number((Math.round(value / step) * step).toFixed(8)));
+    const displayDraft = value => {
+      slider.value = String(value); field.input.value = String(value);
+      slider.setAttribute('aria-valuetext', String(value));
+    };
+    // Dragging updates the number locally. Only release sends a new plot value.
+    slider.addEventListener('input', () => displayDraft(snap(slider.valueAsNumber)));
+    slider.addEventListener('change', () => commit(JSON.stringify(snap(slider.valueAsNumber))));
+    const keys = ['ArrowRight','ArrowUp','ArrowLeft','ArrowDown','Home','End'];
+    slider.addEventListener('keydown', event => {
+      if (!keys.includes(event.key)) return;
+      event.preventDefault();
+      const value = event.key === 'Home' ? minimum : event.key === 'End' ? maximum :
+        slider.valueAsNumber + (['ArrowRight','ArrowUp'].includes(event.key) ? step : -step);
+      displayDraft(snap(value));
+    });
+    slider.addEventListener('keyup', event => {
+      if (keys.includes(event.key)) commit(JSON.stringify(snap(slider.valueAsNumber)));
+    });
+    row.append(slider, field.wrapper); root.append(title, row, status);
+    sync = () => {
+      const value = JSON.parse(model.get('value'));
+      setNumber(field.input, value);
+      // A coarse slider thumb never rounds/clamps the authoritative typed value.
+      const position = Number.isFinite(value) ? value : JSON.parse(model.get('seed'));
+      slider.value = String(clamp(position));
+      slider.setAttribute('aria-valuetext', value === null ? (emptyLabel || 'No value') : String(value));
+      const invalid = value === null ? !emptyLabel : value < minimum || value > maximum;
+      field.input.setAttribute('aria-invalid', String(Boolean(invalid)));
+      note.textContent = value === null ? (emptyLabel || 'Enter a number.') :
+        invalid ? `Outside slider range (${minimum} to ${maximum}); the exact entry is retained.` : '';
+      note.style.color = invalid ? '#b91c1c' : 'inherit';
+      status.style.display = emptyLabel || note.textContent ? 'flex' : 'none';
+    };
+  } else if (model.get('kind') === 'axis') {
     const axis = model.get('axis');
     let draft = axisBounds(model.get('value')) || axisBounds(model.get('seed')) || [0, 1];
     const label = document.createElement('label'); label.textContent = `${axis} limits`;

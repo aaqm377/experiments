@@ -3956,11 +3956,19 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
     has_data_lines = selected_editable_plot is not None and any(
         item.get("mark") == "line" and item.get("role") != "uncertainty"
         for item in selected_editable_plot.recipe.get("series", []))
-    plot_editor_line_width = plot_editor_view.restorable_number(
-        mo, value=plot_editor_default_values.get("line_width"), step=0.25,
-        label="Line width (pt; blank = original)", full_width=True,
+    plot_editor_line_width = plot_editor_view.range_controls.slider_number_input(
+        mo, plot_editor_default_values.get("line_width"), minimum=0.1, maximum=30, step=0.1,
+        label="Line width (pt; blank = original)", fallback=1.5, empty_label="Original widths",
         disabled=not has_data_lines)
     return (plot_editor_line_width,)
+
+
+@app.cell
+def _(plot_editor_line_width, plot_editor_light_schedule_alpha, plot_editor_x_tick_rotation, plot_editor_view):
+    plot_editor_line_width_value = plot_editor_view.range_controls.number_value(plot_editor_line_width.value)
+    plot_editor_light_alpha_value = plot_editor_view.range_controls.number_value(plot_editor_light_schedule_alpha.value)
+    plot_editor_rotation_value = plot_editor_view.range_controls.number_value(plot_editor_x_tick_rotation.value)
+    return plot_editor_line_width_value, plot_editor_light_alpha_value, plot_editor_rotation_value
 
 
 @app.cell
@@ -4033,13 +4041,9 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_x_tick_rotation = number(
-        start=-180,
-        stop=180,
-        step=5,
-        value=_defaults.get("x_tick_rotation", 0),
-        label="X-label rotation (degrees)",
-        full_width=True,
+    plot_editor_x_tick_rotation = plot_editor_view.range_controls.slider_number_input(
+        mo, _defaults.get("x_tick_rotation", 0), minimum=-360, maximum=360, step=1,
+        label="X-label rotation (degrees)", fallback=0,
         disabled=_disabled,
     )
     plot_editor_x_label_fields = mo.ui.multiselect(
@@ -4180,13 +4184,9 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
         full_width=True,
         disabled=_disabled,
     )
-    plot_editor_light_schedule_alpha = number(
-        start=0,
-        stop=1,
-        step=0.05,
-        value=_defaults.get("light_schedule_alpha", 0.45),
-        label="Opacity",
-        full_width=True,
+    plot_editor_light_schedule_alpha = plot_editor_view.range_controls.slider_number_input(
+        mo, _defaults.get("light_schedule_alpha", 0.45), minimum=0, maximum=1, step=0.01,
+        label="Opacity", fallback=0.45,
         disabled=_disabled,
     )
     plot_editor_light_schedule_type = mo.ui.dropdown(
@@ -4239,7 +4239,7 @@ def _(mo, plot_editor_light_schedule_type, plot_editor_light_schedule_enabled,
         mo.md(f"All schedule times below are in **{plot_editor_light_schedule_unit.value}**. Changing the unit keeps the entered numbers."),
         schedule_fields,
         mo.hstack([plot_editor_light_schedule_position, plot_editor_light_schedule_height], widths="equal", wrap=True),
-        mo.hstack([plot_editor_light_schedule_color, plot_editor_light_schedule_alpha], widths="equal", wrap=True),
+        plot_editor_light_schedule_color, plot_editor_light_schedule_alpha,
     ], gap=0.65)
     return (plot_editor_light_schedule,)
 
@@ -4331,7 +4331,7 @@ def _(
     plot_editor_condition_style_values,
     plot_editor_standard_error_visible,
     plot_editor_standard_error_color_values,
-    plot_editor_line_width,
+    plot_editor_line_width_value,
     plot_editor_gradient_enabled,
     plot_editor_gradient_palette,
     plot_editor_gradient_endpoints,
@@ -4345,7 +4345,7 @@ def _(
     plot_editor_height,
     plot_editor_legend_location,
     plot_editor_legend_visible,
-    plot_editor_light_schedule_alpha,
+    plot_editor_light_alpha_value,
     plot_editor_light_schedule_color,
     plot_editor_light_schedule_dark_duration,
     plot_editor_light_schedule_enabled,
@@ -4364,7 +4364,7 @@ def _(
     plot_editor_xlabel,
     plot_editor_xlim_value,
     plot_editor_xscale,
-    plot_editor_x_tick_rotation,
+    plot_editor_rotation_value,
     plot_editor_x_label_fields,
     plot_editor_selected_bar_timepoint,
     plot_editor_bar_timepoint_input,
@@ -4392,7 +4392,7 @@ def _(
         "xscale": plot_editor_xscale.value,
         "yscale": plot_editor_yscale.value,
         "xlim": plot_editor_xlim_value,
-        "x_tick_rotation": plot_editor_x_tick_rotation.value,
+        "x_tick_rotation": plot_editor_rotation_value,
         "x_label_fields": {
             field: field in plot_editor_x_label_fields.value
             for field in ("condition", "reporter", "condition_reporter", "parameter_1", "parameter_2")
@@ -4417,7 +4417,7 @@ def _(
         "light_schedule_position": plot_editor_light_schedule_position.value,
         "light_schedule_height": plot_editor_light_schedule_height.value,
         "light_schedule_color": plot_editor_light_schedule_color.value,
-        "light_schedule_alpha": plot_editor_light_schedule_alpha.value,
+        "light_schedule_alpha": plot_editor_light_alpha_value,
         "width_inches": plot_editor_width.value,
         "height_inches": plot_editor_height.value,
         "master_visual_override": plot_editor_master_visual_override.value,
@@ -4425,7 +4425,7 @@ def _(
         "condition_styles": plot_editor_condition_style_values,
         "standard_error_visible": plot_editor_standard_error_visible.value,
         "standard_error_colors": plot_editor_standard_error_color_values,
-        "line_width": plot_editor_line_width.value,
+        "line_width": plot_editor_line_width_value,
         "included_conditions": plot_editor_condition_selection,
         "auto_fit_conditions": plot_editor_auto_fit_conditions.value,
     }

@@ -200,6 +200,8 @@ class PlotEditorControlTests(unittest.TestCase):
         values.update(plot_editor_font_sizes=font_control, plot_editor_legend_label_fields=legend_control,
                       plot_editor_xlim_value="[-1, 2]", plot_editor_ylim_value="auto",
                       plot_editor_interval_value="[[60, 70]]",
+                      plot_editor_line_width_value=3.75, plot_editor_light_alpha_value=0.3333333333333333,
+                      plot_editor_rotation_value=-12.5,
                       plot_editor_condition_style_values={"a": "#123456 | -- | o"},
                       plot_editor_standard_error_color_values={"a": "#abcdef"},
                       plot_editor_legend_options=options, plot_editor_default_values=defaults,
@@ -214,6 +216,9 @@ class PlotEditorControlTests(unittest.TestCase):
         self.assertEqual(fields["xlim"], "[-1, 2]")
         self.assertEqual(fields["ylim"], "auto")
         self.assertEqual(fields["light_schedule_intervals"], "[[60, 70]]")
+        self.assertEqual(fields["line_width"], 3.75)
+        self.assertEqual(fields["light_schedule_alpha"], 0.3333333333333333)
+        self.assertEqual(fields["x_tick_rotation"], -12.5)
         self.assertEqual(fields["condition_styles"], {"a": "#123456 | -- | o"})
         self.assertEqual(fields["standard_error_colors"], {"a": "#abcdef"})
         self.assertEqual(fields["legend_identity_fields"], {field: field in legend_control.value for field in options})
@@ -270,8 +275,23 @@ class PlotEditorControlTests(unittest.TestCase):
         plot = SimpleNamespace(recipe={"series": [{"mark": "line"}]})
         original, = factory(mo, {}, plot, editor_view)
         restored, = factory(mo, {"line_width": 3.5}, plot, editor_view)
-        self.assertIsNone(original.value)
-        self.assertEqual(restored.value, 3.5)
+        self.assertIsNone(editor_view.range_controls.number_value(original.value))
+        self.assertEqual(editor_view.range_controls.number_value(restored.value), 3.5)
+        self.assertEqual(original.value["empty_label"], "Original widths")
+
+    def test_numeric_pairs_keep_exact_entries_without_clamping_or_coarse_rounding(self):
+        collect, dependencies = _cell_defining("plot_editor_line_width_value")
+        self.assertNotIn("plot_editor_section", dependencies)
+        self.assertNotIn("plot_editor_condition_selection", dependencies)
+        widget = editor_view.range_controls.slider_number_input
+        width = widget(mo, 3.75, label="Width", minimum=0.1, maximum=30, step=0.1)
+        alpha = widget(mo, 0.3333333333333333, label="Opacity", minimum=0, maximum=1, step=0.01)
+        rotation = widget(mo, -12.5, label="Rotation", minimum=-360, maximum=360, step=1)
+        self.assertEqual(collect(width, alpha, rotation, editor_view), (3.75, 0.3333333333333333, -12.5))
+        outside = widget(mo, 31.25, label="Width", minimum=0.1, maximum=30, step=0.1)
+        self.assertEqual(editor_view.range_controls.number_value(outside.value), 31.25)
+        empty = widget(mo, None, label="Width", minimum=0.1, maximum=30, step=0.1, empty_label="Original widths")
+        self.assertIsNone(editor_view.range_controls.number_value(empty.value))
 
     def test_range_controls_restore_exact_values_without_unit_or_view_dependencies(self):
         factory, dependencies = _cell_defining("plot_editor_xlim")

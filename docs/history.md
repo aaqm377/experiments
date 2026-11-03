@@ -13,6 +13,21 @@ Each session entry should include:
 
 ## 2026-11-02
 
+### Paired plot sliders and exact numeric entry
+
+- Added slider/number pairs for line width, light-schedule opacity and X-label
+  rotation. Drags update locally and commit on release, preserving typed
+  precision and existing validation, history, saved versions and JSON Apply.
+- Blank width or **Original** retains per-series widths. Other blank or invalid
+  entries remain recoverable instead of being silently reset or clamped.
+- Validation: 73 focused editor/adapter tests, Marimo check and HTML export.
+  Browser checks covered a whole drag reversed by one Undo, exact numeric
+  precision, Original reset, invalid-width recovery, numeric stepping, JSON
+  Apply and a 1,000-pixel viewport without page overflow. No run artifacts saved.
+- Files: `main_hub.py`, `functions/main_hub/views/plot_range_controls.{py,mjs}`,
+  `tests/test_plot_editor{,_controls}.py`, `docs/architecture.md`,
+  `docs/engineering/{main-hub,interactive-plot-iterations}.md`, `docs/history.md`.
+
 ### Structured axis limits and light schedule intervals
 
 - Replaced X/Y range strings with independent Auto/Manual selectors and precise

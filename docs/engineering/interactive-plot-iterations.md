@@ -595,6 +595,31 @@ iteration. A confirmed save produces a distinct new current-baseline `vN`.
 
 ## Stage 10 validation and rollout
 
+### Paired sliders and exact numbers
+
+The existing quantitative-widget boundary also provides paired slider/number
+controls for **Line width (pt; blank = original)** under Appearance → Plot
+defaults, light-schedule **Opacity**, and **X-label rotation (degrees)** under
+Axes. Slider ranges/steps are 0.1–30 pt / 0.1 pt, 0–1 / 0.01, and −360–360° / 1°.
+These are convenient adjustment steps; typed values retain full precision even
+between steps. The slider thumb's display position never changes a typed value.
+
+A drag changes only the local numeric display until release, then commits one
+value. Arrow/Home/End keys update the pair locally and commit on key release.
+Numbers commit on change/blur, suppressing duplicate commits. The line-width
+**Original** button clears the value, as does a blank number, retaining all
+captured per-series widths. The initial thumb position for a blank width is a
+starting point for adjustment, not an applied width. Other blank numbers remain
+incomplete and use the established preview warning/save gate. Out-of-range
+entries remain visible for correction and are validated by the adapter; they are
+never silently clamped to a slider endpoint.
+
+`RangeInput(kind="number")` uses the same local `.mjs` renderer as range inputs.
+The notebook reads and decodes the widget trait into the existing numeric
+`line_width`, `light_schedule_alpha`, and `x_tick_rotation` fields. Navigation does
+not recreate these controls; Undo/Redo, saved versions and JSON Apply restore
+both halves together without changing the saved schema or scientific data.
+
 ### Structured axis limits and light intervals
 
 The Axes section replaces range text syntax with an independent **Auto / Manual**

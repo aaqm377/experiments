@@ -35,6 +35,40 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_paired_numeric_controls_preserve_precise_values_and_reject_invalid_entries(self):
+        import marimo as mo
+        from functions.main_hub.views.plot_range_controls import slider_number_input, number_value
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            original = plot_editor_defaults(plot)
+            fields = {**original, "light_schedule_enabled": True}
+            for name, value, minimum, maximum, step in (
+                ("line_width", 3.75, 0.1, 30, 0.1),
+                ("light_schedule_alpha", 0.3333333333333333, 0, 1, 0.01),
+                ("x_tick_rotation", -12.5, -360, 360, 1),
+            ):
+                fields[name] = number_value(slider_number_input(mo, value, label=name,
+                    minimum=minimum, maximum=maximum, step=step).value)
+            preview = preview_plot_editor(plot, fields)
+            save_plot_editor_preview(run, preview)
+            restored = plot_editor_fields_from_recreation(plot, list_plot_editor_recreation_sources(run, plot)[0])
+            applied = apply_master_visual_override(plot, original, master_visual_override_json(plot, preview.overrides))
+            for values in (restored, applied):
+                for name in ("line_width", "light_schedule_alpha", "x_tick_rotation"):
+                    self.assertEqual(values[name], fields[name])
+            rendered = render_plot_recipe(plot.recipe, preview.overrides)
+            self.assertTrue(all(line.get_linewidth() == 3.75 for line in rendered.figure.axes[0].lines))
+            self.assertEqual(rendered.figure.axes[0].patches[-1].get_alpha(), fields["light_schedule_alpha"])
+            rendered.figure.clear()
+            for name, invalid in (("line_width", 31.25), ("light_schedule_alpha", 1.1), ("x_tick_rotation", 361)):
+                with self.subTest(name=name), self.assertRaises(PlotEditorError):
+                    preview_plot_editor(plot, {**fields, name: invalid})
+            cleared = number_value(slider_number_input(mo, None, label="Width", minimum=0.1,
+                maximum=30, step=0.1, empty_label="Original widths").value)
+            self.assertIsNone(cleared)
+            self.assertNotIn("line_width", preview_plot_editor(plot, {**original, "line_width": cleared}).overrides)
+
     def test_structured_ranges_keep_precision_and_schedule_units_through_save_and_apply(self):
         import marimo as mo
         from functions.main_hub.views.plot_range_controls import axis_limit_input, interval_input
