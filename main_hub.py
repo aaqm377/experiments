@@ -3972,12 +3972,12 @@ def _(plot_batch_targets):
 @app.cell
 def _(mo, plot_edit_context, selected_editable_plot, set_batch_targets, plot_editor_condition_selection):
     batch_selection_disabled = selected_editable_plot is None or not selected_editable_plot.recipe.get("conditions")
-    plot_batch_selection_actions = mo.hstack([
+    plot_batch_selection_actions = mo.vstack([
         mo.ui.button(label="Use displayed conditions", disabled=batch_selection_disabled,
             on_click=lambda _: set_batch_targets(lambda current: (plot_edit_context, tuple(plot_editor_condition_selection), current[2] + 1))),
         mo.ui.button(label="Clear styling selection", disabled=batch_selection_disabled,
             on_click=lambda _: set_batch_targets(lambda current: (plot_edit_context, (), current[2] + 1))),
-    ], widths="equal", wrap=True)
+    ], gap=0.5)
     return (plot_batch_selection_actions,)
 
 

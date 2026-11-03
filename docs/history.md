@@ -25,6 +25,8 @@ Each session entry should include:
   Undo/Redo and a 1,000-pixel viewport without horizontal overflow. No run
   artifacts saved. Fixed conditional color-widget mounting and read checkbox
   children directly to keep all enabled properties in the batch.
+  A final narrow-pane screenshot also prompted vertically stacking the styling
+  shortcuts to prevent their labels overlapping the target count.
 - Files: `main_hub.py`, `functions/main_hub/condition_batch.py`,
   `functions/main_hub/views/plot_editor.{py,css}`, three editor/view test files
   plus `tests/test_condition_batch.py`, `docs/architecture.md`,
