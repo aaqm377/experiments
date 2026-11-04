@@ -106,6 +106,8 @@ Before assigning wells, the setup workspace provides an editable **Experimental 
 The Conditions stage is optional. Plate layout keeps plate selection and the
 current type visible; **Manage plates** contains the add/remove controls, and
 **How to select and copy wells** contains the selection and clipboard guide.
+The legacy desktop designer and saved-run rename controls are available under
+**Additional tools** below the setup stage.
 
 Markdown and CSV downloads appear once the plan has at least one filled row. When a non-empty plan is present at save time, the hub also records it in the run's canonical Obsidian note under `## Condition plan`, immediately before `## Plate setup`. Clone and edit initialization reloads that generated block into the table, so the plan is durable alongside the layout. The generated block can be updated by saving the setup again without disturbing user-authored text outside its markers. An empty plan leaves the note unchanged.
 

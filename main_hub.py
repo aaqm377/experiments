@@ -5451,7 +5451,6 @@ def _(
     setup_review_state,
     setup_start_controls,
     setup_view,
-    setup_rename_panel,
     setup_section,
 ):
     integrated_setup_panel = setup_view.render_integrated_setup(
@@ -5462,7 +5461,6 @@ def _(
         setup_review_state,
         setup_review_controls,
         configuration_panel=config_builder_panel,
-        rename_panel=setup_rename_panel,
         section=setup_section,
         configuration_state=config_builder_state,
         confirmed=bool(integrated_save_confirm.value),
@@ -5580,13 +5578,13 @@ def _(
     config_pending_setup,
     integrated_setup_panel,
     legacy_setup_panel,
+    setup_rename_panel,
     mo,
 ):
     setup_panel = mo.vstack(
         [
-            legacy_setup_panel,
-            mo.md("---"),
             integrated_setup_panel,
+            mo.accordion({"Additional tools": mo.vstack([legacy_setup_panel, setup_rename_panel], gap=0.5)}, lazy=False),
         ],
         gap=1,
     )

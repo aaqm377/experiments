@@ -13,6 +13,13 @@ Each session entry should include:
 
 ## 2026-11-04
 
+### Additional setup tools
+
+- Grouped the legacy designer and saved-run rename controls under Additional
+  tools below the staged setup workspace.
+- Validation: Marimo check and HTML export.
+- Files: `main_hub.py`, `docs/engineering/main-hub.md`, `docs/history.md`.
+
 ### Compact processing workspace
 
 - Moved source selection alongside the execution plan, grouped execution
@@ -27,7 +34,8 @@ Each session entry should include:
 - Added a pre-save checklist for the draft, matching workbook preview, review
   confirmation and applicable configuration and overwrite-name requirements.
   A stale preview is shown as needing regeneration; saving still revalidates.
-- Validation: setup view and save-path tests, Marimo check and HTML export.
+- Validation: setup view and save-path tests, Marimo check and HTML export;
+  browser verification confirmed the checklist reacts to review confirmation.
 - Files: `main_hub.py`, `functions/main_hub/views/setup.py`,
   `tests/test_main_hub_setup_views.py`, `docs/engineering/main-hub.md`, `docs/history.md`.
 
@@ -45,7 +53,8 @@ Each session entry should include:
 - Marked the condition plan optional and shortened its introduction. Grouped
   add/remove plate actions and selection/clipboard instructions in expandable
   panels while keeping the current plate selector and type visible.
-- Validation: 11 setup view tests and Marimo check.
+- Validation: setup view tests and Marimo check; browser verification confirmed
+  the plate management actions open in their expandable panel.
 - Files: `functions/main_hub/views/setup.py`, `docs/engineering/main-hub.md`,
   `docs/history.md`.
 
