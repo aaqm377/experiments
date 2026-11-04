@@ -333,10 +333,8 @@ def _layout_editor(
 ) -> Any:
     items = [
             mo.md(
-                "### Experimental condition plan\n"
-                "Brainstorm the distinct conditions first, then use this "
-                "table as a visual reference while assigning wells below. "
-                "Add or remove rows directly in the editor."
+                "### Experimental condition plan (optional)\n"
+                "Use this table to plan conditions before assigning wells."
             ),
             mo.callout(
                 "Planning only: this table is saved in the experiment note "
@@ -350,14 +348,12 @@ def _layout_editor(
                 {"Markdown preview": controls.condition_plan_preview},
                 lazy=False,
             ),
-            mo.md(
-                "### Plate layout\n"
-                "Click a well or drag across a rectangle to select multiple "
-                "wells. Hold Control or Command to add another region. Use "
-                "**Control/Command+C** and **Control/Command+V** while a plate "
-                "well is focused to copy and paste. A single selected well "
-                "loads its saved values in the editor on the right."
-            ),
+            mo.vstack([mo.md("### Plate layout"), mo.accordion({
+                "How to select and copy wells": mo.md(
+                    "Click a well or drag across a rectangle to select wells. "
+                    "Hold Control or Command to add a region. Use **Control/Command+C** "
+                    "and **Control/Command+V** while the plate is focused to copy and paste. "
+                    "Selecting one well loads its values in the editor.")}, lazy=False)], gap=0.5),
             mo.hstack(
                 [
                     controls.plate_selector,
@@ -369,23 +365,12 @@ def _layout_editor(
                 wrap=True,
                 gap=1,
             ),
-            mo.hstack(
-                [
-                    controls.new_plate_type,
-                    controls.add_plate,
-                    controls.remove_plate,
-                ],
-                widths=[1, 1, 1],
-                align="end",
-                wrap=True,
-                gap=1,
-            ),
-            mo.callout(
-                "Adding creates a blank trailing plate. Removing deletes only "
-                "the selected plate from the draft, including its unsaved "
-                "layout, and renumbers later plates.",
-                kind="info",
-            ),
+            mo.accordion({"Manage plates": mo.vstack([
+                mo.hstack([controls.new_plate_type, controls.add_plate, controls.remove_plate],
+                    widths=[1, 1, 1], align="end", wrap=True, gap=1),
+                mo.md("Adding creates a blank plate. Removing deletes the selected plate's "
+                    "unsaved layout and renumbers later plates."),
+            ], gap=0.5)}, lazy=False),
             _message_notice(state.resize_error, state.resize_message),
             _plate_and_fields(state, controls),
         ]

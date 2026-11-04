@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-11-04
 
+### Compact condition planning and plate controls
+
+- Marked the condition plan optional and shortened its introduction. Grouped
+  add/remove plate actions and selection/clipboard instructions in expandable
+  panels while keeping the current plate selector and type visible.
+- Validation: 11 setup view tests and Marimo check.
+- Files: `functions/main_hub/views/setup.py`, `docs/engineering/main-hub.md`,
+  `docs/history.md`.
+
 ### Experiment Hub setup navigation and lifecycle
 
 - Organized setup into Start, Conditions, Plate layout, Configuration and
