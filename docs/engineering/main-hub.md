@@ -242,6 +242,12 @@ validation remains visible next to the pipeline selectors.
 
 ### Process a Run
 
+The processing workspace leads with the current execution plan and relevant
+source files. **Execution options and stage readiness** expands to reveal the
+execution mode, stage selector and readiness table. Attempt filters and history
+are under **Filter and browse attempts**; the selected attempt's status and
+cancellation controls remain visible, with its detailed log expandable.
+
 The selected run is matched to `.xlsx` files in:
 
 ```text

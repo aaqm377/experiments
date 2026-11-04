@@ -154,16 +154,12 @@ def render_pipeline_execution(
                 "reusable runtime caches, so plotting-only changes keep successful "
                 "upstream results."
             ),
-            mo.hstack(
-                [controls.execution_mode, controls.stage_selector],
-                widths="equal",
-                align="end",
-                wrap=True,
-                gap=1,
-            ),
             plan_notice,
-            status_table,
             _source_controls(state, controls, runs_import=runs_import),
+            mo.accordion({"Execution options and stage readiness": mo.vstack([
+                mo.hstack([controls.execution_mode, controls.stage_selector], widths="equal",
+                    align="end", wrap=True, gap=1), status_table,
+            ], gap=0.75)}, lazy=False),
             controls.notify_long_jobs,
             controls.confirm,
             controls.process,
@@ -272,14 +268,11 @@ def render_job_management(
                 "attempts remain queued, and attempts for the same run execute "
                 "one at a time. The queue and logs survive hub restarts."
             ),
-            mo.hstack(
-                [controls.search, controls.status_filter, controls.refresh],
-                widths=[2, 1, 1],
-                align="end",
-                wrap=True,
-                gap=1,
-            ),
-            _job_table(state),
+            mo.accordion({"Filter and browse attempts": mo.vstack([
+                mo.hstack([controls.search, controls.status_filter, controls.refresh],
+                    widths=[2, 1, 1], align="end", wrap=True, gap=1),
+                _job_table(state),
+            ], gap=0.75)}, lazy=False),
             controls.selected_job,
             _selected_job_details(state),
             controls.cancel,

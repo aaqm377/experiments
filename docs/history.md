@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-11-04
 
+### Compact processing workspace
+
+- Moved source selection alongside the execution plan, grouped execution
+  options and readiness details, and collapsed attempt filters/history while
+  retaining selected-attempt status and cancellation controls.
+- Validation: five process view tests.
+- Files: `functions/main_hub/views/process.py`, `docs/engineering/main-hub.md`,
+  `docs/history.md`.
+
 ### Setup review checklist
 
 - Added a pre-save checklist for the draft, matching workbook preview, review
