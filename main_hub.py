@@ -5431,6 +5431,13 @@ def _(
 
 
 @app.cell
+def _(mo):
+    setup_section = mo.ui.dropdown(options=["Start", "Conditions", "Plate layout", "Configuration", "Review & save"],
+        value="Start", label="Setup stage", full_width=True, allow_select_none=False)
+    return (setup_section,)
+
+
+@app.cell
 def _(
     config_builder_panel,
     config_pending_setup,
@@ -5442,6 +5449,7 @@ def _(
     setup_start_controls,
     setup_view,
     setup_rename_panel,
+    setup_section,
 ):
     integrated_setup_panel = setup_view.render_integrated_setup(
         setup_identity_state,
@@ -5450,8 +5458,9 @@ def _(
         setup_layout_controls,
         setup_review_state,
         setup_review_controls,
-        configuration_panel=config_builder_panel if config_pending_setup else None,
+        configuration_panel=config_builder_panel,
         rename_panel=setup_rename_panel,
+        section=setup_section,
     )
     return (integrated_setup_panel,)
 
@@ -5572,7 +5581,6 @@ def _(
             legacy_setup_panel,
             mo.md("---"),
             integrated_setup_panel,
-            mo.md("") if config_pending_setup else config_builder_panel,
         ],
         gap=1,
     )

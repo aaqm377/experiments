@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from html import escape
 from typing import Any
 
 import marimo as mo
@@ -23,14 +24,11 @@ def render_experiment_lifecycle(lifecycle: Any, controls: LifecycleControls) -> 
         "waiting": "Waiting",
         "blocked": "Blocked",
     }
-    rows = [
-        {
-            "Step": step.label,
-            "Status": state_labels.get(step.state, step.state.title()),
-            "Details": step.detail,
-        }
-        for step in lifecycle.steps
-    ]
+    cards = "".join('<div style="flex:1 1 9rem;min-width:0;border:1px solid #d1d5db;'
+        'border-radius:.35rem;padding:.4rem .6rem;overflow-wrap:anywhere;">'
+        f'<strong>{escape(step.label)}</strong><br>{escape(state_labels.get(step.state, step.state.title()))}</div>'
+        for step in lifecycle.steps)
+    details = mo.vstack([mo.md(f"**{step.label}** · {step.detail}") for step in lifecycle.steps], gap=0.3)
     title = lifecycle.run_name or "No run selected"
     return mo.vstack(
         [
@@ -39,16 +37,8 @@ def render_experiment_lifecycle(lifecycle: Any, controls: LifecycleControls) -> 
                 f"**Run:** `{title}`\n\n"
                 f"**Next:** {lifecycle.next_action}"
             ),
-            mo.ui.table(
-                rows,
-                selection=None,
-                pagination=False,
-                show_column_summaries=False,
-                show_data_types=False,
-                show_download=False,
-                show_search=False,
-                label="Setup-to-review progress",
-            ),
+            mo.Html(f'<div aria-label="Setup-to-review progress" style="display:flex;flex-wrap:wrap;gap:.5rem">{cards}</div>'),
+            mo.accordion({"Lifecycle details": details}, lazy=False),
             mo.hstack([controls.process, controls.open_results], justify="start", wrap=True, gap=0.75),
         ],
         gap=0.75,

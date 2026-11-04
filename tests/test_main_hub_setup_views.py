@@ -135,6 +135,31 @@ def _review(**overrides) -> SetupReviewState:
 
 
 class MainHubSetupViewTests(unittest.TestCase):
+    def test_setup_stages_show_relevant_controls_and_keep_save_after_configuration(self):
+        from types import SimpleNamespace
+        panels = {stage: render_integrated_setup(
+            _identity(), _start_controls(), _layout(), _layout_controls(), _review(), _review_controls(),
+            configuration_panel=_marker("YAML-BUILDER"), section=SimpleNamespace(value=stage)).text
+            for stage in ("Start", "Conditions", "Plate layout", "Configuration", "Review & save")}
+        self.assertIn("Experimental condition plan", panels["Conditions"])
+        self.assertNotIn("Experimental condition plan", panels["Plate layout"])
+        self.assertIn("Plate layout", panels["Plate layout"])
+        self.assertIn("YAML-BUILDER", panels["Configuration"])
+        self.assertNotIn("YAML-BUILDER", panels["Review & save"])
+        self.assertIn("Workbook preview", panels["Review & save"])
+        self.assertIn("SAVE-CONFIRM", panels["Review & save"])
+        self.assertIn(">SAVE<", panels["Review & save"])
+        self.assertNotIn(">SAVE<", panels["Start"])
+
+    def test_setup_stage_displays_errors_from_other_stages(self):
+        from types import SimpleNamespace
+        panel = render_integrated_setup(
+            _identity(), _start_controls(), _layout(layout_error="Invalid well"), _layout_controls(),
+            _review(preview_error="Preview failed"), _review_controls(),
+            section=SimpleNamespace(value="Conditions"))
+        self.assertIn("Plate layout: Invalid well", panel.text)
+        self.assertIn("Preview failed", panel.text)
+
     def test_configuration_builder_precedes_final_save(self):
         panel = render_integrated_setup(
             _identity(), _start_controls(), _layout(), _layout_controls(),

@@ -329,9 +329,9 @@ def _plate_and_fields(
 def _layout_editor(
     state: SetupLayoutState,
     controls: SetupLayoutControls,
+    section: str | None = None,
 ) -> Any:
-    return mo.vstack(
-        [
+    items = [
             mo.md(
                 "### Experimental condition plan\n"
                 "Brainstorm the distinct conditions first, then use this "
@@ -388,9 +388,8 @@ def _layout_editor(
             ),
             _message_notice(state.resize_error, state.resize_message),
             _plate_and_fields(state, controls),
-        ],
-        gap=1,
-    )
+        ]
+    return mo.vstack(items[:5] if section == "Conditions" else items[5:] if section == "Plate layout" else items, gap=1)
 
 
 def _edit_config_section(
@@ -566,10 +565,10 @@ def render_integrated_setup(
     *,
     configuration_panel: Any = None,
     rename_panel: Any = None,
+    section: Any = None,
 ) -> Any:
     """Render the integrated setup workflow from explicit state and controls."""
-    return mo.vstack(
-        [
+    items = [
             mo.md(
                 "## Integrated experiment setup\n"
                 "Start a family from scratch, inherit a previous layout, or "
@@ -604,9 +603,32 @@ def render_integrated_setup(
             ),
             review_controls.save,
             _save_notice(review),
-        ],
-        gap=1,
-    )
+        ]
+    if section is None:
+        return mo.vstack(items, gap=1)
+    current = section.value
+    stages = {
+        "Start": items[1:10],
+        "Conditions": [_layout_editor(layout, layout_controls, "Conditions")],
+        "Plate layout": [_layout_editor(layout, layout_controls, "Plate layout")],
+        "Configuration": [items[11], items[15]],
+        "Review & save": items[12:15] + items[16:],
+    }
+    status = ("Draft ready" if identity.draft else "Create a draft to continue")
+    preview_status = "Preview generated" if review.workbook_preview else "Preview needed before saving"
+    problems = []
+    if identity.initialize_error:
+        problems.append("Start: " + identity.initialize_error)
+    if layout.layout_error or layout.resize_error:
+        problems.append("Plate layout: " + (layout.layout_error or layout.resize_error))
+    if review.edit_config_error:
+        problems.append("Configuration: " + review.edit_config_error)
+    if review.preview_error or review.save_error:
+        problems.append("Review & save: " + (review.preview_error or review.save_error))
+    progress = " → ".join(f"**{name}**" if name == current else name for name in stages)
+    return mo.vstack([items[0], mo.md(progress), section,
+        mo.md(f"**Setup:** {status} · **Review:** {preview_status}"),
+        mo.callout("\n\n".join(problems), kind="warn") if problems else mo.md(""), *stages[current]], gap=1)
 
 
 def render_legacy_setup(

@@ -11,6 +11,22 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-04
+
+### Experiment Hub setup navigation and lifecycle
+
+- Organized setup into Start, Conditions, Plate layout, Configuration and
+  Review & save, with a stable stage selector, progress and draft/preview/error
+  notices. Configuration precedes preview and final save; controls retain their
+  existing state and validation. Replaced the lifecycle table with wrapping
+  status cards and expandable details.
+- Validation: setup/lifecycle view tests, save and configuration tests, Marimo
+  check and HTML export. Browser automation could not open an isolated test tab;
+  interactive navigation remains to be checked in the running application.
+- Files: `main_hub.py`, `functions/main_hub/views/{setup,lifecycle}.py`,
+  `tests/test_main_hub_setup_views.py`, `docs/engineering/main-hub.md`,
+  `docs/history.md`.
+
 ## 2026-11-03
 
 ### Readable plot change summary
