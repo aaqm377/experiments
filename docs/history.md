@@ -21,8 +21,10 @@ Each session entry should include:
   existing state and validation. Replaced the lifecycle table with wrapping
   status cards and expandable details.
 - Validation: setup/lifecycle view tests, save and configuration tests, Marimo
-  check and HTML export. Browser automation could not open an isolated test tab;
-  interactive navigation remains to be checked in the running application.
+  check and HTML export. A subsequent native Chrome check verified the lifecycle
+  strip, unsaved draft creation, stage navigation, retention of a typed condition
+  and its checkbox, configuration, and review controls. Well assignment and
+  final saving were not verified in that browser check; no run was saved.
 - Files: `main_hub.py`, `functions/main_hub/views/{setup,lifecycle}.py`,
   `tests/test_main_hub_setup_views.py`, `docs/engineering/main-hub.md`,
   `docs/history.md`.
