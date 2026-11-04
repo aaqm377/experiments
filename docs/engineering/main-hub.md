@@ -80,6 +80,9 @@ from the draft controls, so navigating keeps the existing draft and entered
 values. The lifecycle strip shows each run stage and its status; expandable
 details retain the underlying explanation and available navigation actions.
 Draft, preview and setup errors remain visible above the active setup stage.
+Review & save lists the draft, current-preview fingerprint, review confirmation,
+and applicable configuration/overwrite requirements. Save independently
+revalidates the actual draft and remains the final authority.
 
 For a new-family draft, the YAML builder is in **Configuration**, before the
 workbook preview and final **Save Experiment Setup** in **Review & save**. It

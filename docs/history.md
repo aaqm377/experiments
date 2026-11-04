@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-11-04
 
+### Setup review checklist
+
+- Added a pre-save checklist for the draft, matching workbook preview, review
+  confirmation and applicable configuration and overwrite-name requirements.
+  A stale preview is shown as needing regeneration; saving still revalidates.
+- Validation: setup view and save-path tests, Marimo check and HTML export.
+- Files: `main_hub.py`, `functions/main_hub/views/setup.py`,
+  `tests/test_main_hub_setup_views.py`, `docs/engineering/main-hub.md`, `docs/history.md`.
+
 ### Compact configuration stage
 
 - Grouped the generated YAML editor and selected-module details in expandable

@@ -160,6 +160,26 @@ class MainHubSetupViewTests(unittest.TestCase):
         self.assertIn("Plate layout: Invalid well", panel.text)
         self.assertIn("Preview failed", panel.text)
 
+    def test_review_checklist_detects_stale_preview_and_invalid_configuration(self):
+        from types import SimpleNamespace
+        draft = SimpleNamespace(mode="new", fingerprint="current", experiment_name="test", plate_format=96, num_plates=1)
+        config = SimpleNamespace(draft=SimpleNamespace(valid=False), draft_error=None, preview_error=None)
+        def render(preview, confirmed, cfg):
+            return render_integrated_setup(
+                _identity(draft=draft), _start_controls(), _layout(), _layout_controls(),
+                _review(workbook_preview=preview), _review_controls(),
+                section=SimpleNamespace(value="Review & save"), configuration_state=cfg, confirmed=confirmed).text
+        sheet = SimpleNamespace(name="Plate 1", rows=({"Row": "A", "1": "sample"},), fills=({"Row": None, "1": "#99ccff"},))
+        stale = render(SimpleNamespace(draft_fingerprint="old", sheets=[sheet], workbook_path=Path("/tmp/plate_setup.xlsx")), False, config)
+        self.assertIn("○ Current workbook preview", stale)
+        self.assertIn("○ Configuration valid", stale)
+        self.assertIn("○ Preview reviewed", stale)
+        ready = render(SimpleNamespace(draft_fingerprint="current", sheets=[sheet], workbook_path=Path("/tmp/plate_setup.xlsx")), True,
+            SimpleNamespace(draft=SimpleNamespace(valid=True), draft_error=None, preview_error=None))
+        self.assertIn("✓ Current workbook preview", ready)
+        self.assertIn("✓ Configuration valid", ready)
+        self.assertIn("✓ Preview reviewed", ready)
+
     def test_configuration_builder_precedes_final_save(self):
         panel = render_integrated_setup(
             _identity(), _start_controls(), _layout(), _layout_controls(),

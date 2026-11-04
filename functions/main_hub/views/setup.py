@@ -551,6 +551,9 @@ def render_integrated_setup(
     configuration_panel: Any = None,
     rename_panel: Any = None,
     section: Any = None,
+    configuration_state: Any = None,
+    confirmed: bool = False,
+    overwrite_name: str = "",
 ) -> Any:
     """Render the integrated setup workflow from explicit state and controls."""
     items = [
@@ -592,15 +595,29 @@ def render_integrated_setup(
     if section is None:
         return mo.vstack(items, gap=1)
     current = section.value
+    draft = identity.draft
+    preview = review.workbook_preview
+    checks = [("Setup draft", draft is not None),
+              ("Current workbook preview", bool(draft and preview and
+                   getattr(preview, "draft_fingerprint", None) == getattr(draft, "fingerprint", None))),
+              ("Preview reviewed", confirmed)]
+    if draft and draft.mode == "new":
+        checks.append(("Configuration valid", bool(configuration_state and configuration_state.draft
+            and configuration_state.draft.valid and not configuration_state.draft_error and not configuration_state.preview_error)))
+    if draft and draft.mode == "edit":
+        checks.extend([("Configuration valid", bool(review.edit_config_draft and review.edit_config_draft.valid and not review.edit_config_error)),
+                       ("Run name confirmed", overwrite_name.strip() == draft.experiment_name)])
+    checklist = mo.vstack([mo.md("### Before saving"), *[mo.md(f"{'✓' if ready else '○'} {label}")
+        for label, ready in checks], mo.md("Save rechecks these requirements against the current draft.")], gap=0.25)
     stages = {
         "Start": items[1:10],
         "Conditions": [_layout_editor(layout, layout_controls, "Conditions")],
         "Plate layout": [_layout_editor(layout, layout_controls, "Plate layout")],
         "Configuration": [items[11], items[15]],
-        "Review & save": items[12:15] + items[16:],
+        "Review & save": [checklist] + items[12:15] + items[16:],
     }
     status = ("Draft ready" if identity.draft else "Create a draft to continue")
-    preview_status = "Preview generated" if review.workbook_preview else "Preview needed before saving"
+    preview_status = "Current preview ready" if checks[1][1] else "Current preview needed before saving"
     problems = []
     if identity.initialize_error:
         problems.append("Start: " + identity.initialize_error)

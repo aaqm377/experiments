@@ -5440,7 +5440,10 @@ def _(mo):
 @app.cell
 def _(
     config_builder_panel,
+    config_builder_state,
     config_pending_setup,
+    integrated_save_confirm,
+    integrated_overwrite_name,
     setup_identity_state,
     setup_layout_controls,
     setup_layout_state,
@@ -5461,6 +5464,9 @@ def _(
         configuration_panel=config_builder_panel,
         rename_panel=setup_rename_panel,
         section=setup_section,
+        configuration_state=config_builder_state,
+        confirmed=bool(integrated_save_confirm.value),
+        overwrite_name=str(integrated_overwrite_name.value or ""),
     )
     return (integrated_setup_panel,)
 
