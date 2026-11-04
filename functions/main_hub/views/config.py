@@ -229,12 +229,13 @@ def render_config_builder(
             ),
             controls.analysis_selector,
             controls.plotting_selector,
-            _selection_table(state),
-            controls.preview_editor,
+            mo.accordion({"Selected module details": _selection_table(state)}, lazy=False)
+                if state.selected_rows else mo.md(""),
+            mo.accordion({"Edit generated YAML": controls.preview_editor}, lazy=False),
             _validation_notice(state),
             (mo.callout(
                 "This YAML belongs to the unsaved setup draft. Review it, then "
-                "use Save Experiment Setup below to save the full run together.",
+                "open Review & save to save the full run together.",
                 kind="info",
             ) if state.pending_setup else controls.write_confirm),
             mo.md("") if state.pending_setup else controls.write_button,

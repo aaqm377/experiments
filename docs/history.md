@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-11-04
 
+### Compact configuration stage
+
+- Grouped the generated YAML editor and selected-module details in expandable
+  panels while keeping pipeline selectors and validation visible. Updated the
+  save guidance for the staged setup flow.
+- Validation: configuration view tests.
+- Files: `functions/main_hub/views/config.py`, `tests/test_main_hub_config_views.py`,
+  `docs/engineering/main-hub.md`, `docs/history.md`.
+
 ### Compact condition planning and plate controls
 
 - Marked the condition plan optional and shortened its introduction. Grouped

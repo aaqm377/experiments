@@ -234,6 +234,8 @@ The builder also:
 - Requires explicit confirmation and stores the previous file as `master_config.before-main-hub.yaml`.
 
 Choose all modules before editing because changing a selector regenerates the draft. A successful write preserves the draft text exactly, including any comments or formatting added in the editor.
+The generated YAML editor and selected-module details sit in expandable panels;
+validation remains visible next to the pipeline selectors.
 
 ### Process a Run
 
