@@ -389,6 +389,16 @@ also available as **Original condition order**. Off uses the standard Matplotlib
 categorical color cycle across all linked conditions. The condition editor starts
 with those exact cycle HEX values for both lines and bars.
 
+**Apply gradient** removes existing individual main-color overrides and
+condition-owned advanced line/bar color overrides for displayed conditions with
+known roles. It leaves hidden conditions, line/marker styles, uncertainty
+colors and bar replicate points untouched. A control-only selection switches
+legacy control coloring to automatic so the chosen palette is visible. The
+proposal is validated and committed to normal editor controls as one Undo/Redo
+action. Later individual condition color edits take precedence again. Settings
+continue to update the live preview as they are changed; Apply resolves prior
+color overrides rather than creating a persistent mask.
+
 The control gradient endpoints are editable and initially seeded from the
 captured negative/positive colors. Existing saved gradient payloads retain their
 original fixed control colors; **Control colors** can switch them to the automatic

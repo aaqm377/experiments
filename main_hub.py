@@ -4506,7 +4506,50 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
 
 
 @app.cell
-def _(mo, plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_editor_gradient_endpoints, plot_editor_color_options, plot_editor_gradient_parameter, plot_editor_control_gradient_mode):
+def _(mo, selected_editable_plot):
+    plot_gradient_apply_button = mo.ui.button(value=0, on_click=lambda count: count + 1,
+        label="Apply gradient", disabled=selected_editable_plot is None)
+    return (plot_gradient_apply_button,)
+
+
+@app.cell
+def _(mo):
+    get_gradient_apply_consumed, set_gradient_apply_consumed = mo.state(None)
+    get_gradient_apply_feedback, set_gradient_apply_feedback = mo.state(None)
+    return get_gradient_apply_consumed, set_gradient_apply_consumed, get_gradient_apply_feedback, set_gradient_apply_feedback
+
+
+@app.cell
+def _(EditHistory, PlotEditorError, plot_gradient_apply_button, plot_edit_context, plot_editor_fields,
+      selected_editable_plot, selected_run, preview_plot_editor, get_plot_edit_pending,
+      get_plot_edit_history, get_plot_edit_restore, set_plot_edit_pending, set_plot_edit_history,
+      set_plot_edit_restore, get_gradient_apply_consumed, set_gradient_apply_consumed, set_gradient_apply_feedback):
+    from functions.main_hub.plot_editor import apply_gradient_to_displayed_conditions
+    gradient_event = (plot_edit_context, plot_gradient_apply_button.value)
+    plot_gradient_applied = bool(gradient_event[1]) and gradient_event != get_gradient_apply_consumed()
+    if plot_gradient_applied:
+        set_gradient_apply_consumed(gradient_event)
+        try:
+            if get_plot_edit_pending() is not None:
+                raise PlotEditorError("Wait for the previous update, then apply again.")
+            proposed = apply_gradient_to_displayed_conditions(selected_editable_plot, plot_editor_fields)
+            preview_plot_editor(selected_run, selected_editable_plot, proposed)
+            if proposed != plot_editor_fields:
+                history = get_plot_edit_history()
+                if history is None or history.key != plot_edit_context:
+                    history = EditHistory.start(plot_edit_context, plot_editor_fields)
+                set_plot_edit_pending((plot_edit_context, proposed))
+                set_plot_edit_history(history.record(proposed))
+                set_plot_edit_restore((plot_edit_context, get_plot_edit_restore()[1] + 1, proposed))
+            set_gradient_apply_feedback((plot_edit_context, "success", "Gradient applied to displayed conditions. Their individual colors can be edited again."))
+        except PlotEditorError as error:
+            set_gradient_apply_feedback((plot_edit_context, "warn", str(error)))
+    return (plot_gradient_applied,)
+
+
+@app.cell
+def _(mo, plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_editor_gradient_endpoints, plot_editor_color_options, plot_editor_gradient_parameter, plot_editor_control_gradient_mode, plot_gradient_apply_button, get_gradient_apply_feedback, plot_edit_context):
+    _gradient_feedback = get_gradient_apply_feedback()
     plot_editor_gradient_panel = mo.vstack([
         plot_editor_gradient_enabled,
         mo.vstack([
@@ -4518,6 +4561,9 @@ def _(mo, plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_edito
                 plot_editor_gradient_endpoints.elements[f"{plot_editor_gradient_palette.value}_high"],
             ], widths="equal"),
             mo.md("Controls use their control gradient alongside experimental conditions; when displayed alone they use the selected palette. Missing or nonnumeric values use standard colors. Individual HEX edits override gradients; bar data points stay unchanged."),
+            plot_gradient_apply_button,
+            mo.md("Apply replaces main-color edits for displayed conditions. Line styles, markers and StdE colors stay unchanged."),
+            mo.callout(_gradient_feedback[2], kind=_gradient_feedback[1]) if _gradient_feedback and _gradient_feedback[0] == plot_edit_context else mo.md(""),
         ]) if plot_editor_gradient_enabled.value else mo.md("Standard unique condition colors; individual HEX edits override the cycle. Control HEX fields apply with Gradient on."),
         mo.hstack([
             plot_editor_color_options.elements["gradient_negative"],

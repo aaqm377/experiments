@@ -35,6 +35,46 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_apply_gradient_replaces_displayed_colors_preserves_other_styles_and_undo(self):
+        from functions.main_hub.plot_editor import apply_gradient_to_displayed_conditions
+        from functions.main_hub.plot_edit_history import EditHistory
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            plot.recipe["conditions"][0]["legend_metadata"]["control"] = "positive"
+            defaults = plot_editor_defaults(plot)
+            fields = copy.deepcopy(defaults)
+            fields.update(gradient_enabled=True, gradient_control_mode="legacy", gradient_palette="Green",
+                          gradient_low="#b3ffb3", gradient_high="#008000", included_conditions=("condition-a",))
+            fields["condition_styles"]["condition-a"] = "#112233 | : | s"
+            fields["condition_styles"]["condition-b"] = "#445566 | - | none"
+            fields["series"] = json.dumps({"line-1": {"color": "#123456", "linewidth": 4}, "line-2": {"color": "#abcdef"}})
+            original = copy.deepcopy(fields)
+            updated = apply_gradient_to_displayed_conditions(plot, fields)
+            self.assertEqual(fields, original)
+            self.assertEqual(updated["gradient_control_mode"], "auto")
+            self.assertEqual(updated["condition_styles"]["condition-a"], defaults["condition_styles"]["condition-a"].split("|")[0].strip() + " | : | s")
+            self.assertEqual(updated["condition_styles"]["condition-b"], original["condition_styles"]["condition-b"])
+            self.assertEqual(json.loads(updated["series"]), {"line-1": {"linewidth": 4}, "line-2": {"color": "#abcdef"}})
+            self.assertEqual(updated["standard_error_colors"], original["standard_error_colors"])
+            preview = preview_plot_editor(run, plot, updated)
+            self.assertNotIn("condition-a", preview.overrides.get("condition_colors", {}))
+            self.assertEqual(preview.overrides["condition_colors"]["condition-b"], "#445566")
+            history = EditHistory.start("p", fields).record(updated)
+            self.assertEqual(len(history.undo), 1)
+            self.assertEqual(history.step().current, original)
+            self.assertEqual(history.step().step(True).current, updated)
+            updated["condition_styles"]["condition-a"] = "#ff00ff | : | s"
+            self.assertEqual(preview_plot_editor(run, plot, updated).overrides["condition_colors"]["condition-a"], "#ff00ff")
+            plot_with_errors = copy.deepcopy(plot)
+            error_line = copy.deepcopy(plot_with_errors.recipe["series"][0])
+            error_line.update(id="error-line", role="uncertainty", mark="line", condition_id="condition-a")
+            plot_with_errors.recipe["series"].append(error_line)
+            fields_with_errors = copy.deepcopy(original)
+            fields_with_errors["series"] = json.dumps({"error-line": {"color": "#aabbcc"}})
+            untouched = apply_gradient_to_displayed_conditions(plot_with_errors, fields_with_errors)
+            self.assertEqual(json.loads(untouched["series"])["error-line"]["color"], "#aabbcc")
+
     def test_resets_use_loaded_iteration_and_leave_other_sections_editable(self):
         from functions.main_hub.plot_edit_changes import reset_section, reset_condition, SECTION_FIELDS
         with tempfile.TemporaryDirectory() as tmpdir:

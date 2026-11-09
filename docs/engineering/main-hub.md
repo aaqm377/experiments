@@ -404,6 +404,14 @@ displayed, the selected color palette applies to them instead. Existing saved
 gradients retain their original fixed control colors and can be switched to the
 automatic control gradient using **Control colors**.
 
+**Apply gradient** replaces existing main-color overrides for displayed,
+recognized conditions, so the selected palette takes precedence. Subsequent
+individual color edits take precedence again. Hidden conditions, line styles,
+markers, bar data-point colors and independently edited StdE colors are
+preserved. On a control-only plot, Apply also switches a legacy fixed-control
+setting to the automatic mode needed for the selected palette. Apply is one
+Undo/Redo action; the saved iteration being edited is never changed.
+
 Appearance → **Batch appearance** has a separate **Conditions to style** selection,
 with shortcuts to use the displayed conditions or clear the styling selection.
 Check only the properties to change: main color, line style, marker, or StdE color.

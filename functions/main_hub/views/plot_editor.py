@@ -134,7 +134,7 @@ def condition_inspector(selector: Any, style: Any, error_color: Any, error: str 
                 f'<strong>{escape(identity or "")}</strong></div>'), body,
         error_color if error_color is not None else mo.md("**StdE:** No independently editable uncertainty.") if identity is not None else mo.md(""),
         mo.callout(error, kind="warn") if error else mo.md(""),
-        mo.md("Main color edits override the palette for this condition. StdE color is independent. Line and marker choices apply to condition-owned data lines."),
+        mo.md("Main color edits override the palette for this condition. After Apply gradient, this field shows the original individual color while the plot uses the gradient; change it to set a new override. StdE color is independent. Line and marker choices apply to condition-owned data lines."),
     ], gap=0.5)
 
 

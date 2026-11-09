@@ -13,6 +13,18 @@ Each session entry should include:
 
 ## 2026-11-09
 
+### Apply gradient over prior condition colors
+
+- Added Apply gradient to replace displayed conditions' explicit main-color
+  choices while preserving hidden colors, line styles, markers, uncertainty
+  colors and bar replicate points. A control-only legacy selection switches to
+  automatic coloring; later individual edits override the gradient again.
+- Validated with editor/controller/adapter tests, Marimo check and HTML export.
+  Browser and in-memory checks of `261104_mag_test_r8` Plot (3) v1 showed green
+  lines after Apply and one-step Undo; its saved v1 and StdE colors were unchanged.
+- Files: `main_hub.py`, `functions/main_hub/plot_editor.py`, `functions/main_hub/views/plot_editor.py`,
+  `tests/test_plot_editor{,_controls}.py`, `docs/engineering/{main-hub,interactive-plot-iterations}.md`, `docs/history.md`.
+
 ### Context-sensitive control gradients
 
 - Reused the existing negative/positive control colors as editable endpoints of

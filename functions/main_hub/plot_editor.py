@@ -1232,6 +1232,60 @@ def _condition_style_overrides(
     return overrides
 
 
+def apply_gradient_to_displayed_conditions(plot: EditablePlotRecipe, fields: Mapping[str, object]) -> dict[str, object]:
+    """Let the selected gradient replace displayed conditions' explicit main colors.
+
+    Other style properties, hidden conditions, and independently styled error
+    artists remain untouched. The complete proposal is validated by the caller.
+    """
+    if not fields.get("gradient_enabled"):
+        raise PlotEditorError("Enable Use Gradient before applying it.")
+    selected = set(fields.get("included_conditions", ()))
+    if not selected:
+        raise PlotEditorError("Select at least one condition to display before applying a gradient.")
+    eligible = {item["id"] for item in plot.recipe.get("conditions", [])
+                if item.get("id") in selected and condition_role(item) in {"negative", "positive", "experimental"}}
+    if not eligible:
+        raise PlotEditorError("No displayed conditions have a recognized experimental or control role for the gradient.")
+    defaults = plot_editor_defaults(plot)["condition_styles"]
+    result = copy.deepcopy(dict(fields))
+    styles = result["condition_styles"]
+    for identity in eligible & defaults.keys():
+        current = styles.get(identity, defaults[identity])
+        parts = current.split("|", 2) if isinstance(current, str) else []
+        if len(parts) != 3:
+            raise PlotEditorError(f"Fix the appearance for {identity!r} before applying the gradient.")
+        parts[0] = defaults[identity].split("|", 2)[0].strip()
+        styles[identity] = " | ".join(part.strip() for part in parts)
+    series_styles = dict(_parse_series_text(str(result["series"])))
+    series_changed = False
+    is_bar = any(item.get("mark") == "bar" for item in plot.recipe.get("series", []))
+    for artist in plot.recipe.get("series", []):
+        if artist.get("mark") not in {"line", "bar"} or artist.get("role") == "uncertainty":
+            continue
+        if is_bar and artist.get("mark") == "line" and artist.get("style", {}).get("linestyle") in {"none", "None", ""}:
+            continue
+        identities = ([artist["condition_id"]] if artist.get("condition_id") else artist.get("condition_ids", []))
+        key = str(artist.get("id"))
+        style = series_styles.get(key)
+        if identities and set(identities).issubset(eligible) and isinstance(style, Mapping) and "color" in style:
+            clean = dict(style)
+            clean.pop("color")
+            series_changed = True
+            if clean:
+                series_styles[key] = clean
+            else:
+                series_styles.pop(key)
+    if series_changed:
+        result["series"] = json.dumps(series_styles, sort_keys=True)
+    active = [item for item in plot.recipe.get("conditions", []) if item.get("id") in selected]
+    if active and not any(condition_role(item) == "experimental" for item in active):
+        # A legacy fixed-control iteration needs automatic mode for a control-only
+        # selection to follow the newly applied palette.
+        result["gradient_control_mode"] = "auto"
+    return result
+
+
 def condition_style_validation_errors(
     plot: EditablePlotRecipe,
     value: object,

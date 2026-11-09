@@ -28,6 +28,33 @@ def _cell_defining(name):
 
 
 class PlotEditorControlTests(unittest.TestCase):
+    def test_gradient_apply_commits_one_history_action_and_consumes_click(self):
+        from functions.main_hub.plot_edit_history import EditHistory
+        factory, _ = _cell_defining("plot_gradient_applied")
+        before = {"condition_styles": {"a": "#123456 | - | o"}}
+        after = {"condition_styles": {"a": "#abcdef | - | o"}}
+        setters = {name: Mock() for name in ("set_plot_edit_pending", "set_plot_edit_history", "set_plot_edit_restore", "set_gradient_apply_consumed", "set_gradient_apply_feedback")}
+        arguments = dict(EditHistory=EditHistory, PlotEditorError=PlotEditorError,
+            plot_gradient_apply_button=SimpleNamespace(value=1), plot_edit_context="key", plot_editor_fields=before,
+            selected_editable_plot=object(), selected_run=object(), preview_plot_editor=Mock(),
+            get_plot_edit_pending=lambda: None, get_plot_edit_history=lambda: EditHistory.start("key", before),
+            get_plot_edit_restore=lambda: ("key", 0, {}), get_gradient_apply_consumed=lambda: None, **setters)
+        with patch("functions.main_hub.plot_editor.apply_gradient_to_displayed_conditions", return_value=after):
+            factory(**arguments)
+            history = setters["set_plot_edit_history"].call_args.args[0]
+            self.assertEqual(history.step().current, before)
+            self.assertEqual(setters["set_plot_edit_restore"].call_args.args[0], ("key", 1, after))
+            for setter in setters.values(): setter.reset_mock()
+            arguments["get_gradient_apply_consumed"] = lambda: ("key", 1)
+            factory(**arguments)
+            for setter in setters.values(): setter.assert_not_called()
+            arguments["get_gradient_apply_consumed"] = lambda: None
+            arguments["preview_plot_editor"].side_effect = PlotEditorError("Invalid gradient")
+            factory(**arguments)
+            for name in ("set_plot_edit_pending", "set_plot_edit_history", "set_plot_edit_restore"):
+                setters[name].assert_not_called()
+            setters["set_gradient_apply_feedback"].assert_called_once_with(("key", "warn", "Invalid gradient"))
+
     def test_starting_reference_is_captured_once_and_changes_with_plot_context(self):
         from copy import deepcopy
         factory, _ = _cell_defining("plot_editor_starting_fields")
@@ -339,10 +366,13 @@ class PlotEditorControlTests(unittest.TestCase):
         render, _ = _cell_defining("plot_editor_gradient_panel")
         options_factory, _ = _cell_defining("plot_editor_color_options")
         options, = options_factory(mo, {}, object())
-        on, = render(mo, enabled, palette, endpoints, options, parameter, control_mode)
-        off, = render(mo, SimpleNamespace(value=False), palette, endpoints, options, parameter, control_mode)
+        apply = mo.ui.button(label="Apply gradient")
+        on, = render(mo, enabled, palette, endpoints, options, parameter, control_mode, apply, lambda: None, "context")
+        off, = render(mo, SimpleNamespace(value=False), palette, endpoints, options, parameter, control_mode, apply, lambda: None, "context")
         self.assertIn("Gradient palette", on.text)
         self.assertIn("Gradient by", on.text)
+        self.assertIn("Apply gradient", on.text)
+        self.assertNotIn("Apply gradient", off.text)
         self.assertIn("Light / low-value HEX", on.text)
         self.assertIn("Dark / high-value HEX", on.text)
         self.assertNotIn("Gradient palette", off.text)
