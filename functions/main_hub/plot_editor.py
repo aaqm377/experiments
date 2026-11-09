@@ -705,6 +705,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "condition_styles": plot_editor_condition_style_texts(plot),
         "gradient_enabled": False,
         "gradient_parameter": "parameter_1",
+        "gradient_control_mode": "auto",
         "gradient_palette": "Blue",
         "gradient_low": "#d6eaff",
         "gradient_high": "#1e5b99",
@@ -1008,6 +1009,7 @@ def _fields_from_overrides(
         fields["grid"] = bool(overrides["grid"])
     if isinstance(overrides.get("gradient"), Mapping):
         fields["gradient_parameter"] = overrides["gradient"].get("parameter", "order")
+        fields["gradient_control_mode"] = overrides["gradient"].get("control_mode", "legacy")
         for key, value in overrides["gradient"].items():
             fields[f"gradient_{key}"] = value
     if "point_borders" in overrides:
@@ -1295,7 +1297,7 @@ def _build_plot_editor_overrides(
     if changed_errors:
         overrides["standard_error_colors"] = changed_errors
     gradient = {
-        key: fields[f"gradient_{key}"] for key in ("enabled", "palette", "low", "high", "negative", "positive", "parameter")
+        key: fields[f"gradient_{key}"] for key in ("enabled", "palette", "low", "high", "negative", "positive", "parameter", "control_mode")
     }
     if plot.recipe.get("conditions"):
         overrides["gradient"] = gradient

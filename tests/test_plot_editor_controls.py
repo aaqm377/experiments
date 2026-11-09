@@ -326,7 +326,7 @@ class PlotEditorControlTests(unittest.TestCase):
     def test_gradient_widgets_restore_endpoints_and_toggle_visibility_without_reset(self):
         factory, args = _cell_defining("plot_editor_gradient_enabled")
         self.assertEqual(set(args), {"mo", "plot_editor_default_values", "selected_editable_plot"})
-        enabled, palette, endpoints, parameter = factory(mo, {
+        enabled, palette, endpoints, parameter, control_mode = factory(mo, {
             "gradient_enabled": True, "gradient_palette": "Red",
             "gradient_low": "#abcdef", "gradient_high": "#123456",
         }, object())
@@ -339,16 +339,16 @@ class PlotEditorControlTests(unittest.TestCase):
         render, _ = _cell_defining("plot_editor_gradient_panel")
         options_factory, _ = _cell_defining("plot_editor_color_options")
         options, = options_factory(mo, {}, object())
-        on, = render(mo, enabled, palette, endpoints, options, parameter)
-        off, = render(mo, SimpleNamespace(value=False), palette, endpoints, options, parameter)
+        on, = render(mo, enabled, palette, endpoints, options, parameter, control_mode)
+        off, = render(mo, SimpleNamespace(value=False), palette, endpoints, options, parameter, control_mode)
         self.assertIn("Gradient palette", on.text)
         self.assertIn("Gradient by", on.text)
         self.assertIn("Light / low-value HEX", on.text)
         self.assertIn("Dark / high-value HEX", on.text)
         self.assertNotIn("Gradient palette", off.text)
         for panel in (on, off):
-            self.assertIn("Negative control HEX", panel.text)
-            self.assertIn("Positive control HEX", panel.text)
+            self.assertIn("Control gradient low HEX", panel.text)
+            self.assertIn("Control gradient high HEX", panel.text)
             self.assertIn("Black data-point borders", panel.text)
             self.assertLess(panel.text.index("Show markers"), panel.text.index("Black data-point borders"))
         self.assertNotIn("Experimental flat HEX", off.text)

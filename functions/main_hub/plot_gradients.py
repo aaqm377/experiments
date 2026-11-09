@@ -35,7 +35,7 @@ def condition_role(condition: Mapping[str, object]) -> str | None:
 
 
 def normalize_gradient(value: object) -> dict[str, object]:
-    if not isinstance(value, Mapping) or set(value) - {"enabled", "palette", "low", "high", "flat", "negative", "positive", "parameter"}:
+    if not isinstance(value, Mapping) or set(value) - {"enabled", "palette", "low", "high", "flat", "negative", "positive", "parameter", "control_mode"}:
         raise ValueError("Gradient must contain enabled, palette, low, and high settings.")
     enabled = value.get("enabled", False)
     if not isinstance(enabled, bool):
@@ -46,7 +46,10 @@ def normalize_gradient(value: object) -> dict[str, object]:
     parameter = value.get("parameter", "order")
     if not isinstance(parameter, str) or parameter not in {"order", "parameter_1", "parameter_2"}:
         raise ValueError("Gradient parameter must be parameter_1, parameter_2, or order.")
-    result = {"enabled": enabled, "palette": palette, "parameter": parameter}
+    control_mode = value.get("control_mode", "legacy")
+    if control_mode not in ("auto", "legacy"):
+        raise ValueError("Control coloring must be auto or legacy.")
+    result = {"enabled": enabled, "palette": palette, "parameter": parameter, "control_mode": control_mode}
     for key, fallback in zip(("low", "high"), GRADIENT_PALETTES[palette]):
         color = str(value.get(key, fallback)).strip()
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
@@ -65,6 +68,7 @@ def apply_condition_colors(
     recipe: Mapping[str, object],
     gradient: Mapping[str, object] | None = None,
     condition_colors: Mapping[str, object] | None = None,
+    included_conditions: object = None,
 ) -> dict[str, object]:
     """Color experimental bars/lines; controls and point faces remain separate.
 
@@ -78,17 +82,15 @@ def apply_condition_colors(
     colors = {}
     conditions = recipe.get("conditions", [])
     ids = [item["id"] for item in conditions if condition_role(item) == "experimental"]
-    if gradient and gradient["enabled"]:
-        low, high = to_rgb(gradient["low"]), to_rgb(gradient["high"])
-        parameter = gradient.get("parameter", "order")
+    def gradient_colors(group, low_hex, high_hex, parameter):
+        low, high = to_rgb(low_hex), to_rgb(high_hex)
+        group_ids = [item["id"] for item in group]
         fractions = {}
         if parameter == "order":
-            fractions = {identity: index / max(len(ids) - 1, 1) for index, identity in enumerate(ids)}
+            fractions = {identity: index / max(len(group_ids) - 1, 1) for index, identity in enumerate(group_ids)}
         else:
             numeric = {}
-            for condition in conditions:
-                if condition_role(condition) != "experimental":
-                    continue
+            for condition in group:
                 for metadata in (condition.get("legend_metadata"), condition.get("label_metadata"), condition):
                     raw = metadata.get(parameter + "_value") if isinstance(metadata, Mapping) else None
                     if raw is not None and str(raw).strip():
@@ -100,7 +102,7 @@ def apply_condition_colors(
                 except (InvalidOperation, ValueError):
                     pass
             standard = standard_condition_colors(recipe)
-            colors.update({identity: standard[identity] for identity in ids})
+            colors.update({identity: standard[identity] for identity in group_ids})
             if numeric:
                 minimum, maximum = min(numeric.values()), max(numeric.values())
                 fractions = {identity: float((value - minimum) / (maximum - minimum)) if maximum != minimum else 0.0
@@ -109,6 +111,15 @@ def apply_condition_colors(
             colors[condition_id] = to_hex([
                 a + fraction * (b - a) for a, b in zip(low, high)
             ])
+    if gradient and gradient["enabled"]:
+        parameter = gradient.get("parameter", "order")
+        gradient_colors([item for item in conditions if condition_role(item) == "experimental"], gradient["low"], gradient["high"], parameter)
+        if gradient.get("control_mode", "legacy") == "auto":
+            active = set(included_conditions) if included_conditions is not None else {item["id"] for item in conditions}
+            has_experimental = any(item["id"] in active and condition_role(item) == "experimental" for item in conditions)
+            control_low = gradient.get("negative", "#eaeaea") if has_experimental else gradient["low"]
+            control_high = gradient.get("positive", "#6f6f6f") if has_experimental else gradient["high"]
+            gradient_colors([item for item in conditions if condition_role(item) in {"negative", "positive"}], control_low, control_high, parameter)
     elif gradient:
         # Explicit legacy flat payloads can still replay historical snapshots.
         # New editor payloads omit flat and always use the standard cycle.
@@ -116,7 +127,7 @@ def apply_condition_colors(
             colors.update({identity: gradient["flat"] for identity in ids})
         else:
             colors.update(standard_condition_colors(recipe))
-    if gradient and (gradient["enabled"] or "flat" in gradient):
+    if gradient and (gradient["enabled"] or "flat" in gradient) and (not gradient["enabled"] or gradient.get("control_mode", "legacy") == "legacy"):
         for condition in conditions:
             role = condition_role(condition)
             if role in {"negative", "positive"} and role in gradient:

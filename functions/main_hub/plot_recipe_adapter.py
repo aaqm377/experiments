@@ -1416,7 +1416,7 @@ def render_plot_recipe(
     """Rebuild one canonical recipe with safe visual-only overrides."""
     normalized = normalize_plot_recipe_overrides(recipe, overrides)
     recipe = apply_condition_colors(
-        recipe, normalized.get("gradient"), normalized.get("condition_colors"),
+        recipe, normalized.get("gradient"), normalized.get("condition_colors"), normalized.get("included_conditions"),
     )
     recipe, effective_series_overrides = prepare_artist_controls(
         recipe, normalized.get("series", {}),

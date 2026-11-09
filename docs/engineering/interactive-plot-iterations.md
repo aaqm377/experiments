@@ -374,9 +374,14 @@ individual point, and legend entry from the rebuilt figure.
 **Use Gradient** exposes **Gradient by** (Parameter 1 or Parameter 2), Blue,
 Green, Red and Custom palettes, and editable light/low and dark/high six-digit
 HEX endpoints. Colors interpolate by numeric parameter value across all recorded
-experimental conditions, including hidden ones; equal values share a color and a
+conditions, including hidden ones within the active role group; equal values share a color and a
 single distinct value uses the light endpoint. Missing or nonnumeric values use
-the standard categorical color. Positive/negative controls remain independent.
+the standard categorical color. With experimental conditions visible, controls
+share a separate gradient whose endpoints are the former negative/positive
+control colors; when no experimental conditions are displayed, controls use
+the selected palette's endpoints. The choice of control gradient versus selected
+palette follows the displayed conditions, while interpolation within each group
+continues to include hidden conditions so filtering does not change its scale.
 Switching palettes or toggling off/on retains endpoint edits during the session;
 saved edits and copied overrides retain the selected parameter and endpoints.
 Old gradient payloads without a parameter preserve their producer-order behavior,
@@ -384,7 +389,15 @@ also available as **Original condition order**. Off uses the standard Matplotlib
 categorical color cycle across all linked conditions. The condition editor starts
 with those exact cycle HEX values for both lines and bars.
 
-Negative and positive controls have separate HEX fields, seeded from their captured bar/line colors and applied with the gradient on. With the gradient off they participate in the standard cycle; individual condition edits can still override any control color. Roles come from explicit `control` or captured legend/label metadata, never from condition names or existing colors. Missing/unknown roles do not receive experimental gradients, though explicit condition links still support categorical colors. Individual condition HEX edits take precedence over both modes. Marker/line-style-only changes do not freeze a baseline color over the gradient or during reload. Bar-only condition rows expose HEX editing; their style/marker placeholders remain fixed. Grouped legend entries split into condition swatches when their colors differ; bar swatches follow bar faces, not independently colored replicate points.
+The control gradient endpoints are editable and initially seeded from the
+captured negative/positive colors. Existing saved gradient payloads retain their
+original fixed control colors; **Control colors** can switch them to the automatic
+gradient. With gradients off controls participate in the standard cycle. Roles
+come from explicit control metadata, never names or colors; unknown roles do not
+receive gradients. Individual condition HEX edits take precedence. Marker/line-style-only
+changes do not freeze a baseline color over the gradient. Bar-only condition rows
+expose HEX editing; grouped legend entries split into condition swatches when
+colors differ, and bar swatches follow bar faces rather than replicate points.
 
 On bar plots, palette/control/condition colors apply to bars and linked lines/legend handles, **not replicate-point faces**. Per-point face-color arrays survive rendering and condition filtering. On non-bar plots, linked points/line markers can follow condition colors. Bands, spans, and unlinked or ambiguously shared artists are not recolored. **Black data-point borders** toggles a black edge independently of face colors; it covers scatter points and line markers without erasing error-bar caps. The controls remain available even when condition filtering is unavailable. `gradient`, `condition_colors`, and `point_borders` round-trip through immutable saves, reload/recreation, and Master Visual Override JSON without changing data or canonical artifacts. New editor payloads omit `flat`; explicit historical flat payloads remain supported for replay, and immutable saved SVGs/sidecars are never rewritten.
 

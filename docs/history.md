@@ -13,6 +13,20 @@ Each session entry should include:
 
 ## 2026-11-09
 
+### Context-sensitive control gradients
+
+- Reused the existing negative/positive control colors as editable endpoints of
+  one control gradient when experimental conditions are visible. Control-only
+  plots use the selected palette; individual overrides and stable per-group
+  interpolation remain intact. Saved payloads lacking the new mode keep their
+  original fixed control colors and can opt into automatic gradients.
+- Validation: parameter-gradient, editor and renderer tests, Marimo check and
+  HTML export. The control gradient combines negative and positive conditions;
+  this was the stated working assumption while awaiting the user's preference.
+- Files: `main_hub.py`, `functions/main_hub/{plot_gradients,plot_recipe_adapter,plot_editor,plot_edit_changes}.py`,
+  `tests/test_parameter_gradients.py`, `tests/test_plot_editor{,_controls}.py`,
+  `tests/test_plot_recipe_adapter.py`, `docs/engineering/{main-hub,interactive-plot-iterations}.md`, `docs/history.md`.
+
 ### Inspect only displayed conditions
 
 - Restricted the appearance inspector to displayed conditions, with a safe

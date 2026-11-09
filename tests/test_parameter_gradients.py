@@ -37,3 +37,23 @@ class ParameterGradientTests(unittest.TestCase):
         self.assertEqual((colors[1], colors[5]), ("#000000", "#ffffff"))
         with self.assertRaises(ValueError):
             normalize_gradient({"parameter": "bad"})
+        with self.assertRaises(ValueError):
+            normalize_gradient({"control_mode": "invalid"})
+
+    def test_control_gradient_switches_with_visible_experiments_and_preserves_legacy(self):
+        roles = [("negative", 0), ("positive", 50), ("negative", 100), ("experimental", 100)]
+        recipe = {"conditions": [{"id": str(i), "legend_metadata": {"control": role, "parameter_2_value": value}}
+                  for i, (role, value) in enumerate(roles)],
+                  "series": [{"mark": "line", "condition_id": str(i), "style": {"color": "#000000"}} for i in range(4)],
+                  "axes": {"legend": {"items": []}}}
+        gradient = normalize_gradient({"enabled": True, "parameter": "parameter_2", "control_mode": "auto",
+            "low": "#0000ff", "high": "#ff0000", "negative": "#000000", "positive": "#ffffff"})
+        def colors(included, override=None, gradient_value=gradient):
+            result = apply_condition_colors(recipe, gradient_value, override, included)
+            return [item["style"]["color"] for item in result["series"]]
+        self.assertEqual(colors(["0", "1", "2", "3"])[:3], ["#000000", "#808080", "#ffffff"])
+        self.assertEqual(colors(["0", "1", "2"])[:3], ["#0000ff", "#800080", "#ff0000"])
+        self.assertEqual(colors(["1", "2"])[:3], ["#0000ff", "#800080", "#ff0000"])
+        self.assertEqual(colors(["0", "1", "2", "3"], {"1": "#123456"})[1], "#123456")
+        legacy = normalize_gradient({key: value for key, value in gradient.items() if key != "control_mode"})
+        self.assertEqual(colors(["0", "1", "2"], gradient_value=legacy)[:3], ["#000000", "#ffffff", "#000000"])

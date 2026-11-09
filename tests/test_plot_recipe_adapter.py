@@ -78,6 +78,17 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         self.assertEqual([to_hex(bar.get_facecolor()) for bar in axes.patches[:2]], ["#aabbcc", "#112233"])
         self.assertEqual([to_hex(line.get_color()) for line in axes.get_legend().get_lines()], ["#aabbcc", "#112233"])
 
+    def test_control_only_filter_uses_selected_palette_and_mixed_uses_control_gradient(self):
+        recipe = self._condition_recipe()
+        recipe["conditions"][0]["legend_metadata"] = {"control": "negative", "parameter_1_value": 0}
+        recipe["conditions"][1]["legend_metadata"] = {"control": "experimental", "parameter_1_value": 1}
+        gradient = {"enabled": True, "parameter": "parameter_1", "control_mode": "auto",
+                    "low": "#112233", "high": "#aabbcc", "negative": "#888888", "positive": "#eeeeee"}
+        mixed = render_plot_recipe(recipe, {"gradient": gradient}).figure.axes[0]
+        self.assertEqual(to_hex(mixed.patches[0].get_facecolor()), "#888888")
+        control_only = render_plot_recipe(recipe, {"gradient": gradient, "included_conditions": ["condition-a"]}).figure.axes[0]
+        self.assertEqual(to_hex(control_only.patches[0].get_facecolor()), "#112233")
+
     def test_standard_cycle_recolors_controls_and_splits_grouped_legend_swatches(self):
         recipe = self._condition_recipe()
         recipe["conditions"][0]["control"] = "negative"

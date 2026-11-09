@@ -398,7 +398,11 @@ independent and undoable. Merely choosing preset groups changes no plot settings
 Appearance → Plot defaults offers **Gradient by** Parameter 1 or Parameter 2,
 with editable light/low and dark/high HEX endpoints. Numeric values determine
 intermediate colors; missing or nonnumeric values retain standard colors.
-Existing saved order-based gradients retain their original behavior.
+The existing negative/positive control colors seed an editable control-gradient
+preset when experimental conditions are displayed. When only controls are
+displayed, the selected color palette applies to them instead. Existing saved
+gradients retain their original fixed control colors and can be switched to the
+automatic control gradient using **Control colors**.
 
 Appearance → **Batch appearance** has a separate **Conditions to style** selection,
 with shortcuts to use the displayed conditions or clear the styling selection.
