@@ -68,6 +68,16 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         self.assertEqual(to_hex(off.lines[0].get_color()), "#ff00ff")
         self.assertEqual(to_hex(off.lines[1].get_color()), "#ff7f0e")
 
+    def test_parameter_gradient_recolors_bars_lines_and_legend_by_value(self):
+        recipe = self._condition_recipe()
+        for condition, value in zip(recipe["conditions"], (100, 0)):
+            condition["legend_metadata"] = {"control": "experimental", "parameter_2_value": value}
+        gradient = {"enabled": True, "parameter": "parameter_2", "low": "#112233", "high": "#aabbcc"}
+        axes = render_plot_recipe(recipe, {"gradient": gradient}).figure.axes[0]
+        self.assertEqual([to_hex(line.get_color()) for line in axes.lines[:2]], ["#aabbcc", "#112233"])
+        self.assertEqual([to_hex(bar.get_facecolor()) for bar in axes.patches[:2]], ["#aabbcc", "#112233"])
+        self.assertEqual([to_hex(line.get_color()) for line in axes.get_legend().get_lines()], ["#aabbcc", "#112233"])
+
     def test_standard_cycle_recolors_controls_and_splits_grouped_legend_swatches(self):
         recipe = self._condition_recipe()
         recipe["conditions"][0]["control"] = "negative"

@@ -371,7 +371,18 @@ it does not alter raw data, analysis, canonical PDFs, or `master_config.yaml`.
 It removes each linked line, confidence band, bar, error-bar segment,
 individual point, and legend entry from the rebuilt figure.
 
-**Use Gradient** is a checkbox in Colors and data points. When enabled, it shows Blue, Green, Red, and Custom palettes, with editable six-digit low/high HEX endpoints for every palette. Switching palettes or toggling off/on retains endpoint edits during the editor session; saved iterations retain the selected palette/endpoints. Colors interpolate only across recorded **experimental** conditions in producer order, so controls and hidden conditions do not distort or reassign the gradient. Off uses the standard Matplotlib categorical color cycle across all linked conditions, not a flat HEX or the captured canonical gradient. The full condition order determines colors, so filtering does not reassign them. The condition editor starts with those exact cycle HEX values for both lines and bars.
+**Use Gradient** exposes **Gradient by** (Parameter 1 or Parameter 2), Blue,
+Green, Red and Custom palettes, and editable light/low and dark/high six-digit
+HEX endpoints. Colors interpolate by numeric parameter value across all recorded
+experimental conditions, including hidden ones; equal values share a color and a
+single distinct value uses the light endpoint. Missing or nonnumeric values use
+the standard categorical color. Positive/negative controls remain independent.
+Switching palettes or toggling off/on retains endpoint edits during the session;
+saved edits and copied overrides retain the selected parameter and endpoints.
+Old gradient payloads without a parameter preserve their producer-order behavior,
+also available as **Original condition order**. Off uses the standard Matplotlib
+categorical color cycle across all linked conditions. The condition editor starts
+with those exact cycle HEX values for both lines and bars.
 
 Negative and positive controls have separate HEX fields, seeded from their captured bar/line colors and applied with the gradient on. With the gradient off they participate in the standard cycle; individual condition edits can still override any control color. Roles come from explicit `control` or captured legend/label metadata, never from condition names or existing colors. Missing/unknown roles do not receive experimental gradients, though explicit condition links still support categorical colors. Individual condition HEX edits take precedence over both modes. Marker/line-style-only changes do not freeze a baseline color over the gradient or during reload. Bar-only condition rows expose HEX editing; their style/marker placeholders remain fixed. Grouped legend entries split into condition swatches when their colors differ; bar swatches follow bar faces, not independently colored replicate points.
 

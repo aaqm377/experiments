@@ -326,21 +326,25 @@ class PlotEditorControlTests(unittest.TestCase):
     def test_gradient_widgets_restore_endpoints_and_toggle_visibility_without_reset(self):
         factory, args = _cell_defining("plot_editor_gradient_enabled")
         self.assertEqual(set(args), {"mo", "plot_editor_default_values", "selected_editable_plot"})
-        enabled, palette, endpoints = factory(mo, {
+        enabled, palette, endpoints, parameter = factory(mo, {
             "gradient_enabled": True, "gradient_palette": "Red",
             "gradient_low": "#abcdef", "gradient_high": "#123456",
         }, object())
         self.assertTrue(enabled.value)
         self.assertEqual(palette.value, "Red")
+        self.assertEqual(parameter.value, "parameter_1")
         self.assertEqual(endpoints.value["Red_low"], "#abcdef")
         self.assertEqual(endpoints.value["Blue_high"], "#1e5b99")
         self.assertEqual(set(key.split("_")[0] for key in endpoints.value), {"Blue", "Green", "Red", "Custom"})
         render, _ = _cell_defining("plot_editor_gradient_panel")
         options_factory, _ = _cell_defining("plot_editor_color_options")
         options, = options_factory(mo, {}, object())
-        on, = render(mo, enabled, palette, endpoints, options)
-        off, = render(mo, SimpleNamespace(value=False), palette, endpoints, options)
+        on, = render(mo, enabled, palette, endpoints, options, parameter)
+        off, = render(mo, SimpleNamespace(value=False), palette, endpoints, options, parameter)
         self.assertIn("Gradient palette", on.text)
+        self.assertIn("Gradient by", on.text)
+        self.assertIn("Light / low-value HEX", on.text)
+        self.assertIn("Dark / high-value HEX", on.text)
         self.assertNotIn("Gradient palette", off.text)
         for panel in (on, off):
             self.assertIn("Negative control HEX", panel.text)

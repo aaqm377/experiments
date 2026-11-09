@@ -6,7 +6,7 @@ import json
 
 SECTION_FIELDS = {
     "Conditions": ("included_conditions", "bar_timepoint"),
-    "Appearance": ("gradient_enabled", "gradient_palette", "gradient_low", "gradient_high",
+    "Appearance": ("gradient_enabled", "gradient_parameter", "gradient_palette", "gradient_low", "gradient_high",
                    "gradient_negative", "gradient_positive", "_history_aux", "point_borders",
                    "markers_visible", "line_width", "standard_error_visible",
                    "condition_styles", "standard_error_colors"),

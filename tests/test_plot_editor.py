@@ -378,7 +378,7 @@ class PlotEditorTests(unittest.TestCase):
             run = self._create_run(Path(tmpdir))
             plot = list_editable_plot_recipes(run)[0]
             fields = plot_editor_defaults(plot)
-            fields.update(gradient_enabled=True, gradient_palette="Green",
+            fields.update(gradient_enabled=True, gradient_parameter="parameter_2", gradient_palette="Green",
                           gradient_low="#eeeeee", gradient_high="#008000",
                           gradient_negative="#123456",
                           gradient_positive="#654321", point_borders=True)
@@ -392,10 +392,14 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual(parse_master_visual_override(
                 plot, master_visual_override_json(plot, preview.overrides)
             ), preview.overrides)
+            transferred = apply_master_visual_override(plot, plot_editor_defaults(plot),
+                master_visual_override_json(plot, preview.overrides))
+            self.assertEqual(transferred["gradient_parameter"], "parameter_2")
             save_plot_editor_preview(run, preview)
             source = list_plot_editor_recreation_sources(run, plot)[0]
             restored = plot_editor_fields_from_recreation(plot, source)
             self.assertTrue(restored["gradient_enabled"])
+            self.assertEqual(restored["gradient_parameter"], "parameter_2")
             self.assertEqual(restored["gradient_palette"], "Green")
             self.assertEqual(restored["gradient_low"], "#eeeeee")
             self.assertEqual(restored["gradient_high"], "#008000")
@@ -611,6 +615,7 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual(applied["title"], "Keep this")
             self.assertTrue(applied["grid"])
             self.assertTrue(applied["gradient_enabled"])
+            self.assertEqual(applied["gradient_parameter"], "order")
             self.assertEqual(applied["gradient_low"], "#123456")
             self.assertEqual(applied["x_tick_fontsize"], 14)
             self.assertTrue(applied["light_schedule_enabled"])

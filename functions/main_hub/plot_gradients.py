@@ -3,6 +3,7 @@
 from copy import deepcopy
 import re
 from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
 
 from matplotlib.colors import to_hex, to_rgb
 from matplotlib import rcParamsDefault
@@ -34,7 +35,7 @@ def condition_role(condition: Mapping[str, object]) -> str | None:
 
 
 def normalize_gradient(value: object) -> dict[str, object]:
-    if not isinstance(value, Mapping) or set(value) - {"enabled", "palette", "low", "high", "flat", "negative", "positive"}:
+    if not isinstance(value, Mapping) or set(value) - {"enabled", "palette", "low", "high", "flat", "negative", "positive", "parameter"}:
         raise ValueError("Gradient must contain enabled, palette, low, and high settings.")
     enabled = value.get("enabled", False)
     if not isinstance(enabled, bool):
@@ -42,7 +43,10 @@ def normalize_gradient(value: object) -> dict[str, object]:
     palette = value.get("palette", "Blue")
     if not isinstance(palette, str) or palette not in GRADIENT_PALETTES:
         raise ValueError("Gradient palette must be Blue, Green, Red, or Custom.")
-    result = {"enabled": enabled, "palette": palette}
+    parameter = value.get("parameter", "order")
+    if not isinstance(parameter, str) or parameter not in {"order", "parameter_1", "parameter_2"}:
+        raise ValueError("Gradient parameter must be parameter_1, parameter_2, or order.")
+    result = {"enabled": enabled, "palette": palette, "parameter": parameter}
     for key, fallback in zip(("low", "high"), GRADIENT_PALETTES[palette]):
         color = str(value.get(key, fallback)).strip()
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
@@ -76,8 +80,32 @@ def apply_condition_colors(
     ids = [item["id"] for item in conditions if condition_role(item) == "experimental"]
     if gradient and gradient["enabled"]:
         low, high = to_rgb(gradient["low"]), to_rgb(gradient["high"])
-        for index, condition_id in enumerate(ids):
-            fraction = index / max(len(ids) - 1, 1)
+        parameter = gradient.get("parameter", "order")
+        fractions = {}
+        if parameter == "order":
+            fractions = {identity: index / max(len(ids) - 1, 1) for index, identity in enumerate(ids)}
+        else:
+            numeric = {}
+            for condition in conditions:
+                if condition_role(condition) != "experimental":
+                    continue
+                for metadata in (condition.get("legend_metadata"), condition.get("label_metadata"), condition):
+                    raw = metadata.get(parameter + "_value") if isinstance(metadata, Mapping) else None
+                    if raw is not None and str(raw).strip():
+                        break
+                try:
+                    number = Decimal(str(raw).strip())
+                    if number.is_finite():
+                        numeric[condition["id"]] = number
+                except (InvalidOperation, ValueError):
+                    pass
+            standard = standard_condition_colors(recipe)
+            colors.update({identity: standard[identity] for identity in ids})
+            if numeric:
+                minimum, maximum = min(numeric.values()), max(numeric.values())
+                fractions = {identity: float((value - minimum) / (maximum - minimum)) if maximum != minimum else 0.0
+                             for identity, value in numeric.items()}
+        for condition_id, fraction in fractions.items():
             colors[condition_id] = to_hex([
                 a + fraction * (b - a) for a, b in zip(low, high)
             ])

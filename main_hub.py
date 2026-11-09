@@ -4457,17 +4457,22 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
         value=plot_editor_default_values.get("gradient_palette", "Blue"),
         allow_select_none=False, label="Gradient palette", full_width=True,
     )
+    plot_editor_gradient_parameter = mo.ui.dropdown(
+        options={"Parameter 1": "parameter_1", "Parameter 2": "parameter_2", "Original condition order": "order"},
+        value={"parameter_1": "Parameter 1", "parameter_2": "Parameter 2", "order": "Original condition order"}.get(
+            plot_editor_default_values.get("gradient_parameter", "parameter_1"), "Parameter 1"),
+        allow_select_none=False, label="Gradient by", full_width=True)
     plot_editor_gradient_endpoints = mo.ui.dictionary({
         f"{palette}_{endpoint}": mo.ui.text(
             value=str(plot_editor_default_values.get("_history_aux", {}).get("endpoints", {}).get(
                 f"{palette}_{endpoint}", plot_editor_default_values.get(f"gradient_{endpoint}", color)
                 if palette == plot_editor_default_values.get("gradient_palette", "Blue") else color)),
-            label=f"{endpoint.title()} HEX", full_width=True,
+            label="Light / low-value HEX" if endpoint == "low" else "Dark / high-value HEX", full_width=True,
         )
         for palette, colors in GRADIENT_PALETTES.items()
         for endpoint, color in zip(("low", "high"), colors)
     })
-    return plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_editor_gradient_endpoints
+    return plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_editor_gradient_endpoints, plot_editor_gradient_parameter
 
 
 @app.cell
@@ -4495,16 +4500,17 @@ def _(mo, plot_editor_default_values, selected_editable_plot):
 
 
 @app.cell
-def _(mo, plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_editor_gradient_endpoints, plot_editor_color_options):
+def _(mo, plot_editor_gradient_enabled, plot_editor_gradient_palette, plot_editor_gradient_endpoints, plot_editor_color_options, plot_editor_gradient_parameter):
     plot_editor_gradient_panel = mo.vstack([
         plot_editor_gradient_enabled,
         mo.vstack([
+            plot_editor_gradient_parameter,
             plot_editor_gradient_palette,
             mo.hstack([
                 plot_editor_gradient_endpoints.elements[f"{plot_editor_gradient_palette.value}_low"],
                 plot_editor_gradient_endpoints.elements[f"{plot_editor_gradient_palette.value}_high"],
             ], widths="equal"),
-            mo.md("Gradient applies only to experimental bars/lines. Individual HEX edits override it; bar data-point colors stay unchanged."),
+            mo.md("Gradient follows numeric parameter values for experimental conditions. Missing or nonnumeric values use standard colors. Individual HEX edits override the gradient; bar data points stay unchanged."),
         ]) if plot_editor_gradient_enabled.value else mo.md("Standard unique condition colors; individual HEX edits override the cycle. Control HEX fields apply with Gradient on."),
         mo.hstack([
             plot_editor_color_options.elements["gradient_negative"],
@@ -4526,6 +4532,7 @@ def _(
     plot_editor_line_width_value,
     plot_editor_gradient_enabled,
     plot_editor_gradient_palette,
+    plot_editor_gradient_parameter,
     plot_editor_gradient_endpoints,
     plot_editor_color_options,
     plot_editor_font_sizes,
@@ -4569,6 +4576,7 @@ def _(
         **plot_editor_color_options.value,
         "gradient_enabled": plot_editor_gradient_enabled.value,
         "gradient_palette": plot_editor_gradient_palette.value,
+        "gradient_parameter": plot_editor_gradient_parameter.value,
         "gradient_low": plot_editor_gradient_endpoints.value[f"{plot_editor_gradient_palette.value}_low"],
         "gradient_high": plot_editor_gradient_endpoints.value[f"{plot_editor_gradient_palette.value}_high"],
         **plot_editor_font_sizes.value,

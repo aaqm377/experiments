@@ -11,6 +11,22 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-09
+
+### Parameter-based plot gradients
+
+- Added a Parameter 1 / Parameter 2 gradient selector with numeric interpolation
+  between editable light/dark HEX endpoints. Equal values match, missing values
+  use standard colors, and controls and individual overrides remain independent.
+  Existing order-based saved gradients retain their original interpretation.
+- Validation: parameter-gradient, plot editor, history and recipe-adapter tests;
+  Marimo check and HTML export. Chrome automation could not create an isolated
+  browser tab, so the new selector was not verified interactively.
+- Files: `main_hub.py`, `functions/main_hub/{plot_gradients,plot_editor,plot_edit_changes}.py`,
+  `tests/test_parameter_gradients.py`, `tests/test_plot_editor{,_controls}.py`,
+  `tests/test_plot_recipe_adapter.py`, `docs/engineering/{main-hub,interactive-plot-iterations}.md`,
+  `docs/history.md`.
+
 ## 2026-11-04
 
 ### Additional setup tools
