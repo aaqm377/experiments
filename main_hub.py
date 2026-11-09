@@ -4114,19 +4114,20 @@ def _(mo, plot_editor_view, batch_appearance_summary, plot_batch_targets, plot_b
 
 
 @app.cell
-def _(get_plot_inspector, selected_editable_plot, plot_editor_conditions):
+def _(get_plot_inspector, selected_editable_plot, plot_editor_conditions, plot_editor_condition_selection):
     # Navigation is independent of restore revisions and visual edit history.
     plot_editor_inspector_key = (selected_editable_plot.id, selected_editable_plot.index_sha256) if selected_editable_plot else None
-    plot_editor_inspector_conditions = plot_editor_conditions(selected_editable_plot) if selected_editable_plot else ()
+    plot_editor_inspector_all_conditions = plot_editor_conditions(selected_editable_plot) if selected_editable_plot else ()
+    plot_editor_inspector_conditions = tuple(c for c in plot_editor_inspector_all_conditions if c.id in plot_editor_condition_selection)
     stored_key, stored_id = get_plot_inspector()
     _choices = plot_editor_inspector_conditions
     plot_editor_inspected_id = stored_id if stored_key == plot_editor_inspector_key and any(c.id == stored_id for c in _choices) else (_choices[0].id if _choices else None)
-    return plot_editor_inspected_id, plot_editor_inspector_key, plot_editor_inspector_conditions
+    return plot_editor_inspected_id, plot_editor_inspector_key, plot_editor_inspector_conditions, plot_editor_inspector_all_conditions
 
 
 @app.cell
 def _(mo, set_plot_inspector, set_plot_editor_section, plot_editor_inspector_key,
-      plot_editor_inspected_id, plot_editor_inspector_conditions):
+      plot_editor_inspected_id, plot_editor_inspector_conditions, plot_editor_inspector_all_conditions):
     choices = plot_editor_inspector_conditions
     def inspect_condition(identity):
         set_plot_inspector((plot_editor_inspector_key, identity))
@@ -4138,8 +4139,9 @@ def _(mo, set_plot_inspector, set_plot_editor_section, plot_editor_inspector_key
         searchable=True, label="Inspect condition appearance", full_width=True,
         disabled=not choices, on_change=inspect_condition)
     plot_editor_inspect_buttons = {
-        c.id: mo.ui.button(label="Edit appearance", on_click=lambda _, identity=c.id: open_appearance(identity))
-        for c in choices}
+        c.id: mo.ui.button(label="Edit appearance", disabled=c.id not in {item.id for item in choices},
+                           on_click=lambda _, identity=c.id: open_appearance(identity))
+        for c in plot_editor_inspector_all_conditions}
     return plot_editor_inspector_selector, plot_editor_inspect_buttons
 
 

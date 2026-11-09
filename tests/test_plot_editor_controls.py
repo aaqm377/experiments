@@ -419,7 +419,7 @@ class PlotEditorControlTests(unittest.TestCase):
                 inspector = editor_view.condition_inspector(mo.ui.dropdown(["a"], value="a"), fields.elements["a"], None, None)
                 self.assertIn("Main color", inspector.text)
 
-    def test_navigation_is_separate_from_display_selection_and_visual_history(self):
+    def test_inspector_follows_display_selection_without_changing_visual_history(self):
         factory, deps = _cell_defining("plot_editor_inspector_selector")
         self.assertNotIn("plot_editor_default_values", deps)
         self.assertNotIn("plot_editor_condition_selection", deps)
@@ -427,15 +427,24 @@ class PlotEditorControlTests(unittest.TestCase):
         plot = SimpleNamespace(id="p", index_sha256="sha")
         conditions = lambda _: [SimpleNamespace(id="a"), SimpleNamespace(id="b")]
         select, _ = _cell_defining("plot_editor_inspected_id")
-        current, key, choices = select(lambda: (("p", "sha"), "b"), plot, conditions)
-        selector, buttons = factory(mo, set_inspector, set_section, key, current, choices)
+        current, key, choices, all_conditions = select(lambda: (("p", "sha"), "b"), plot, conditions, ("a", "b"))
+        selector, buttons = factory(mo, set_inspector, set_section, key, current, choices, all_conditions)
         self.assertEqual(current, "b")
         self.assertEqual(selector.value, "b")
         buttons["a"]._on_click(None)
         set_inspector.assert_called_once_with((("p", "sha"), "a"))
         set_section.assert_called_once_with("Appearance")
-        reset, _, _ = select(lambda: (("other", "sha"), "b"), plot, conditions)
+        reset, _, _, _ = select(lambda: (("other", "sha"), "b"), plot, conditions, ("a", "b"))
         self.assertEqual(reset, "a")
+        current, key, choices, all_conditions = select(lambda: (("p", "sha"), "b"), plot, conditions, ("a",))
+        selector, buttons = factory(mo, set_inspector, set_section, key, current, choices, all_conditions)
+        self.assertEqual(current, "a")
+        self.assertEqual([item.id for item in choices], ["a"])
+        self.assertIn("data-disabled='true'", buttons["b"].text)
+        current, key, choices, all_conditions = select(lambda: (("p", "sha"), "b"), plot, conditions, ())
+        selector, buttons = factory(mo, set_inspector, set_section, key, current, choices, all_conditions)
+        self.assertIsNone(current)
+        self.assertIn("data-disabled='true'", selector.text)
 
     def test_sections_group_fonts_with_objects_and_omit_bar_controls_for_lines(self):
         from dataclasses import fields

@@ -384,6 +384,11 @@ sections or inspected conditions preserves edits without adding history entries.
 The inspector displays the full wrapped condition identity, and the empty
 condition list remains safe to render.
 
+**Inspect condition appearance** lists only conditions currently selected for
+display. Hiding the inspected condition selects another displayed condition;
+with none displayed the inspector prompts for a selection. A hidden condition's
+Edit appearance button becomes available when it is included again.
+
 The Conditions preset builder first selects a **Preset metadata field**, then
 its values. Choices are retained across fields and summarized with the resulting
 condition count. Groups combine with OR and always include positive/negative

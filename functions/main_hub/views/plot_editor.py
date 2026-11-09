@@ -119,7 +119,9 @@ def condition_list_row(include: Any, condition: str, edit: Any, style: str | Non
 
 def condition_inspector(selector: Any, style: Any, error_color: Any, error: str | None,
                         identity: str | None = None) -> Any:
-    if style is None:
+    if identity is None and style is None:
+        body = mo.callout("Select a condition to display before editing its appearance.", kind="info")
+    elif style is None:
         body = mo.callout("This condition has shared artists. Use advanced series JSON for its appearance.", kind="info")
     else:
         body = mo.vstack([
@@ -130,7 +132,7 @@ def condition_inspector(selector: Any, style: Any, error_color: Any, error: str 
         mo.md("#### Individual condition appearance"), selector,
         mo.Html('<div style="white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;">'
                 f'<strong>{escape(identity or "")}</strong></div>'), body,
-        error_color if error_color is not None else mo.md("**StdE:** No independently editable uncertainty."),
+        error_color if error_color is not None else mo.md("**StdE:** No independently editable uncertainty.") if identity is not None else mo.md(""),
         mo.callout(error, kind="warn") if error else mo.md(""),
         mo.md("Main color edits override the palette for this condition. StdE color is independent. Line and marker choices apply to condition-owned data lines."),
     ], gap=0.5)

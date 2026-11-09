@@ -13,6 +13,16 @@ Each session entry should include:
 
 ## 2026-11-09
 
+### Inspect only displayed conditions
+
+- Restricted the appearance inspector to displayed conditions, with a safe
+  fallback when the inspected condition is hidden or the selection is empty.
+  Hidden condition rows retain their visibility checkbox and disable appearance
+  editing until included again.
+- Validation: 55 focused editor tests, Marimo check and HTML export.
+- Files: `main_hub.py`, `functions/main_hub/views/plot_editor.py`,
+  `tests/test_plot_editor_controls.py`, `docs/engineering/main-hub.md`, `docs/history.md`.
+
 ### Parameter-based plot gradients
 
 - Added a Parameter 1 / Parameter 2 gradient selector with numeric interpolation
