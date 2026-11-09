@@ -47,6 +47,20 @@ For the timeseries workflow, there are now two entry points:
 
 The matching template file is `functions/data_import/platereader_timeseries.yaml`. It now documents both timeseries entry points so the run-specific `master_config.yaml` can be built against the correct helper without changing the import contract later.
 
+The time-series importer skips an unacquired Gen5 placeholder sheet only when
+its Date, Time and Reading Type are all `???`, its recognized well columns are
+empty, and its Results section contains only empty scaffolding. A sheet with
+measurements or unexpected snapshot content is never skipped this way; an
+invalid acquisition time stops import with the sheet name. An all-placeholder
+workbook also fails. The first acquired sheet supplies the shared time origin.
+
+For a multi-sheet `template.xlsx`, the importer's explicit `Plate Number`
+metadata selects the matching `SheetN` (Plate 1 → Sheet1, Plate 2 → Sheet2).
+Missing or unmatched plate metadata stops import instead of silently using
+another plate's conditions. Single-sheet templates retain their previous
+behavior. This addresses attempt `20261109-144843-616f095a`, where an empty
+placeholder preceded two acquired plates with distinct template layouts.
+
 For mixed OD600/luminescence workflows, `functions/data_import/platereader_mix.py`
 prompts for one snapshot workbook and one timeseries workbook, parses them in
 parallel, and returns a bundle with separate `snap` and `time` entries. This is

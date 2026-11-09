@@ -17,10 +17,80 @@ from typing import Tuple
 import pandas as pd                     # Data Analysis
 import datetime
 import os
+import re
+import math
 from pathlib import Path
 
 from .template_compat import read_template_metadata
 from functions.readouts import is_optical_density_readout
+
+
+def _is_empty_reader_placeholder(df: pd.DataFrame) -> bool:
+    """Recognize an unacquired export sheet without discarding measurements.
+
+    Require all three reader metadata placeholders, recognizable time-series
+    well headers, and empty well cells. Any unexpected snapshot content makes
+    the classification fail closed, so malformed real data is not skipped.
+    """
+    if df.shape[1] < 2:
+        return False
+    first = df.iloc[:, 0].astype(str).str.strip()
+    for marker in ("Date", "Time", "Reading Type"):
+        matches = df.index[first.str.casefold() == marker.casefold()]
+        if len(matches) != 1 or str(df.iloc[matches[0], 1]).strip() != "???":
+            return False
+    headers = []
+    for index in range(len(df)):
+        row = df.iloc[index]
+        columns = [i for i, value in enumerate(row) if isinstance(value, str)
+                   and re.fullmatch(r"[A-P](?:[1-9]|1[0-9]|2[0-4])", value.strip(), re.IGNORECASE)]
+        if columns and any(isinstance(value, str) and value.strip().casefold() == "time" for value in row):
+            headers.append((index, columns))
+    if not headers:
+        return False
+    for index, columns in headers:
+        end = next((i for i in range(index + 1, len(df)) if pd.notna(df.iloc[i, 0]) and str(df.iloc[i, 0]).strip()), len(df))
+        if df.iloc[index + 1:end, columns].notna().any().any():
+            return False
+    results = df.index[first.str.casefold() == "results"]
+    if len(results) != 1:
+        return False
+    # Snapshot results use a single numeric column-heading row, followed by
+    # row labels in B and readout labels in O. Reject all other populated cells.
+    remaining = df.iloc[results[0] + 1:]
+    heading = next((i for i in range(len(remaining)) if pd.notna(remaining.iloc[i, 2:14]).any()), None)
+    if heading is None:
+        return False
+    header = remaining.iloc[heading]
+    values = [value for value in header.iloc[2:14] if pd.notna(value)]
+    if (not values or values != list(range(1, len(values) + 1))
+            or remaining.iloc[:heading].notna().any().any()
+            or header.iloc[:2].notna().any() or header.iloc[14:].notna().any()):
+        return False
+    for _, row in remaining.iloc[heading + 1:].iterrows():
+        for index, value in enumerate(row):
+            if pd.isna(value):
+                continue
+            if index == 1 and isinstance(value, str) and re.fullmatch(r"[A-P]", value.strip(), re.IGNORECASE):
+                continue
+            if index == 14 and isinstance(value, str) and "[" in value and "]" in value:
+                continue
+            return False
+    return True
+
+
+def _template_sheet_for_reader_sheet(df: pd.DataFrame, sheet_name: str, template_sheets: list[str]) -> str:
+    """Match multi-plate templates using the workbook's explicit plate number."""
+    if len(template_sheets) == 1:
+        return template_sheets[0]
+    marker = df.iloc[:, 0].astype(str).str.strip().str.casefold()
+    rows = df.index[marker == "plate number"]
+    value = df.iloc[rows[0], 1] if len(rows) == 1 and df.shape[1] > 1 else None
+    match = re.fullmatch(r"plate\s*([1-9]\d*)", str(value).strip(), re.IGNORECASE)
+    target = f"Sheet{int(match.group(1))}" if match else None
+    if target not in template_sheets:
+        raise ValueError(f"Sheet '{sheet_name}' has plate number {value!r}, which cannot be matched to a template.xlsx sheet; verify the plate mapping.")
+    return target
 
 def extract_2_wavelengths_timeseries_data(
                                           file_path: str,
@@ -30,6 +100,9 @@ def extract_2_wavelengths_timeseries_data(
     
     # Load the Excel file
     excel_file = pd.ExcelFile(file_path)
+    template_path = os.path.abspath(os.path.join(os.path.dirname(file_path), '..', 'template.xlsx'))
+    template_sheets = pd.ExcelFile(template_path).sheet_names
+    template_cache = {}
     
     
     # List to store combined DataFrames for each sheet
@@ -44,6 +117,10 @@ def extract_2_wavelengths_timeseries_data(
     # Loop through each sheet in the Excel file
     for sheet_name in excel_file.sheet_names:
         df = excel_file.parse(sheet_name, header=None)
+        if _is_empty_reader_placeholder(df):
+            print(f"Skipping unacquired empty placeholder sheet: {sheet_name}")
+            continue
+        template_sheet = _template_sheet_for_reader_sheet(df, sheet_name, template_sheets)
     
     
         # Dictionary to store the stacked DataFrames
@@ -98,7 +175,12 @@ def extract_2_wavelengths_timeseries_data(
         elif isinstance(time_0, datetime.time):
             time_0_value = time_0.hour + time_0.minute / 60 + time_0.second / 3600
         else:
-            time_0_value = float(time_0)  # Convert to float if it's a string or numeric
+            try:
+                time_0_value = float(time_0)
+                if not math.isfinite(time_0_value):
+                    raise ValueError("time must be finite")
+            except (ValueError, TypeError) as error:
+                raise ValueError(f"Sheet '{sheet_name}' has invalid acquisition Time {time_0!r}; verify the source workbook before processing.") from error
         
         
         # If processing the first sheet and first_time_0_value is not set, store time_0_value
@@ -203,9 +285,9 @@ def extract_2_wavelengths_timeseries_data(
                 
                 concatenated_df = stacked_time_series_df.set_index('position')
                
-                template_path = os.path.abspath(os.path.join(os.path.dirname(file_path), '..', 'template.xlsx'))
-                #template_df = pd.read_excel('template.xlsx', index_col='Position')
-                template_df = read_template_metadata(template_path)
+                if template_sheet not in template_cache:
+                    template_cache[template_sheet] = read_template_metadata(template_path, sheet_name=template_sheet)
+                template_df = template_cache[template_sheet]
                 combined_df = concatenated_df.merge(template_df, left_index=True, right_index=True, how='outer', suffixes=('', '_template'))
                
                 if first_time_0_value is not None:
@@ -219,6 +301,8 @@ def extract_2_wavelengths_timeseries_data(
                 combined_dfs.append(combined_df)
         
     # After processing all sheets, concatenate all combined DataFrames vertically
+    if not combined_dfs:
+        raise ValueError("No acquired time-series measurements were found in the workbook.")
     final_combined_df = pd.concat(combined_dfs) 
 
 

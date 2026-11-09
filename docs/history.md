@@ -13,6 +13,19 @@ Each session entry should include:
 
 ## 2026-11-09
 
+### Repair time-series import for 261109 multi-plate workbook
+
+- The failed attempt encountered `???` acquisition time on an unacquired,
+  empty placeholder sheet. The importer now skips only recognized empty
+  placeholders and errors on invalid acquisition times with measurements or
+  unexpected snapshot content. Multi-plate template sheets are selected using
+  explicit reader Plate Number metadata; unmatched mappings fail closed.
+- Validation: five importer regression tests and template compatibility tests;
+  the complete 261109 pipeline succeeded on a temporary copy. The 172 invalid
+  OD-normalization rows were all blank controls. The original run was not rerun.
+- Files: `functions/data_import/platereader_timeseries.py`,
+  `tests/test_platereader_timeseries.py`, `docs/engineering/data-import.md`, `docs/history.md`.
+
 ### Apply gradient over prior condition colors
 
 - Added Apply gradient to replace displayed conditions' explicit main-color
