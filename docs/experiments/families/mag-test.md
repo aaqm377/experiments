@@ -11,7 +11,7 @@ record_role: generated-source-ledger
 ## Scope
 
 - **Family ID:** `mag-test`
-- **Canonical records:** 4
+- **Canonical records:** 10
 - **Source rule:** Every statement below is copied from a linked canonical record.
 
 ## Run progression
@@ -19,8 +19,8 @@ record_role: generated-source-ledger
 ### 2026-07-15 — [260715_mag_test_r1_opaque](../../../experiment_data/260715_mag_test_r1_opaque/260715_mag_test_r1_opaque.md)
 
 - **Record title:** 260715 Mag System Readout Testing (Rep1)
-- **Goal:** Both combinations of LgBiT/SmBiT and pMagFast1/nMagHigh1 under J23106 promoter have been cloned, we have to test which combination works better as well as optimize the light exposure aspect of the protocol when working with the NanoBiT system.
-- **Rationale:** While the NanoLuc and PKA NanoBiT systems were tested in our lab, the protocol for luminescence readout still needs to be optimized for the Mag system since this one requires light exposure before and during the readout process. This means plate choice (white opaque vs black clear-bottom 96w plates) and timing of luminescence readout is crucial to generate as much data as possible regarding the binding kinetics of our POIs.
+- **Goal:** **Objective (original wording):** Both combinations of LgBiT/SmBiT and pMagFast1/nMagHigh1 under J23106 promoter have been cloned, we have to test which combination works better as well as optimize the light exposure aspect of the protocol when working with the NanoBiT system. **Rationale:** While the NanoLuc and PKA NanoBiT systems were tested in our lab, the protocol for luminescence readout still needs to be optimized for the Mag system since this one requires light exposure before and during the readout process. This means plate choice (white opaque vs black clear-bottom 96w plates) and timing of luminescence readout is crucial to generate as much data as possible regarding the binding kinetics of our POIs.
+- **Rationale:** See [Goal](#goal), **Rationale**, for the consolidated purpose and run-specific reasoning.
 - **H01 — Blue light drives Mag-dependent NanoBiT complementation:** At least one LgBiT/SmBiT-pMagFast1/nMagHigh1 orientation will produce a larger 460-nm-light-dependent luminescence response than its dark control with a usable kinetic range.
 - **Prediction:** One fusion orientation will show reproducible light-versus-dark separation and interpretable time-dependent signal on at least one tested plate type.
 - **Weakening result:** Neither orientation separates light from dark, or plate/readout effects prevent the Mag-dependent response from being resolved.
@@ -28,8 +28,8 @@ record_role: generated-source-ledger
 ### 2026-07-21 — [260721_mag_test_r2](../../../experiment_data/260721_mag_test_r2/260721_mag_test_r2.md)
 
 - **Record title:** 260721 Mag System Readout Testing (Rep2)
-- **Goal:** Both combinations of LgBiT/SmBiT and pMagFast1/nMagHigh1 under J23106 promoter have been cloned, we have to test which combination works better as well as optimize the light exposure aspect of the protocol when working with the NanoBiT system.
-- **Rationale:** Using a black clear-bottom 96w plate, perform a time-series experiment to test Mag induction using 460nm light.
+- **Goal:** **Objective (original wording):** Both combinations of LgBiT/SmBiT and pMagFast1/nMagHigh1 under J23106 promoter have been cloned, we have to test which combination works better as well as optimize the light exposure aspect of the protocol when working with the NanoBiT system. **Rationale:** Using a black clear-bottom 96w plate, perform a time-series experiment to test Mag induction using 460nm light.
+- **Rationale:** See [Goal](#goal), **Rationale**, for the consolidated purpose and run-specific reasoning.
 - **H01 — Mag NanoBiT activation is resolvable on a black clear-bottom plate:** A black clear-bottom 96-well plate will support detection of increased NanoBiT luminescence after 460-nm illumination of the Mag fusion system relative to dark controls.
 - **Prediction:** Illuminated Mag conditions will develop a reproducible time-series separation from matched non-illuminated conditions.
 - **Weakening result:** Light and dark Mag trajectories remain overlapping, BRET can lead the non-illuminated condition to bind and lead to a positive feedback chain producing signal in the long term, or plate background prevents a usable comparison.
@@ -37,8 +37,8 @@ record_role: generated-source-ledger
 ### 2026-08-04 — [260804_mag_test_r3](../../../experiment_data/260804_mag_test_r3/260804_mag_test_r3.md)
 
 - **Record title:** 260804 Mag Test — Replicate 3
-- **Goal:** Both combinations of LgBiT/SmBiT and pMagFast1/nMagHigh1 under J23106 promoter have been cloned, we have to test which combination works better as well as optimize the light exposure aspect of the protocol when working with the NanoBiT system.
-- **Rationale:** Using a black clear-bottom 96w plate, perform a time-series experiment to test Mag induction using 460nm light. By adding FFz after light exposure, we avoid potential BRET in the no-light conditions leading to false Mag binding and thus signal production. This should allow us to see the true effect of blue light on the Mag system as well as BRET after long-term readout.
+- **Goal:** **Objective (original wording):** Both combinations of LgBiT/SmBiT and pMagFast1/nMagHigh1 under J23106 promoter have been cloned, we have to test which combination works better as well as optimize the light exposure aspect of the protocol when working with the NanoBiT system. **Rationale:** Using a black clear-bottom 96w plate, perform a time-series experiment to test Mag induction using 460nm light. By adding FFz after light exposure, we avoid potential BRET in the no-light conditions leading to false Mag binding and thus signal production. This should allow us to see the true effect of blue light on the Mag system as well as BRET after long-term readout.
+- **Rationale:** See [Goal](#goal), **Rationale**, for the consolidated purpose and run-specific reasoning.
 - **H01 — Post-exposure FFz reveals the true short-term Mag light response:** Adding FFz after 460-nm exposure will reduce spurious dark-condition luminescence attributed to BRET while preserving a larger and more persistent light-dependent Mag NanoBiT response.
 - **Prediction:** The post-exposure-substrate workflow will show lower dark/background signal and clearer separation of illuminated Mag conditions immediately after exposure, with BRET leading to both dark and light conditions to achieve similar long-term signal.
 - **Weakening result:** Dark-condition signal remains high, light-dark separation does not improve, or delayed substrate addition also removes the illuminated response.
@@ -46,11 +46,53 @@ record_role: generated-source-ledger
 ### 2026-08-11 — [260811_mag_test_r4](../../../experiment_data/260811_mag_test_r4/260811_mag_test_r4.md)
 
 - **Record title:** 260811 Mag Test — Replicate 4
-- **Goal:** Verifying whether the NanoBiT-Mag system can be used to quantify the binding kinetics of the Mag system using 460nm light.
-- **Rationale:** By exposing our conditions to blue light once an hour, we expect to see an uptick in enzymatic activity as the Mag system re-associates and returns to a high level of functional NanoBiT enzymes.
+- **Goal:** **Objective (original wording):** Verifying whether the NanoBiT-Mag system can be used to quantify the binding kinetics of the Mag system using 460nm light. - **Primary research question:** _Does additional blue light restore enzymatic activity of the NanoBiT-Mag system during a time-series readout?_ **Rationale:** By exposing our conditions to blue light once an hour, we expect to see an uptick in enzymatic activity as the Mag system re-associates and returns to a high level of functional NanoBiT enzymes.
+- **Rationale:** See [Goal](#goal), **Rationale**, for the consolidated purpose and run-specific reasoning.
 - **H01 — _Intermittent light exposure to NanoBiT-Mag system restores light-induced enzyme activity_:** _Intermittent light exposure to NanoBiT-Mag system restores light-induced enzyme activity relative to no-light condition._
 - **Prediction:** _Exposing the NanoBiT-Mag system to blue light during the time-series readout will restore enzymatic activity to a level similar to the nanoBIT-PKA system that is above the long-term signal for the no-light NanoBiT-Mag condition._
 - **Weakening result:** _Exposing the NanoBiT-Mag system to additional blue light does not show a sizable difference in enzymatic activity relative to the no-light condition._
+
+### 2026-09-29 — [260929_mag_test_r5](../../../experiment_data/260929_mag_test_r5/260929_mag_test_r5.md)
+
+- **Record title:** 260929 Mag Test — Replicate 5
+- **Goal:** _Not recorded._
+- **Rationale:** _Not recorded._
+- **H01:** _Not recorded._
+
+### 2026-10-12 — [261012_mag_test_r6](../../../experiment_data/261012_mag_test_r6/261012_mag_test_r6.md)
+
+- **Record title:** 261012 Mag Test — Replicate 6
+- **Goal:** _Not recorded._
+- **Rationale:** _Not recorded._
+- **H01:** _Not recorded._
+
+### 2026-10-24 — [261024_mag_test_r7](../../../experiment_data/261024_mag_test_r7/261024_mag_test_r7.md)
+
+- **Record title:** 261024 Mag Test — Replicate 7
+- **Goal:** _Not recorded._
+- **Rationale:** _Not recorded._
+- **H01:** _Not recorded._
+
+### 2026-11-04 — [261104_mag_test_r8](../../../experiment_data/261104_mag_test_r8/261104_mag_test_r8.md)
+
+- **Record title:** 261104 Mag Test — Replicate 8
+- **Goal:** _Not recorded._
+- **Rationale:** _Not recorded._
+- **H01:** _Not recorded._
+
+### 2026-11-09 — [261109_mag_test_r9](../../../experiment_data/261109_mag_test_r9/261109_mag_test_r9.md)
+
+- **Record title:** 261109 Mag Test — Replicate 9
+- **Goal:** _Not recorded._
+- **Rationale:** _Not recorded._
+- **H01:** _Not recorded._
+
+### 2026-11-11 — [261111_mag_test_r10](../../../experiment_data/261111_mag_test_r10/261111_mag_test_r10.md)
+
+- **Record title:** 261111 Mag Test — Replicate 10
+- **Goal:** _Not recorded._
+- **Rationale:** _Not recorded._
+- **H01:** _Not recorded._
 
 ## Source-linked conclusions
 
@@ -59,27 +101,27 @@ record_role: generated-source-ledger
 - **Status:** accepted
 - **Claim:** Comparing the raw luminescence between the two plate readouts, there is a ~80% drop-off in signal when reading luminescence using a black clear-bottom 96w plate due to signal being absorbed by the black material.
 - **Evidence:** [F01](../../../experiment_data/260715_mag_test_r1_opaque/evidence/F01.svg), [F02](../../../experiment_data/260715_mag_test_r1_opaque/evidence/F02.svg)
-- **Confidence:** reviewed
 - **Claim wording:** reviewer final claim
 - **Source review:** conclusion-review:S01
+- **Review state:** reviewed
 
 ### C02 — Reviewed Stage 8 conclusion S02 ([260715_mag_test_r1_opaque](../../../experiment_data/260715_mag_test_r1_opaque/260715_mag_test_r1_opaque.md))
 
 - **Status:** accepted
 - **Claim:** Signal has a large enough dynamic range when using black optoplate to allow for signal processing.
 - **Evidence:** [F01](../../../experiment_data/260715_mag_test_r1_opaque/evidence/F01.svg), [F02](../../../experiment_data/260715_mag_test_r1_opaque/evidence/F02.svg)
-- **Confidence:** reviewed
 - **Claim wording:** reviewer final claim
 - **Source review:** conclusion-review:S02
+- **Review state:** reviewed
 
 ### C03 — Reviewed Stage 8 conclusion S03 ([260715_mag_test_r1_opaque](../../../experiment_data/260715_mag_test_r1_opaque/260715_mag_test_r1_opaque.md))
 
 - **Status:** accepted
 - **Claim:** The Mag system in either configuration did not induce a change in luciferase activity when measured as a snapshot.
 - **Evidence:** [F01](../../../experiment_data/260715_mag_test_r1_opaque/evidence/F01.svg), [F02](../../../experiment_data/260715_mag_test_r1_opaque/evidence/F02.svg)
-- **Confidence:** reviewed
 - **Claim wording:** reviewer final claim
 - **Source review:** conclusion-review:S03
+- **Review state:** reviewed
 
 ### C01 — Possible NanoBiT-driven false Mag signal ([260804_mag_test_r3](../../../experiment_data/260804_mag_test_r3/260804_mag_test_r3.md))
 
@@ -134,8 +176,10 @@ record_role: generated-source-ledger
 
 ### X01 — Additional light exposures to 4h time-series readout ([260804_mag_test_r3](../../../experiment_data/260804_mag_test_r3/260804_mag_test_r3.md))
 
-- **Status:** _Not recorded._
-- **Question:** _Not recorded._
+- **Status:** 260811_mag_test_r4 experiment
+- **Question:** Does adding intermittent 10min light exposures during the time-series readout recover Mag-associated enzyme activity?
+- **Measurement:** luminescence of Mag system with or without 10min light exposures every hour
+- **Decision criterion:** perform as mag_test_r4 experimental run
 
 ## Recorded knowledge gaps
 
@@ -143,7 +187,10 @@ _None recorded across this family._
 
 ## Recorded decisions
 
-_None recorded across this family._
+### D01 — Selected Mag configuration ([260804_mag_test_r3](../../../experiment_data/260804_mag_test_r3/260804_mag_test_r3.md))
+
+- **Status:** recorded
+- **Decision:** Arbitrarily chose LgBiT-pMag / SmBiT-nMag combination.
 
 ## Recorded ideas
 

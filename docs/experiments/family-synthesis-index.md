@@ -3,7 +3,7 @@
 Stage 9 source-ledgers assembled from canonical experiment records. They preserve a bounded area for reviewed family-level interpretation.
 
 - Families: 14
-- Canonical records: 44
+- Canonical records: 50
 
 | Family | Canonical runs | Dossier |
 |---|---:|---|
@@ -16,7 +16,7 @@ Stage 9 source-ledgers assembled from canonical experiment records. They preserv
 | `aqm-paqm001-trial` | 1 | [Open](families/aqm-paqm001-trial.md) |
 | `aqm-redmap-mic-5b` | 3 | [Open](families/aqm-redmap-mic-5b.md) |
 | `aqm-redmap-replication` | 5 | [Open](families/aqm-redmap-replication.md) |
-| `mag-test` | 4 | [Open](families/mag-test.md) |
+| `mag-test` | 10 | [Open](families/mag-test.md) |
 | `mcherry-rep-test` | 1 | [Open](families/mcherry-rep-test.md) |
 | `nbit-test` | 5 | [Open](families/nbit-test.md) |
 | `nluc-test` | 3 | [Open](families/nluc-test.md) |

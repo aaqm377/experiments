@@ -13,6 +13,14 @@ Each session entry should include:
 
 ## 2026-11-11
 
+### Rename Mag test run
+
+- Renamed `261110_mag_test_r10` to `261111_mag_test_r10`, updated its current
+  metadata and refreshed its family dossier. Historical paths forward to the
+  renamed run and the original metadata has a transaction backup.
+- Files: `docs/experiments/families/mag-test.md`,
+  `docs/experiments/family-synthesis-index.md`, `docs/history.md`.
+
 ### Make run rename accessible while editing
 
 - Show saved-run rename controls directly in the Start stage after loading an
