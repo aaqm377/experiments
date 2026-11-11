@@ -11,6 +11,16 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-11
+
+### Make run rename accessible while editing
+
+- Show saved-run rename controls directly in the Start stage after loading an
+  existing run, preserving the existing preview and metadata safeguards.
+- Validated setup-view and run-rename tests and the Marimo notebook check.
+- Files: `main_hub.py`, `functions/main_hub/views/setup_rename.py`,
+  `tests/test_main_hub_setup_views.py`, `docs/engineering/main-hub.md`, `docs/history.md`.
+
 ## 2026-11-09
 
 ### Repair time-series import for 261109 multi-plate workbook

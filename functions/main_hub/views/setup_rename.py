@@ -37,8 +37,9 @@ def render_rename_panel(draft: Any, widgets: RenameWidgets, button: Any,
             f"Update {len(plan.changes)} current metadata/reference files and affected family dossiers. "
             "Raw data and historical fit/plot snapshots stay unchanged; old paths keep forwarding links."
         ))
-    return mo.accordion({"Rename saved run": mo.vstack([
+    return mo.vstack([
+        mo.md("### Rename saved run"),
         mo.md("Save layout and YAML edits first. This action renames the saved run and reloads it in this editor. "
               "Use `YYMMDD_<family>_rN`; changing the family or replicate updates the record identity too."),
         widgets.name, widgets.original, widgets.confirm, *notices, button,
-    ])})
+    ])

@@ -135,6 +135,13 @@ def _review(**overrides) -> SetupReviewState:
 
 
 class MainHubSetupViewTests(unittest.TestCase):
+    def test_rename_controls_are_on_start_stage(self):
+        panel = render_integrated_setup(
+            _identity(), _start_controls(), _layout(), _layout_controls(), _review(), _review_controls(),
+            rename_panel=_marker("RENAME-CONTROLS"), section=SimpleNamespace(value="Start"),
+        )
+        self.assertIn("RENAME-CONTROLS", panel.text)
+
     def test_setup_stages_show_relevant_controls_and_keep_save_after_configuration(self):
         from types import SimpleNamespace
         panels = {stage: render_integrated_setup(
