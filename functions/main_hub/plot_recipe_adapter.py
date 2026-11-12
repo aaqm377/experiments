@@ -83,7 +83,7 @@ FONT_SIZE_FIELDS = (
 )
 _OVERRIDE_FIELDS = {
     "line_width",
-    "markers_visible", "standard_error_visible", "standard_error_colors",
+    "markers_visible", "standard_error_visible", "standard_error_colors", "half_value_line_visible",
     "gradient", "condition_colors", "point_borders",
     *FONT_SIZE_FIELDS,
     "legend_label_fields",
@@ -483,7 +483,7 @@ def normalize_plot_recipe_overrides(
         if width is not None and width > 30:
             raise PlotRecipeAdapterError("Line width must be between 0.1 and 30 points.")
         normalized["line_width"] = width
-    for name in ("markers_visible", "standard_error_visible"):
+    for name in ("markers_visible", "standard_error_visible", "half_value_line_visible"):
         if name in raw:
             if not isinstance(raw[name], bool):
                 raise PlotRecipeAdapterError(f"{name} must be true or false.")
@@ -1409,6 +1409,14 @@ def _render_light_schedule(axes, schedule: Mapping[str, object]) -> None:
         )
 
 
+def is_half_value_line(recipe: Mapping[str, object], series: Mapping[str, object]) -> bool:
+    """Recognize the axes-relative half-value line in legacy normalized recipes."""
+    return ("normalized" in str(recipe.get("plot_key", "")).lower()
+            and series.get("mark") == "line" and not _series_condition_ids(series)
+            and series.get("x") == [0.0, 1.0] and series.get("y") == [0.5, 0.5]
+            and str(series.get("style", {}).get("color", "")).lower() == "red")
+
+
 def render_plot_recipe(
     recipe: Mapping[str, object],
     overrides: Mapping[str, object] | None = None,
@@ -1459,6 +1467,11 @@ def render_plot_recipe(
     )
     for _position, item in ordered_series:
         series_item = _mapping(item, field="recipe series")
+        if is_half_value_line(recipe, series_item):
+            style_override = _mapping(series_overrides.get(str(series_item.get("id")), {}), field="series override")
+            if normalized.get("half_value_line_visible", True) and style_override.get("visible", True):
+                axes.axhline(0.5, **_style_kwargs(_mapping(series_item.get("style", {}), field="series style"), style_override))
+            continue
         if normalized.get("replace_light_overlay") and series_item.get("mark") == "span":
             continue
         _render_series(

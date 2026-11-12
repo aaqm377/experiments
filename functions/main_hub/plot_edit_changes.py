@@ -8,7 +8,7 @@ SECTION_FIELDS = {
     "Conditions": ("included_conditions", "bar_timepoint"),
     "Appearance": ("gradient_enabled", "gradient_parameter", "gradient_control_mode", "gradient_palette", "gradient_low", "gradient_high",
                    "gradient_negative", "gradient_positive", "_history_aux", "point_borders",
-                   "markers_visible", "line_width", "standard_error_visible",
+                   "markers_visible", "line_width", "standard_error_visible", "half_value_line_visible",
                    "condition_styles", "standard_error_colors"),
     "Axes": ("xlabel", "ylabel", "xscale", "yscale", "xlim", "ylim", "grid",
              "x_tick_rotation", "x_label_fields", "auto_fit_conditions", "x_tick_fontsize",

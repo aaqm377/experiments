@@ -21,6 +21,19 @@ from functions.plotting.plot_recipes import recipe_from_matplotlib, set_plot_rec
 
 
 class PlotRecipeAdapterTests(unittest.TestCase):
+    def test_normalized_half_line_spans_axis_and_can_be_hidden(self):
+        recipe = self._recipe()
+        recipe["plot_key"] = "initial_normalized_intensity_per_condition"
+        recipe["series"].append({"id": "half", "mark": "line", "x": [0.0, 1.0],
+                                 "y": [0.5, 0.5], "style": {"color": "red", "linestyle": "--"}})
+        axes = render_plot_recipe(recipe, {"xlim": [-1, 4]}).figure.axes[0]
+        line = next(line for line in axes.lines if list(line.get_ydata()) == [0.5, 0.5])
+        self.assertEqual(list(line.get_xdata()), [0, 1])
+        self.assertEqual(line.get_transform(), axes.get_yaxis_transform())
+        self.assertEqual(axes.get_xlim(), (-1, 4))
+        hidden = render_plot_recipe(recipe, {"half_value_line_visible": False}).figure.axes[0]
+        self.assertFalse(any(list(line.get_ydata()) == [0.5, 0.5] for line in hidden.lines))
+
     def test_light_schedule_validation_preserves_units_and_is_idempotent(self):
         recipe = self._recipe()
         for unit, scale in (("minutes", 1 / 60), ("hours", 1)):

@@ -11,6 +11,17 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-12
+
+### Add normalized-plot reference line control
+
+- Added a saved visibility control for the 0.5 reference line and restored its
+  axis-relative width when rendering existing normalized time-series recipes.
+- Files: `main_hub.py`, `functions/main_hub/plot_editor.py`,
+  `functions/main_hub/plot_recipe_adapter.py`, `functions/main_hub/plot_edit_changes.py`,
+  `functions/main_hub/views/plot_editor.py`, `tests/test_plot_recipe_adapter.py`, `tests/test_plot_editor.py`,
+  `docs/engineering/interactive-plot-iterations.md`, `docs/history.md`.
+
 ## 2026-11-11
 
 ### Rename Mag test run

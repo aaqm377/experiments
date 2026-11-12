@@ -3960,6 +3960,20 @@ def _(plot_editor_condition_style_fields, plot_editor_view):
 
 
 @app.cell
+def _(mo, plot_editor_default_values, selected_editable_plot):
+    from functions.main_hub.plot_recipe_adapter import is_half_value_line
+
+    plot_editor_half_value_available = bool(selected_editable_plot and any(
+        is_half_value_line(selected_editable_plot.recipe, item)
+        for item in selected_editable_plot.recipe.get("series", [])
+    ))
+    plot_editor_half_value_line_visible = mo.ui.checkbox(
+        value=bool(plot_editor_default_values.get("half_value_line_visible", True)),
+        label="Show 0.5 reference line", disabled=not plot_editor_half_value_available)
+    return plot_editor_half_value_line_visible, plot_editor_half_value_available
+
+
+@app.cell
 def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
     plot_editor_standard_error_visible = mo.ui.checkbox(
         value=bool(plot_editor_default_values.get("standard_error_visible", True)),
@@ -4581,6 +4595,7 @@ def _(
     plot_editor_condition_selection,
     plot_editor_condition_style_values,
     plot_editor_standard_error_visible,
+    plot_editor_half_value_line_visible,
     plot_editor_standard_error_color_values,
     plot_editor_line_width_value,
     plot_editor_gradient_enabled,
@@ -4679,6 +4694,7 @@ def _(
         "series": plot_editor_series.value,
         "condition_styles": plot_editor_condition_style_values,
         "standard_error_visible": plot_editor_standard_error_visible.value,
+        "half_value_line_visible": plot_editor_half_value_line_visible.value,
         "standard_error_colors": plot_editor_standard_error_color_values,
         "line_width": plot_editor_line_width_value,
         "included_conditions": plot_editor_condition_selection,
@@ -6841,6 +6857,8 @@ def _(
     plot_editor_history_controls,
     plot_editor_presets_panel,
     plot_editor_standard_error_visible,
+    plot_editor_half_value_line_visible,
+    plot_editor_half_value_available,
     plot_editor_line_width,
     plot_editor_gradient_panel,
     plot_editor_conditions_message,
@@ -6913,6 +6931,7 @@ def _(
             history=plot_editor_history_controls,
             condition_presets=plot_editor_presets_panel,
             standard_error_visible=plot_editor_standard_error_visible,
+            half_value_line_visible=plot_editor_half_value_line_visible if plot_editor_half_value_available else None,
             line_width=plot_editor_line_width,
             auto_fit_conditions=plot_editor_auto_fit_conditions,
             bar_timepoint_input=plot_editor_bar_timepoint_input,

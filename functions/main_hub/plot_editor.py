@@ -715,6 +715,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "markers_visible": True,
         "line_width": None,
         "standard_error_visible": True,
+        "half_value_line_visible": True,
         "standard_error_colors": standard_error_color_defaults(plot.recipe),
         "data_values_visible": False,
         "light_schedule_enabled": False,
@@ -1016,7 +1017,7 @@ def _fields_from_overrides(
         fields["point_borders"] = overrides["point_borders"]
     if "line_width" in overrides:
         fields["line_width"] = overrides["line_width"]
-    for name in ("markers_visible", "standard_error_visible"):
+    for name in ("markers_visible", "standard_error_visible", "half_value_line_visible"):
         if name in overrides:
             fields[name] = overrides[name]
     for condition_id, color in overrides.get("standard_error_colors", {}).items():
@@ -1334,7 +1335,7 @@ def _build_plot_editor_overrides(
     overrides: dict[str, object] = {}
     if fields["line_width"] is not None:
         overrides["line_width"] = fields["line_width"]
-    for name in ("markers_visible", "standard_error_visible"):
+    for name in ("markers_visible", "standard_error_visible", "half_value_line_visible"):
         if not isinstance(fields[name], bool):
             raise PlotEditorError(f"{name} must be true or false.")
         overrides[name] = fields[name]

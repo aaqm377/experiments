@@ -739,6 +739,11 @@ are supported; unowned/unaligned geometry is not assigned a guessed condition.
 Grouped uncertainty artists are split only along recorded condition alignment
 for display, leaving source coordinates and canonical recipes untouched.
 
+Normalized time-series recipes with a captured 0.5 reference line expose
+**Show 0.5 reference line** under Appearance. The line uses axis-relative
+horizontal coordinates so it spans the plot after x-limit changes. Its visibility
+is saved with plot edits and supported for existing recipes.
+
 `plot_artist_controls.py` owns pure artist classification/display preparation;
 the adapter owns validation/rendering, the editor owns field/reload conversion,
 and the notebook/view own controls/history. `markers_visible`,

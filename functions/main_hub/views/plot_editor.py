@@ -95,6 +95,7 @@ class PlotEditorControls:
     condition_presets: Any = None
     master_apply: Any = None
     standard_error_visible: Any = None
+    half_value_line_visible: Any = None
     line_width: Any = None
     section: Any = None
     condition_inspector: Any = None
@@ -156,7 +157,7 @@ def editor_sections(controls: PlotEditorControls, condition_section: Any, *, has
         "Appearance": mo.vstack([
             mo.md("#### Plot appearance"),
             mo.accordion({"Plot defaults: colors, lines, markers & standard error": mo.vstack([
-                controls.gradient, controls.line_width, controls.standard_error_visible,
+                controls.gradient, controls.line_width, controls.standard_error_visible, _optional(controls.half_value_line_visible),
             ], gap=0.65)}, lazy=False),
             mo.accordion({"Batch appearance": controls.batch_appearance}, lazy=False)
             if controls.batch_appearance is not None else mo.md(""),
