@@ -4695,6 +4695,7 @@ def _(
         "master_visual_override": plot_editor_master_visual_override.value,
         "series": plot_editor_series.value,
         "condition_styles": plot_editor_condition_style_values,
+        "_gradient_auto_colors": plot_editor_default_values.get("_gradient_auto_colors", {}),
         "standard_error_visible": plot_editor_standard_error_visible.value,
         "half_value_line_visible": plot_editor_half_value_line_visible.value,
         "standard_error_colors": plot_editor_standard_error_color_values,

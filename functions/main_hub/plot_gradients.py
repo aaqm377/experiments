@@ -64,21 +64,13 @@ def normalize_gradient(value: object) -> dict[str, object]:
     return result
 
 
-def apply_condition_colors(
+def resolve_condition_colors(
     recipe: Mapping[str, object],
     gradient: Mapping[str, object] | None = None,
     condition_colors: Mapping[str, object] | None = None,
     included_conditions: object = None,
-) -> dict[str, object]:
-    """Color experimental bars/lines; controls and point faces remain separate.
-
-    Gradients apply only to classified experimental conditions. With gradients
-    off, the standard cycle applies to every linked condition. Individual edits
-    override either mode; explicit legacy flat payloads remain replayable.
-    Only explicitly linked bars/lines/legend entries are recolored; standalone
-    point faces can follow colors on non-bar plots, never on bar plots.
-    Shared or unlinked artists are never assigned identities by position.
-    """
+) -> dict[str, str]:
+    """Resolve condition colors consistently for rendering and editor controls."""
     colors = {}
     conditions = recipe.get("conditions", [])
     ids = [item["id"] for item in conditions if condition_role(item) == "experimental"]
@@ -133,6 +125,18 @@ def apply_condition_colors(
             if role in {"negative", "positive"} and role in gradient:
                 colors[condition["id"]] = gradient[role]
     colors.update(condition_colors or {})
+    return colors
+
+
+def apply_condition_colors(
+    recipe: Mapping[str, object],
+    gradient: Mapping[str, object] | None = None,
+    condition_colors: Mapping[str, object] | None = None,
+    included_conditions: object = None,
+) -> dict[str, object]:
+    """Color linked artists and legends without recoloring bar replicate points."""
+    conditions = recipe.get("conditions", [])
+    colors = resolve_condition_colors(recipe, gradient, condition_colors, included_conditions)
     result = deepcopy(recipe)
 
     def paint(item, fallback=None):

@@ -41,7 +41,7 @@ from functions.main_hub.plot_recipe_adapter import (
 )
 from functions.plotting.plot_labels import X_LABEL_FIELDS, normalize_x_label_fields
 from functions.plotting.legend_labels import normalize_legend_fields, legend_field_options
-from functions.main_hub.plot_gradients import condition_role, standard_condition_colors
+from functions.main_hub.plot_gradients import condition_role, standard_condition_colors, resolve_condition_colors
 
 
 PLOT_INDEX_NAME = "plot_index.json"
@@ -711,6 +711,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "gradient_high": "#1e5b99",
         "gradient_negative": "#eaeaea",
         "gradient_positive": "#6f6f6f",
+        "_gradient_auto_colors": {},
         "point_borders": False,
         "markers_visible": True,
         "line_width": None,
@@ -1137,6 +1138,26 @@ def _fields_from_overrides(
         )
     if "included_conditions" in overrides or "auto_fit_conditions" in overrides:
         fields["auto_fit_conditions"] = bool(overrides.get("auto_fit_conditions", False))
+    if isinstance(overrides.get("gradient"), Mapping) and fields.get("gradient_enabled"):
+        defaults = plot_editor_defaults(plot)["condition_styles"]
+        gradient = {key: fields[f"gradient_{key}"] for key in
+                    ("enabled", "palette", "low", "high", "negative", "positive", "parameter", "control_mode")}
+        automatic = resolve_condition_colors(plot.recipe, gradient, included_conditions=fields.get("included_conditions"))
+        remembered = dict(fields.get("_gradient_auto_colors", {}))
+        explicit = set(overrides.get("condition_colors", {}))
+        series_colors = overrides.get("series", {})
+        for identity, artists in _condition_line_series(plot).items():
+            if any("color" in series_colors.get(str(item.get("id")), {}) for item in artists):
+                explicit.add(identity)
+        for identity, color in automatic.items():
+            current = fields["condition_styles"].get(identity)
+            baseline = defaults.get(identity)
+            if identity not in explicit and current and baseline and current.split("|", 1)[0].strip() == baseline.split("|", 1)[0].strip():
+                parts = current.split("|", 2)
+                parts[0] = color
+                fields["condition_styles"][identity] = " | ".join(part.strip() for part in parts)
+                remembered[identity] = color
+        fields["_gradient_auto_colors"] = remembered
     return fields
 
 
@@ -1204,6 +1225,7 @@ def _parse_series_text(value: str) -> Mapping[str, object]:
 def _condition_style_overrides(
     plot: EditablePlotRecipe,
     value: object,
+    automatic_colors: Mapping[str, str] | None = None,
 ) -> dict[str, dict[str, object]]:
     """Translate condition style boxes into validated per-series overrides."""
     if not isinstance(value, Mapping):
@@ -1241,7 +1263,8 @@ def _condition_style_overrides(
             overrides[str(series.get("id"))] = {
                 key: value for key, value, baseline in zip(
                     ("color", "linestyle", "marker"), parts, baseline_parts,
-                ) if value != baseline
+                ) if value != baseline and not (key == "color" and automatic_colors
+                                                and value.lower() == automatic_colors.get(condition_id, "").lower())
             }
     return overrides
 
@@ -1297,6 +1320,16 @@ def apply_gradient_to_displayed_conditions(plot: EditablePlotRecipe, fields: Map
         # A legacy fixed-control iteration needs automatic mode for a control-only
         # selection to follow the newly applied palette.
         result["gradient_control_mode"] = "auto"
+    gradient = {key: result[f"gradient_{key}"] for key in
+                ("enabled", "palette", "low", "high", "negative", "positive", "parameter", "control_mode")}
+    colors = resolve_condition_colors(plot.recipe, gradient, included_conditions=result.get("included_conditions"))
+    remembered = dict(result.get("_gradient_auto_colors", {}))
+    for identity in eligible & styles.keys() & colors.keys():
+        parts = styles[identity].split("|", 2)
+        parts[0] = colors[identity]
+        styles[identity] = " | ".join(part.strip() for part in parts)
+        remembered[identity] = colors[identity]
+    result["_gradient_auto_colors"] = remembered
     return result
 
 
@@ -1480,13 +1513,17 @@ def _build_plot_editor_overrides(
     # The condition table is the approachable editor for the primary line of
     # each condition.  Its explicit choices take precedence over advanced JSON
     # for the same line, which keeps the live preview unsurprising.
-    for series_id, style in _condition_style_overrides(plot, fields["condition_styles"]).items():
+    automatic_colors = dict(fields.get("_gradient_auto_colors", {}))
+    if gradient["enabled"]:
+        for identity, color in resolve_condition_colors(plot.recipe, gradient, included_conditions=fields["included_conditions"]).items():
+            automatic_colors.setdefault(identity, color)
+    for series_id, style in _condition_style_overrides(plot, fields["condition_styles"], automatic_colors).items():
         series[series_id] = {**series.get(series_id, {}), **style}
     condition_colors = {}
     for condition_id, baseline in defaults["condition_styles"].items():
         current = fields["condition_styles"].get(condition_id, baseline)
         color = current.split("|")[0].strip()
-        if color != baseline.split("|")[0].strip():
+        if color != baseline.split("|")[0].strip() and color.lower() != automatic_colors.get(condition_id, "").lower():
             condition_colors[condition_id] = _require_hex_color(color, field="Condition color")
     if condition_colors:
         overrides["condition_colors"] = condition_colors

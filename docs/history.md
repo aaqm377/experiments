@@ -13,6 +13,14 @@ Each session entry should include:
 
 ## 2026-11-13
 
+### Show applied gradient colors in condition controls
+
+- Populate displayed conditions with resolved gradient HEX values on Apply,
+  retaining gradient behavior and independent color edits. Verified the existing
+  X-axis Auto selector rescales and survives visual override transfer.
+- Files: `main_hub.py`, `functions/main_hub/plot_editor.py`, `functions/main_hub/plot_gradients.py`, `functions/main_hub/plot_edit_changes.py`,
+  `tests/test_plot_editor.py`, `docs/engineering/interactive-plot-iterations.md`, `docs/history.md`.
+
 ### Restore condition appearance from visual overrides
 
 - Transfer editable line colors and styles into individual condition controls

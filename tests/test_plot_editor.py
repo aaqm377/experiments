@@ -53,13 +53,19 @@ class PlotEditorTests(unittest.TestCase):
             updated = apply_gradient_to_displayed_conditions(plot, fields)
             self.assertEqual(fields, original)
             self.assertEqual(updated["gradient_control_mode"], "auto")
-            self.assertEqual(updated["condition_styles"]["condition-a"], defaults["condition_styles"]["condition-a"].split("|")[0].strip() + " | : | s")
+            self.assertEqual(updated["condition_styles"]["condition-a"], "#b3ffb3 | : | s")
             self.assertEqual(updated["condition_styles"]["condition-b"], original["condition_styles"]["condition-b"])
             self.assertEqual(json.loads(updated["series"]), {"line-1": {"linewidth": 4}, "line-2": {"color": "#abcdef"}})
             self.assertEqual(updated["standard_error_colors"], original["standard_error_colors"])
             preview = preview_plot_editor(run, plot, updated)
+            self.assertEqual(render_plot_recipe(plot.recipe, preview.overrides).figure.axes[0].lines[0].get_color(), "#b3ffb3")
             self.assertNotIn("condition-a", preview.overrides.get("condition_colors", {}))
             self.assertEqual(preview.overrides["condition_colors"]["condition-b"], "#445566")
+            gradient_off = build_plot_editor_overrides(plot, {**updated, "gradient_enabled": False})
+            self.assertNotIn("condition-a", gradient_off.get("condition_colors", {}))
+            save_plot_editor_preview(run, preview)
+            restored = plot_editor_fields_from_recreation(plot, list_plot_editor_recreation_sources(run, plot)[0])
+            self.assertEqual(restored["condition_styles"]["condition-a"], "#b3ffb3 | : | s")
             history = EditHistory.start("p", fields).record(updated)
             self.assertEqual(len(history.undo), 1)
             self.assertEqual(history.step().current, original)
@@ -337,6 +343,19 @@ class PlotEditorTests(unittest.TestCase):
             auto = render_plot_recipe(plot.recipe, build_plot_editor_overrides(plot, fields))
             self.assertNotEqual(auto.figure.axes[0].get_ylim(), tuple(overrides["ylim"]))
             auto.figure.clear()
+
+    def test_x_limits_auto_rescales_and_survives_override_transfer(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            plot.recipe["axes"]["x"]["limits"] = [-10, 10]
+            fields = plot_editor_defaults(plot)
+            fields["xlim"] = "auto"
+            overrides = build_plot_editor_overrides(plot, fields)
+            self.assertEqual(overrides["xlim"], "auto")
+            axes = render_plot_recipe(plot.recipe, overrides).figure.axes[0]
+            self.assertNotEqual(axes.get_xlim(), (-10, 10))
+            applied = apply_master_visual_override(plot, plot_editor_defaults(plot), master_visual_override_json(plot, overrides))
+            self.assertEqual(applied["xlim"], "auto")
 
     def test_recreated_auto_fit_edits_show_auto_for_omitted_axis_limits(self):
         from types import SimpleNamespace

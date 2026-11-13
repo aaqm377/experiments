@@ -391,7 +391,9 @@ with those exact cycle HEX values for both lines and bars.
 
 **Apply gradient** removes existing individual main-color overrides and
 condition-owned advanced line/bar color overrides for displayed conditions with
-known roles. It leaves hidden conditions, line/marker styles, uncertainty
+known roles and populates their individual color fields with the resolved
+gradient HEX values. These displayed automatic colors do not become individual
+overrides; later individual edits still take precedence. It leaves hidden conditions, line/marker styles, uncertainty
 colors and bar replicate points untouched. A control-only selection switches
 legacy control coloring to automatic so the chosen palette is visible. The
 proposal is validated and committed to normal editor controls as one Undo/Redo
