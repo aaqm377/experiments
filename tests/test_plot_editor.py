@@ -692,6 +692,26 @@ class PlotEditorTests(unittest.TestCase):
             with self.assertRaisesRegex(PlotEditorError, "different plot type"):
                 parse_master_visual_override(plot, json.dumps(payload))
 
+    def test_transfer_updates_condition_controls_with_mixed_series_styles(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            index_path = run / "results" / "svg" / "lum_graphs" / "plot_index.json"
+            index = json.loads(index_path.read_text())
+            line = index["plots"][0]["recipe"]["series"][0]
+            line["condition_ids"] = [line.pop("condition_id")]
+            index_path.write_text(json.dumps(index))
+            plot = list_editable_plot_recipes(run)[0]
+            payload = master_visual_override_json(plot, {
+                "condition_colors": {"condition-a": "#aa0000"},
+                "series": {"line-1": {"color": "#123456", "linestyle": ":", "linewidth": 4.0}},
+            })
+            applied = apply_master_visual_override(plot, plot_editor_defaults(plot), payload)
+            self.assertTrue(applied["condition_styles"]["condition-a"].startswith("#123456 | :"))
+            self.assertEqual(json.loads(applied["series"])["line-1"], {"linewidth": 4.0})
+            result = build_plot_editor_overrides(plot, applied)
+            self.assertEqual(result["series"]["line-1"]["linewidth"], 4.0)
+            self.assertEqual(result["series"]["line-1"]["color"], "#123456")
+
     def test_condition_style_boxes_reflect_and_override_owned_line_styles(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]

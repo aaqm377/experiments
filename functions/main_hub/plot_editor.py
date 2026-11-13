@@ -817,6 +817,10 @@ def _condition_line_series(plot: EditablePlotRecipe) -> dict[str, tuple[Mapping[
         if not isinstance(item, Mapping) or item.get("mark") != "line":
             continue
         condition_id = item.get("condition_id")
+        if not condition_id:
+            owners = item.get("condition_ids")
+            if isinstance(owners, list) and len(owners) == 1:
+                condition_id = owners[0]
         if isinstance(condition_id, str) and condition_id:
             result.setdefault(condition_id, []).append(item)
     return {condition_id: tuple(items) for condition_id, items in result.items()}
@@ -1061,6 +1065,11 @@ def _fields_from_overrides(
             fields["width_inches"] = float(figure["width_inches"])
         if "height_inches" in figure:
             fields["height_inches"] = float(figure["height_inches"])
+    for condition_id, color in overrides.get("condition_colors", {}).items():
+        if condition_id in fields["condition_styles"]:
+            parts = fields["condition_styles"][condition_id].split("|", 2)
+            parts[0] = str(color)
+            fields["condition_styles"][condition_id] = " | ".join(part.strip() for part in parts)
     if isinstance(overrides.get("series"), Mapping):
         # Per-condition line styling now has a first-class table cell.  Replay
         # those old saved overrides into those cells instead of leaving them in
@@ -1079,24 +1088,28 @@ def _fields_from_overrides(
             if (
                 editable is None
                 or not isinstance(raw_style, Mapping)
-                or not set(raw_style).issubset({"color", "linestyle", "marker"})
             ):
                 remaining_series[str(series_id)] = raw_style
                 continue
             condition_id, base_series = editable
+            editable_style = {key: value for key, value in raw_style.items()
+                              if key in {"color", "linestyle", "marker"}}
+            advanced_style = {key: value for key, value in raw_style.items()
+                              if key not in {"color", "linestyle", "marker"}}
+            if advanced_style:
+                remaining_series[str(series_id)] = advanced_style
+            else:
+                remaining_series.pop(str(series_id), None)
+            if not editable_style:
+                continue
             base_style = base_series.get("style")
             style = dict(base_style) if isinstance(base_style, Mapping) else {}
             # Marker/line-only edits must not turn a captured canonical color
             # into an explicit override over the new cycle or gradient.
             style["color"] = fields["condition_styles"][condition_id].split("|")[0].strip()
-            style.update(raw_style)
+            style.update(editable_style)
             fields["condition_styles"][condition_id] = _style_text(style)
         fields["series"] = json.dumps(remaining_series, sort_keys=True)
-    for condition_id, color in overrides.get("condition_colors", {}).items():
-        if condition_id in fields["condition_styles"]:
-            parts = fields["condition_styles"][condition_id].split("|", 2)
-            parts[0] = str(color)
-            fields["condition_styles"][condition_id] = " | ".join(part.strip() for part in parts)
     light_interval = overrides.get("light_interval")
     if isinstance(light_interval, Mapping):
         fields["light_interval_enabled"] = True
@@ -1467,7 +1480,8 @@ def _build_plot_editor_overrides(
     # The condition table is the approachable editor for the primary line of
     # each condition.  Its explicit choices take precedence over advanced JSON
     # for the same line, which keeps the live preview unsurprising.
-    series.update(_condition_style_overrides(plot, fields["condition_styles"]))
+    for series_id, style in _condition_style_overrides(plot, fields["condition_styles"]).items():
+        series[series_id] = {**series.get(series_id, {}), **style}
     condition_colors = {}
     for condition_id, baseline in defaults["condition_styles"].items():
         current = fields["condition_styles"].get(condition_id, baseline)

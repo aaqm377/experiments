@@ -3940,7 +3940,9 @@ def _(
 @app.cell
 def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
     styles = plot_editor_default_values.get("condition_styles", {})
-    line_ids = {item.get("condition_id") for item in selected_editable_plot.recipe.get("series", [])
+    line_ids = {item.get("condition_id") or (item["condition_ids"][0]
+                if isinstance(item.get("condition_ids"), list) and len(item["condition_ids"]) == 1 else None)
+                for item in selected_editable_plot.recipe.get("series", [])
                 if item.get("mark") == "line"} if selected_editable_plot else set()
     plot_editor_condition_style_fields = mo.ui.dictionary({
         identity: plot_editor_view.style_controls.condition_style_input(mo, text, has_line=identity in line_ids)

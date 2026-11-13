@@ -733,6 +733,11 @@ uncertainty bands, bars and caps without changing their calculations. Each
 independently owned condition exposes **StdE color**, separate from its
 main series color and gradients. The HEX remains editable while errors are
 hidden. Invalid input gives the normal recoverable preview warning.
+
+Applying visual options places independently owned line colors, markers, and
+line styles into the individual condition controls, including lines whose owner
+is stored as a one-item list. Other series properties remain in advanced JSON;
+series color takes precedence over a condition color, matching the renderer.
 Captured errorbar roles and explicit condition ownership distinguish uncertainty
 from data points. Legacy condition-linked bands/segments and their matching caps
 are supported; unowned/unaligned geometry is not assigned a guessed condition.

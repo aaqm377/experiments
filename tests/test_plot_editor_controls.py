@@ -449,6 +449,12 @@ class PlotEditorControlTests(unittest.TestCase):
                 inspector = editor_view.condition_inspector(mo.ui.dropdown(["a"], value="a"), fields.elements["a"], None, None)
                 self.assertIn("Main color", inspector.text)
 
+    def test_single_condition_list_owner_enables_line_style_controls(self):
+        factory, _ = _cell_defining("plot_editor_condition_style_fields")
+        fields, = factory(mo, {"condition_styles": {"a": "#123456 | -- | o"}},
+                          SimpleNamespace(recipe={"series": [{"mark": "line", "condition_ids": ["a"]}]}), editor_view)
+        self.assertFalse(fields.elements["a"].elements["linestyle"]._component_args["disabled"])
+
     def test_inspector_follows_display_selection_without_changing_visual_history(self):
         factory, deps = _cell_defining("plot_editor_inspector_selector")
         self.assertNotIn("plot_editor_default_values", deps)

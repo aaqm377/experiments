@@ -11,6 +11,17 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-13
+
+### Restore condition appearance from visual overrides
+
+- Transfer editable line colors and styles into individual condition controls
+  even when series include advanced properties or single-item owner lists.
+  Preserve advanced properties and renderer color precedence.
+- Files: `main_hub.py`, `functions/main_hub/plot_editor.py`,
+  `tests/test_plot_editor.py`, `tests/test_plot_editor_controls.py`,
+  `docs/engineering/interactive-plot-iterations.md`, `docs/history.md`.
+
 ## 2026-11-12
 
 ### Add normalized-plot reference line control
