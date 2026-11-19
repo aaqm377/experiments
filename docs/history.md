@@ -11,6 +11,16 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-19
+
+### Keep setup stages available while scrolling
+
+- Replaced the setup-stage dropdown with sticky left-side buttons and an
+  active-stage highlight, retaining the same draft and stage behavior.
+- Files: `main_hub.py`, `functions/main_hub/views/setup.py`,
+  `functions/main_hub/views/setup_stage.py`, `tests/test_main_hub_setup_views.py`,
+  `docs/engineering/main-hub.md`, `docs/history.md`.
+
 ## 2026-11-13
 
 ### Show applied gradient colors in condition controls

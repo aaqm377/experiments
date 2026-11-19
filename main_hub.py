@@ -5514,8 +5514,9 @@ def _(
 
 @app.cell
 def _(mo):
-    setup_section = mo.ui.dropdown(options=["Start", "Conditions", "Plate layout", "Configuration", "Review & save"],
-        value="Start", label="Setup stage", full_width=True, allow_select_none=False)
+    from functions.main_hub.views.setup_stage import SetupStageSelector
+
+    setup_section = mo.ui.anywidget(SetupStageSelector())
     return (setup_section,)
 
 

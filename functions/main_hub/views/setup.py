@@ -595,6 +595,8 @@ def render_integrated_setup(
     if section is None:
         return mo.vstack(items, gap=1)
     current = section.value
+    if isinstance(current, Mapping):
+        current = current["value"]
     draft = identity.draft
     preview = review.workbook_preview
     checks = [("Setup draft", draft is not None),
@@ -627,10 +629,11 @@ def render_integrated_setup(
         problems.append("Configuration: " + review.edit_config_error)
     if review.preview_error or review.save_error:
         problems.append("Review & save: " + (review.preview_error or review.save_error))
-    progress = " → ".join(f"**{name}**" if name == current else name for name in stages)
-    return mo.vstack([items[0], mo.md(progress), section,
-        mo.md(f"**Setup:** {status} · **Review:** {preview_status}"),
-        mo.callout("\n\n".join(problems), kind="warn") if problems else mo.md(""), *stages[current]], gap=1)
+    navigation = mo.vstack([section], gap=0).style({"position": "sticky", "top": "1rem",
+        "max-height": "calc(100vh - 2rem)", "overflow-y": "auto", "min-width": "0"})
+    content = mo.vstack([mo.md(f"**Setup:** {status} · **Review:** {preview_status}"),
+        mo.callout("\n\n".join(problems), kind="warn") if problems else mo.md(""), *stages[current]], gap=1).style({"min-width": "0"})
+    return mo.vstack([items[0], mo.hstack([navigation, content], widths=[1, 4], align="stretch", gap=1)], gap=1)
 
 
 def render_legacy_setup(

@@ -135,6 +135,20 @@ def _review(**overrides) -> SetupReviewState:
 
 
 class MainHubSetupViewTests(unittest.TestCase):
+    def test_stage_buttons_drive_content_in_sticky_navigation(self):
+        from functions.main_hub.views.setup_stage import SetupStageSelector
+        selector = mo.ui.anywidget(SetupStageSelector())
+        self.assertEqual(selector.value["value"], "Start")
+        selector.widget.value = "Configuration"
+        panel = render_integrated_setup(
+            _identity(), _start_controls(), _layout(), _layout_controls(), _review(), _review_controls(),
+            configuration_panel=_marker("YAML-BUILDER"), section=selector,
+        )
+        self.assertIn("YAML-BUILDER", panel.text)
+        self.assertIn("position:sticky", panel.text)
+        self.assertIn("max-height:calc(100vh - 2rem)", panel.text)
+        self.assertIn("aria-current", SetupStageSelector._esm)
+
     def test_rename_controls_are_on_start_stage(self):
         panel = render_integrated_setup(
             _identity(), _start_controls(), _layout(), _layout_controls(), _review(), _review_controls(),

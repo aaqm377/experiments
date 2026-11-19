@@ -103,7 +103,8 @@ The new-family and clone paths inspect all discovered run names for the selected
 
 Before assigning wells, the setup workspace provides an editable **Experimental condition plan** with these columns: Condition, Reporter, Selection, Inducer 1, Inducer 1 Concentration, Inducer 2, Inducer 2 Concentration, and Note. This table is a brainstorming surface and visual reference only. It does not populate or replace the well-level Plate layout, `plate_setup.xlsx`, `plate_layout.csv`, or any downstream processing input.
 
-The Conditions stage is optional. Plate layout keeps plate selection and the
+Setup stages appear in a sticky left-hand button navigation, with the active
+stage highlighted. The Conditions stage is optional. Plate layout keeps plate selection and the
 current type visible; **Manage plates** contains the add/remove controls, and
 **How to select and copy wells** contains the selection and clipboard guide.
 The legacy desktop designer is available under **Additional tools** below the
