@@ -13,6 +13,13 @@ Each session entry should include:
 
 ## 2026-11-19
 
+### Show saved conditions while arranging plates
+
+- Added a condition-plan save action and a read-only reference table on the
+  Plate layout stage; the full setup save retains the plan in the run record.
+- Files: `main_hub.py`, `functions/main_hub/views/setup.py`,
+  `tests/test_main_hub_setup_views.py`, `docs/engineering/main-hub.md`, `docs/history.md`.
+
 ### Keep setup stages available while scrolling
 
 - Replaced the setup-stage dropdown with sticky left-side buttons and an

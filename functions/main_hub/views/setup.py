@@ -77,6 +77,8 @@ class SetupLayoutControls:
     field_inputs: Mapping[str, Any]
     apply_values: Any
     clear_values: Any
+    condition_plan_save: Any = None
+    condition_plan_reference: Any = None
 
 
 @dataclass(frozen=True)
@@ -343,6 +345,7 @@ def _layout_editor(
                 kind="info",
             ),
             controls.condition_plan_editor,
+            controls.condition_plan_save if controls.condition_plan_save is not None else mo.md(""),
             controls.condition_plan_downloads,
             mo.accordion(
                 {"Markdown preview": controls.condition_plan_preview},
@@ -374,7 +377,11 @@ def _layout_editor(
             _message_notice(state.resize_error, state.resize_message),
             _plate_and_fields(state, controls),
         ]
-    return mo.vstack(items[:5] if section == "Conditions" else items[5:] if section == "Plate layout" else items, gap=1)
+    if section == "Conditions":
+        return mo.vstack(items[:6], gap=1)
+    if section == "Plate layout":
+        return mo.vstack([controls.condition_plan_reference if controls.condition_plan_reference is not None else mo.md(""), *items[6:]], gap=1)
+    return mo.vstack(items, gap=1)
 
 
 def _edit_config_section(

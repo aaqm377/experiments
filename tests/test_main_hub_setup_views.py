@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import unittest
 import ast
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import marimo as mo
 
@@ -135,6 +137,35 @@ def _review(**overrides) -> SetupReviewState:
 
 
 class MainHubSetupViewTests(unittest.TestCase):
+    def test_saved_condition_plan_is_visible_in_plate_layout(self):
+        from functions.main_hub.condition_planning import condition_plan_table_markdown, normalize_condition_plan
+
+        source = Path(__file__).resolve().parents[1] / "main_hub.py"
+        module = ast.parse(source.read_text())
+        cell = next(node for node in module.body if isinstance(node, ast.FunctionDef) and any(
+            isinstance(item, ast.Name) and isinstance(item.ctx, ast.Store) and item.id == "condition_plan_save"
+            for item in ast.walk(node)))
+        cell.decorator_list = []
+        namespace = {}
+        exec(compile(ast.Module(body=[cell], type_ignores=[]), str(source), "exec"), namespace)
+        factory = namespace["_"]
+        rows = [{"Condition": "Induced", "Reporter": "GFP"}]
+        setter = Mock()
+        button, reference = factory(condition_plan_table_markdown, SimpleNamespace(value=rows),
+                                    lambda: [], mo, normalize_condition_plan, setter)
+        self.assertNotIn("Induced", reference.text)
+        button._on_click(None)
+        saved = setter.call_args.args[0]
+        self.assertEqual(saved[0]["Condition"], "Induced")
+        _, reference = factory(condition_plan_table_markdown, SimpleNamespace(value=rows),
+                               lambda: saved, mo, normalize_condition_plan, setter)
+        panel = render_integrated_setup(
+            _identity(), _start_controls(), _layout(), replace(_layout_controls(), condition_plan_reference=reference),
+            _review(), _review_controls(), section=SimpleNamespace(value="Plate layout"))
+        self.assertIn("Saved condition plan", panel.text)
+        self.assertIn("Induced", panel.text)
+        self.assertIn("GFP", panel.text)
+
     def test_stage_buttons_drive_content_in_sticky_navigation(self):
         from functions.main_hub.views.setup_stage import SetupStageSelector
         selector = mo.ui.anywidget(SetupStageSelector())

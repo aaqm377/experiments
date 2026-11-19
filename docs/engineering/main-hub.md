@@ -101,7 +101,7 @@ The integrated setup supports three starting points:
 
 The new-family and clone paths inspect all discovered run names for the selected family and automatically assign the next replicate number, even when the earlier replicates use different dates or suffixes.
 
-Before assigning wells, the setup workspace provides an editable **Experimental condition plan** with these columns: Condition, Reporter, Selection, Inducer 1, Inducer 1 Concentration, Inducer 2, Inducer 2 Concentration, and Note. This table is a brainstorming surface and visual reference only. It does not populate or replace the well-level Plate layout, `plate_setup.xlsx`, `plate_layout.csv`, or any downstream processing input.
+Before assigning wells, the setup workspace provides an editable **Experimental condition plan** with these columns: Condition, Reporter, Selection, Inducer 1, Inducer 1 Concentration, Inducer 2, Inducer 2 Concentration, and Note. **Save condition plan** retains the filled table in the current setup draft and displays it as a reference above the Plate layout. Saving the full setup writes it into the run's Markdown record. The table is a planning reference only; it does not populate or replace the well-level Plate layout, `plate_setup.xlsx`, `plate_layout.csv`, or any downstream processing input.
 
 Setup stages appear in a sticky left-hand button navigation, with the active
 stage highlighted. The Conditions stage is optional. Plate layout keeps plate selection and the

@@ -1720,6 +1720,26 @@ def _(
 
 
 @app.cell
+def _(condition_plan_table_markdown, experimental_condition_plan_editor,
+      get_setup_condition_plan, mo, normalize_condition_plan, set_setup_condition_plan):
+    from functions.main_hub.condition_planning import condition_plan_editor_rows
+
+    current_plan = normalize_condition_plan(experimental_condition_plan_editor.value)
+    saved_plan = normalize_condition_plan(get_setup_condition_plan())
+    def save_condition_plan(_):
+        set_setup_condition_plan(condition_plan_editor_rows(current_plan))
+    condition_plan_save = mo.ui.button(
+        label="Save condition plan", on_click=save_condition_plan, disabled=not bool(current_plan))
+    condition_plan_reference = (
+        mo.vstack([mo.md("### Saved condition plan"),
+                   mo.md("Reference for assigning wells. Edit and save it in Conditions; it is written to the experiment record when the setup is saved."),
+                   mo.md(condition_plan_table_markdown(saved_plan)).style({"overflow-x": "auto", "max-width": "100%"})], gap=0.5)
+        if saved_plan else mo.md("")
+    )
+    return condition_plan_save, condition_plan_reference
+
+
+@app.cell
 def _(
     integrated_default_plate_type,
     integrated_edit_source,
@@ -5433,6 +5453,8 @@ def _(
 def _(
     condition_plan_downloads,
     condition_plan_preview,
+    condition_plan_reference,
+    condition_plan_save,
     experimental_condition_plan_editor,
     integrated_add_plate_button,
     integrated_apply_button,
@@ -5454,6 +5476,8 @@ def _(
         condition_plan_editor=experimental_condition_plan_editor,
         condition_plan_downloads=condition_plan_downloads,
         condition_plan_preview=condition_plan_preview,
+        condition_plan_reference=condition_plan_reference,
+        condition_plan_save=condition_plan_save,
         plate_grid=integrated_plate_grid,
         plate_selector=integrated_plate_selector,
         plate_type=integrated_plate_type,
