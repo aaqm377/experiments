@@ -13,14 +13,18 @@ class PlasmidBrowserTests(unittest.TestCase):
             root = Path(tmp)
             (root / "A [1].svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
             (root / "B.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+            (root / "A.json").write_text('{}')
             index = root / "index.html"
             index.write_text('''<section><h2>Fully Cloned (1)</h2><article data-search="p01 red">
-              <h3>p01</h3><p class="name">Red construct</p><img src="A%20%5B1%5D.svg"></article></section>
+              <h3>p01</h3><p class="name">Red construct</p><img src="A%20%5B1%5D.svg">
+              <a href="A.json">Assembly record</a>
+              <a href="../outside.json">Render report</a></article></section>
               <section><h2>Pending Assemblies (1)</h2><article data-search="p02 blue">
               <h3>p02</h3><p class="name">Blue construct</p><img src="B.svg"></article></section>''')
             maps = discover_plasmid_maps(index)
             self.assertEqual([m.category for m in maps], ["Fully Cloned", "Pending Assemblies"])
             self.assertEqual(maps[0].path, (root / "A [1].svg").resolve())
+            self.assertEqual(maps[0].resources, (("Assembly record", (root / "A.json").resolve()),))
             self.assertEqual([m.identifier for m in filter_plasmid_maps(maps, query="RED p01")], ["p01"])
             self.assertEqual([m.identifier for m in filter_plasmid_maps(maps, category="Pending Assemblies")], ["p02"])
             import marimo as mo
@@ -30,7 +34,10 @@ class PlasmidBrowserTests(unittest.TestCase):
             self.assertEqual(panel.text.count("<img"), 2)
             self.assertIn("Fully Cloned", panel.text)
             self.assertIn("Pending Assemblies", panel.text)
-            self.assertEqual(sorted(p.name for p in root.iterdir()), ["A [1].svg", "B.svg", "index.html"])
+            self.assertIn('target="_blank"', panel.text)
+            self.assertIn("Assembly record</a>", panel.text)
+            self.assertNotIn("Render report</a>", panel.text)
+            self.assertEqual(sorted(p.name for p in root.iterdir()), ["A [1].svg", "A.json", "B.svg", "index.html"])
 
     def test_rejects_remote_or_escaping_svg_paths(self):
         with tempfile.TemporaryDirectory() as tmp:

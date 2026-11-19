@@ -38,6 +38,8 @@ browser applications. It currently has four top-level hubs:
   separate application and creates or edits family-scoped study records.
 - **Plasmid Hub** browses the SVGs listed in the Plasmid Map Index, grouped by
   its categories, with search, category filtering, and a refresh control. The
+  diagram opens at full size in a browser tab. Each card includes its indexed
+  assembly record, render report, GenBank source, and official references when available. The
   index and SVGs are read from `../Diagrams/Plasmids/skill-planning/outputs/generated-maps/`;
   the hub creates no persistent duplicate diagrams. The index must be refreshed
   by the plasmid-map workflow when its membership changes.

@@ -13,6 +13,11 @@ Each session entry should include:
 
 ## 2026-11-19
 
+### Open diagrams and resources from Plasmid Hub
+
+- Plasmid cards open the full SVG in a browser tab and expose the resource links
+  listed on each card in the Plasmid Map Index.
+
 ### Add Plasmid Hub
 
 - Added a searchable, category-filtered gallery that follows the plasmid-map
