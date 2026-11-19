@@ -366,6 +366,7 @@ class MainHubControllerTests(unittest.TestCase):
                 "experiment_hub_panel",
                 "HubName",
                 "mo",
+                "plasmid_hub_panel",
                 "refresh_runs",
                 "run_selector",
                 "selected_summary",
@@ -380,6 +381,7 @@ class MainHubControllerTests(unittest.TestCase):
         for panel_name in (
             "experiment_hub_panel",
             "study_workspace_panel",
+            "plasmid_hub_panel",
             "browse_panel",
         ):
             defining_cells = [

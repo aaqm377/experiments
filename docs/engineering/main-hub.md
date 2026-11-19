@@ -29,13 +29,18 @@ pixi run -e gui --locked genplate
 ## Workspace Navigation
 
 Main Hub is one continuous Marimo workspace, not a launcher for separate
-browser applications. It currently has three top-level hubs:
+browser applications. It currently has four top-level hubs:
 
 - **Experiment Hub** contains the established run setup and processing tools.
 - **Run Hub** contains the established results browser, plot reruns, and plot
   version comparison/restoration tools.
 - **Study Hub** browses the existing Stage 9 family dossiers without opening a
   separate application and creates or edits family-scoped study records.
+- **Plasmid Hub** browses the SVGs listed in the Plasmid Map Index, grouped by
+  its categories, with search, category filtering, and a refresh control. The
+  index and SVGs are read from `../Diagrams/Plasmids/skill-planning/outputs/generated-maps/`;
+  the hub creates no persistent duplicate diagrams. The index must be refreshed
+  by the plasmid-map workflow when its membership changes.
 
 `functions/main_hub/workspace.py` keeps this navigation framework-free through
 typed `HubName` and `WorkspaceRoute` values. The notebook owns the tab widgets

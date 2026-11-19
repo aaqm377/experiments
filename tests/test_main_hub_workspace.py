@@ -15,7 +15,7 @@ class WorkspaceRouteTests(unittest.TestCase):
     def test_navigation_labels_round_trip_to_hub_names(self):
         self.assertEqual(
             [hub_from_tab_label(label) for label in HUB_TAB_LABELS.values()],
-            [HubName.EXPERIMENT, HubName.RUN, HubName.STUDY],
+            [HubName.EXPERIMENT, HubName.RUN, HubName.STUDY, HubName.PLASMID],
         )
 
     def test_route_retains_context_when_switching_hubs(self):

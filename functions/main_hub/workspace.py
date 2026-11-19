@@ -18,12 +18,14 @@ class HubName(str, Enum):
     EXPERIMENT = "experiment"
     RUN = "run"
     STUDY = "study"
+    PLASMID = "plasmid"
 
 
 HUB_TAB_LABELS: dict[HubName, str] = {
     HubName.EXPERIMENT: "Experiment Hub",
     HubName.RUN: "Run Hub",
     HubName.STUDY: "Study Hub",
+    HubName.PLASMID: "Plasmid Hub",
 }
 
 

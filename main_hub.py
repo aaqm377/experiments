@@ -413,6 +413,7 @@ def _(HUB_TAB_LABELS, HubName, get_workspace_tab, mo, set_workspace_tab):
             HUB_TAB_LABELS[HubName.EXPERIMENT]: "",
             HUB_TAB_LABELS[HubName.RUN]: "",
             HUB_TAB_LABELS[HubName.STUDY]: "",
+            HUB_TAB_LABELS[HubName.PLASMID]: "",
         },
         value=get_workspace_tab(),
         lazy=False,
@@ -7906,11 +7907,52 @@ def _(mo, study_editor_panel, study_hub_panel):
 
 
 @app.cell
+def _(mo):
+    from functions.main_hub.plasmid_browser import discover_plasmid_maps, filter_plasmid_maps
+    from functions.main_hub.views.plasmids import render_plasmid_gallery
+
+    plasmid_refresh = mo.ui.run_button(label="Refresh maps", kind="neutral")
+    plasmid_search = mo.ui.text(label="Search plasmids", full_width=True)
+    return discover_plasmid_maps, filter_plasmid_maps, plasmid_refresh, plasmid_search, render_plasmid_gallery
+
+
+@app.cell
+def _(HubName, discover_plasmid_maps, plasmid_refresh, workspace_route):
+    plasmid_refresh_request = plasmid_refresh.value
+    plasmid_maps, plasmid_error = (), None
+    if workspace_route.hub == HubName.PLASMID:
+        try:
+            plasmid_maps = discover_plasmid_maps()
+        except (OSError, ValueError) as error:
+            plasmid_error = str(error)
+    return plasmid_maps, plasmid_error
+
+
+@app.cell
+def _(mo, plasmid_maps):
+    plasmid_category = mo.ui.dropdown(
+        options=["All", *dict.fromkeys(item.category for item in plasmid_maps)],
+        value="All", label="Category", full_width=True, allow_select_none=False)
+    return (plasmid_category,)
+
+
+@app.cell
+def _(filter_plasmid_maps, plasmid_category, plasmid_error, plasmid_maps,
+      plasmid_refresh, plasmid_search, render_plasmid_gallery):
+    plasmid_visible = filter_plasmid_maps(plasmid_maps, query=plasmid_search.value,
+                                          category=plasmid_category.value)
+    plasmid_hub_panel = render_plasmid_gallery(plasmid_visible, total=len(plasmid_maps),
+        search=plasmid_search, category=plasmid_category, refresh=plasmid_refresh, error=plasmid_error)
+    return (plasmid_hub_panel,)
+
+
+@app.cell
 def _(
     HubName,
     browse_panel,
     experiment_hub_panel,
     mo,
+    plasmid_hub_panel,
     refresh_runs,
     run_selector,
     selected_summary,
@@ -7923,6 +7965,7 @@ def _(
         HubName.EXPERIMENT: experiment_hub_panel,
         HubName.RUN: browse_panel,
         HubName.STUDY: study_workspace_panel,
+        HubName.PLASMID: plasmid_hub_panel,
     }
     active_panel = hub_panels[workspace_route.hub]
 

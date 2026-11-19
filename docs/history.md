@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-11-19
 
+### Add Plasmid Hub
+
+- Added a searchable, category-filtered gallery that follows the plasmid-map
+  index and reads its existing SVGs from the Diagrams project.
+- Files: `main_hub.py`, `functions/main_hub/workspace.py`,
+  `functions/main_hub/plasmid_browser.py`, `functions/main_hub/views/plasmids.py`,
+  `tests/test_plasmid_browser.py`, `tests/test_main_hub.py`,
+  `tests/test_main_hub_workspace.py`, `docs/engineering/main-hub.md`, `docs/history.md`.
+
 ### Show saved conditions while arranging plates
 
 - Added a condition-plan save action and a read-only reference table on the
