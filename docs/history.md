@@ -13,6 +13,12 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Add native pipeline processing
+
+- Added plan review, source selection, queue submission, cancellation, and
+  attempt history using the existing pipeline scheduler and job records.
+- Verified queue and cancellation in a temporary workspace with scheduling disabled.
+
 ### Port new and cloned run setup to the native app
 
 - Added five setup stages with condition planning, plate editing, ordered

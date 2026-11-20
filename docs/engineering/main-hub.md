@@ -22,6 +22,8 @@ the existing map index and opens original SVGs and linked resources.
 The native Experiment Hub can create or clone setup drafts, keep a condition
 plan alongside the plate grid, edit selected wells, compose and validate YAML,
 and preview and save the workbook and experiment record.
+Its Process view supports recommended and selective pipeline plans, workbook
+selection, confirmed queue submission, active-job cancellation, and attempt logs.
 
 The shell helper starts Marimo through the locked Pixi `hub` environment:
 
