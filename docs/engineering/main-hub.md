@@ -4,6 +4,15 @@
 
 ## Launch
 
+The native Mac prototype lives in `desktop/`. Run `bash desktop/build.sh` on
+Apple Silicon with the Xcode tools installed, then open the printed app bundle.
+Select the experiments workspace containing its locked Pixi hub environment.
+Swift provides the plot editor controls, WebKit displays the preview, and a
+long-lived Python helper uses the existing plot services without loading
+Marimo. The prototype supports titles, axis labels and limits, grid visibility,
+preview, and saving and reopening compatible plot iterations. The other Hub
+workflows are available in the Marimo app.
+
 The shell helper starts Marimo through the locked Pixi `hub` environment:
 
 ```shell

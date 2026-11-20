@@ -11,6 +11,14 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-20
+
+### Start the native Main Hub plot editor
+
+- Added an Apple Silicon app bundle build, native Swift plot controls, an SVG
+  preview, and a Python bridge for previewing and reopening saved iterations.
+- Verified the build and saved-iteration round trip on a temporary run copy.
+
 ## 2026-11-19
 
 ### Open diagrams and resources from Plasmid Hub
