@@ -13,6 +13,12 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Add native Run Hub results browsing
+
+- Added run summaries, paged workbook and settings tables, plate previews,
+  artifact opening, and portable report generation.
+- Verified the artifact and table replies against an existing run.
+
 ### Add native pipeline processing
 
 - Added plan review, source selection, queue submission, cancellation, and

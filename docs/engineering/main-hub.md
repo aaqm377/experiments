@@ -24,6 +24,24 @@ plan alongside the plate grid, edit selected wells, compose and validate YAML,
 and preview and save the workbook and experiment record.
 Its Process view supports recommended and selective pipeline plans, workbook
 selection, confirmed queue submission, active-job cancellation, and attempt logs.
+Run Hub also browses run summaries, searchable workbook tables, the color-coded
+plate setup, configuration, manifests, and run files. It can generate and open
+the existing portable report format.
+
+Native parity is still in progress. The Marimo version provides the remaining
+workflows while the desktop versions are built:
+
+- Experiment Hub still needs in-place setup edits and renames, plate management,
+  block clipboard and drag selection, and the legacy Qt designer launch.
+- Run Hub still needs record editing and evidence curation, interactive curve
+  fitting, the complete plot gallery and export controls, and the graph rerun,
+  data recomputation, and version comparison and restore screens.
+- Study Hub still needs authored study creation, editing and source refresh.
+- Workspace-wide search and some navigation handoffs still need a native port.
+
+The Marimo and AnyWidget controls run in the notebook frontend. Their native
+counterparts use SwiftUI while calling the same Python services. Python and
+the locked Pixi workspace remain runtime dependencies.
 
 The shell helper starts Marimo through the locked Pixi `hub` environment:
 
