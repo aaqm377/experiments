@@ -13,6 +13,13 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Port advanced plot editing to the native app
+
+- Exposed the shared editor fields in Swift and connected condition presets,
+  appearance actions, scoped resets, undo and redo, and visual override transfer.
+- Verified drawing, applying appearance changes, transferring overrides, and
+  saving and reopening an iteration on a temporary run copy.
+
 ### Start the native Main Hub plot editor
 
 - Added an Apple Silicon app bundle build, native Swift plot controls, an SVG

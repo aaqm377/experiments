@@ -9,9 +9,13 @@ Apple Silicon with the Xcode tools installed, then open the printed app bundle.
 Select the experiments workspace containing its locked Pixi hub environment.
 Swift provides the plot editor controls, WebKit displays the preview, and a
 long-lived Python helper uses the existing plot services without loading
-Marimo. The prototype supports titles, axis labels and limits, grid visibility,
-preview, and saving and reopening compatible plot iterations. The other Hub
-workflows are available in the Marimo app.
+Marimo. The native editor exposes the shared plot settings across Conditions,
+Appearance, Axes, Title & legend, Light schedule, Figure, and Transfer &
+advanced. It supports condition presets, gradients, batch appearance,
+individual condition styles, scoped resets, undo and redo, portable overrides,
+and saving and reopening compatible plot iterations. Click **Update Preview**
+to render edits before saving. The advanced plot controls use native forms
+and accept the same style and JSON values as the shared Python service.
 
 The shell helper starts Marimo through the locked Pixi `hub` environment:
 
