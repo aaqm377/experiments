@@ -13,6 +13,12 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Add native Home and hub navigation
+
+- Added a Home page with large buttons for the four hubs and a persistent
+  sidebar for switching hubs and returning Home. The global experiment
+  selection and in-progress setup draft carry across navigation.
+
 ### Match the notebook layout and complete the native Experiment Hub
 
 - Put workspace search and the shared experiment selector above the four hub

@@ -7,13 +7,14 @@
 The native Mac prototype lives in `desktop/`. Run `bash desktop/build.sh` on
 Apple Silicon with the Xcode tools installed, then open the printed app bundle.
 Select the experiments workspace containing its locked Pixi hub environment.
-The Mac app follows the notebook's layout. Workspace search and the selected
-experiment are above the **Experiment Hub**, **Run Hub**, **Study Hub**, and
-**Plasmid Hub** tabs. Experiment Hub has a lifecycle strip above **Set up a new
-run** and **Process a run**. Setup stages stay on the left as the active stage
-scrolls. Plot editing keeps its controls on the left and the preview on the
-right. The preview header can hide or show the settings panel. The window
-toolbar opens workspaces.
+The Mac app opens to **Home** with large buttons for **Experiment Hub**,
+**Run Hub**, **Study Hub**, and **Plasmid Hub**. Open a hub to reveal the left
+sidebar, which highlights the active hub and links back to Home. Workspace
+search and the shared experiment selector stay at the top of the main pane.
+Experiment Hub has a lifecycle strip above **Set up a new run** and **Process a
+run**. Setup stages stay to the left of their scrollable content. Plot editing
+keeps its controls on the left and the preview on the right. The preview header
+can hide or show the settings panel. The window toolbar opens workspaces.
 Swift provides the plot editor controls, WebKit displays the preview, and a
 long-lived Python helper uses the existing plot services without loading
 Marimo. The native editor exposes the shared plot settings across Conditions,
