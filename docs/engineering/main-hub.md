@@ -19,6 +19,9 @@ and accept the same style and JSON values as the shared Python service.
 The native Study Hub browses dossiers and family synthesis snapshots, opens
 their Markdown files, and links to their runs. The native Plasmid Hub browses
 the existing map index and opens original SVGs and linked resources.
+The native Experiment Hub can create or clone setup drafts, keep a condition
+plan alongside the plate grid, edit selected wells, compose and validate YAML,
+and preview and save the workbook and experiment record.
 
 The shell helper starts Marimo through the locked Pixi `hub` environment:
 

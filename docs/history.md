@@ -13,6 +13,12 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Port new and cloned run setup to the native app
+
+- Added five setup stages with condition planning, plate editing, ordered
+  analysis modules, YAML validation, workbook preview, and confirmed save.
+- Verified the native setup bridge by saving a cloned run in a temporary workspace.
+
 ### Add native Study and Plasmid browsers
 
 - Added searchable native catalog views for family dossiers, syntheses, and
