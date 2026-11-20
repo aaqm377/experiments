@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Port Experiment Record to the native Run Hub
+
+- Added the native narrative editor, structured research entry forms, and
+  curated figure browser and source picker. Added review and confirmation
+  for Markdown changes, with canonical note and manifest revision checks.
+- Routed the SwiftUI editor through the shared record and evidence services
+  in `desktop/record_engine.py` and covered review, curation, and conclusion
+  links in `tests/test_desktop_experiment_record.py`.
+
 ### Add native Home and hub navigation
 
 - Added a Home page with large buttons for the four hubs and a persistent

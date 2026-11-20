@@ -882,8 +882,9 @@ unrecognized pre-existing dossier unless `--force` is supplied after review.
 
 ## Run-Hub Record Editing Service
 
-`functions.experiment_records.record_editor` is the non-UI service behind the
-future Run Hub **Experiment record** tab. It loads a selected run-local note,
+`functions.experiment_records.record_editor` is the non-UI service behind
+**Experiment Record** in both the Mac app and the Marimo Run Hub.
+It loads a selected run-local note,
 resolves a mirror note to its canonical scientific record, and exposes typed
 sections, structured H/S/O/C/G/D/X/I entries (including visible templates),
 and approved `FNN` figures from the canonical evidence manifest.

@@ -46,11 +46,19 @@ Run Hub also browses run summaries, searchable workbook tables, the color-coded
 plate setup, configuration, manifests, and run files. It can generate and open
 the existing portable report format.
 
+The Mac app's **Run Hub → Experiment Record** edits the selected run's
+canonical Markdown. Use **Narrative**, **Research entries**, and **Curated
+evidence** to edit prose, add or remove structured entries, and create or
+cite immutable `FNN` figures. **Review Changes** shows the Markdown diff and
+the record validation results before confirmation. Figure curation refreshes
+the list without discarding narrative or entry drafts. Use **Reload Record**
+to resolve a conflict with a note or evidence manifest edited outside the app.
+
 Native parity is still in progress. The Marimo version provides the remaining
 workflows while the desktop versions are built:
 
-- Run Hub still needs record editing and evidence curation, interactive curve
-  fitting, the complete plot gallery and export controls, and the graph rerun,
+- Run Hub still needs interactive curve fitting, the complete plot gallery
+  and export controls, and the graph rerun,
   data recomputation, and version comparison and restore screens.
 - Study Hub still needs authored study creation, editing and source refresh.
 
