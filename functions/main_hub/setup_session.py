@@ -15,6 +15,7 @@ from .integrated_setup import (
     resize_setup_plates,
 )
 from .condition_planning import condition_plan_editor_rows, load_condition_plan_from_note
+from .controller import EXPERIMENT_ROOT
 
 
 @dataclass(frozen=True)
@@ -46,14 +47,15 @@ def initialize_setup(
     plate_format: int,
     plate_count: int,
     default_plate_type: str,
+    experiment_root: Path | str = EXPERIMENT_ROOT,
 ) -> SetupInitializationResult:
     """Load an edit draft or create a new/clone draft."""
     if mode == "edit":
         if not edit_source:
             raise ValueError("Choose a current run to edit.")
         edit_path = Path(edit_source)
-        draft = load_existing_setup_draft(edit_path)
-        config_text = load_existing_master_config(edit_path)
+        draft = load_existing_setup_draft(edit_path, experiment_root=experiment_root)
+        config_text = load_existing_master_config(edit_path, experiment_root=experiment_root)
     else:
         if proposal is None:
             raise ValueError(

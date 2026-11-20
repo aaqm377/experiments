@@ -7,7 +7,7 @@ from typing import Any, Mapping, Sequence
 
 import marimo as mo
 
-from ..config_builder import modules_for_step
+from ..config_builder import DEFAULT_SETUP_MODULE_TYPES, modules_for_step
 
 
 @dataclass(frozen=True)
@@ -76,7 +76,7 @@ def build_config_selection_widgets(
             options=import_options,
             value=_default_module_label(
                 import_options,
-                "extract_2_wavelengths_timeseries_data",
+                DEFAULT_SETUP_MODULE_TYPES["data_import"],
             ),
             allow_select_none=False,
             searchable=True,
@@ -87,7 +87,7 @@ def build_config_selection_widgets(
             options=transform_options,
             value=_default_module_label(
                 transform_options,
-                "df_transform_data",
+                DEFAULT_SETUP_MODULE_TYPES["df_transform"],
             ),
             allow_select_none=False,
             searchable=True,
@@ -104,7 +104,7 @@ def build_config_selection_widgets(
             options=plotting_options,
             value=_default_module_label(
                 plotting_options,
-                "plot_lum_graph",
+                DEFAULT_SETUP_MODULE_TYPES["plotting"],
             ),
             allow_select_none=False,
             searchable=True,

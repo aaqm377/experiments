@@ -13,6 +13,20 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Match the notebook layout and complete the native Experiment Hub
+
+- Put workspace search and the shared experiment selector above the four hub
+  tabs. Experiment Hub shows the setup-to-review lifecycle and keeps setup
+  stage controls on the left. Plot settings and preview follow the notebook's
+  left-to-right order.
+- Ported in-place setup edits and run renames, plate management, drag selection
+  and block clipboard, condition plan exports, standalone YAML writes,
+  workbook preview fills, and the legacy designer command.
+- Added source role defaults, pipeline readiness, attempt filters, and the
+  save-to-process and review-to-results handoffs. Added desktop regression
+  coverage for setup persistence and processing preflight in an isolated
+  workspace.
+
 ### Redesign the native Main Hub workspace
 
 - Added a macOS sidebar and unified toolbar, a collapsible plot inspector with

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+import re
 from typing import Any, Sequence
 
 
@@ -13,6 +14,19 @@ class PipelineSubmissionRequest:
     stages: tuple[str, ...]
     source_files: tuple[Path, ...]
     copy_sources: bool
+
+
+def default_pipeline_sources(
+    run: Any, drive_files: Sequence[Path], raw_files: Sequence[Path],
+) -> tuple[Path | None, Path | None]:
+    """Prefer matching Drive files and assign two-source roles only with OD evidence."""
+    if not run.requires_two_sources:
+        candidates = drive_files or raw_files
+        return (candidates[0] if candidates else None, None)
+    candidates = drive_files if len(drive_files) >= 2 else raw_files
+    primary = next((path for path in candidates if re.search(
+        r"(?:^|[^a-z0-9])od(?:600|700)(?:[^a-z0-9]|$)", path.stem.casefold())), None)
+    return (primary, next((path for path in candidates if path != primary), None)) if primary else (None, None)
 
 
 def prepare_pipeline_submission(

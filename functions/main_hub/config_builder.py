@@ -24,6 +24,11 @@ STEP_DIRECTORIES = {
     "plotting": "plotting",
 }
 STEP_ORDER = tuple(STEP_DIRECTORIES)
+DEFAULT_SETUP_MODULE_TYPES = {
+    "data_import": "extract_2_wavelengths_timeseries_data",
+    "df_transform": "df_transform_data",
+    "plotting": "plot_lum_graph",
+}
 PLATE_FORMAT_DEFAULTS = {
     6: {"plate_format": 6, "row_num": 2, "col_num": 3, "index_num": "AB"},
     12: {"plate_format": 12, "row_num": 3, "col_num": 4, "index_num": "ABC"},

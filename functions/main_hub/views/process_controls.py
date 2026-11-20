@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Sequence
 
 import marimo as mo
+
+from ..pipeline_submission import default_pipeline_sources
 
 
 @dataclass(frozen=True)
@@ -27,53 +28,29 @@ class SelectedJobControls:
     selected_job: Any
 
 
-def _looks_like_od_reference(path: Path) -> bool:
-    """Return whether a filename clearly identifies an OD600/OD700 export."""
-    return bool(re.search(r"(?:^|[^a-z0-9])od(?:600|700)(?:[^a-z0-9]|$)", path.stem.casefold()))
-
-
 def build_process_controls(
     drive_source_files: Sequence[Path],
     selected_run: Any,
 ) -> ProcessControlWidgets:
     """Build source-role and execution-scope controls for one selected run."""
     source_options: dict[str, str] = {}
-    drive_labels = []
+    labels = {}
     for source_path in drive_source_files:
         label = f"Drive source · {source_path.name}"
         source_options[label] = str(source_path)
-        drive_labels.append(label)
-    raw_labels = []
+        labels[source_path] = label
     if selected_run is not None:
         for raw_path in selected_run.raw_files:
             label = f"Existing raw data · {raw_path.name}"
             source_options[label] = str(raw_path)
-            raw_labels.append(label)
-
-    if selected_run is not None and selected_run.requires_two_sources:
-        candidate_labels = drive_labels if len(drive_labels) >= 2 else raw_labels
-        od_label = next(
-            (
-                label for label in candidate_labels
-                if _looks_like_od_reference(Path(source_options[label]))
-            ),
-            None,
-        )
-        # A generic filename is not enough evidence to assign the OD role.
-        # Leave it unselected so confirmation requires an intentional choice.
-        default_pair = (
-            (od_label, next((label for label in candidate_labels if label != od_label), None))
-            if od_label is not None
-            else ()
-        )
-    else:
-        default_pair = (drive_labels or raw_labels)[:1]
-    primary_default = default_pair[0] if default_pair else None
-    secondary_default = default_pair[1] if len(default_pair) > 1 else None
+            labels.setdefault(raw_path, label)
+    primary, secondary = default_pipeline_sources(
+        selected_run, drive_source_files, selected_run.raw_files,
+    ) if selected_run is not None else (None, None)
     return ProcessControlWidgets(
         primary_source=mo.ui.dropdown(
             options=source_options,
-            value=primary_default,
+            value=labels.get(primary),
             allow_select_none=True,
             searchable=True,
             label="Primary source · OD/reference or snapshot",
@@ -82,7 +59,7 @@ def build_process_controls(
         ),
         secondary_source=mo.ui.dropdown(
             options=source_options,
-            value=secondary_default,
+            value=labels.get(secondary),
             allow_select_none=True,
             searchable=True,
             label=(

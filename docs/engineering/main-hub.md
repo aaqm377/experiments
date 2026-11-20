@@ -7,10 +7,13 @@
 The native Mac prototype lives in `desktop/`. Run `bash desktop/build.sh` on
 Apple Silicon with the Xcode tools installed, then open the printed app bundle.
 Select the experiments workspace containing its locked Pixi hub environment.
-Use the macOS sidebar to move among setup, processing, results, plot editing,
-and the two libraries. The window toolbar opens workspaces. In Plot Editor,
-use the inspector button to expand the preview, and reopen the inspector for
-the edit controls and the pinned preview and save actions.
+The Mac app follows the notebook's layout. Workspace search and the selected
+experiment are above the **Experiment Hub**, **Run Hub**, **Study Hub**, and
+**Plasmid Hub** tabs. Experiment Hub has a lifecycle strip above **Set up a new
+run** and **Process a run**. Setup stages stay on the left as the active stage
+scrolls. Plot editing keeps its controls on the left and the preview on the
+right. The preview header can hide or show the settings panel. The window
+toolbar opens workspaces.
 Swift provides the plot editor controls, WebKit displays the preview, and a
 long-lived Python helper uses the existing plot services without loading
 Marimo. The native editor exposes the shared plot settings across Conditions,
@@ -20,14 +23,24 @@ individual condition styles, scoped resets, undo and redo, portable overrides,
 and saving and reopening compatible plot iterations. Click **Update Preview**
 to render edits before saving. The advanced plot controls use native forms
 and accept the same style and JSON values as the shared Python service.
-The native Study Hub browses dossiers and family synthesis snapshots, opens
-their Markdown files, and links to their runs. The native Plasmid Hub browses
+The native Study Hub browses dossiers, authored family studies, and family
+synthesis snapshots, opens their Markdown files, and links to their runs.
+The native Plasmid Hub browses
 the existing map index and opens original SVGs and linked resources.
-The native Experiment Hub can create or clone setup drafts, keep a condition
-plan alongside the plate grid, edit selected wells, compose and validate YAML,
-and preview and save the workbook and experiment record.
-Its Process view supports recommended and selective pipeline plans, workbook
-selection, confirmed queue submission, active-job cancellation, and attempt logs.
+The native Experiment Hub can create, clone, edit, and rename runs. Its plate
+grid supports rectangular and additive selection, block copy and paste, plate
+management, and replicate annotations. Condition plans can be saved to the
+draft for use as a plate reference and exported as Markdown or CSV. The
+configuration tools validate drafts and support a standalone configuration
+write for the selected run. Review & save shows the generated workbook, and
+successful setup saves select the run and open Process. The Qt plate designer
+is available under **Additional tools** when the Pixi GUI environment is
+installed.
+
+Process supports recommended and selective pipeline plans, workbook role
+selection, stage readiness, confirmed queue submission, searchable and
+filterable attempt history, cancellation, and live logs. The lifecycle offers
+a handoff to Run Hub when the report becomes available.
 Run Hub also browses run summaries, searchable workbook tables, the color-coded
 plate setup, configuration, manifests, and run files. It can generate and open
 the existing portable report format.
@@ -35,13 +48,10 @@ the existing portable report format.
 Native parity is still in progress. The Marimo version provides the remaining
 workflows while the desktop versions are built:
 
-- Experiment Hub still needs in-place setup edits and renames, plate management,
-  block clipboard and drag selection, and the legacy Qt designer launch.
 - Run Hub still needs record editing and evidence curation, interactive curve
   fitting, the complete plot gallery and export controls, and the graph rerun,
   data recomputation, and version comparison and restore screens.
 - Study Hub still needs authored study creation, editing and source refresh.
-- Workspace-wide search and some navigation handoffs still need a native port.
 
 The Marimo and AnyWidget controls run in the notebook frontend. Their native
 counterparts use SwiftUI while calling the same Python services. Python and

@@ -26,7 +26,7 @@ class MainHubControlFactoryTests(unittest.TestCase):
     def test_process_controls_choose_two_drive_sources_when_required(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir)
-            first = root / "first.xlsx"
+            first = root / "first_OD600.xlsx"
             second = root / "second.xlsx"
             run = SimpleNamespace(
                 raw_files=(),
@@ -38,6 +38,12 @@ class MainHubControlFactoryTests(unittest.TestCase):
         self.assertEqual(controls.secondary_source.value, str(second))
         self.assertEqual(controls.execution_mode.value, "recommended")
         self.assertEqual(controls.stage_selector.value, "plotting")
+
+    def test_process_controls_leave_unlabeled_two_source_roles_empty(self):
+        run = SimpleNamespace(raw_files=(), requires_two_sources=True)
+        controls = build_process_controls((Path("first.xlsx"), Path("second.xlsx")), run)
+        self.assertIsNone(controls.primary_source.value)
+        self.assertIsNone(controls.secondary_source.value)
 
     def test_selected_job_controls_retain_active_selection(self):
         jobs = (
