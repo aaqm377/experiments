@@ -16,6 +16,9 @@ individual condition styles, scoped resets, undo and redo, portable overrides,
 and saving and reopening compatible plot iterations. Click **Update Preview**
 to render edits before saving. The advanced plot controls use native forms
 and accept the same style and JSON values as the shared Python service.
+The native Study Hub browses dossiers and family synthesis snapshots, opens
+their Markdown files, and links to their runs. The native Plasmid Hub browses
+the existing map index and opens original SVGs and linked resources.
 
 The shell helper starts Marimo through the locked Pixi `hub` environment:
 

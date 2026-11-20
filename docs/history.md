@@ -13,6 +13,11 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Add native Study and Plasmid browsers
+
+- Added searchable native catalog views for family dossiers, syntheses, and
+  plasmid maps, with links to source files and runs.
+
 ### Port advanced plot editing to the native app
 
 - Exposed the shared editor fields in Swift and connected condition presets,
