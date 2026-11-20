@@ -7,6 +7,10 @@
 The native Mac prototype lives in `desktop/`. Run `bash desktop/build.sh` on
 Apple Silicon with the Xcode tools installed, then open the printed app bundle.
 Select the experiments workspace containing its locked Pixi hub environment.
+Use the macOS sidebar to move among setup, processing, results, plot editing,
+and the two libraries. The window toolbar opens workspaces. In Plot Editor,
+use the inspector button to expand the preview, and reopen the inspector for
+the edit controls and the pinned preview and save actions.
 Swift provides the plot editor controls, WebKit displays the preview, and a
 long-lived Python helper uses the existing plot services without loading
 Marimo. The native editor exposes the shared plot settings across Conditions,

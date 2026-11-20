@@ -13,6 +13,13 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Redesign the native Main Hub workspace
+
+- Added a macOS sidebar and unified toolbar, a collapsible plot inspector with
+  pinned editing actions, and updated setup, processing, and catalog layouts.
+- Built the app and checked sidebar navigation, plot display, and the inspector
+  toggle in a running validation copy.
+
 ### Add native Run Hub results browsing
 
 - Added run summaries, paged workbook and settings tables, plate previews,
