@@ -6,6 +6,7 @@ This repository is for experiment pipelines, run artifacts, and the documentatio
 
 - `master_main.py` is the main entry point for processing a run.
 - `main_hub.py` is the local Marimo menu for setup, processing, and browsing.
+- The macOS Main Hub app is in the sibling `../main-hub/` checkout on the `main-hub` branch.
 - `gen_template.py` builds new experiment folders and starter files.
 - `functions/` contains data import, transform, and plotting code.
 - `experiment_data/` contains one folder per experiment run, including raw input and outputs.

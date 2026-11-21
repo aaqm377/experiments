@@ -13,6 +13,14 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Move the native Main Hub into its own checkout
+
+- Moved the Swift app, Python bridge, build script, and desktop regression
+  tests to the sibling `main-hub/` checkout. Published the app's history on the
+  `main-hub` branch and documented the new build and test paths.
+- The app opens the experiments checkout for run data, shared Python services,
+  and its locked Pixi environment.
+
 ### Make native previews live and resizable
 
 - Added a live, formatted Markdown preview beside Experiment Record and

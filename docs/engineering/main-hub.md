@@ -4,9 +4,18 @@
 
 ## Launch
 
-The native Mac prototype lives in `desktop/`. Run `bash desktop/build.sh` on
-Apple Silicon with the Xcode tools installed, then open the printed app bundle.
-Select the experiments workspace containing its locked Pixi hub environment.
+The native Mac app lives in the sibling `../main-hub/` checkout on the
+`main-hub` branch. To create that checkout, run this command from the
+experiments repository.
+
+```sh
+git clone --single-branch --branch main-hub "$(git remote get-url origin)" ../main-hub
+```
+
+Run `bash build.sh` in `../main-hub/` on Apple Silicon with the Xcode tools
+installed, then open `.build/Main Hub.app`. Select the experiments workspace
+containing its locked Pixi hub environment. Run `bash test.sh` in the
+`main-hub` checkout for the native app's bridge tests.
 The Mac app opens to **Home** with large buttons for **Experiment Hub**,
 **Run Hub**, **Study Hub**, and **Plasmid Hub**. Open a hub to reveal the left
 sidebar, which highlights the active hub and links back to Home. Workspace
