@@ -3,6 +3,7 @@ __pycache__/
 __marimo__/
 .pixi/
 .main_hub_jobs/
+.main_hub_library/
 *.pyc
 
 # Local Obsidian application and workspace state

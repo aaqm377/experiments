@@ -13,6 +13,13 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Add the native Library Hub
+
+- Added freezer catalog import review, record editing, typed library links,
+  lineage roadmaps, and Excel-compatible exports on the `main-hub` branch.
+- Library Hub reuses the indexed SVGs and keeps its workbook data and local
+  edits in a Git-ignored SQLite database in the experiments workspace.
+
 ### Move the native Main Hub into its own checkout
 
 - Moved the Swift app, Python bridge, build script, and desktop regression

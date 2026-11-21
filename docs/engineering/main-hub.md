@@ -16,8 +16,8 @@ Run `bash build.sh` in `../main-hub/` on Apple Silicon with the Xcode tools
 installed, then open `.build/Main Hub.app`. Select the experiments workspace
 containing its locked Pixi hub environment. Run `bash test.sh` in the
 `main-hub` checkout for the native app's bridge tests.
-The Mac app opens to **Home** with large buttons for **Experiment Hub**,
-**Run Hub**, **Study Hub**, and **Plasmid Hub**. Open a hub to reveal the left
+The Mac app opens to **Home** with buttons for **Experiment Hub**,
+**Run Hub**, **Study Hub**, **Plasmid Hub**, and **Library Hub**. Open a hub to reveal the left
 sidebar, which highlights the active hub and links back to Home. Workspace
 search and the shared experiment selector stay at the top of the main pane.
 Experiment Hub has a lifecycle strip above **Set up a new run** and **Process a
@@ -41,6 +41,9 @@ and links to their runs.
 The native Plasmid Hub browses
 the existing map index, fits the diagram to the full preview pane, and offers
 zoom controls and links to the original SVG and resources.
+Library Hub imports the freezer workbook, tracks catalog records and their
+lineage, and exports Excel-ready rows. Its local database lives under
+`.main_hub_library/` in the selected experiments workspace.
 The native Experiment Hub can create, clone, edit, and rename runs. Its plate
 grid supports rectangular and additive selection, block copy and paste, plate
 management, and replicate annotations. Condition plans can be saved to the
