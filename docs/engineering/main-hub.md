@@ -21,13 +21,17 @@ Marimo. The native editor exposes the shared plot settings across Conditions,
 Appearance, Axes, Title & legend, Light schedule, Figure, and Transfer &
 advanced. It supports condition presets, gradients, batch appearance,
 individual condition styles, scoped resets, undo and redo, portable overrides,
-and saving and reopening compatible plot iterations. Click **Update Preview**
-to render edits before saving. The advanced plot controls use native forms
+and saving and reopening compatible plot iterations. The preview redraws
+automatically after edits. Invalid input leaves the last valid image visible
+and saving stays unavailable until the current edits render successfully.
+The advanced plot controls use native forms
 and accept the same style and JSON values as the shared Python service.
 The native Study Hub browses dossiers, authored family studies, and family
-synthesis snapshots, opens their Markdown files, and links to their runs.
+synthesis snapshots in a formatted Markdown viewer, opens their source files,
+and links to their runs.
 The native Plasmid Hub browses
-the existing map index and opens original SVGs and linked resources.
+the existing map index, fits the diagram to the full preview pane, and offers
+zoom controls and links to the original SVG and resources.
 The native Experiment Hub can create, clone, edit, and rename runs. Its plate
 grid supports rectangular and additive selection, block copy and paste, plate
 management, and replicate annotations. Condition plans can be saved to the
@@ -50,8 +54,10 @@ The Mac app's **Run Hub → Experiment Record** edits the selected run's
 canonical Markdown. Use **Narrative**, **Research entries**, and **Curated
 evidence** to edit prose, add or remove structured entries, and create or
 cite immutable `FNN` figures. **Review Changes** shows the Markdown diff and
-the record validation results before confirmation. Figure curation refreshes
-the list without discarding narrative or entry drafts. Use **Reload Record**
+the record validation results before confirmation. The right pane shows the
+formatted record as you type, including tables and curated figures. Figure
+curation refreshes the preview without discarding narrative or entry drafts.
+Use **Reload Record**
 to resolve a conflict with a note or evidence manifest edited outside the app.
 
 Native parity is still in progress. The Marimo version provides the remaining

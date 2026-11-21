@@ -7,6 +7,7 @@ import unittest
 
 import yaml
 
+from desktop.markdown_preview import render_markdown_preview
 from desktop.record_engine import RecordSession
 from functions.experiment_records.record_editor import RecordEditError
 from functions.experiment_records.research_records import (
@@ -93,3 +94,40 @@ class DesktopExperimentRecordTests(unittest.TestCase):
             self.record("review", document, changes={"entries": {"Results": [result]}})
         with self.assertRaisesRegex(RecordEditError, "not an editable narrative"):
             self.record("review", document, changes={"texts": {"Plate setup": "fixture"}})
+
+    def test_markdown_preview_renders_drafts_and_figures_without_touching_review(self):
+        svg = self.run / "results" / "svg" / "sample preview.svg"
+        svg.parent.mkdir(parents=True)
+        svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"><text>Fixture</text></svg>')
+        document = self.record("load")["document"]
+        document = self.record("curate", document, source=document["sources"][0]["id"],
+                               caption="Fixture figure")["document"]
+        original = self.note.read_text()
+        changes = {"texts": {"Goal": "**Bold goal**\n\n| Column |\n| --- |\n| Value |"}}
+        review = self.record("review", document, changes=changes)["review"]
+        draft_entry = next(section["entries"][0] for section in document["sections"] if section["name"] == "Results")
+        draft_entry["id"] = ""
+        draft_entry["title"] = "Unsaved observation"
+        changes["entries"] = {"Results": [draft_entry]}
+        draft = self.record("markdown_preview", document, changes=changes)
+        html = render_markdown_preview(draft["markdown"], self.note, self.run.parents[1])
+        self.assertIn("<strong>Bold goal</strong>", html)
+        self.assertIn("<table>", html)
+        self.assertIn("Unsaved observation</h3>", html)
+        self.assertIn('src="data:image/svg+xml;base64,', html)
+        self.assertNotIn("note_role:", html)
+        self.assertEqual(self.note.read_text(), original)
+        self.record("save", document, token=review["token"], confirmed=True)
+        self.assertNotIn("Unsaved observation", self.note.read_text())
+
+    def test_markdown_preview_keeps_links_and_limits_embedded_assets(self):
+        local = self.run / "figure with space.svg"
+        local.write_text('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+        text = ("[Note](261120_record_smoke_r1.md)\n\n"
+                "![Local](figure%20with%20space.svg) ![Remote](https://example.org/image.svg)\n\n"
+                "<script>alert(1)</script>")
+        html = render_markdown_preview(text, self.note, self.run.parents[1])
+        self.assertIn(self.note.as_uri(), html)
+        self.assertEqual(1, html.count('src="data:image/svg+xml;base64,'))
+        self.assertNotIn('src="https:', html)
+        self.assertNotIn("<script>", html)

@@ -452,10 +452,11 @@ def merge_conclusion_evidence(
     return "; ".join(part for part in (figures, remaining) if part)
 
 
-def _render_entries(entries: tuple[RecordEntry, ...], *, section: str, seen_ids: set[str]) -> str:
+def _render_entries(entries: tuple[RecordEntry, ...], *, section: str, seen_ids: set[str] | None) -> str:
     blocks: list[str] = []
     for entry in entries:
-        _validate_entry(entry, expected_section=section, seen_ids=seen_ids)
+        if seen_ids is not None:
+            _validate_entry(entry, expected_section=section, seen_ids=seen_ids)
         lines = [f"### {entry.id} — {entry.title.strip()}", ""]
         lines.extend(
             f"- **{field.name.strip()}:** {field.value.strip()}" for field in entry.fields
@@ -552,8 +553,10 @@ def _evidence_manifest_update(
     )
 
 
-def plan_record_update(record: ExperimentRecord, update: RecordUpdate) -> RecordUpdatePlan:
-    """Render and validate a prospective canonical-record update in memory."""
+def render_record_update(
+    record: ExperimentRecord, update: RecordUpdate, *, validate_entries: bool = True,
+) -> str:
+    """Compose the candidate Markdown without writing the note or manifest."""
 
     _, body = _read_frontmatter(record.text, path=record.canonical_note_path)
     for section, content in update.text_by_section.items():
@@ -567,7 +570,7 @@ def plan_record_update(record: ExperimentRecord, update: RecordUpdate) -> Record
         entry.id
         for entry in record.entries
         if entry.section not in update.entries_by_section
-    }
+    } if validate_entries else None
     for section, entries in update.entries_by_section.items():
         if section not in EDITABLE_ENTRY_SECTIONS:
             raise RecordEditError(f"{section!r} is not an editable structured-entry section")
@@ -580,7 +583,13 @@ def plan_record_update(record: ExperimentRecord, update: RecordUpdate) -> Record
             rendered = "\n\n".join(part for part in (rendered, curated) if part)
         body = _replace_section(body, name=section, content=rendered)
 
-    candidate = _replace_body(record.text, body)
+    return _replace_body(record.text, body)
+
+
+def plan_record_update(record: ExperimentRecord, update: RecordUpdate) -> RecordUpdatePlan:
+    """Render and validate a prospective canonical-record update in memory."""
+
+    candidate = render_record_update(record, update)
     manifest_path = None
     manifest_sha256 = None
     manifest_text = None

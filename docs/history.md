@@ -13,6 +13,15 @@ Each session entry should include:
 
 ## 2026-11-20
 
+### Make native previews live and resizable
+
+- Added a live, formatted Markdown preview beside Experiment Record and
+  reused the viewer in Study Hub. Draft rendering reads the same Markdown
+  composition as save review and displays local curated figure snapshots.
+- Plot previews redraw after edits, including Undo and Redo, and retain the
+  last valid image while a field is incomplete. Plasmid previews use the full
+  detail pane with zoom and Fit controls.
+
 ### Port Experiment Record to the native Run Hub
 
 - Added the native narrative editor, structured research entry forms, and
