@@ -35,6 +35,24 @@ from functions.main_hub.plot_recipe_adapter import render_plot_recipe
 
 
 class PlotEditorTests(unittest.TestCase):
+    def test_automatic_preview_colors_follow_palette_and_inversion(self):
+        from functions.main_hub.plot_editor import plot_editor_display_fields
+        with tempfile.TemporaryDirectory() as tmpdir:
+            plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+            fields = plot_editor_defaults(plot)
+            fields.update(gradient_enabled=True, gradient_palette="Green",
+                          gradient_low="#b3ffb3", gradient_high="#008000")
+            fields = plot_editor_display_fields(plot, fields, build_plot_editor_overrides(plot, fields))
+            self.assertTrue(fields["condition_styles"]["condition-a"].startswith("#b3ffb3"))
+            fields.update(gradient_palette="Red", gradient_low="#cc0000", gradient_high="#ffb3b3")
+            fields["condition_styles"]["condition-b"] = "#112233 | : | none"
+            inverted = build_plot_editor_overrides(plot, fields)
+            self.assertEqual(inverted["condition_colors"], {"condition-b": "#112233"})
+            fields = plot_editor_display_fields(plot, fields, inverted)
+            self.assertTrue(fields["condition_styles"]["condition-a"].startswith("#cc0000"))
+            self.assertTrue(fields["condition_styles"]["condition-b"].startswith("#112233"))
+            self.assertEqual(build_plot_editor_overrides(plot, fields), inverted)
+
     def test_apply_gradient_replaces_displayed_colors_preserves_other_styles_and_undo(self):
         from functions.main_hub.plot_editor import apply_gradient_to_displayed_conditions
         from functions.main_hub.plot_edit_history import EditHistory

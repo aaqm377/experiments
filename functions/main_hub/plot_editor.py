@@ -1333,6 +1333,29 @@ def apply_gradient_to_displayed_conditions(plot: EditablePlotRecipe, fields: Map
     return result
 
 
+def plot_editor_display_fields(
+    plot: EditablePlotRecipe, fields: Mapping[str, object], overrides: Mapping[str, object],
+) -> dict[str, object]:
+    """Reflect automatic preview colors in the condition controls without making them manual."""
+    gradient = overrides.get("gradient")
+    if not isinstance(gradient, Mapping):
+        return dict(fields)
+    colors = resolve_condition_colors(plot.recipe, gradient, included_conditions=fields["included_conditions"])
+    styles = dict(fields["condition_styles"])
+    explicit = overrides.get("condition_colors", {})
+    advanced = overrides.get("series", {})
+    remembered = {}
+    for identity, artists in _condition_line_series(plot).items():
+        if any("color" in advanced.get(str(artist.get("id")), {}) for artist in artists):
+            colors.pop(identity, None)
+    for identity in (styles.keys() & colors.keys()) - explicit.keys():
+        _, line, marker = styles[identity].split("|", 2)
+        color = colors[identity]
+        styles[identity] = f"{color} | {line.strip()} | {marker.strip()}"
+        remembered[identity] = color
+    return {**fields, "condition_styles": styles, "_gradient_auto_colors": remembered}
+
+
 def condition_style_validation_errors(
     plot: EditablePlotRecipe,
     value: object,
@@ -1418,7 +1441,8 @@ def _build_plot_editor_overrides(
     legend_fields = normalize_x_label_fields(fields["legend_label_fields"])
     if legend_fields is None:
         raise PlotEditorError("Legend label fields must be a checklist mapping.")
-    if any(legend_fields.values()) and legend_fields != normalize_x_label_fields(defaults["legend_label_fields"]):
+    if ("legend_identity_fields" not in overrides and any(legend_fields.values())
+            and legend_fields != normalize_x_label_fields(defaults["legend_label_fields"])):
         overrides["legend_label_fields"] = legend_fields
     for name in ("title", "xlabel", "ylabel", "xscale", "yscale"):
         value = str(fields[name])

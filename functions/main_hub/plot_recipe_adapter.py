@@ -572,8 +572,7 @@ def normalize_plot_recipe_overrides(
         fields = normalize_x_label_fields(selection)
         if not any(fields.values()):
             raise PlotRecipeAdapterError("Select at least one legend-label field.")
-        legend_recipe = axes.get("legend", {})
-        legend_items = legend_recipe.get("items", []) if isinstance(legend_recipe, Mapping) else []
+        legend_items = _legend_with_condition_items(recipe, axes.get("legend", {})).get("items", [])
         if not _condition_label_metadata(recipe) or not any(
             isinstance(item, Mapping) and item.get("condition_ids") for item in legend_items
         ):
@@ -590,10 +589,9 @@ def normalize_plot_recipe_overrides(
             raise PlotRecipeAdapterError("Select at least one legend identity field.")
         if any(enabled and name not in legend_field_options(recipe) for name, enabled in fields.items()):
             raise PlotRecipeAdapterError("The selected field is not part of this plot's legend identity.")
-        legend_recipe = axes.get("legend", {})
         metadata_by_id = _legend_identity_metadata(recipe)
         inferred_legend = _legend_items_with_inferred_conditions(
-            legend_recipe if isinstance(legend_recipe, Mapping) else {}, metadata_by_id,
+            _legend_with_condition_items(recipe, axes.get("legend", {})), metadata_by_id,
         )
         items = inferred_legend.get("items", [])
         if not metadata_by_id or not any(
@@ -1196,6 +1194,38 @@ def _legend_identity_metadata(recipe: Mapping[str, object]) -> dict[str, object]
     }
 
 
+def _legend_with_condition_items(
+    recipe: Mapping[str, object], legend: object,
+) -> dict[str, object]:
+    """Build legend keys from recorded artists when the producer omitted a legend."""
+    legend = dict(legend) if isinstance(legend, Mapping) else {}
+    if legend.get("items"):
+        return legend
+    series = recipe.get("series", [])
+    is_bar = any(artist.get("mark") == "bar" for artist in series)
+    by_condition = {}
+    for artist in series:
+        mark = artist.get("mark")
+        if is_bar:
+            if mark != "bar":
+                continue
+            samples = artist.get("values", [])
+        elif mark in {"line", "point"} and artist.get("role") != "uncertainty":
+            samples = (artist,)
+        else:
+            continue
+        for sample in samples:
+            identities = _series_condition_ids(sample)
+            if len(identities) == 1:
+                by_condition.setdefault(identities[0], sample.get("style", artist.get("style", {})))
+    legend["items"] = [
+        {"label": condition["label"].replace("\n", " · "), "condition_ids": [condition["id"]],
+         "mark": "patch" if is_bar else "line", "style": by_condition[condition["id"]]}
+        for condition in recipe_conditions(recipe) if condition["id"] in by_condition
+    ]
+    return legend
+
+
 def _legend_items_with_inferred_conditions(
     legend_recipe: Mapping[str, object], metadata_by_id: Mapping[str, object],
 ) -> dict[str, object]:
@@ -1579,7 +1609,9 @@ def render_plot_recipe(
     legend.update(_mapping(normalized.get("legend", {}), field="legend"))
     if legend.get("visible", False):
         legend_metadata = _legend_identity_metadata(recipe)
-        linked_legend = _legend_items_with_inferred_conditions(baseline_legend, legend_metadata)
+        linked_legend = _legend_items_with_inferred_conditions(
+            _legend_with_condition_items(recipe, baseline_legend), legend_metadata,
+        )
         handles, labels = _legend_handles(
             linked_legend,
             active_conditions,

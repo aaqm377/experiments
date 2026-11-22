@@ -368,6 +368,30 @@ class PlotRecipeAdapterTests(unittest.TestCase):
                                          "included_conditions": ["condition-b"]}).figure.axes[0]
         self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], ["B", "Fit"])
 
+    def test_hidden_bar_legend_can_be_built_from_captured_bars(self):
+        recipe = self._condition_recipe()
+        recipe["axes"]["legend"].update(visible=False, items=[])
+        for item, value in zip(recipe["conditions"], (0, 100)):
+            item["legend_metadata"] = {"parameter_2": "Light", "parameter_2_value": str(value),
+                                       "parameter_2_units": "%", "control": "experimental"}
+            item["label_metadata"] = {"parameter_2": f"Light ({value}%)"}
+        self.assertIsNone(render_plot_recipe(recipe).figure.axes[0].get_legend())
+        overrides = {
+            "legend": {"visible": True},
+            "legend_identity_fields": {"parameter_2": True, "parameter_2_value": True, "parameter_2_units": True},
+            "included_conditions": ["condition-b"],
+            "gradient": {"enabled": True, "palette": "Red", "parameter": "parameter_2"},
+        }
+        axes = render_plot_recipe(recipe, overrides).figure.axes[0]
+        legend = axes.get_legend()
+        self.assertEqual([text.get_text() for text in legend.get_texts()], ["Light (100%)"])
+        self.assertEqual(to_hex(legend.get_patches()[0].get_facecolor()), "#cc0000")
+        self.assertEqual(to_hex(axes.patches[0].get_facecolor()), "#cc0000")
+        del overrides["legend_identity_fields"]
+        overrides["legend_label_fields"] = {"parameter_2": True}
+        legacy = render_plot_recipe(recipe, overrides).figure.axes[0].get_legend()
+        self.assertEqual([text.get_text() for text in legacy.get_texts()], ["Light (100%)"])
+
     def test_legend_identity_components_are_separate_from_bar_label_components(self):
         recipe = self._condition_recipe()
         for item, value in zip(recipe["conditions"], (5, 10)):

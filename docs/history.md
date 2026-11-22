@@ -11,6 +11,17 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-22
+
+### Reconstruct missing plot legends from recorded artists
+
+- The plot recipe adapter can build a legend from condition-linked bars or
+  lines when the original plot omitted its legend. Existing recipes can
+  use their recorded condition metadata for legend labels.
+- The shared plot editor reports automatic preview colors for the native
+  condition inspector. Regression tests cover palette changes, reversed
+  endpoints, individual color overrides, and generated legend swatches.
+
 ## 2026-11-20
 
 ### Add the native Library Hub
