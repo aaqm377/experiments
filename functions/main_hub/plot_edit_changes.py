@@ -13,7 +13,7 @@ SECTION_FIELDS = {
     "Axes": ("xlabel", "ylabel", "xscale", "yscale", "xlim", "ylim", "grid",
              "x_tick_rotation", "x_label_fields", "auto_fit_conditions", "x_tick_fontsize",
              "y_tick_fontsize", "x_label_fontsize", "y_label_fontsize"),
-    "Title & legend": ("title", "title_fontsize", "legend_visible", "legend_location",
+    "Title & legend": ("title", "title_fontsize", "legend_visible", "legend_title", "legend_location",
                        "legend_label_fields", "legend_identity_fields", "legend_fontsize"),
     "Light schedule": tuple("light_schedule_" + suffix for suffix in (
         "enabled", "type", "unit", "intervals", "start", "end", "light_duration",
@@ -23,6 +23,7 @@ SECTION_FIELDS = {
 }
 LABELS = {"_history_aux": "Palette endpoints", "condition_styles": "Individual appearance",
           "standard_error_colors": "Individual StdE colors", "included_conditions": "Displayed conditions",
+          "legend_title": "Legend Title",
           "series": "Advanced series styles", "master_visual_override": "Pasted override draft"}
 JSON_FIELDS = {"series", "xlim", "ylim", "light_schedule_intervals"}
 

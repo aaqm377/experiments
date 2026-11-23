@@ -13,6 +13,11 @@ Each session entry should include:
 
 ## 2026-11-23
 
+### Add editable legend titles
+
+- Title & legend includes a Legend Title field preset to Experimental Conditions.
+  Custom and blank titles persist in saved edits and portable visual overrides.
+
 ### Update plot legends and manual axis ticks
 
 - The plot recipe adapter lists identical condition labels and swatches once

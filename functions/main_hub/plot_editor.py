@@ -677,7 +677,7 @@ def _font_size_default(style: object, rc_key: str) -> float:
 
 
 def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
-    """Return display defaults that exactly reflect a selected canonical recipe."""
+    """Return editor defaults based on the selected canonical recipe."""
     x_axis = _axis_mapping(plot.recipe, "x")
     y_axis = _axis_mapping(plot.recipe, "y")
     axes = plot.recipe["axes"]
@@ -697,6 +697,7 @@ def plot_editor_defaults(plot: EditablePlotRecipe) -> dict[str, object]:
         "ylim": _limit_text(y_axis.get("limits")),
         "grid": bool(axes.get("grid", False)),
         "legend_visible": bool(legend.get("visible", False)),
+        "legend_title": "Experimental Conditions",
         "legend_location": str(legend.get("location", "best")),
         "width_inches": float(figure.get("width_inches", 8)),
         "height_inches": float(figure.get("height_inches", 5)),
@@ -1058,6 +1059,8 @@ def _fields_from_overrides(
     if isinstance(legend, Mapping):
         if "visible" in legend:
             fields["legend_visible"] = bool(legend["visible"])
+        if "title" in legend:
+            fields["legend_title"] = str(legend["title"])
         if "location" in legend:
             fields["legend_location"] = str(legend["location"])
     figure = overrides.get("figure")
@@ -1493,6 +1496,11 @@ def _build_plot_editor_overrides(
     }
     if legend != baseline_legend:
         overrides["legend"] = legend
+    legend_title = fields["legend_title"]
+    captured_legend = plot.recipe["axes"].get("legend", {})
+    captured_title = captured_legend.get("title") if isinstance(captured_legend, Mapping) else None
+    if legend_title != defaults["legend_title"] or (legend["visible"] and legend_title != captured_title):
+        overrides.setdefault("legend", {})["title"] = legend_title
     figure = {
         "width_inches": fields["width_inches"],
         "height_inches": fields["height_inches"],

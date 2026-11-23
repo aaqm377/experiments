@@ -85,6 +85,7 @@ class PlotEditorControls:
     recreation_selector: Any = None
     x_tick_rotation: Any = None
     x_label_fields: Any = None
+    legend_title: Any = None
     legend_label_fields: Any = None
     font_sizes: Any = None
     data_values: Any = None
@@ -176,7 +177,7 @@ def editor_sections(controls: PlotEditorControls, condition_section: Any, *, has
         ], gap=0.65),
         "Title & legend": mo.vstack([
             mo.md("#### Title"), controls.title, _font(controls, "title_fontsize"),
-            mo.md("#### Legend"), controls.legend_visible, controls.legend_location,
+            mo.md("#### Legend"), controls.legend_visible, _optional(controls.legend_title), controls.legend_location,
             _optional(controls.legend_label_fields), _font(controls, "legend_fontsize"),
         ], gap=0.65),
         "Light schedule": mo.vstack([mo.md("#### Light schedule"), _optional(controls.light_interval)]),

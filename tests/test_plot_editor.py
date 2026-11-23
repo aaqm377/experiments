@@ -639,6 +639,29 @@ class PlotEditorTests(unittest.TestCase):
                 else:
                     self.assertEqual(replay[name], preview.overrides[name])
 
+    def test_legend_title_preset_and_custom_titles_round_trip(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            plot = list_editable_plot_recipes(run)[0]
+            fields = plot_editor_defaults(plot)
+            self.assertEqual(fields["legend_title"], "Experimental Conditions")
+            self.assertIn("Experimental Conditions</text>", preview_plot_editor(plot, fields).svg)
+
+            for title in ("Light and IPTG", ""):
+                with self.subTest(title=title):
+                    fields["legend_title"] = title
+                    preview = preview_plot_editor(plot, fields)
+                    saved = save_plot_editor_preview(run, preview)
+                    self.assertEqual(json.loads(saved.sidecar_path.read_text())["overrides"]["legend"]["title"], title)
+                    source = next(item for item in list_plot_editor_recreation_sources(run, plot)
+                                  if item.iteration == saved.iteration)
+                    restored = plot_editor_fields_from_recreation(plot, source)
+                    self.assertEqual(restored["legend_title"], title)
+                    payload = master_visual_override_json(plot, preview.overrides)
+                    transferred = apply_master_visual_override(plot, plot_editor_defaults(plot), payload)
+                    axes = render_plot_recipe(plot.recipe, build_plot_editor_overrides(plot, transferred)).figure.axes[0]
+                    self.assertEqual(axes.get_legend().get_title().get_text(), title)
+
     def test_master_visual_override_round_trips_to_a_compatible_plot(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             source = list_editable_plot_recipes(self._create_run(Path(tmpdir) / "source"))[0]
@@ -666,7 +689,7 @@ class PlotEditorTests(unittest.TestCase):
             self.assertTrue(target_preview.overrides["grid"])
             self.assertEqual(
                 target_preview.overrides["legend"],
-                {"visible": True, "location": "lower right"},
+                {"visible": True, "location": "lower right", "title": "Experimental Conditions"},
             )
             self.assertEqual(target_fields["master_visual_override"], payload)
             target_fields["title"] = "Edited after Apply"

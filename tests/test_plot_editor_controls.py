@@ -317,6 +317,7 @@ class PlotEditorControlTests(unittest.TestCase):
         assemble, arguments = _cell_defining("plot_editor_fields")
         values = {name: SimpleNamespace(value=0) for name in arguments}
         values.update(plot_editor_font_sizes=font_control, plot_editor_legend_label_fields=legend_control,
+                      plot_editor_legend_title=SimpleNamespace(value="Light and IPTG"),
                       plot_editor_xlim_value="[-1, 2]", plot_editor_ylim_value="auto",
                       plot_editor_interval_value="[[60, 70]]",
                       plot_editor_line_width_value=3.75, plot_editor_light_alpha_value=0.3333333333333333,
@@ -340,6 +341,7 @@ class PlotEditorControlTests(unittest.TestCase):
         self.assertEqual(fields["x_tick_rotation"], -12.5)
         self.assertEqual(fields["condition_styles"], {"a": "#123456 | -- | o"})
         self.assertEqual(fields["standard_error_colors"], {"a": "#abcdef"})
+        self.assertEqual(fields["legend_title"], "Light and IPTG")
         self.assertEqual(fields["legend_identity_fields"], {field: field in legend_control.value for field in options})
 
     def test_parameter_response_uses_its_own_legend_identity_fields(self):
@@ -492,6 +494,7 @@ class PlotEditorControlTests(unittest.TestCase):
         self.assertEqual(tuple(lines), ("Conditions", "Appearance", "Axes", "Title & legend", "Light schedule", "Figure", "Transfer & advanced"))
         self.assertIn("x_tick_fontsize", lines["Axes"].text)
         self.assertIn("legend_fontsize", lines["Title & legend"].text)
+        self.assertIn("legend_title", lines["Title & legend"].text)
         self.assertNotIn("bar_timepoint_slider", lines["Conditions"].text)
         self.assertNotIn("x_label_fields", lines["Axes"].text)
         self.assertNotIn("data_value_fontsize", lines["Figure"].text)

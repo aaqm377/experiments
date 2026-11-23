@@ -4297,6 +4297,12 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
         label="Show legend",
         disabled=_disabled,
     )
+    plot_editor_legend_title = mo.ui.text(
+        value=str(_defaults.get("legend_title", "")),
+        label="Legend Title",
+        full_width=True,
+        disabled=_disabled,
+    )
     plot_editor_legend_location = mo.ui.dropdown(
         options=[
             "best",
@@ -4428,6 +4434,7 @@ def _(mo, plot_editor_default_values, selected_editable_plot, plot_editor_view):
         plot_editor_grid,
         plot_editor_height,
         plot_editor_legend_location,
+        plot_editor_legend_title,
         plot_editor_legend_visible,
         plot_editor_light_schedule_alpha,
         plot_editor_light_schedule_color,
@@ -4635,6 +4642,7 @@ def _(
     plot_editor_grid,
     plot_editor_height,
     plot_editor_legend_location,
+    plot_editor_legend_title,
     plot_editor_legend_visible,
     plot_editor_light_alpha_value,
     plot_editor_light_schedule_color,
@@ -4694,6 +4702,7 @@ def _(
         "ylim": plot_editor_ylim_value,
         "grid": plot_editor_grid.value,
         "legend_visible": plot_editor_legend_visible.value,
+        "legend_title": plot_editor_legend_title.value,
         "legend_location": plot_editor_legend_location.value,
         "light_schedule_enabled": plot_editor_light_schedule_enabled.value,
         "light_schedule_type": (
@@ -6895,6 +6904,7 @@ def _(
     plot_editor_grid,
     plot_editor_height,
     plot_editor_legend_location,
+    plot_editor_legend_title,
     plot_editor_legend_visible,
     plot_editor_light_schedule,
     plot_editor_master_visual_override,
@@ -6982,6 +6992,7 @@ def _(
             grid=plot_editor_grid,
             legend_location=plot_editor_legend_location,
             legend_visible=plot_editor_legend_visible,
+            legend_title=plot_editor_legend_title,
             legend_label_fields=plot_editor_legend_label_fields,
             font_sizes=plot_editor_font_sizes,
             data_values=plot_editor_data_values,

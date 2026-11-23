@@ -615,9 +615,9 @@ def normalize_plot_recipe_overrides(
         normalized["replace_light_overlay"] = raw["replace_light_overlay"]
     if "legend" in raw:
         legend = _mapping(raw["legend"], field="legend")
-        unsupported_legend = set(legend) - {"visible", "location"}
+        unsupported_legend = set(legend) - {"visible", "location", "title"}
         if unsupported_legend:
-            raise PlotRecipeAdapterError("legend accepts only visible and location.")
+            raise PlotRecipeAdapterError("legend accepts only visible, location, and title.")
         result: dict[str, object] = {}
         if "visible" in legend:
             if not isinstance(legend["visible"], bool):
@@ -628,6 +628,8 @@ def normalize_plot_recipe_overrides(
             if location not in _LEGEND_LOCATIONS:
                 raise PlotRecipeAdapterError(f"Unsupported legend location {location!r}.")
             result["location"] = location
+        if "title" in legend:
+            result["title"] = _string(legend["title"], field="legend.title")
         normalized["legend"] = result
     if "figure" in raw:
         figure = _mapping(raw["figure"], field="figure")
