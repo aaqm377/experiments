@@ -193,6 +193,21 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         self.assertTrue(all(text.get_fontsize() == 17 for text in axes.texts))
         self.assertTrue(all(text.get_bbox_patch().get_facecolor() == (1.0, 1.0, 1.0, 0.5) for text in axes.texts))
 
+    def test_fold_change_bar_values_display_at_most_one_decimal(self):
+        recipe = self._condition_recipe()
+        heights = [0.620743, 15.847523]
+        bars = next(item for item in recipe["series"] if item["mark"] == "bar")
+        for bar, height in zip(bars["values"], heights):
+            bar["y"] = height
+
+        ordinary = render_plot_recipe(recipe, {"data_values_visible": True}).figure.axes[0]
+        self.assertEqual([text.get_text() for text in ordinary.texts], ["0.620743", "15.8475"])
+
+        recipe["plot_key"] = "04_rfp_fold_change_per_condition"
+        fold = render_plot_recipe(recipe, {"data_values_visible": True, "title": "Edited title"}).figure.axes[0]
+        self.assertEqual([text.get_text() for text in fold.texts], ["0.6", "15.8"])
+        self.assertEqual([patch.get_height() for patch in fold.patches if isinstance(patch, Rectangle)], heights)
+
     def tearDown(self) -> None:
         plt.close("all")
 

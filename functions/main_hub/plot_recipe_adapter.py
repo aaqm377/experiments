@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from numbers import Real
 import math
 import re
-from typing import Mapping, Sequence
+from typing import Callable, Mapping, Sequence
 
 import matplotlib
 from matplotlib import colors as mcolors
@@ -25,7 +25,9 @@ from matplotlib.patches import Patch, Polygon
 from functions.plotting.plot_recipes import PLOT_RECIPE_VERSION, validate_plot_recipe
 from functions.plotting.svg_export import render_editable_svg, SVG_DATA_DPI, SVG_EXPORT_VERSION
 from .plot_gradients import normalize_gradient, apply_condition_colors
-from functions.plotting.plot_labels import X_LABEL_FIELDS, format_x_label, normalize_x_label_fields
+from functions.plotting.plot_labels import (
+    X_LABEL_FIELDS, format_fold_change_value, format_x_label, normalize_x_label_fields,
+)
 from functions.plotting.legend_labels import (
     ALL_LEGEND_FIELDS, format_legend_identity, legend_field_options, normalize_legend_fields,
 )
@@ -33,6 +35,7 @@ from functions.main_hub.plot_artist_controls import prepare_artist_controls
 
 
 _SCALES = {"linear", "log", "symlog", "logit"}
+_FOLD_CHANGE_NAME = re.compile(r"\bfold\s+(?:change|ref(?:erence)?)\b", re.IGNORECASE)
 _LEGEND_LOCATIONS = {
     "best",
     "upper right",
@@ -816,7 +819,7 @@ def _render_series(
     active_conditions: set[str] | None,
     point_borders: bool | None = None,
     bar_positions: Mapping[float, float] | None = None,
-    data_values_visible: bool = False,
+    data_value_label: Callable[[float], str] | None = None,
     data_value_fontsize: float | None = None,
 ) -> None:
     if override.get("visible") is False:
@@ -898,10 +901,10 @@ def _render_series(
             bar_kwargs.pop("marker", None)
             bar_kwargs.pop("markersize", None)
             axes.bar(x, y, width=width, bottom=bottom, **bar_kwargs)
-            if data_values_visible:
+            if data_value_label is not None:
                 offset = 3 if y >= 0 else -3
                 axes.annotate(
-                    f"{y:g}", (x, bottom + y), xytext=(0, offset),
+                    data_value_label(y), (x, bottom + y), xytext=(0, offset),
                     textcoords="offset points", ha="center",
                     va="bottom" if y >= 0 else "top",
                     fontsize=data_value_fontsize,
@@ -1529,7 +1532,13 @@ def render_plot_recipe(
         raise PlotRecipeAdapterError("recipe.series must be a list.")
     bar_positions = _filtered_bar_positions(series, active_conditions)
     series_overrides = effective_series_overrides
-    data_values_visible = bool(normalized.get("data_values_visible", False))
+    data_value_label = None
+    if normalized.get("data_values_visible", False):
+        # The saved recipe identifies the measurement even if the editor
+        # overrides the plot title or removes the Y-axis label.
+        labels = (recipe.get("plot_key", ""), axes_recipe.get("title", ""), y_recipe.get("label", ""))
+        fold_change = any(_FOLD_CHANGE_NAME.search(re.sub(r"[_/-]", " ", str(label))) for label in labels)
+        data_value_label = format_fold_change_value if fold_change else "{:g}".format
     data_value_fontsize = normalized.get("data_value_fontsize")
     layer_order = {"bar": 0, "segments": 1, "errorbar": 2, "line": 3, "point": 4, "polygon": 5, "span": 6}
     ordered_series = sorted(
@@ -1558,7 +1567,7 @@ def render_plot_recipe(
             active_conditions,
             normalized.get("point_borders"),
             bar_positions,
-            data_values_visible,
+            data_value_label,
             data_value_fontsize,
         )
     title_kwargs = _text_kwargs(axes_recipe.get("title_style"))

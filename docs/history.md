@@ -13,6 +13,11 @@ Each session entry should include:
 
 ## 2026-11-23
 
+### Shorten fold-change bar labels
+
+- Generated fold-change bars and plot editor previews show data labels rounded
+  to at most one decimal place. The underlying bar heights retain full precision.
+
 ### Add editable legend titles
 
 - Title & legend includes a Legend Title field preset to Experimental Conditions.

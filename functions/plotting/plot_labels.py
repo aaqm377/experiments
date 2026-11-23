@@ -1,4 +1,4 @@
-"""Presentation-only x-axis labels assembled from canonical run metadata."""
+"""Presentation-only plot labels and numeric formatting."""
 
 from __future__ import annotations
 
@@ -15,6 +15,12 @@ X_LABEL_FIELDS = (
     "parameter_1",
     "parameter_2",
 )
+
+
+def format_fold_change_value(value: float) -> str:
+    """Show at most one decimal place without displaying negative zero."""
+    text = f"{value:.1f}".removesuffix(".0")
+    return "0" if text == "-0" else text
 
 
 def normalize_x_label_fields(value: object) -> dict[str, bool] | None:

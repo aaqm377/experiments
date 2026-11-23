@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
-from functions.plotting.bar_graph import _apply_bar_axes, plot_bar_graph
+from functions.plotting.bar_graph import _apply_bar_axes, _plot_fold_reference_page, plot_bar_graph
 from functions.plotting.plotting_functions import targeted_svg_export
 from functions.main_hub.plot_recipe_adapter import (
     recipe_supports_condition_filter,
@@ -82,6 +82,31 @@ class BarGraphAxesTests(unittest.TestCase):
         plt.close(figure)
 
         self.assertGreater(upper, 10.5)
+
+    def test_fold_reference_page_formats_optional_bar_labels(self):
+        grouped = pd.DataFrame([
+            _grouped_row("series_a", "A", "strain_a", 1.0, 100.0),
+            _grouped_row("series_b", "B", "strain_b", 2.0, 164.8),
+        ])
+        individual = pd.DataFrame([
+            _row("series_a", "A", "strain_a", 1, 1.0, 100.0),
+            _row("series_b", "B", "strain_b", 1, 2.0, 164.8),
+        ])
+        config = {"bar_plot": {"bar_width": 0.7, "data_labels": True,
+                               "error_bars": {}, "ind_data_points": {"size": 4},
+                               "yaxis": "linear", "axes_titlesize": 12, "show_xlabel": False}}
+        labels = []
+        with patch("functions.plotting.bar_graph._plot_legend"), patch("functions.plotting.bar_graph._apply_x_axis_labels"):
+            with patch("functions.plotting.bar_graph.save_figure_pdf_and_svg",
+                       side_effect=lambda *args, **kwargs: labels.extend(text.get_text() for text in plt.gca().texts)):
+                _plot_fold_reference_page(
+                    pdf=None, grouped=grouped, individual=individual, config=config,
+                    palette={"series_a": "blue", "series_b": "green"}, color_mapping={},
+                    fold_column="mean_Luminescence/OD600 - fold/ref", title="Fold Change",
+                    ylabel="Fold change", results_folder="", svg_stem="", page_index=1,
+                    jitter_value=0, apply_full_axes=False,
+                )
+        self.assertEqual(labels, ["1", "1.6"])
 
     def test_single_wavelength_run_writes_only_applicable_pages(self):
         grouped = pd.DataFrame(

@@ -27,7 +27,7 @@ import seaborn as sns
 from matplotlib.backends.backend_pdf import PdfPages
 
 from functions.readouts import order_readouts_by_od
-from .plot_labels import configured_x_label_fields, frame_x_labels
+from .plot_labels import configured_x_label_fields, format_fold_change_value, frame_x_labels
 
 
 from .plotting_functions import (
@@ -145,7 +145,7 @@ def _plot_fold_reference_page(
         legend=False,
     )
     tag_new_category_bars(ax, artists_before, condition_ids)
-    add_bar_data_labels(ax, config, fmt="%.2f")
+    add_bar_data_labels(ax, config, fmt=format_fold_change_value)
     artists_before = artist_snapshot(ax)
     sns.stripplot(
         data=individual[individual["unique_label"] != "Blank"],
