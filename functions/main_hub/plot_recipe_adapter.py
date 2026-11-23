@@ -16,11 +16,11 @@ from typing import Mapping, Sequence
 
 import matplotlib
 from matplotlib import colors as mcolors
-from matplotlib.collections import LineCollection
+from matplotlib import patheffects
+from matplotlib.collections import LineCollection, PathCollection
 from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Polygon
-from matplotlib.ticker import AutoLocator, ScalarFormatter
 
 from functions.plotting.plot_recipes import PLOT_RECIPE_VERSION, validate_plot_recipe
 from functions.plotting.svg_export import render_editable_svg, SVG_DATA_DPI, SVG_EXPORT_VERSION
@@ -1038,14 +1038,30 @@ def _apply_recipe_ticks(axes, axis_recipe: Mapping[str, object], axis_name: str)
             axes.set_yticks(numeric_ticks)
 
 
-def _uses_continuous_x_axis(series: Sequence[object]) -> bool:
-    """Whether a recipe's x coordinate represents a numeric, non-category axis."""
-
-    return any(
+def _uses_continuous_x_axis(series: Sequence[object], x_recipe: Mapping[str, object]) -> bool:
+    """Keep category labels for condition bars, including those with overlays."""
+    if any(isinstance(item, Mapping) and item.get("mark") == "bar" and _series_condition_ids(item)
+           for item in series):
+        return False
+    if any(
         isinstance(item, Mapping)
         and item.get("mark") in {"line", "point", "errorbar", "segments", "span"}
         for item in series
-    )
+    ):
+        return True
+    # Standalone numeric bar plots can also use a continuous range. Legacy
+    # category bars instead carry names or values different from the positions.
+    ticks = x_recipe.get("ticks")
+    labels = x_recipe.get("tick_labels")
+    if not isinstance(ticks, (list, tuple)) or not isinstance(labels, (list, tuple)):
+        return False
+    try:
+        return bool(ticks) and len(ticks) == len(labels) and all(
+            math.isclose(float(tick), float(str(label).replace("−", "-")), abs_tol=1e-9)
+            for tick, label in zip(ticks, labels)
+        )
+    except (ValueError, TypeError):
+        return False
 
 
 def _apply_filtered_bar_ticks(
@@ -1273,17 +1289,21 @@ def _legend_handles(
         return [], []
     handles: list[object] = []
     labels: list[str] = []
+    seen_conditions: set[tuple] = set()
 
-    def style_for_conditions(condition_ids: set[str]) -> dict[str, object] | None:
+    def style_for_conditions(condition_ids: set[str], legend_mark: object) -> dict[str, object] | None:
         """Find the rendered style for the first linked visible artist.
 
         Bar recipes store one artist with one style per value, rather than one
         series per condition. Looking only at ``series.condition_id`` therefore
         leaves grouped bar legend swatches at their pre-editor color.
         """
-        # Bar legends must follow the bar face, not an independently colored
-        # replicate-point Line2D that happened to be captured first.
-        for raw_series in sorted(series, key=lambda item: 0 if isinstance(item, Mapping) and item.get("mark") == "bar" else 1):
+        # Prefer a matching artist so mixed plots keep the distinct colors
+        # and line styles of the data represented by each swatch.
+        preferred_mark = "line" if legend_mark == "line" else "bar"
+        for raw_series in sorted(series, key=lambda item: not (
+            isinstance(item, Mapping) and item.get("mark") == preferred_mark
+        )):
             if not isinstance(raw_series, Mapping):
                 continue
             series_id = str(raw_series.get("id"))
@@ -1357,12 +1377,16 @@ def _legend_handles(
         # The condition-table editor changes recipe series. Reuse that exact
         # rendered style for the matching legend item, including bar values
         # that each carry their own condition ID and color.
-        linked_style = style_for_conditions(condition_ids)
+        mark = item.get("mark")
+        linked_style = style_for_conditions(condition_ids, mark)
         if linked_style is not None:
             resolved_style.update(linked_style)
-        if item.get("mark") == "line":
-            handles.append(Line2D([], [], **_style_kwargs(resolved_style, {})))
-        elif item.get("mark") == "patch":
+        if mark == "line":
+            handle = Line2D([], [], **_style_kwargs(resolved_style, {}))
+            swatch = ("line", mcolors.to_rgba(handle.get_color(), handle.get_alpha()),
+                      handle.get_linestyle(), handle.get_linewidth(), repr(handle.get_marker()),
+                      handle.get_markersize())
+        elif mark == "patch":
             # Condition recoloring writes the portable ``color`` property.
             # Prefer it over the captured patch facecolor so the legend and
             # rendered condition use the same custom HEX value.
@@ -1370,12 +1394,33 @@ def _legend_handles(
                 _color_from_style(resolved_style, "color")
                 or _color_from_style(resolved_style, "facecolor")
             )
-            edgecolor = _color_from_style(resolved_style, "edgecolor")
-            handles.append(Patch(facecolor=facecolor, edgecolor=edgecolor, hatch=resolved_style.get("hatch")))
+            handle = Patch(facecolor=facecolor, hatch=resolved_style.get("hatch"))
+            swatch = ("patch", handle.get_facecolor(), handle.get_hatch())
         else:
             continue
+        if condition_ids:
+            key = (label, swatch)
+            if key in seen_conditions:
+                continue
+            seen_conditions.add(key)
+        handles.append(handle)
         labels.append(label)
     return handles, labels
+
+
+def _outline_legend_swatches(legend) -> None:
+    """Give pale legend samples contrast without styling the plotted artists."""
+    handles = getattr(legend, "legend_handles", None)
+    if handles is None:
+        handles = legend.legendHandles
+    for handle in handles:
+        if isinstance(handle, (Patch, PathCollection)):
+            handle.set_edgecolor("#333333")
+            handle.set_linewidth(0.8)
+        elif isinstance(handle, Line2D):
+            handle.set_path_effects([
+                patheffects.withStroke(linewidth=handle.get_linewidth() + 1, foreground="#333333"),
+            ])
 
 
 def _apply_limits_if_valid(
@@ -1531,26 +1576,21 @@ def render_plot_recipe(
     )
     xscale = str(normalized.get("xscale", x_recipe.get("scale", "linear")))
     yscale = str(normalized.get("yscale", y_recipe.get("scale", "linear")))
-    refresh_x_ticks = (
-        "xlim" in normalized
-        and normalized["xlim"] != "auto"
-        and xscale == "linear"
-        and _uses_continuous_x_axis(series)
-    )
     axes.set_xscale(xscale)
     axes.set_yscale(yscale)
     axes.relim()
     axes.autoscale_view()
     if not auto_fit_conditions:
-        # An explicit auto limit needs a matching auto tick locator. Replaying
-        # canonical ticks after autoscaling expands the view or leaves a stale
-        # grid from the old range (for example, 0–125,000 on a new 0–600,000
-        # axis).
+        # Leave the scale's locator and formatter in place for edited numeric
+        # axes. Captured ticks are fixed to the old view and can leave a new
+        # range without labels. Category ticks still name the recorded bars.
         x_limits = normalized.get("xlim", x_recipe.get("limits", "auto"))
         y_limits = normalized.get("ylim", y_recipe.get("limits", "auto"))
-        if x_limits != "auto" and not refresh_x_ticks:
+        if x_limits != "auto" and (
+            {"xlim", "xscale"}.isdisjoint(normalized) or not _uses_continuous_x_axis(series, x_recipe)
+        ):
             _apply_recipe_ticks(axes, x_recipe, "x")
-        if y_limits != "auto":
+        if y_limits != "auto" and {"ylim", "yscale"}.isdisjoint(normalized):
             _apply_recipe_ticks(axes, y_recipe, "y")
     _apply_filtered_bar_ticks(axes, series, x_recipe, active_conditions, bar_positions)
     x_label_fields = normalized.get("x_label_fields")
@@ -1589,13 +1629,6 @@ def render_plot_recipe(
         _apply_limits_if_valid(setter, limits, field=name, scale=scale)
     if bar_positions and "xlim" not in normalized:
         axes.set_xlim(-0.5, len(bar_positions) - 0.5)
-    if refresh_x_ticks:
-        # Recipe capture stores the canonical ticks as fixed positions and,
-        # sometimes, fixed labels. Reusing either after a short custom range
-        # leaves only the old ticks visible (for example, 0.0 h for -1–2 h).
-        # A fresh numeric locator/formatter follows the edited view limits.
-        axes.xaxis.set_major_locator(AutoLocator())
-        axes.xaxis.set_major_formatter(ScalarFormatter())
     if "light_interval" in normalized:
         _render_light_interval(axes, _mapping(normalized["light_interval"], field="light_interval"))
     if "light_schedule" in normalized:
@@ -1638,11 +1671,11 @@ def render_plot_recipe(
         if isinstance(framealpha, Real) and not isinstance(framealpha, bool):
             legend_kwargs["framealpha"] = float(framealpha)
         if handles:
-            axes.legend(handles, labels, **legend_kwargs)
+            _outline_legend_swatches(axes.legend(handles, labels, **legend_kwargs))
         else:
             handles, labels = axes.get_legend_handles_labels()
             if handles:
-                axes.legend(**legend_kwargs)
+                _outline_legend_swatches(axes.legend(**legend_kwargs))
     figure.tight_layout()
     return RecipeRender(
         figure=figure,

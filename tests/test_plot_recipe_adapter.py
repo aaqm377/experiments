@@ -392,6 +392,57 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         legacy = render_plot_recipe(recipe, overrides).figure.axes[0].get_legend()
         self.assertEqual([text.get_text() for text in legacy.get_texts()], ["Light (100%)"])
 
+    def test_legend_collapses_matching_parameter_labels_and_swatches(self):
+        figure, axes = plt.subplots()
+        conditions = []
+        colors = ["#ffffbb", "#e5f2ff", "#ffdddd", "#ddffdd"] * 3
+        for reporter in ("Reporter A", "Reporter B", "Reporter C"):
+            for iptg, light in ((0, 0), (100, 0), (0, 100), (100, 100)):
+                identity = f"{reporter} {iptg}:{light}"
+                conditions.append({"id": identity, "label": identity, "legend_metadata": {
+                    "condition_reporter": reporter, "parameter_1": "IPTG", "parameter_1_value": str(iptg),
+                    "parameter_2": "Light", "parameter_2_value": str(light),
+                }})
+        bars = axes.bar(range(12), range(1, 13), color=colors)
+        for bar, condition in zip(bars, conditions):
+            bar._experiment_condition_id = condition["id"]
+        set_plot_recipe_context(figure, {"conditions": conditions})
+        recipe = recipe_from_matplotlib(figure, plot_key="01_repeated_parameters")
+        fields = dict.fromkeys(("parameter_1", "parameter_1_value", "parameter_2", "parameter_2_value"), True)
+        overrides = {"legend": {"visible": True}, "legend_identity_fields": fields}
+
+        rendered = render_plot_recipe(recipe, overrides).figure.axes[0]
+        legend = rendered.get_legend()
+        self.assertEqual([text.get_text() for text in legend.get_texts()],
+                         ["IPTG (0) | Light (0)", "IPTG (100) | Light (0)",
+                          "IPTG (0) | Light (100)", "IPTG (100) | Light (100)"])
+        self.assertEqual([to_hex(patch.get_facecolor()) for patch in legend.get_patches()], colors[:4])
+        self.assertTrue(all(to_hex(patch.get_edgecolor()) == "#333333" for patch in legend.get_patches()))
+        self.assertEqual(len(rendered.patches), 12)
+        self.assertEqual(rendered.patches[0].get_edgecolor(), bars[0].get_edgecolor())
+
+        overrides["condition_colors"] = {conditions[0]["id"]: "#444444"}
+        distinct_color = render_plot_recipe(recipe, overrides).figure.axes[0].get_legend()
+        self.assertEqual(len(distinct_color.get_texts()), 5)
+        fields["condition_reporter"] = True
+        distinct_reporters = render_plot_recipe(recipe, overrides).figure.axes[0].get_legend()
+        self.assertEqual(len(distinct_reporters.get_texts()), 12)
+
+    def test_legend_keeps_distinct_line_styles_and_outlines_only_swatches(self):
+        recipe = self._condition_recipe()
+        for condition in recipe["conditions"]:
+            condition["legend_metadata"] = {"parameter_2_value": "100"}
+        overrides = {"legend_identity_fields": {"parameter_2_value": True},
+                     "condition_colors": {"condition-a": "#ffffbb", "condition-b": "#ffffbb"}}
+        axes = render_plot_recipe(recipe, overrides).figure.axes[0]
+        self.assertEqual(len(axes.get_legend().get_lines()), 1)
+        self.assertTrue(axes.get_legend().get_lines()[0].get_path_effects())
+        self.assertFalse(axes.lines[0].get_path_effects())
+
+        overrides["series"] = {"line-2": {"linestyle": "--"}}
+        distinct = render_plot_recipe(recipe, overrides).figure.axes[0].get_legend().get_lines()
+        self.assertEqual([line.get_linestyle() for line in distinct], ["-", "--"])
+
     def test_legend_identity_components_are_separate_from_bar_label_components(self):
         recipe = self._condition_recipe()
         for item, value in zip(recipe["conditions"], (5, 10)):
@@ -469,6 +520,46 @@ class PlotRecipeAdapterTests(unittest.TestCase):
         self.assertGreater(len(visible_ticks), 1)
         self.assertIn(1.0, visible_ticks)
         rendered.figure.clear()
+
+    def test_manual_ylim_extends_ticks_and_keeps_bar_category_labels(self):
+        figure, axes = plt.subplots(figsize=(6, 4))
+        for bar, label in zip(axes.bar([0, 1], [0.6, 0.8]), ("A", "B")):
+            bar._experiment_condition_id = label
+        axes.scatter([0, 1], [0.6, 0.8])
+        axes.set_xticks([0, 1], ["Condition A", "Condition B"])
+        axes.set_yticks([0, 0.5, 1])
+        set_plot_recipe_context(figure, {"conditions": [
+            {"id": "A", "label": "Condition A"}, {"id": "B", "label": "Condition B"},
+        ]})
+        recipe = recipe_from_matplotlib(figure, plot_key="01_bars")
+
+        rendered = render_plot_recipe(recipe, {"xlim": [-0.5, 1.5], "ylim": [0, 2.5]}).figure.axes[0]
+        self.assertEqual(rendered.get_ylim(), (0, 2.5))
+        self.assertIn(2.5, rendered.get_yticks())
+        self.assertEqual([tick.get_text() for tick in rendered.get_xticklabels()], ["Condition A", "Condition B"])
+        self.assertIn("2.5", [tick.get_text() for tick in rendered.get_yticklabels()])
+
+    def test_manual_log_range_uses_scale_ticks_on_both_axes(self):
+        recipe = self._recipe()
+        recipe["axes"]["x"]["ticks"] = [1]
+        recipe["axes"]["y"]["ticks"] = [1]
+        rendered = render_plot_recipe(recipe, {
+            "xscale": "log", "yscale": "log", "xlim": [1, 100], "ylim": [1, 100],
+        }).figure.axes[0]
+        self.assertEqual(rendered.get_xlim(), (1, 100))
+        self.assertEqual(rendered.get_ylim(), (1, 100))
+        self.assertIn(10, rendered.get_xticks())
+        self.assertIn(10, rendered.get_yticks())
+
+    def test_manual_xlim_extends_ticks_on_numeric_bar_axes(self):
+        figure, axes = plt.subplots(figsize=(6, 4))
+        axes.bar([0, 1, 2], [4, 5, 6])
+        axes.set_xticks([0, 1, 2])
+        recipe = recipe_from_matplotlib(figure, plot_key="01_numeric_bars")
+
+        rendered = render_plot_recipe(recipe, {"xlim": [0, 5]}).figure.axes[0]
+        self.assertEqual(rendered.get_xlim(), (0, 5))
+        self.assertIn(5, rendered.get_xticks())
 
     def test_bar_preview_preserves_error_caps_and_grid_layering(self):
         figure, axes = plt.subplots()

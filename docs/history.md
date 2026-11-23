@@ -11,6 +11,17 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-23
+
+### Update plot legends and manual axis ticks
+
+- The plot recipe adapter lists identical condition labels and swatches once
+  and draws dark borders around legend samples. Regression tests cover shared
+  parameter combinations, distinct reporters and styles, and unchanged data
+  artists.
+- Manual axis limits use the selected scale's tick locator across the edited
+  range. Category bar labels remain tied to the bars.
+
 ## 2026-11-22
 
 ### Reconstruct missing plot legends from recorded artists
