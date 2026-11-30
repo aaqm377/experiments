@@ -194,6 +194,7 @@ class PlotEditorRecreationSource:
     source_data_fingerprint: str
     overrides: Mapping[str, object]
     stale: bool
+    baseline_label: str
     reuse_error: str | None = None
 
     @property
@@ -202,9 +203,7 @@ class PlotEditorRecreationSource:
 
     @property
     def label(self) -> str:
-        fingerprint = self.source_data_fingerprint[:12] or "unavailable"
-        state = "stale" if self.stale else "current"
-        return f"{self.iteration} · {state} baseline {self.baseline_id} · data {fingerprint}"
+        return f"{self.iteration} · {self.title} · {self.baseline_label}"
 
     @property
     def reusable(self) -> bool:
@@ -952,6 +951,7 @@ def _read_recreation_source(
         source_data_fingerprint=str(source.get("transform_fingerprint") or ""),
         overrides=dict(normalized),
         stale=iteration.stale,
+        baseline_label=iteration.baseline_label,
         reuse_error=reuse_error,
     )
 

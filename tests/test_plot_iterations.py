@@ -65,6 +65,7 @@ class PlotIterationTests(unittest.TestCase):
             plot = catalog.plot("lum_graphs", "01_intensity_per_condition_linear_y")
             self.assertEqual(plot.active_iteration, "v0")
             self.assertEqual(plot.iterations[0].kind, "canonical")
+            self.assertEqual(plot.iterations[0].label, "v0 · Intensity per Condition - Linear Y · active")
             self.assertIsNone(plot.iterations[0].svg_path)
             self.assertFalse(list((run / "results" / "svg").rglob("*.svg")))
 
@@ -123,6 +124,7 @@ class PlotIterationTests(unittest.TestCase):
             )
 
             self.assertEqual((first.iteration, second.iteration), ("v1", "v2"))
+            self.assertEqual(second.label, "v2 · Updated · active")
             self.assertTrue(first.artifact_path.is_file())
             self.assertTrue(first.sidecar_path.is_file())
             self.assertEqual(first.artifact_path.read_text(encoding="utf-8"), self._svg("one"))

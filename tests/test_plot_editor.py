@@ -1123,6 +1123,7 @@ class PlotEditorTests(unittest.TestCase):
             source = sources[0]
             self.assertTrue(source.reusable)
             self.assertEqual(source.iteration, "v1")
+            self.assertEqual(source.label, "v1 · Reviewed title · previous baseline 1")
             self.assertEqual(source.baseline_id, old.baseline_id)
             self.assertNotEqual(source.baseline_id, catalog.current_baseline_id)
             self.assertEqual(source.artifact_path.read_bytes(), old_bytes)
@@ -1137,6 +1138,22 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual(recreated.iteration, "v1")
             self.assertEqual(old.artifact_path.read_bytes(), old_bytes)
 
+            config_path.write_text(
+                yaml.safe_dump(
+                    {"plotting": {"params": {"output_stem": "lum_graphs", "ylim": [0, 10]}}}
+                ),
+                encoding="utf-8",
+            )
+            register_plot_iteration_baseline(run)
+            sources = list_plot_editor_recreation_sources(run, list_editable_plot_recipes(run)[0])
+            self.assertEqual(
+                {source.label: source.id for source in sources},
+                {
+                    "v1 · Reviewed title · previous baseline 1": f"{old.baseline_id}:v1",
+                    "v1 · Reviewed title · previous baseline 2": f"{recreated.baseline_id}:v1",
+                },
+            )
+
     def test_current_baseline_saved_edit_is_available_to_load(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))
@@ -1149,7 +1166,7 @@ class PlotEditorTests(unittest.TestCase):
 
             self.assertEqual(source.iteration, "v1")
             self.assertFalse(source.stale)
-            self.assertIn("current baseline", source.label)
+            self.assertEqual(source.label, "v1 · Current saved title · current baseline")
             self.assertEqual(
                 plot_editor_fields_from_recreation(plot, source)["title"],
                 "Current saved title",

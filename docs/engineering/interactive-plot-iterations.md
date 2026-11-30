@@ -618,6 +618,10 @@ plot. The old artifact is shown beside the current-baseline preview; selecting
 it loads compatible saved visual overrides but never writes or activates an
 iteration. A confirmed save produces a distinct new current-baseline `vN`.
 
+Version dropdowns show the version number and that version's saved plot title,
+such as `v2 · Signal over time`. Historical options include their baseline's
+sequence number so repeated version numbers remain distinguishable.
+
 ### Stage 5 acceptance checks
 
 - The tab lists only valid, recipe-backed canonical plots for the selected run.

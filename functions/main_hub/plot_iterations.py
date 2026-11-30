@@ -73,12 +73,17 @@ class PlotIteration:
     artifact_sha256: str | None
     active: bool
     stale: bool
+    baseline_number: int
+
+    @property
+    def baseline_label(self) -> str:
+        return f"previous baseline {self.baseline_number}" if self.stale else "current baseline"
 
     @property
     def label(self) -> str:
         state = " · active" if self.active else ""
-        stale = " · stale baseline" if self.stale else ""
-        return f"{self.iteration}{state}{stale}"
+        baseline = f" · {self.baseline_label}" if self.stale else ""
+        return f"{self.iteration} · {self.title}{baseline}{state}"
 
 
 @dataclass(frozen=True)
@@ -396,6 +401,7 @@ def _parse_catalog(record: RunRecord, raw: Mapping[str, object], *, persisted: b
         baseline.id == current_baseline_id for baseline in baselines
     ):
         raise PlotIterationError(f"{path}: current baseline is invalid.")
+    baseline_numbers = {baseline.id: number for number, baseline in enumerate(baselines, start=1)}
     results = _results_path(record)
     entries = []
     for raw_entry in plots_raw:
@@ -418,7 +424,7 @@ def _parse_catalog(record: RunRecord, raw: Mapping[str, object], *, persisted: b
             baseline_id = str(raw_iteration.get("baseline_id") or "")
             iteration = str(raw_iteration.get("iteration") or "")
             kind = str(raw_iteration.get("kind") or "")
-            if not any(item.id == baseline_id for item in baselines):
+            if baseline_id not in baseline_numbers:
                 raise PlotIterationError(f"{path}: iteration has an unknown baseline.")
             if kind not in {"canonical", "edited"} or not re.fullmatch(r"v[0-9]+", iteration):
                 raise PlotIterationError(f"{path}: invalid iteration metadata.")
@@ -482,6 +488,7 @@ def _parse_catalog(record: RunRecord, raw: Mapping[str, object], *, persisted: b
                     artifact_sha256=artifact_sha256,
                     active=(baseline_id == active_baseline and iteration == active_iteration),
                     stale=baseline_id != current_baseline_id,
+                    baseline_number=baseline_numbers[baseline_id],
                 )
             )
         if not any(item.active for item in parsed):

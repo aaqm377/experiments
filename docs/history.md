@@ -27,6 +27,12 @@ Each session entry should include:
   analysis folder in `plot_labels.py`, `html_report.py`, `plot_editor.py`, and
   `plot_workspace.py`. Indexed artifact names stay stable.
 
+### Show plot titles in version dropdowns
+
+- Updated `plot_iterations.py` and `plot_editor.py` to label choices with the
+  version and saved plot title. Historical options include the baseline's
+  sequence number.
+
 ## 2026-11-23
 
 ### Shorten fold-change bar labels
