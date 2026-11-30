@@ -51,6 +51,9 @@ Each session entry should include:
 - Phusion and Taq use the shared reaction-volume table with large per-sample
   and batch amounts. Recorded the installed and verified build in
   `docs/engineering/main-hub-versions.md`.
+- The Batch column highlights only the reagents used to prepare each master
+  mix. The native app reads the highlighted cells from `reaction_tables.json`
+  and renders them in `ReactionTools.swift`.
 
 ## 2026-11-23
 

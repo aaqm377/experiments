@@ -7,9 +7,9 @@ saved local bundles, and the [project history](../history.md).
 
 | Evidence | Version or revision |
 | --- | --- |
-| Installed Main Hub | **0.1.0, build 2**. Executable timestamp **2026-11-30 13:46:04 EST**. |
+| Installed Main Hub | **0.1.0, build 2**. Executable timestamp **2026-11-30 14:28:42 EST**. |
 | Installed bundle identifier | `org.dunloplab.mainhub` |
-| Installed bundle signature hash | `754066774e51ae1fde67f5ecb2397e71581d662b` |
+| Installed bundle signature hash | `43f4a1ec6180acb3301bceb916570233ea72ecc8` |
 | Published native app source at the audit | [`main-hub` at `8781d09`](https://github.com/aaqm377/experiments/commit/8781d0978cc48313a09dc5f531b9c3d16d49b700). Its app metadata reports **0.1.0, build 1**. |
 | Published shared services at the audit | [`main` at `4384d86`](https://github.com/aaqm377/experiments/commit/4384d869e9366dd041ad8d72747148aa9994edd3). |
 | GitHub version tags | None listed on 2026-11-30. |
@@ -23,6 +23,7 @@ GitHub commit links to identify the published source.
 
 | Date | Update | GitHub status | Local installation evidence |
 | --- | --- | --- | --- |
+| 2026-11-30 | Phusion highlights the water, buffer, dNTPs, and DMSO batch cells. Taq highlights batch cells for every reagent except template DNA. | Local native edits | Build 2 at **14:28:42 EST**. Both sets of highlights were verified in the installed app. |
 | 2026-11-30 | Phusion and Taq use the same large reagent table, with two-decimal per-sample and batch volumes. | Local native edits | Build 2 at **13:46:04 EST**. Both tables and totals were verified in the installed app. |
 | 2026-11-30 | Gibson and Golden Gate show larger reagent volume readouts with per-reaction and batch amounts above the fragment table. | Local native edits | Build 2 at **11:56:42 EST**. Both layouts were checked at normal zoom in the preview app. |
 | 2026-11-30 | PCR extension times round up to whole seconds. Assembly volumes display two decimal places, and the Golden Gate preset fills missing fragment measurements from the Library. | Local native edits | Build 2 at **11:48:27 EST**. Installed Golden Gate view verified. |
