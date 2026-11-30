@@ -7,9 +7,9 @@ saved local bundles, and the [project history](../history.md).
 
 | Evidence | Version or revision |
 | --- | --- |
-| Installed Main Hub | **0.1.0, build 2**. Executable timestamp **2026-11-30 14:28:42 EST**. |
+| Installed Main Hub | **0.1.0, build 2**. Executable timestamp **2026-11-30 14:45:50 EST**. |
 | Installed bundle identifier | `org.dunloplab.mainhub` |
-| Installed bundle signature hash | `43f4a1ec6180acb3301bceb916570233ea72ecc8` |
+| Installed bundle signature hash | `ced65bb9c9c0819e244b20a6c14685d7d87fdcf0` |
 | Published native app source at the audit | [`main-hub` at `8781d09`](https://github.com/aaqm377/experiments/commit/8781d0978cc48313a09dc5f531b9c3d16d49b700). Its app metadata reports **0.1.0, build 1**. |
 | Published shared services at the audit | [`main` at `4384d86`](https://github.com/aaqm377/experiments/commit/4384d869e9366dd041ad8d72747148aa9994edd3). |
 | GitHub version tags | None listed on 2026-11-30. |
@@ -23,6 +23,7 @@ GitHub commit links to identify the published source.
 
 | Date | Update | GitHub status | Local installation evidence |
 | --- | --- | --- | --- |
+| 2026-11-30 | GenBank selections have draggable endpoints and copy actions for DNA and its reverse complement. Primer overhangs align to adjacent bases with orange match and mismatch styling. Annotations support a 3′ arrowhead or no direction. | Local native edits | Build 2 at **14:45:50 EST**. Viewer interactions checked with synthetic linear and circular records in an isolated preview. |
 | 2026-11-30 | Phusion highlights the water, buffer, dNTPs, and DMSO batch cells. Taq highlights batch cells for every reagent except template DNA. | Local native edits | Build 2 at **14:28:42 EST**. Both sets of highlights were verified in the installed app. |
 | 2026-11-30 | Phusion and Taq use the same large reagent table, with two-decimal per-sample and batch volumes. | Local native edits | Build 2 at **13:46:04 EST**. Both tables and totals were verified in the installed app. |
 | 2026-11-30 | Gibson and Golden Gate show larger reagent volume readouts with per-reaction and batch amounts above the fragment table. | Local native edits | Build 2 at **11:56:42 EST**. Both layouts were checked at normal zoom in the preview app. |

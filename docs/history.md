@@ -55,6 +55,15 @@ Each session entry should include:
   mix. The native app reads the highlighted cells from `reaction_tables.json`
   and renders them in `ReactionTools.swift`.
 
+### Extend GenBank selection and annotation controls
+
+- Added draggable selection ends on the map and sequence and right-click copy
+  for the selected DNA or its reverse complement. The native GenBank views
+  align primer overhangs and draw 3′ arrowheads for directional annotations.
+- Named sequence annotations and translation annotations can choose either
+  direction or none. `genbank_viewer.py` and `library_engine.py` save the
+  selected direction with the existing workspace annotations.
+
 ## 2026-11-23
 
 ### Shorten fold-change bar labels
