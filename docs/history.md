@@ -39,6 +39,13 @@ Each session entry should include:
   `docs/index.md`. Reconciled the published branch history with build 2 and
   recorded the locally installed reaction tool updates.
 
+### Document portable Main Hub setup
+
+- Published the [portable setup README](https://github.com/aaqm377/experiments/blob/5084e5b890c3c99ca17c6604154a27112df54bd2/docs/portable-setup/README.md)
+  on `main-hub`. It documents the app capabilities, user-data mapping,
+  canonical run and research-record formats, and sample-workflow review.
+  Linked the guide from both repository documentation entry points.
+
 ## 2026-11-23
 
 ### Shorten fold-change bar labels
