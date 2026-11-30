@@ -320,6 +320,7 @@ class PlotWorkspaceTests(unittest.TestCase):
                 for download in list_svg_plot_downloads(run)
                 if download.output_stem == "curve_fit_plots"
             )
+            self.assertTrue(selected.label.startswith("(A1) Sample Curve Fit"))
 
             def _exporter(results_folder, params, plot_key):
                 self.assertEqual(params["module_type"], "analyze_curve_fit")
@@ -492,6 +493,7 @@ class PlotWorkspaceTests(unittest.TestCase):
             )
 
             self.assertEqual(selected.id, "curve_fit_plots:01_sample_curve_fit")
+            self.assertTrue(selected.label.startswith("(A1) Sample Curve Fit"))
             self.assertEqual(generate_plot_svg(run, selected.id), analysis_svg.resolve())
 
     def test_cleanup_removes_only_recorded_plotting_artifacts(self):

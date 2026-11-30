@@ -39,7 +39,7 @@ from functions.main_hub.plot_recipe_adapter import (
     recipe_supports_condition_filter,
     render_plot_recipe_svg,
 )
-from functions.plotting.plot_labels import X_LABEL_FIELDS, normalize_x_label_fields
+from functions.plotting.plot_labels import X_LABEL_FIELDS, is_analysis_plot, normalize_x_label_fields
 from functions.plotting.legend_labels import normalize_legend_fields, legend_field_options
 from functions.main_hub.plot_gradients import condition_role, standard_condition_colors, resolve_condition_colors
 
@@ -137,6 +137,7 @@ class EditablePlotRecipe:
     recipe: Mapping[str, object]
     index_path: Path
     index_sha256: str
+    analysis: bool = False
 
     @property
     def id(self) -> str:
@@ -144,7 +145,8 @@ class EditablePlotRecipe:
 
     @property
     def label(self) -> str:
-        return f"({self.page}) {self.title} · {self.identity.output_stem}"
+        prefix = "A" if self.analysis else ""
+        return f"({prefix}{self.page}) {self.title} · {self.identity.output_stem}"
 
 
 @dataclass(frozen=True)
@@ -226,6 +228,8 @@ def _safe_recipe_entry(
     output_stem: str,
     raw: object,
     index_sha256: str,
+    *,
+    analysis: bool,
 ) -> EditablePlotRecipe | None:
     if not isinstance(raw, Mapping):
         return None
@@ -250,6 +254,7 @@ def _safe_recipe_entry(
         recipe=recipe,
         index_path=index_path.resolve(),
         index_sha256=index_sha256,
+        analysis=analysis,
     )
 
 
@@ -321,8 +326,11 @@ def list_editable_plot_recipes(
         if not isinstance(entries, list):
             continue
         index_sha256 = _sha256(index_path)
+        analysis = is_analysis_plot(relative, payload.get("producer"))
         for entry in entries:
-            plot = _safe_recipe_entry(index_path, output_stem, entry, index_sha256)
+            plot = _safe_recipe_entry(
+                index_path, output_stem, entry, index_sha256, analysis=analysis
+            )
             if plot is not None:
                 recipes.append(plot)
     recipes.sort(

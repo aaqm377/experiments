@@ -20,6 +20,13 @@ Each session entry should include:
   `261111_mag_test_r10`. Recorded the defaults in
   `docs/engineering/plotting.md`.
 
+### Prefix analysis plot numbers
+
+- Analysis captions use `(A1)` and subsequent page numbers in the report,
+  editor, and plot browser. The label comes from the producer stage or
+  analysis folder in `plot_labels.py`, `html_report.py`, `plot_editor.py`, and
+  `plot_workspace.py`. Indexed artifact names stay stable.
+
 ## 2026-11-23
 
 ### Shorten fold-change bar labels

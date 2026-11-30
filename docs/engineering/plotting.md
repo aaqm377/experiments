@@ -164,14 +164,13 @@ Existing SVG files and immutable iteration/evidence artifacts are not rewritten.
 An existing download still returns its existing artifact; generate a new export
 or save a new plot iteration after restarting Main Hub to obtain editable text.
 
-Run Hub card captions start with their matching page number in `(n)` form, and
-each eligible card exposes its own **Download SVG** action beside **Open full
-size**. The number is interface metadata: it is not added to the title drawn
-inside the PDF or SVG. Stable SVG filenames retain the existing
-`NN_<slug>.svg` convention, so the interface label does not rename artifacts or
-invalidate evidence provenance. An on-demand download updates only the card's
-download state; it does not recreate the report or clear the active plot search
-and filters.
+Run Hub card captions prefix data plots with their page number in `(n)` form
+and analysis plots with `(An)`, such as `(A1)`. The index producer stage and the
+`results/analysis/` location identify analysis artifacts, including custom
+output stems. Each eligible card exposes **Download SVG** beside **Open full
+size**. Caption numbers appear in the interface. The stable `NN_<slug>.svg`
+filenames preserve evidence provenance. An on-demand download updates the card's
+download state and preserves the active plot search and filters.
 
 ## Interactive plot iterations
 

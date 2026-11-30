@@ -22,6 +22,7 @@ import yaml
 from .config_builder import parse_master_config_draft
 from .controller import EXPERIMENT_ROOT, RunRecord, _is_within, describe_run
 from functions.pipeline_stages import load_stage_cache
+from functions.plotting.plot_labels import is_analysis_plot
 
 
 VERSION_FOLDER_NAME = ".plot_versions"
@@ -131,8 +132,14 @@ def _numbered_plot_title(title: str, generator_code: str, number: int) -> str:
     return f"({generator_code}{number}) {clean_title}"
 
 
-def _plot_generator_code(output_stem: str) -> str:
+def _plot_generator_code(
+    output_stem: str,
+    relative_path: Path,
+    producer: object = None,
+) -> str:
     """Return a compact, stable browse prefix for a plot-producing family."""
+    if is_analysis_plot(relative_path, producer):
+        return "A"
     stem = output_stem.casefold()
     if "curve_fit" in stem or "fit" in stem:
         return "F"
@@ -406,6 +413,9 @@ def list_svg_plot_downloads(
                     output_stem=output_stem,
                     svg_path=svg_path,
                     index_path=index_path.resolve(),
+                    generator_code=_plot_generator_code(
+                        output_stem, relative_svg, payload.get("producer")
+                    ),
                 )
             )
             known_svg_paths.add(svg_path)
@@ -441,6 +451,9 @@ def list_svg_plot_downloads(
                     output_stem=output_stem,
                     svg_path=svg_path,
                     index_path=None,
+                    generator_code=_plot_generator_code(
+                        output_stem, svg_path.relative_to(results)
+                    ),
                 )
             )
     downloads.sort(
@@ -453,13 +466,15 @@ def list_svg_plot_downloads(
     generator_counts: dict[str, int] = {}
     numbered_downloads = []
     for item in downloads:
-        generator_code = _plot_generator_code(item.output_stem)
+        generator_code = item.generator_code
+        if generator_code == "A":
+            numbered_downloads.append(item)
+            continue
         generator_number = generator_counts.get(generator_code, 0) + 1
         generator_counts[generator_code] = generator_number
         numbered_downloads.append(
             replace(
                 item,
-                generator_code=generator_code,
                 generator_number=generator_number,
             )
         )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -15,6 +16,13 @@ X_LABEL_FIELDS = (
     "parameter_1",
     "parameter_2",
 )
+
+
+def is_analysis_plot(relative_path: Path, producer: object = None) -> bool:
+    """Identify analysis plots using index metadata or their results location."""
+    return (
+        isinstance(producer, Mapping) and producer.get("stage") == "data_analysis"
+    ) or relative_path.parts[:1] == ("analysis",)
 
 
 def format_fold_change_value(value: float) -> str:

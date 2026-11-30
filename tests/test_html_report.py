@@ -426,6 +426,47 @@ class HtmlReportTests(unittest.TestCase):
             )
             self.assertEqual(manifest["artifacts"]["plate_setup_sheets"], 0)
 
+    def test_generate_experiment_hub_prefixes_analysis_plot_captions(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            run = self._create_run(Path(tmpdir))
+            results = run / "results"
+            indexed_svg = results / "svg" / "diagnostics" / "02_sample.svg"
+            legacy_svg = results / "analysis" / "svg" / "legacy" / "03_summary.svg"
+            for path in (indexed_svg, legacy_svg):
+                path.parent.mkdir(parents=True)
+                path.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8")
+            (results / "analysis" / "diagnostics.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+            (indexed_svg.parent / "plot_index.json").write_text(
+                json.dumps(
+                    {
+                        "output_stem": "diagnostics",
+                        "pdf_relative_path": "analysis/diagnostics.pdf",
+                        "producer": {"stage": "data_analysis", "module": "curve_fit"},
+                        "plots": [
+                            {
+                                "key": indexed_svg.stem,
+                                "title": "(2) Sample Fit",
+                                "page": 2,
+                                "svg_relative_path": indexed_svg.relative_to(results).as_posix(),
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            output = generate_experiment_hub(run)
+            soup = BeautifulSoup(output.read_text(encoding="utf-8"), "html.parser")
+            captions = {
+                card["data-plot-key"]: card.select_one(".plot-title").get_text(strip=True)
+                for card in soup.select("[data-plot-card]")
+            }
+            self.assertEqual(captions[indexed_svg.stem], "(A2) Sample Fit")
+            self.assertEqual(captions[legacy_svg.stem], "(A3) Summary")
+            self.assertEqual(
+                captions["01_rfp_per_condition_linear_y"], "(1) RFP Per Condition Linear Y"
+            )
+
     def test_generate_experiment_hub_uses_plot_index_for_pdf_page_previews(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             run = self._create_run(Path(tmpdir))

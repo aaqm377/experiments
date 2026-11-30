@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -23,8 +24,13 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from openpyxl import load_workbook
 from openpyxl.styles.colors import COLOR_INDEX
 
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if not __package__:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from functions.plotting.plot_labels import is_analysis_plot
+
+
 EXPERIMENT_ROOT = PROJECT_ROOT / "experiment_data"
 TEMPLATE_ROOT = Path(__file__).resolve().parent / "templates"
 DEFAULT_OUTPUT_FILE = "experiment_hub.html"
@@ -169,8 +175,11 @@ def _title_from_stem(stem: str) -> str:
     return " ".join(formatted) or stem
 
 
-def _numbered_plot_title(title: str, number: int) -> str:
+def _numbered_plot_title(title: str, number: int, *, analysis: bool) -> str:
     """Prefix a Run Hub plot title with its stable page/file number."""
+    if analysis:
+        title = re.sub(r"^\(A?\d+\)\s+", "", title)
+        return f"(A{number}) {title}"
     if re.match(r"^\(\d+\)\s+", title):
         return title
     return f"({number}) {title}"
@@ -797,6 +806,7 @@ def _discover_plot_groups(
             continue
 
         relative_parent = index_path.parent.relative_to(results_folder)
+        analysis = is_analysis_plot(relative_parent, index.get("producer"))
         indexed_parents.add(index_path.parent.resolve())
         covered_pdf_paths.add(pdf_path)
         plots = []
@@ -858,7 +868,7 @@ def _discover_plot_groups(
                 {
                     "key": key,
                     "svg_download_id": f"{output_stem}:{key}",
-                    "title": _numbered_plot_title(title, page),
+                    "title": _numbered_plot_title(title, page, analysis=analysis),
                     "href": preview_href,
                     "open_href": open_href,
                     "preview_kind": preview_kind,
@@ -911,6 +921,7 @@ def _discover_plot_groups(
 
     for parent_string, paths in grouped.items():
         relative_parent = Path(parent_string)
+        analysis = is_analysis_plot(relative_parent)
         group_stem = relative_parent.name
         matching_pdfs = [path for path in pdf_paths if path.stem == group_stem]
         covered_pdf_paths.update(matching_pdfs)
@@ -928,6 +939,7 @@ def _discover_plot_groups(
                     "title": _numbered_plot_title(
                         _title_from_stem(path.stem),
                         plot_number,
+                        analysis=analysis,
                     ),
                     "href": _relative_href(path, results_folder),
                     "open_href": _relative_href(path, results_folder),
