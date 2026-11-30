@@ -46,6 +46,12 @@ Each session entry should include:
   canonical run and research-record formats, and sample-workflow review.
   Linked the guide from both repository documentation entry points.
 
+### Match the master-mix tables
+
+- Phusion and Taq use the shared reaction-volume table with large per-sample
+  and batch amounts. Recorded the installed and verified build in
+  `docs/engineering/main-hub-versions.md`.
+
 ## 2026-11-23
 
 ### Shorten fold-change bar labels
