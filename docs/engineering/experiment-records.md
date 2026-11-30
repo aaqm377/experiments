@@ -922,3 +922,24 @@ See [the run-specific completion checklist](../experiments/run-record-completion
 for unresolved fields and inherited source-file warnings. Blank optional
 sections remain placeholders; later author edits should populate the primary
 content location rather than reintroducing duplicate prose.
+
+### Record Completion queue
+
+**Run Hub → Record Completion** in the native app scans canonical Markdown
+and uses the evidence manifest to count curated figures. **Needs information**
+shows records with figures and detected gaps. **No figures yet** provides
+a separate queue with a shortcut to the curated-evidence editor. Companion
+runs appear with their canonical record and share its edit target.
+
+`functions/experiment_records/record_completion.py` checks the minimum
+fields from the September checklist, along with started optional entries.
+Blank templates and consolidated duplicate entries do not add independent
+gaps. The earlier run-specific notes are available alongside the live results
+for qualitative review. The scan checks documentation coverage. Scientific
+interpretations still require author review.
+
+**Fill In…** opens the corresponding narrative section or structured entry
+in the existing editor. Saves use its Markdown diff and revision checks.
+Editing structured entries retains historical prose above the first entry
+and preserves the generated evidence gallery. The queue refreshes after a
+save or figure curation.

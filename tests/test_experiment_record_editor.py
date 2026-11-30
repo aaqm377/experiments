@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from functions.experiment_records.record_completion import record_gaps
 from functions.experiment_records.record_editor import (
     CURATED_END_MARKER,
     CURATED_START_MARKER,
@@ -123,6 +124,48 @@ class ExperimentRecordEditorTests(unittest.TestCase):
             self.assertEqual(record.entries_for("Results")[0].status, "template")
             self.assertEqual(record.figures, ())
             self.assertFalse(record.section("Plate setup").editable)
+
+    def test_completion_counts_required_and_started_entries_only(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            note = self._record(Path(temporary))
+            contents = note.read_text(encoding="utf-8")
+            contents = contents.replace("## Goal\n\n_Not recorded._",
+                                        "## Goal\n\n**Objective (original wording):**\n\nreader. Compare the conditions.")
+            contents = contents.replace("- **Primary outcome:** _Not recorded._",
+                                        "- **Primary outcome:** Measure the difference between the conditions.")
+            contents = contents.replace("### C01 — _Short claim_",
+                                        "### C01 — Qualitative comparison")
+            contents = contents.replace("- **Confidence:** _Not recorded._", "- **Confidence:** reviewed")
+            contents = contents.replace("- **Claim:** _Not recorded._", "- **Claim:** Results remain inconclusive.")
+            note.write_text(contents, encoding="utf-8")
+            gaps = {gap.section: gap for gap in record_gaps(load_experiment_record(note))}
+            self.assertEqual(gaps["Goal"].fields, ("Objective",))
+            self.assertNotIn("Primary outcome", gaps["Success criteria"].fields)
+            self.assertEqual(gaps["Conclusions"].entry_id, "C01")
+            self.assertEqual(gaps["Conclusions"].fields, ("Evidence", "Confidence", "Status"))
+            self.assertEqual(gaps["Results"].entry_id, "O01")
+            self.assertNotIn("Alternative hypotheses", gaps)
+            self.assertNotIn("Sources", gaps)
+            self.assertNotIn("Rationale", gaps)
+
+    def test_saving_first_observation_preserves_legacy_results_and_generated_gallery(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            note = self._record(Path(temporary))
+            original = note.read_text(encoding="utf-8")
+            start = original.index("## Results\n")
+            curated = original.index("### Curated evidence", start)
+            prefix = "Legacy results and [analysis notes](notes.md)."
+            note.write_text(original[:start] + f"## Results\n\n{prefix}\n\n" + original[curated:], encoding="utf-8")
+            record = load_experiment_record(note)
+            self.assertFalse(record.entries_for("Results"))
+
+            observation = new_record_entry("Results")
+            plan = plan_record_update(record, RecordUpdate(entries_by_section={"Results": (observation,)}))
+            self.assertTrue(plan.valid)
+            self.assertIn(prefix + "\n\n### O01", plan.text)
+            self.assertIn(original[curated:original.index("## Conclusions", curated)].strip(), plan.text)
+            write_record_update(plan)
+            self.assertIn(prefix, load_experiment_record(note).section("Results").content)
 
     def test_mirror_resolves_to_its_canonical_edit_target(self):
         with tempfile.TemporaryDirectory() as temporary:

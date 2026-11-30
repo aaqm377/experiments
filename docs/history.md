@@ -64,6 +64,17 @@ Each session entry should include:
   direction or none. `genbank_viewer.py` and `library_engine.py` save the
   selected direction with the existing workspace annotations.
 
+### Add the Run Hub Record Completion queue
+
+- Added a live scan of canonical record gaps using the September checklist.
+  The native tab links directly to the corresponding fields and keeps
+  uncurated runs in a separate queue. Companion runs share their canonical
+  work item.
+- Added the shared scanner in `functions/experiment_records/record_completion.py`
+  and preserved historical freeform prose when saving structured entries in
+  `record_editor.py`. Documented the workflow in the record engineering guide
+  and verified it in the installed Main Hub.
+
 ## 2026-11-23
 
 ### Shorten fold-change bar labels

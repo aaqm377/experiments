@@ -578,6 +578,17 @@ def render_record_update(
             raise RecordEditError(f"{section!r} entries must be a tuple")
         original = _section_content(body, section)
         rendered = _render_entries(entries, section=section, seen_ids=seen_ids)
+        # Historical notes can have freeform observations before the first entry.
+        # Retain that material when the editor renders the structured portion.
+        boundary = ENTITY_HEADING.search(original)
+        prefix = original[:boundary.start()].strip() if boundary else original
+        if section == "Results":
+            gallery = CURATED_EVIDENCE_HEADING.search(prefix)
+            if gallery is not None:
+                prefix = prefix[:gallery.start()].strip()
+        if rendered and prefix == "_Not recorded._":
+            prefix = ""
+        rendered = "\n\n".join(part for part in (prefix, rendered) if part)
         if section == "Results":
             curated = _curated_evidence_block(original)
             rendered = "\n\n".join(part for part in (rendered, curated) if part)
