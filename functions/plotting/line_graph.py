@@ -315,6 +315,7 @@ def plot_line_graph(
                         handles=legend_handles,
                         title=config['line_plot']['legend']['title'],
                         loc=config['line_plot']['legend']['loc'],
+                        title_fontsize=config['line_plot']['legend'].get("title_fontsize"),
                     )
                 else:
                     leg = ax.get_legend()
@@ -421,6 +422,7 @@ def plot_line_graph(
                         handles=legend_handles,
                         title=config['line_plot']['legend']['title'],
                         loc=config['line_plot']['legend']['loc'],
+                        title_fontsize=config['line_plot']['legend'].get("title_fontsize"),
                     )
                 else:
                     leg = ax.get_legend()
@@ -514,6 +516,7 @@ def plot_line_graph(
                         handles=legend_handles,
                         title=config['line_plot']['legend']['title'],
                         loc=config['line_plot']['legend']['loc'],
+                        title_fontsize=config['line_plot']['legend'].get("title_fontsize"),
                     )
                 else:
                     leg = ax.get_legend()
@@ -598,6 +601,7 @@ def plot_line_graph(
                         handles=legend_handles,
                         title=config['line_plot']['legend']['title'],
                         loc=config['line_plot']['legend']['loc'],
+                        title_fontsize=config['line_plot']['legend'].get("title_fontsize"),
                     )
                 else:
                     leg = ax.get_legend()
@@ -688,6 +692,7 @@ def plot_line_graph(
                         handles=legend_handles,
                         title=config["bar_plot"]["legend"]["title"],
                         loc=config["bar_plot"]["legend"]["loc"],
+                        title_fontsize=config["bar_plot"]["legend"].get("title_fontsize"),
                     )
                 else:
                     leg = ax.get_legend()
@@ -812,6 +817,7 @@ def plot_line_graph(
                             handles=legend_handles,
                             title=config['line_plot']['legend']['title'],
                             loc=config['line_plot']['legend']['loc'],
+                            title_fontsize=config['line_plot']['legend'].get("title_fontsize"),
                         )
                     else:
                         leg = ax.get_legend()
@@ -915,6 +921,7 @@ def plot_line_graph(
                             handles=legend_handles,
                             title=config['line_plot']['legend']['title'],
                             loc=config['line_plot']['legend']['loc'],
+                            title_fontsize=config['line_plot']['legend'].get("title_fontsize"),
                         )
                     else:
                         leg = ax.get_legend()
@@ -1023,6 +1030,7 @@ def plot_line_graph(
                             handles=legend_handles,
                             title=config['line_plot']['legend']['title'],
                             loc=config['line_plot']['legend']['loc'],
+                            title_fontsize=config['line_plot']['legend'].get("title_fontsize"),
                         )
                     else:
                         leg = ax.get_legend()
@@ -1111,6 +1119,7 @@ def plot_line_graph(
                             handles=legend_handles,
                             title=config['line_plot']['legend']['title'],
                             loc=config['line_plot']['legend']['loc'],
+                            title_fontsize=config['line_plot']['legend'].get("title_fontsize"),
                         )
                     else:
                         leg = ax.get_legend()
@@ -1215,6 +1224,7 @@ def plot_line_graph(
                             handles=legend_handles,
                             title=config['line_plot']['legend']['title'],
                             loc=config['line_plot']['legend']['loc'],
+                            title_fontsize=config['line_plot']['legend'].get("title_fontsize"),
                         )
                     else:
                         leg = ax.get_legend()
@@ -1301,6 +1311,7 @@ def plot_line_graph(
                             handles=legend_handles,
                             title=config['bar_plot']['legend']['title'],
                             loc=config['bar_plot']['legend']['loc'],
+                            title_fontsize=config['bar_plot']['legend'].get("title_fontsize"),
                         )
                     else:
                         leg = ax.get_legend()
@@ -1421,6 +1432,7 @@ def plot_line_graph(
                             handles=legend_handles,
                             title=config['bar_plot']['legend']['title'],
                             loc=config['bar_plot']['legend']['loc'],
+                            title_fontsize=config['bar_plot']['legend'].get("title_fontsize"),
                         )
                     else:
                         leg = ax.get_legend()

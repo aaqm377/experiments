@@ -156,21 +156,21 @@
             
             yaxis:              'linear'    # linear or log
             
-            axes_titlesize:     26
-            axes_labelsize:     20
-            legend_fontsize:    12
+            axes_titlesize:     24
+            axes_labelsize:     16
+            legend_fontsize:    16
             
-            xtick_labelsize:    20
+            xtick_labelsize:    16
             xtick_rotation:     45
-            ytick_labelsize:    20
+            ytick_labelsize:    16
             ytick_rotation:     0
             
             data_labels:        True       # True/False
             data_labelsize:     15
             
             xlabel:             'Conditions'
-            xlabel_labelsize:   18
-            ylabel_labelsize:   400
+            xlabel_labelsize:   16
+            ylabel_labelsize:   16
 
 
             # Parameters (Error Bars)
@@ -187,7 +187,8 @@
             legend:
                 value:              False        # Add legend or not
                 title:              'Experimental Conditions'
-                loc:                'bottom right'
+                loc:                'best'
+                title_fontsize:     16
         
         # ---------------------------------
 

@@ -149,12 +149,12 @@
             xlim: 
             ylim:               [0, 10000]
             yaxis:              'linear'    # linear or log
-            axes_titlesize:     18
-            axes_labelsize:     12
-            legend_fontsize:    12
-            xtick_labelsize:    10
+            axes_titlesize:     24
+            axes_labelsize:     16
+            legend_fontsize:    16
+            xtick_labelsize:    16
             xtick_rotation:     45
-            ytick_labelsize:    12
+            ytick_labelsize:    16
             data_labels:        True       # True/False
             xlabel:             'Conditions'
             ylabel_wl:          ['OD700', 'RFP']
@@ -174,7 +174,8 @@
             legend:
                 value:              True        # Add legend or not
                 title:              'Experimental Conditions'
-                loc:                'upper right'
+                loc:                'best'
+                title_fontsize:     16
         
         # ---------------------------------
 
@@ -196,12 +197,12 @@
             ylim:               [0, 10000]
             marker:             'o'
             style:              '-'
-            axes_titlesize:     18
-            axes_labelsize:     12
-            legend_fontsize:    12
-            xtick_labelsize:    10
+            axes_titlesize:     24
+            axes_labelsize:     16
+            legend_fontsize:    16
+            xtick_labelsize:    16
             xtick_rotation:     0
-            ytick_labelsize:    12
+            ytick_labelsize:    16
             data_labels:        True       # True/False
             xlabel:             'Time (h)'
             ylabel_wl:          ['OD700', 'RFP']
@@ -249,7 +250,8 @@
             legend:
                 value:              True        # Add legend or not
                 title:              'Experimental Conditions'
-                loc:                'upper right'
+                loc:                'best'
+                title_fontsize:     16
         
         # ---------------------------------
 

@@ -26,6 +26,11 @@ This document describes the plotting layer in `functions/plotting/`.
 
 The plotting layer is organized around module-specific plot functions and YAML configuration blocks. `lum_graph.py` accepts either the standard transform DataFrames used by one-source time-series runs or the source-keyed transform bundles used by mixed runs. For mixed runs, it also plots the snapshot OD600 output when that data is available.
 
+The bar, line, luminescence, and MIC templates use 24 pt plot titles, 16 pt axis
+labels and ticks, and 16 pt legend text and titles. Visible legends use
+Matplotlib's `best` placement. The defaults match the saved styling of
+plot 3 in `261111_mag_test_r10`.
+
 Each producer emits one **all-condition canonical page** for each scientific
 plot type. It does not also emit control-only, experimental-only, or
 condition/reporter-only versions of that same page. Run Hub uses the explicit

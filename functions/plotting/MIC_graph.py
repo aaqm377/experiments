@@ -80,7 +80,12 @@ def plot_mic_graph(grouped, final_combined_df, experiment_path, wavelength_list,
                 legend = settings.get("legend", {})
                 ax._experiment_legend_identity_fields = PARAMETER_RESPONSE_LEGEND_FIELDS
                 if legend.get("value", True):
-                    ax.legend(title=legend.get("title"), loc=legend.get("loc", "best"), fontsize=settings.get("legend_fontsize", 10))
+                    ax.legend(
+                        title=legend.get("title"),
+                        loc=legend.get("loc", "best"),
+                        fontsize=settings.get("legend_fontsize", 10),
+                        title_fontsize=legend.get("title_fontsize"),
+                    )
                 ax.grid(True, alpha=0.3)
                 fig.tight_layout()
                 context = condition_recipe_context(grouped.loc[page_rows.index], plot_family="mic", recompute_controls={"normalization": "df_transform", "aggregation": "df_transform"})

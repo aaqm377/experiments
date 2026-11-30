@@ -11,6 +11,15 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-11-30
+
+### Match the plotting templates to the reference style
+
+- Updated the bar, line, luminescence, and MIC YAML templates and their
+  renderers to use the typography and legend placement of plot 3 in
+  `261111_mag_test_r10`. Recorded the defaults in
+  `docs/engineering/plotting.md`.
+
 ## 2026-11-23
 
 ### Shorten fold-change bar labels

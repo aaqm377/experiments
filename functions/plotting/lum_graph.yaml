@@ -120,11 +120,11 @@
             marker:             'o'
             style:              '-'
             border_color:                     # Leave blank to keep the default data-point border
-            axes_titlesize:     18
-            axes_labelsize:     12
-            legend_fontsize:    12
-            xtick_labelsize:    10
-            ytick_labelsize:    12
+            axes_titlesize:     24
+            axes_labelsize:     16
+            legend_fontsize:    16
+            xtick_labelsize:    16
+            ytick_labelsize:    16
             xlabel:             'Time (h)'
             ylabel_wl:          ['Luminescence']
 
@@ -157,7 +157,8 @@
             legend:
                 value:              True        # Add legend or not
                 title:              'Experimental Conditions'
-                loc:                'upper right'
+                loc:                'best'
+                title_fontsize:     16
 
         # ---------------------------------
 
@@ -181,13 +182,13 @@
 
             yaxis:              'linear'    # Choose exactly one: linear or log
 
-            axes_titlesize:     18
-            axes_labelsize:     12
-            legend_fontsize:    12
+            axes_titlesize:     24
+            axes_labelsize:     16
+            legend_fontsize:    16
 
-            xtick_labelsize:    10
+            xtick_labelsize:    16
             xtick_rotation:     45
-            ytick_labelsize:    12
+            ytick_labelsize:    16
 
             show_xtick_labels:  True
             show_xlabel:        False
@@ -196,7 +197,7 @@
             data_labelsize:     12
 
             xlabel:             'Conditions'
-            xlabel_labelsize:   18
+            xlabel_labelsize:   16
 
             error_bars:
                 label_padding:      12
@@ -207,7 +208,8 @@
             legend:
                 value:              True
                 title:              'Experimental Conditions'
-                loc:                'upper right'
+                loc:                'best'
+                title_fontsize:     16
 
         # ---------------------------------
 

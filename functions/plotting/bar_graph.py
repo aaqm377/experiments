@@ -56,6 +56,7 @@ def _plot_legend(ax, grouped_subset, config, color_mapping, show_legend: bool) -
             handles=legend_handles,
             title=config['bar_plot']['legend'].get('title'),
             loc=config['bar_plot']['legend']['loc'],
+            title_fontsize=config['bar_plot']['legend'].get("title_fontsize"),
         )
     else:
         leg = ax.get_legend()
@@ -406,6 +407,7 @@ def plot_bar_graph(
                 handles =   legend_handles,
                 title =     config['bar_plot']['legend'].get('title'), 
                 loc =       config['bar_plot']['legend']['loc'],
+                title_fontsize=config['bar_plot']['legend'].get("title_fontsize"),
             )
         else:
             leg = ax.get_legend()
@@ -519,6 +521,7 @@ def plot_bar_graph(
                 handles =   legend_handles,
                 title =     config['bar_plot']['legend'].get('title'), 
                 loc =       config['bar_plot']['legend']['loc'],
+                title_fontsize=config['bar_plot']['legend'].get("title_fontsize"),
             )
         else:
             leg = ax.get_legend()
@@ -609,6 +612,7 @@ def plot_bar_graph(
                 handles =   legend_handles,
                 title =     config['bar_plot']['legend'].get('title'), 
                 loc =       config['bar_plot']['legend']['loc'],
+                title_fontsize=config['bar_plot']['legend'].get("title_fontsize"),
             )
         else:
             leg = ax.get_legend()
