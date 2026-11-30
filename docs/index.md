@@ -30,6 +30,7 @@ records under `experiment_data/` directly navigable in Obsidian.
 - `docs/references/experiment-record-entry-guide.md` explains how to fill every
   research-record entry type, with field definitions and worked examples.
 - `docs/engineering/main-hub.md` describes the local interactive workflow launcher.
+- [Main Hub app version log](engineering/main-hub-versions.md) tracks GitHub publication and local macOS builds.
 - `docs/engineering/gen-template.md` describes folder generation.
 - `docs/experiments/index.md` tracks experiment-level summaries.
 

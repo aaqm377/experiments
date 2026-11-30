@@ -33,6 +33,12 @@ Each session entry should include:
   version and saved plot title. Historical options include the baseline's
   sequence number.
 
+### Record Main Hub versions and installations
+
+- Added `docs/engineering/main-hub-versions.md` and linked it from
+  `docs/index.md`. Reconciled the published branch history with build 2 and
+  recorded the locally installed reaction tool updates.
+
 ## 2026-11-23
 
 ### Shorten fold-change bar labels
