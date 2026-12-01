@@ -11,6 +11,16 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-12-01
+
+### Make Conditions cells editable on one click
+
+- The native table uses AppKit text fields for immediate editing and Tab
+  navigation. Verified typing, block paste, and the saved Condition plan
+  reference in the existing Main Hub Check test app.
+- Use `build-check.sh` in the native checkout to refresh the existing signed
+  test bundle in place for desktop checks and keep its macOS approvals.
+
 ## 2026-11-30
 
 ### Match the plotting templates to the reference style

@@ -16,6 +16,11 @@ Run `bash build.sh` in `../main-hub/` on Apple Silicon with the Xcode tools
 installed, then open `.build/Main Hub.app`. Select the experiments workspace
 containing its locked Pixi hub environment. Run `bash test.sh` in the
 `main-hub` checkout for the native app's bridge tests.
+
+For desktop UI checks, quit the existing test app and run
+`bash build-check.sh` in the native checkout. Reopen
+`~/Applications/Main Hub Check.app`. The build refreshes that signed bundle
+in place, with the same bundle ID and its dedicated test workspace.
 The Mac app opens to **Home** with buttons for **Experiment Hub**,
 **Run Hub**, **Study Hub**, **Plasmid Hub**, and **Library Hub**. Open a hub to reveal the left
 sidebar, which highlights the active hub and links back to Home. Workspace
@@ -189,6 +194,11 @@ The integrated setup supports three starting points:
 The new-family and clone paths inspect all discovered run names for the selected family and automatically assign the next replicate number, even when the earlier replicates use different dates or suffixes.
 
 Before assigning wells, the setup workspace provides an editable **Experimental condition plan** with these columns: Condition, Reporter, Selection, Inducer 1, Inducer 1 Concentration, Inducer 2, Inducer 2 Concentration, and Note. **Save condition plan** retains the filled table in the current setup draft and displays it as a reference above the Plate layout. Saving the full setup writes it into the run's Markdown record. The table is a planning reference only; it does not populate or replace the well-level Plate layout, `plate_setup.xlsx`, `plate_layout.csv`, or any downstream processing input.
+
+In the native app, click a Conditions cell to edit it immediately. **Tab**
+and **Shift-Tab** move through cells, **Return** finishes editing, and
+**Shift-click** selects a range. The clipboard accepts spreadsheet blocks
+while a cell is active.
 
 Setup stages appear in a sticky left-hand button navigation, with the active
 stage highlighted. The Conditions stage is optional. Plate layout keeps plate selection and the
