@@ -20,6 +20,8 @@ Each session entry should include:
   reference in the existing Main Hub Check test app.
 - Use `build-check.sh` in the native checkout to refresh the existing signed
   test bundle in place for desktop checks and keep its macOS approvals.
+- Aligned Conditions text with its column headers using a six-point inset.
+  The padding remains part of each cell's click target.
 
 ## 2026-11-30
 
