@@ -23,6 +23,16 @@ Each session entry should include:
 - Aligned Conditions text with its column headers using a six-point inset.
   The padding remains part of each cell's click target.
 
+### Reconcile release versions and assign build numbers
+
+- Reconstructed the Main Hub release ledger from GitHub, saved app bundles,
+  and the project history. The ledger records patch and minor versions
+  alongside the labels that historical bundles actually carried.
+- Installed release 0.20.2 as build 4 for Main Hub and build 3 for Main Hub
+  Check. The native packaging script now assigns each packaged app the next
+  number from a shared local counter. Recorded the release workflow in both
+  checkouts.
+
 ## 2026-11-30
 
 ### Match the plotting templates to the reference style

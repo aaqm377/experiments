@@ -1,73 +1,76 @@
-# Main Hub app version log
+# Main Hub release ledger
 
-Last reconciled on **2026-11-30** against GitHub, the installed macOS bundle,
-saved local bundles, and the [project history](../history.md).
+Reconciled on **2026-12-01** against the GitHub branches, [project history](../history.md), and saved macOS bundles. The release numbers before the versioning rollout are retrospective assignments. The **Build evidence** section gives the labels that the historical bundles actually carried.
 
-## Current version
+## Current installation
 
-| Evidence | Version or revision |
-| --- | --- |
-| Installed Main Hub | **0.1.0, build 2**. Executable timestamp **2026-12-01 09:56:01 EST**. |
-| Installed bundle identifier | `org.dunloplab.mainhub` |
-| Installed bundle signature hash | `1afe6e7ccd2b475f2707955c368d50714ab53e92` |
-| Published native app source at the audit | [`main-hub` at `8781d09`](https://github.com/aaqm377/experiments/commit/8781d0978cc48313a09dc5f531b9c3d16d49b700). Its app metadata reports **0.1.0, build 1**. |
-| Published shared services at the audit | [`main` at `4384d86`](https://github.com/aaqm377/experiments/commit/4384d869e9366dd041ad8d72747148aa9994edd3). |
-| GitHub version tags | None listed on 2026-11-30. |
-
-The native checkout had modified and untracked app files when build 2 was
-installed. Several installations report the same version and build number.
-Use the executable timestamp to distinguish those installations. Use the
-GitHub commit links to identify the published source.
-
-## Recent updates
-
-| Date | Update | GitHub status | Local installation evidence |
+| App | Installed version | Build | Verification |
 | --- | --- | --- | --- |
-| 2026-12-01 | Conditions cells use six points of horizontal padding to align the values with their headers. | Local native edits | Build 2 at **09:56:01 EST**. Checked alignment and first-click editing from inside the padding in Main Hub Check. |
-| 2026-12-01 | Conditions cells start editing on one click. Tab moves through cells and block paste works from an active cell. | Local native edits | Build 2 at **09:52:52 EST**. Verified in the existing Main Hub Check test app using a new setup draft. |
-| 2026-11-30 | Run Hub has a Record Completion queue with targeted Markdown editing and a separate list for runs without curated figures. | Shared scanner and record writer on `main`. Native UI installed locally. | Build 2 at **14:58:35 EST**. Checked both queues, focused editing, and the Markdown diff in the installed app. |
-| 2026-11-30 | GenBank selections have draggable endpoints and copy actions for DNA and its reverse complement. Primer overhangs align to adjacent bases with orange match and mismatch styling. Annotations support a 3′ arrowhead or no direction. | Local native edits | Build 2 at **14:45:50 EST**. Viewer interactions checked with synthetic linear and circular records in an isolated preview. |
-| 2026-11-30 | Phusion highlights the water, buffer, dNTPs, and DMSO batch cells. Taq highlights batch cells for every reagent except template DNA. | Local native edits | Build 2 at **14:28:42 EST**. Both sets of highlights were verified in the installed app. |
-| 2026-11-30 | Phusion and Taq use the same large reagent table, with two-decimal per-sample and batch volumes. | Local native edits | Build 2 at **13:46:04 EST**. Both tables and totals were verified in the installed app. |
-| 2026-11-30 | Gibson and Golden Gate show larger reagent volume readouts with per-reaction and batch amounts above the fragment table. | Local native edits | Build 2 at **11:56:42 EST**. Both layouts were checked at normal zoom in the preview app. |
-| 2026-11-30 | PCR extension times round up to whole seconds. Assembly volumes display two decimal places, and the Golden Gate preset fills missing fragment measurements from the Library. | Local native edits | Build 2 at **11:48:27 EST**. Installed Golden Gate view verified. |
-| 2026-11-30 | Eight Library Hub reaction tools added, including workbook notes, editable assembly ratios, insert rows, fragment lookup, and PCR metadata updates. | Local native edits | Build 2 at **11:35:54 EST**. Installed tools verified. |
-| 2026-11-30 | Plot version dropdowns show the saved title alongside the version number. | Published on [`main-hub` `8781d09`](https://github.com/aaqm377/experiments/commit/8781d0978cc48313a09dc5f531b9c3d16d49b700) and [`main` `4384d86`](https://github.com/aaqm377/experiments/commit/4384d869e9366dd041ad8d72747148aa9994edd3) | Verified in a native test build. The November 30 installed bundles were built after that change. |
-| 2026-11-30 | Analysis plot captions use an `A` prefix. | Shared code published on [`main` `e3340c6`](https://github.com/aaqm377/experiments/commit/e3340c6ef0510d349c7c472871481baa5542b3b0). Native gallery changes are local. | Native caption handling is present in the current installed bundle. |
-| 2026-11-30 | Matching typography and legend defaults for new line and bar plots. | Published on [`main` `6ee01fb`](https://github.com/aaqm377/experiments/commit/6ee01fba4d64a275661dffd6f247649ffb5e1466) | Shared plotting templates used when assembling new configurations. |
-| By 2026-11-24 | Native plot gallery, GenBank viewer, Google Sheets sync, and primer Tₘ Calculator present in a saved local bundle. | Local native edits | Build 2 at **14:50:52 EST**. The saved bundle establishes their presence by this date. |
-| 2026-11-23 | Fold-change bar labels use one decimal place at most. Plot legends support editable titles and deduplicated entries. Manual axis limits refresh the ticks. | Published on [`main` `2574d2d`](https://github.com/aaqm377/experiments/commit/2574d2d2ac76ccc8300103c8528d559b591d84db), [`d8e46e5`](https://github.com/aaqm377/experiments/commit/d8e46e5edb51f7460f3fe34d2e14829db7192658), and [`350a6a7`](https://github.com/aaqm377/experiments/commit/350a6a7722fd0dbb59fb3c4284e7bf096ad5c736) | Shared plot services. |
-| 2026-11-22 | Plot editor reconstructs missing legends from recorded condition artists. | Published on [`main` `ca04a87`](https://github.com/aaqm377/experiments/commit/ca04a87dae880df5510fc6de2dfab7f55c69037c) | Shared plot services. |
+| Main Hub | **0.20.2** | **4** | Signed bundle verified. Executable timestamp 2026-12-01 10:06:55 EST. |
+| Main Hub Check | **0.20.2** | **3** | Signed bundle and About panel verified. Executable timestamp 2026-12-01 10:04:52 EST. |
 
-## Published native app history
+The production and test bundles use the same release version and have distinct build numbers. The GitHub audit found no existing release tags. The table identifies native changes that are present in the installed app and still local to the native checkout.
 
-All rows below are dated **2026-11-20** and in commit order. See the
-[November 20 project history](../history.md#2026-11-20) for the implementation
-and verification notes.
+## Release history
 
-| Update | GitHub commit |
-| --- | --- |
-| Apple Silicon app prototype with a native plot editor, SVG preview, and iteration saves. | [`247936c`](https://github.com/aaqm377/experiments/commit/247936cf15e579e0eca96cd90e0acda08a35b08f) |
-| Advanced plot editing with condition presets, appearance controls, undo, redo, and override transfer. | [`cb66810`](https://github.com/aaqm377/experiments/commit/cb668108e0fadc0d6d493935590e12ce49b7a9fb) |
-| Study and Plasmid Hub browsers. | [`adf8ab8`](https://github.com/aaqm377/experiments/commit/adf8ab8b2e59e1a25e730ffc297a148dea983d0d) |
-| Native new and cloned run setup. | [`bf0dd46`](https://github.com/aaqm377/experiments/commit/bf0dd46e48881af4f0f12730e8f4343f32d30da6) |
-| Pipeline job planning, queueing, cancellation, and attempt history. | [`327ba47`](https://github.com/aaqm377/experiments/commit/327ba47729a234ef354381ddd9758321b3f8aaab) |
-| Run Hub results browsing and portable report generation. | [`0004a2a`](https://github.com/aaqm377/experiments/commit/0004a2ab01a26444762dc1a045cf26a39ad83ff2) |
-| macOS workspace layout with sidebar, toolbar, and collapsible plot inspector. | [`b53266b`](https://github.com/aaqm377/experiments/commit/b53266baedfd9656d037d965de93d5fc58b9c7c5) |
-| Integrated Experiment Hub layout, setup tools, and lifecycle navigation. | [`c0405a6`](https://github.com/aaqm377/experiments/commit/c0405a6edd5ed8c4941c41c7e25dff9d81acd041) |
-| Home screen and persistent hub navigation. | [`853fd9a`](https://github.com/aaqm377/experiments/commit/853fd9a96b07c6650f3e8df2da1467cfa3f3546a) |
-| Native Experiment Record editing and figure curation. | [`7d68800`](https://github.com/aaqm377/experiments/commit/7d688001c40bfdfeaac4c9fea97d95a278fd0400) |
-| Live Markdown and plot previews and zoomable plasmid previews. | [`a102a53`](https://github.com/aaqm377/experiments/commit/a102a5328e64bda4bfd771583198615835e578de) |
-| Standalone `main-hub` checkout for the app and bridge. | [`main-hub` `5872610`](https://github.com/aaqm377/experiments/commit/58726100aeb6405264be4109206e9ba850744e6d), [`main` `8fe153f`](https://github.com/aaqm377/experiments/commit/8fe153f92c1212210006905f96487faa6e9fb39a) |
-| Library Hub freezer records, import review, linked lineage, and clickable roadmaps. | [`main-hub` `90059d3`](https://github.com/aaqm377/experiments/commit/90059d36b60b710bf0e3ad831c6d05c51ada9b81), [`d4b56d2`](https://github.com/aaqm377/experiments/commit/d4b56d204e21aaef16780361f65659d701e3bb8b), [`main` `49b2c41`](https://github.com/aaqm377/experiments/commit/49b2c41e7d7888252b79c43355fcc8138386cb68) |
+| Date | Version | Change type | App update | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-01 | **0.20.2** | Build | Automatic build numbering for Main Hub and Main Hub Check, with one counter shared by both. | [Native packaging workflow](https://github.com/aaqm377/experiments/commit/5c0c1b1) |
+| 2026-12-01 | **0.20.2** | Patch | Aligned Conditions cell text with its column headers using a six-point inset. | Local native update, verified in Main Hub Check. [Project log](https://github.com/aaqm377/experiments/commit/2a31d86) |
+| 2026-12-01 | **0.20.1** | Patch | Fixed the Conditions typing delay with single-click entry, Tab navigation, and spreadsheet block paste. | Local native update, verified in Main Hub Check. [Project log](https://github.com/aaqm377/experiments/commit/41ca404) |
+| 2026-11-30 | **0.20.0** | Minor | Added Run Hub Record Completion, targeted Markdown editing, and a separate queue for records awaiting curated figures. | Native UI verified locally. [Shared scanner and record writer](https://github.com/aaqm377/experiments/commit/2795bbc) |
+| 2026-11-30 | **0.19.0** | Minor | Added draggable GenBank selection edges, reverse-complement copy, aligned primer overhangs, and directional annotation controls. | Local native update, verified with linear and circular records. [Project log](https://github.com/aaqm377/experiments/commit/0f7a188) |
+| 2026-11-30 | **0.18.4** | Patch | Highlighted the batch reagents that belong in the Phusion and Taq master mixes. | Local native update, verified in Main Hub. [Project log](https://github.com/aaqm377/experiments/commit/e3519fb) |
+| 2026-11-30 | **0.18.3** | Patch | Aligned the Phusion and Taq table formats with larger per-sample and batch volumes. | Local native update, verified in Main Hub. [Project log](https://github.com/aaqm377/experiments/commit/cf19107) |
+| 2026-11-30 | **0.18.2** | Documentation | Recorded the app history and published the portable setup and user-data mapping guide. | [Version audit](https://github.com/aaqm377/experiments/commit/9a98228), [portable setup guide](https://github.com/aaqm377/experiments/commit/5084e5b) |
+| 2026-11-30 | **0.18.2** | Patch | Enlarged Gibson and Golden Gate assembly volume readouts. | Saved local build at 11:56:42 EST, verified in a preview. |
+| 2026-11-30 | **0.18.1** | Patch | Rounded up PCR extension times, displayed assembly volumes to two decimals, and repaired Golden Gate fragment lookup. | Saved local build at 11:48:27 EST, verified in Main Hub. |
+| 2026-11-30 | **0.18.0** | Minor | Added eight Library Hub reaction tools with workbook notes, editable assembly ratios and inserts, fragment lookup, and PCR metadata updates. | Saved local build at 11:35:54 EST, verified in Main Hub. |
+| 2026-11-30 | **0.17.3** | Patch | Showed the saved plot title alongside its version in dropdowns. | [Native change](https://github.com/aaqm377/experiments/commit/8781d09), [shared change](https://github.com/aaqm377/experiments/commit/4384d86) |
+| 2026-11-30 | **0.17.2** | Patch | Prefixed analysis plot captions with A to distinguish them from data plots. | Native gallery change is local. [Shared caption change](https://github.com/aaqm377/experiments/commit/e3340c6) |
+| 2026-11-30 | **0.17.1** | Patch | Matched plotting-template typography and legend placement to the reference. | [Shared plot defaults](https://github.com/aaqm377/experiments/commit/6ee01fb) |
+| By 2026-11-24 | **0.17.0** | Minor | Native plot gallery, Conditions planner, GenBank viewer and restriction sites, Google Sheets sync, and the primer Tₘ Calculator. | Verified together in the saved local bundle at 14:50:52 EST. Their individual rollout order is unknown. |
+| 2026-11-23 | **0.16.1** | Patch | Rounded fold-change bar labels to one decimal at most. | [Shared bar rendering change](https://github.com/aaqm377/experiments/commit/2574d2d) |
+| 2026-11-23 | **0.16.0** | Minor | Added editable plot legend titles. | [Shared legend-title editor](https://github.com/aaqm377/experiments/commit/d8e46e5) |
+| 2026-11-23 | **0.15.2** | Patch | Deduplicated legend entries and corrected manual axis tick refresh. | [Shared legend and axis fixes](https://github.com/aaqm377/experiments/commit/350a6a7) |
+| 2026-11-22 | **0.15.1** | Patch | Restored missing legends from recorded plot artists. | [Shared legend reconstruction](https://github.com/aaqm377/experiments/commit/ca04a87) |
+| 2026-11-20 | **0.15.0** | Minor | Added in-table editing and saving for Library catalog records. | Saved local Library Edit Check at 21:43:48 EST contains the Edit Table and save controls. |
+| 2026-11-20 | **0.14.0** | Minor | Added native Library catalog table browsing. | Saved local Library Table Check at 21:34:42 EST contains the LibraryTable view. |
+| 2026-11-20 | **0.13.0** | Minor | Added clickable Library lineage roadmap layouts. | [Native roadmap](https://github.com/aaqm377/experiments/commit/d4b56d2) |
+| 2026-11-20 | **0.12.0** | Minor | Added Library Hub for freezer records, import review, and linked lineage. | [Native Library Hub](https://github.com/aaqm377/experiments/commit/90059d3), [shared workspace notes](https://github.com/aaqm377/experiments/commit/49b2c41) |
+| 2026-11-20 | **0.11.0** | Build | Moved the native app and bridge into the standalone checkout. | [Native checkout](https://github.com/aaqm377/experiments/commit/5872610), [shared checkout](https://github.com/aaqm377/experiments/commit/8fe153f) |
+| 2026-11-20 | **0.11.0** | Minor | Added live Markdown and plot previews and zoomable plasmid previews. | [Native previews](https://github.com/aaqm377/experiments/commit/a102a53) |
+| 2026-11-20 | **0.10.0** | Minor | Added native Experiment Record editing and figure curation. | [Native Experiment Record](https://github.com/aaqm377/experiments/commit/7d68800) |
+| 2026-11-20 | **0.9.0** | Minor | Added Home and persistent hub navigation. | [Native navigation](https://github.com/aaqm377/experiments/commit/853fd9a) |
+| 2026-11-20 | **0.8.0** | Minor | Integrated experiment setup tools and lifecycle navigation. | [Native Experiment Hub](https://github.com/aaqm377/experiments/commit/c0405a6) |
+| 2026-11-20 | **0.7.0** | Minor | Added the native workspace sidebar, toolbar, and collapsible plot inspector. | [Native workspace](https://github.com/aaqm377/experiments/commit/b53266b) |
+| 2026-11-20 | **0.6.0** | Minor | Added native Run Hub results browsing and portable reports. | [Native results](https://github.com/aaqm377/experiments/commit/0004a2a) |
+| 2026-11-20 | **0.5.0** | Minor | Added pipeline queueing, cancellation, and attempt history. | [Native processing](https://github.com/aaqm377/experiments/commit/327ba47) |
+| 2026-11-20 | **0.4.0** | Minor | Added native new and cloned experiment setup. | [Native setup](https://github.com/aaqm377/experiments/commit/bf0dd46) |
+| 2026-11-20 | **0.3.0** | Minor | Added Study and Plasmid Hub browsers. | [Native browsers](https://github.com/aaqm377/experiments/commit/adf8ab8) |
+| 2026-11-20 | **0.2.0** | Minor | Added advanced plot appearance, presets, undo and redo, and override transfer. | [Native plot editing](https://github.com/aaqm377/experiments/commit/cb66810) |
+| 2026-11-20 | **0.1.0** | Baseline | Apple Silicon prototype with a native plot editor, SVG preview, and iteration saves. | [Published prototype](https://github.com/aaqm377/experiments/commit/247936c) |
 
-## Record future updates
+## Build evidence
 
-1. Add the date and user-visible change to **Recent updates**. Record native
-   source on `main-hub` and shared services on `main`, with a commit link
-   for each published part. Mark working-tree changes as local.
-2. When installing a bundle, record the version, build, and executable
-   timestamp from the installed copy. Note whether verification used the
-   installed app or a preview.
-3. After pushing an update, replace its local status with the GitHub commit
-   link once the commit is reachable from the remote branch.
+All times here are EST. Historical preview and production bundles reused the same stamped numbers. Their executable timestamps identify individual artifacts where available. A linked change confirms source history. A dash in the build column means no distinct bundle number was verified for that step.
+
+| Date | Artifact or evidence | Original version | Original build | Executable time or source |
+| --- | --- | --- | --- | --- |
+| 2026-12-01 | Previous installed Main Hub and Main Hub Check | 0.1.0 | 2 | 09:56:01 and 09:55:44 |
+| 2026-12-01 | Conditions immediate editing | 0.1.0 | 2 | 09:52:52, recorded at install |
+| 2026-11-30 | Record Completion | 0.1.0 | 2 | 14:58:35, recorded at install; 14:56:43 saved preview |
+| 2026-11-30 | GenBank selection and annotation | 0.1.0 | 2 | 14:45:50, recorded at install; 14:44:33 saved preview |
+| 2026-11-30 | Master mix highlights and table formatting | 0.1.0 | 2 | 14:28:42 and 13:46:04, recorded at install; 13:45:49 saved table preview |
+| 2026-11-30 | Assembly readouts, reaction corrections, and initial Tools | 0.1.0 | 2 | Saved installations at 11:56:42, 11:48:27, and 11:35:54 |
+| 2026-11-30 | Plot-title dropdowns and analysis captions | 0.1.0 | 2 | Saved previews at 10:23:20 and 09:41:04 |
+| 2026-11-24 | Pre-Tools native bundle | 0.1.0 | 2 | Saved installation at 14:50:52 |
+| 2026-11-22 to 11-30 | Shared legend, tick, and template changes | — | — | Shared Git commits linked in the release table |
+| 2026-11-20 | Native Git history and saved checks | 0.1.0 | 1 | Published plist and saved checks from 12:58:56 through 21:43:48 |
+
+## Update this ledger
+
+1. Classify each app change before building. Increment the patch version for fixes and polish, the minor version for compatible new functionality, or the major version for a breaking release. Reset the lower components when incrementing minor or major. For a release that ships several related changes, use the highest applicable bump and list each change in that release's entry.
+2. Update `CFBundleShortVersionString` in the native checkout's `Info.plist`. For packaging, signing, repeat test builds, and documentation-only changes, keep the current release version. Documentation changes that do not package an app have no new build number.
+3. Build with `bash build-check.sh` for the existing Main Hub Check app or `bash build.sh` for Main Hub. The packaging script stamps the built plist with the next number from the shared local counter. On first use, it starts beyond the installed numbers and honors the minimum in the source plist. Reserved numbers can have gaps when packaging fails.
+4. Add a row to **Release history**, update **Current installation** for installed bundles, and record the actual build number from each installed plist. Link native changes on `main-hub` and shared changes on `main`. Mark worktree-only functionality as local. Publish the ledger on `main`.
