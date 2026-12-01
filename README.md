@@ -22,7 +22,7 @@ workflow documentation; generated run data and results remain local under
 | --- | --- |
 | `master_main.py` | Configurable processing pipeline for an experiment run. |
 | `main_hub.py` | Local Marimo workspace for setup, processing, results, and studies. |
-| `../main-hub/` | Native macOS Main Hub source and build, checked out from the `main-hub` branch. |
+| `../main-hub/` | Native macOS app source and build from [Main-Hub-app](https://github.com/aaqm377/Main-Hub-app). |
 | `gen_template.py` | Desktop designer for creating an experiment-run scaffold. |
 | `functions/` | Import, transform, analysis, plotting, reporting, hub, and record services. |
 | `experiment_data/` | Local run folders, raw data, and generated outputs (ignored by Git). |

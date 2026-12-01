@@ -4,12 +4,11 @@
 
 ## Launch
 
-The native Mac app lives in the sibling `../main-hub/` checkout on the
-`main-hub` branch. To create that checkout, run this command from the
-experiments repository.
+Clone the standalone native Mac app into the sibling directory from your
+Experiments checkout.
 
 ```sh
-git clone --single-branch --branch main-hub "$(git remote get-url origin)" ../main-hub
+git clone https://github.com/aaqm377/Main-Hub-app.git ../main-hub
 ```
 
 Run `bash build.sh` in `../main-hub/` on Apple Silicon with the Xcode tools

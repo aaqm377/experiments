@@ -30,8 +30,8 @@ records under `experiment_data/` directly navigable in Obsidian.
 - `docs/references/experiment-record-entry-guide.md` explains how to fill every
   research-record entry type, with field definitions and worked examples.
 - `docs/engineering/main-hub.md` describes the local interactive workflow launcher.
-- [Portable Main Hub setup](https://github.com/aaqm377/experiments/blob/main-hub/docs/portable-setup/README.md) explains how to build the app and adapt it to a new user's data system.
-- [Main Hub app version log](engineering/main-hub-versions.md) tracks GitHub publication and local macOS builds.
+- [Portable Main Hub setup](https://github.com/aaqm377/Main-Hub-app/blob/main/docs/portable-setup/README.md) explains how to build the app and adapt it to a new user's data system.
+- [Main Hub release ledger](https://github.com/aaqm377/Main-Hub-app/blob/main/docs/release-history.md) tracks app releases and local macOS builds.
 - `docs/engineering/gen-template.md` describes folder generation.
 - `docs/experiments/index.md` tracks experiment-level summaries.
 

@@ -6,7 +6,7 @@ This repository is for experiment pipelines, run artifacts, and the documentatio
 
 - `master_main.py` is the main entry point for processing a run.
 - `main_hub.py` is the local Marimo menu for setup, processing, and browsing.
-- The macOS Main Hub app is in the sibling `../main-hub/` checkout on the `main-hub` branch.
+- The macOS Main Hub app is in the sibling `../main-hub/` checkout of [Main-Hub-app](https://github.com/aaqm377/Main-Hub-app) on `main`.
 - `gen_template.py` builds new experiment folders and starter files.
 - `functions/` contains data import, transform, and plotting code.
 - `experiment_data/` contains one folder per experiment run, including raw input and outputs.
@@ -29,5 +29,4 @@ This repository is for experiment pipelines, run artifacts, and the documentatio
 - Treat each completed logical code or documentation change as its own publication unit: update `docs/history.md` when applicable, make a focused commit, and push it to GitHub before starting the next change.
 - Do not wait until the end of a Codex session to batch completed changes into a commit or push.
 - If a rule matters for repeated use, document it here or in `docs/` instead of leaving it in chat.
-- For changes released in Main Hub, use the version classification and
-  build-recording workflow in `docs/engineering/main-hub-versions.md`.
+- For changes released in Main Hub, use the workflow in the [app release ledger](https://github.com/aaqm377/Main-Hub-app/blob/main/docs/release-history.md).

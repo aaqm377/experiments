@@ -1,5 +1,9 @@
 # Main Hub release ledger
 
+The [active release ledger](https://github.com/aaqm377/Main-Hub-app/blob/main/docs/release-history.md)
+now lives in the standalone app repository. This page preserves the release audit
+from before the move.
+
 Reconciled on **2026-12-01** against the GitHub branches, [project history](../history.md), and saved macOS bundles. The release numbers before the versioning rollout are retrospective assignments. The **Build evidence** section gives the labels that the historical bundles actually carried.
 
 ## Current installation
@@ -68,7 +72,7 @@ All times here are EST. Historical preview and production bundles reused the sam
 | 2026-11-22 to 11-30 | Shared legend, tick, and template changes | — | — | Shared Git commits linked in the release table |
 | 2026-11-20 | Native Git history and saved checks | 0.1.0 | 1 | Published plist and saved checks from 12:58:56 through 21:43:48 |
 
-## Update this ledger
+## Versioning workflow at the time of this audit
 
 1. Classify each app change before building. Increment the patch version for fixes and polish, the minor version for compatible new functionality, or the major version for a breaking release. Reset the lower components when incrementing minor or major. For a release that ships several related changes, use the highest applicable bump and list each change in that release's entry.
 2. Update `CFBundleShortVersionString` in the native checkout's `Info.plist`. For packaging, signing, repeat test builds, and documentation-only changes, keep the current release version. Documentation changes that do not package an app have no new build number.

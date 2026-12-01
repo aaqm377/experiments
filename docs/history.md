@@ -33,6 +33,15 @@ Each session entry should include:
   number from a shared local counter. Recorded the release workflow in both
   checkouts.
 
+### Publish the standalone Main Hub app repository
+
+- Published the native app source and its Git history to
+  [Main-Hub-app](https://github.com/aaqm377/Main-Hub-app). The app release
+  ledger and portable setup guide now live there.
+- Updated the Experiments README, documentation index, setup guide, and
+  repository instructions to link to the new app repository. The legacy
+  `main-hub` branch remains available for historical links.
+
 ## 2026-11-30
 
 ### Match the plotting templates to the reference style
