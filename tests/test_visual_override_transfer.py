@@ -77,13 +77,28 @@ class VisualOverrideTransferTests(unittest.TestCase):
         self.assertEqual(mapped, {"grid": True})
         self.assertIn("Copy fresh JSON", " ".join(warnings))
 
-    def test_incompatible_producer_or_artist_kinds_still_rejected(self):
-        source, target = recipe(["A"]), recipe(["B"])
-        for kind in ({"producer_module": "bar_graph", "series_marks": ["line"]},
-                     {"producer_module": "lum_graph", "series_marks": ["bar"]},
-                     {"producer_module": "", "series_marks": ["line"]}):
+    def test_chart_types_must_match_even_with_overlapping_artist_kinds(self):
+        target_type = {"producer_module": "bar_graph", "series_marks": ["bar", "line", "point"]}
+        source_type = {"producer_module": "bar_graph", "series_marks": ["line", "point"]}
+        for source, target in ((source_type, target_type), (target_type, source_type)):
             with self.assertRaisesRegex(ValueError, "different plot type"):
-                remap_visual_overrides(kind, signature(target), None, target, {"grid": True})
+                remap_visual_overrides(source, target, None, recipe(["B"]), {"grid": True})
+
+    def test_line_formatting_transfers_across_producers_and_optional_bands(self):
+        source, target = recipe(["A"]), recipe(["A"])
+        source["series"].append({"id": "band", "mark": "polygon", "condition_id": "A"})
+        target_type = {**signature(target), "producer_module": "another_line_producer"}
+        mapped, warnings = remap_visual_overrides(
+            signature(source), target_type, visual_override_source_layout(source), target,
+            {"grid": True, "series": {"line-1": {"linewidth": 3}, "band": {"alpha": 0.5}}},
+        )
+        self.assertEqual(mapped, {"grid": True, "series": {"line-1": {"linewidth": 3}}})
+        self.assertIn("band", " ".join(warnings))
+
+    def test_invalid_chart_metadata_is_rejected(self):
+        for marks in (None, "line", [1]):
+            with self.assertRaisesRegex(ValueError, "valid series marks"):
+                remap_visual_overrides({"series_marks": marks}, signature(recipe(["B"])), None, {}, {})
 
     def test_duplicate_or_malformed_ownership_metadata_is_rejected(self):
         source = recipe(["A"])

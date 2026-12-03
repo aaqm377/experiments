@@ -743,11 +743,54 @@ class PlotEditorTests(unittest.TestCase):
             self.assertEqual((applied["width_inches"], applied["height_inches"]), (10, 4))
             self.assertTrue(applied["point_borders"])
 
+    def test_fold_change_bar_accepts_formatting_from_signal_bars_with_error_artists(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            base = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
+
+            def bar_plot(title, heights, *, errors=False):
+                figure, axes = plt.subplots()
+                bars = axes.bar([0, 1], heights)
+                for bar, condition in zip(bars, ("condition-a", "condition-b")):
+                    bar._experiment_condition_id = condition
+                axes.set_title(title)
+                context = {"conditions": base.recipe["conditions"]}
+                if errors:
+                    axes.errorbar([0, 1], heights, yerr=[0.1, 0.2], fmt="none")
+                    context.update(plot_kind="condition_bar", data={"grouped": {"time": [1]}})
+                set_plot_recipe_context(figure, context)
+                return replace(base, title=title, recipe=recipe_from_matplotlib(
+                    figure, plot_key=title, producer={"module": "bar_graph"},
+                ))
+
+            fold = bar_plot("Fold Change", [1, 2.5])
+            for title, heights in (("Raw Signal", [10, 25]), ("Normalized Signal", [3, 7.5])):
+                with self.subTest(title=title):
+                    source = bar_plot(title, heights, errors=True)
+                    segments = next(item["id"] for item in source.recipe["series"] if item["mark"] == "segments")
+                    options = {"condition_colors": {"condition-a": "#123456"},
+                               "included_conditions": ["condition-a"], "data_values_visible": True,
+                               "data_value_fontsize": 17, "bar_timepoint": 2,
+                               "series": {segments: {"linewidth": 2}}}
+                    warnings = []
+                    fields = apply_master_visual_override(
+                        fold, plot_editor_defaults(fold), master_visual_override_json(source, options),
+                        warnings=warnings,
+                    )
+                    overrides = build_plot_editor_overrides(fold, fields)
+                    self.assertEqual(overrides["condition_colors"], options["condition_colors"])
+                    self.assertEqual(overrides["included_conditions"], ["condition-a"])
+                    self.assertTrue(overrides["data_values_visible"])
+                    self.assertEqual(overrides["data_value_fontsize"], 17)
+                    self.assertNotIn("bar_timepoint", overrides)
+                    self.assertIn(segments, " ".join(warnings))
+                    axes = render_plot_recipe(fold.recipe, overrides).figure.axes[0]
+                    self.assertEqual([bar.get_height() for bar in axes.patches], [1])
+
     def test_master_visual_override_rejects_an_incompatible_plot_type(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             plot = list_editable_plot_recipes(self._create_run(Path(tmpdir)))[0]
             payload = json.loads(master_visual_override_json(plot, {"grid": True}))
-            payload["plot_type"]["producer_module"] = "bar_graph"
+            payload["plot_type"]["series_marks"] = ["bar", "line"]
 
             with self.assertRaisesRegex(PlotEditorError, "different plot type"):
                 parse_master_visual_override(plot, json.dumps(payload))

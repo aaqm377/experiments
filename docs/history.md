@@ -22,6 +22,12 @@ Each session entry should include:
   Per-well transformation and two-source merging preserve reader plate
   identity. The import cache tracks saved setup roles and the mapping change.
 
+### Transfer formatting to fold-change plots
+
+- Master Visual Override uses the main chart type to check compatibility.
+  Raw and normalized signal bars can share condition formatting and data
+  labels with fold-change bars. Series styles still follow matching artists.
+
 ## 2026-12-01
 
 ### Make Conditions cells editable on one click

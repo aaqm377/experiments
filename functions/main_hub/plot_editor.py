@@ -53,7 +53,7 @@ class PlotEditorError(ValueError):
 
 
 def _master_plot_type(plot: "EditablePlotRecipe") -> dict[str, object]:
-    """Describe producer/artist kinds; transfer can ignore counts and order."""
+    """Record the series marks and producer for a portable override."""
     producer = plot.recipe.get("producer")
     producer_module = (
         str(producer.get("module", ""))
@@ -118,6 +118,9 @@ def parse_master_visual_override(
             payload.get("plot_type"), _master_plot_type(plot), payload.get("source_layout"),
             plot.recipe, raw_overrides)
         normalized = normalize_plot_recipe_overrides(plot.recipe, raw_overrides)
+        if "bar_timepoint" in normalized and _bar_timepoint_hours(plot) is None:
+            normalized.pop("bar_timepoint")
+            skipped += ("Skipped the source timepoint because the target has no timepoint control.",)
     except (ValueError, PlotRecipeAdapterError) as error:
         raise PlotEditorError(f"Master Visual Override is incompatible: {error}") from error
     if warnings is not None:

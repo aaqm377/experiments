@@ -618,9 +618,10 @@ example, a 60–70 minute interval spans 1.0–1.167 hours on the plot.
 **Review visual overrides** displays the current editable treatment as one
 copy-pasteable JSON line. Paste it into **Transfer & advanced → Master Visual
 Override** in another plot editor and click **Apply visual options** to populate
-its editable controls. Pasting alone changes nothing. The payload records a compact producer
-and series-layout signature, so the destination rejects a different plot type
-rather than silently applying incompatible settings.
+its editable controls. Raw and normalized signal bars can transfer formatting
+to a fold-change bar even if their error bars differ. The editor
+matches condition IDs and artist kinds when transferring series styles,
+reports unmatched settings, and blocks transfers between line and bar plots.
 
 A save requires confirmation, rechecks that the underlying recipe index has not
 changed, then stores only the selected plot as immutable v1+ output under

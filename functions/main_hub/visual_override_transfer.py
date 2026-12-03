@@ -33,26 +33,32 @@ def visual_override_source_layout(recipe: Mapping[str, object]) -> dict[str, obj
     }
 
 
+def _chart_kind(marks: list[str]) -> frozenset[str]:
+    """Recognize the main mark even when a recipe has reference or error artists."""
+    for mark in ("bar", "line", "point"):
+        if mark in marks:
+            return frozenset({mark})
+    return frozenset(marks)
+
+
 def remap_visual_overrides(
     source_type: object, target_type: Mapping[str, object], source_layout: object,
     target_recipe: Mapping[str, object], overrides: Mapping[str, object],
 ) -> tuple[dict[str, object], tuple[str, ...]]:
     """Transfer general options; remap owned artists, report skipped specifics.
 
-    Compatible plots share a producer and artist kinds, not artist counts.
-    Legacy JSON without ownership can transfer general/condition-ID options,
-    but cannot safely transfer numbered per-series styles.
+    Compatibility follows the main chart mark. Series styles still require
+    matching artist kinds and ownership. Legacy JSON without ownership can
+    transfer general and condition options.
     """
     if not isinstance(source_type, Mapping):
         raise ValueError("Master Visual Override must contain plot_type metadata.")
     source_marks = source_type.get("series_marks")
-    if (not source_type.get("producer_module")
-            or source_type.get("producer_module") != target_type.get("producer_module")
-            or not isinstance(source_marks, list)
-            or not all(isinstance(mark, str) for mark in source_marks)
-            or set(source_marks) != set(target_type.get("series_marks", []))):
+    if not isinstance(source_marks, list) or not all(isinstance(mark, str) for mark in source_marks):
+        raise ValueError("Master Visual Override must contain valid series marks.")
+    if _chart_kind(source_marks) != _chart_kind(target_type.get("series_marks", [])):
         raise ValueError("This Master Visual Override was created for a different plot type. "
-                         "Choose a plot with the same producer and artist kinds (lines, bars, bands).")
+                         "Copy between plots of the same chart type, such as bar to bar or line to line.")
 
     result = copy.deepcopy(dict(overrides))
     warnings: list[str] = []
