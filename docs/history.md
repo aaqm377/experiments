@@ -35,6 +35,13 @@ Each session entry should include:
   and a proposed condition-level review task under Record Completion in
   [Main Hub engineering notes](engineering/main-hub.md#experimentlibrary-association-feasibility).
 
+### Preflight historical output refresh
+
+- Defined Plate Setup as the source for condition groups and recorded the
+  strain-first review and external `pAQMXXXE` naming requirement. Documented
+  output-only refresh safeguards and audited current runs without changing
+  their source files, records, or figures.
+
 ## 2026-12-01
 
 ### Make Conditions cells editable on one click

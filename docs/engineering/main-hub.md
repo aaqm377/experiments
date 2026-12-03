@@ -18,12 +18,11 @@ how the app stores and indexes links.
 
 ### Preparation and implementation decisions
 
-- Use the normalized plate layout as the source of recorded condition and
-  well evidence. Use saved Conditions plans and run notes as context for
-  decoding labels. Leave historical labels and raw workbooks intact. Keep
-  plate roles, well coordinates, and both parameter values and units available
-  for review. Use the existing layout provenance to flag links for review
-  when the underlying layout changes.
+- Use **Plate Setup** and its normalized well rows as the source of
+  condition groups. Group the recorded condition, reporter, selection,
+  controls, and parameter values and units without multiplying rows by
+  replicate. Retain plate roles and well coordinates as evidence. Refer to
+  run notes for shorthand and flag links for review when the layout changes.
 - Review a scoped shorthand-to-Library crosswalk. Record the source evidence
   and context for aliases, then reuse approved mappings across matching
   occurrences. A reporter label can describe an integrated reporter, a
@@ -31,12 +30,11 @@ how the app stores and indexes links.
   plasmids. Resolve each component and the host independently where the
   evidence supports it. Use a run or family scope for names with multiple
   meanings.
-- Make external plasmids first-class Library records with a stable ID, source,
-  and optional assembly link. The current record editor requires a pAQM code
-  for plasmids. Unnumbered map-index entries can be matched today, but they
-  are derived display records. Reconcile those entries before creating
-  external records to avoid duplicates. Review unresolved strain membership
-  first for the families being linked.
+- Resolve plasmid codes in strain records before matching experiments. Register
+  confirmed external plasmids with a `pAQMXXXE` code, source, and optional
+  assembly link. Extend the current code validator and reference resolver to
+  preserve the external suffix. Reconcile unnumbered map-index entries with
+  the catalog to avoid creating duplicate external records.
 - Link a condition to an existing strain when the known host and complete
   plasmid set match one reviewed catalog record or the run explicitly
   identifies the stock. Keep all other combinations as unregistered strain
@@ -62,6 +60,24 @@ A pilot should cover an older workbook-text run and a newer run with
 structured plate data. Verify a single-plasmid condition, an external
 plasmid, a multi-plasmid combination, and positive and zero treatment
 levels before applying reviewed mappings across all runs.
+
+### Output refresh before association review
+
+Use the stage fingerprints and current on-disk raw workbooks to determine
+which runs need a refresh. Older runs without a successful stage record need
+a baseline run. Preflight the current importer as well as the fingerprints.
+Confirm historical Readout assignments and resolve raw plate mismatches before
+rerunning. Keep runs awaiting their first raw workbooks out of a historical
+refresh.
+
+Run the configured pipeline in isolated run copies before replacing generated
+outputs. `master_main.py` invokes research-record maintenance before running
+the selected stages, and Plotting regenerates canonical figure files. Check
+the output diff and move only pipeline-owned files. Preserve run Markdown,
+inputs, curated evidence and its manifests, manually saved figures, and
+immutable saved plot versions. Snapshot any canonical figures before replacing
+their generated copies. When a record points directly to a generated figure,
+keep its referenced version available with its original bytes.
 
 ## Launch
 
