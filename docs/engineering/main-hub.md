@@ -66,8 +66,9 @@ levels before applying reviewed mappings across all runs.
 Use the stage fingerprints and current on-disk raw workbooks to determine
 which runs need a refresh. Older runs without a successful stage record need
 a baseline run. Preflight the current importer as well as the fingerprints.
-Confirm historical Readout assignments and resolve raw plate mismatches before
-rerunning. Keep runs awaiting their first raw workbooks out of a historical
+A run with a single layout uses it as the Readout. Confirm historical
+Readout assignments for multi-layout runs and resolve raw plate mismatches
+before rerunning. Keep runs awaiting their first raw workbooks out of a historical
 refresh.
 
 Run the configured pipeline in isolated run copies before replacing generated
@@ -343,11 +344,13 @@ without a plate number, set `readout_sheet_map` under `data_import.params`
 (for example, `{"Export after treatment": 2}`). Exports keep the
 `readout_plate` column so wells with the same address stay distinct.
 
-Older setups with recorded roles use those roles. If an older setup lists
-only Exposure layouts, open the run in Edit Setup, mark the measured layouts
-Readout, and save before rerunning Data Import. Older templates that lack
-both a Plate map and recorded roles continue to use the original SheetN
-convention.
+When a setup contains a single layout, the importer treats it as the
+Readout even if the saved role is Exposure. Unnumbered acquisitions can use
+that layout across multiple worksheets. For setups with multiple layouts,
+use the saved roles and mark the measured layouts Readout in Edit Setup.
+Explicit raw plate numbers still need a matching readout or an explicit
+`readout_sheet_map` entry. Older templates that lack both a Plate map and
+recorded roles use the original SheetN convention.
 
 New families begin with the reference master configuration. Cloned families inherit the source configuration, with `data_file` updated to the new run workbook name. The original desktop designer remains under the Set Up panel's legacy accordion for behavior comparison and workflows not yet moved into the hub.
 

@@ -42,6 +42,12 @@ Each session entry should include:
   output-only refresh safeguards and audited current runs without changing
   their source files, records, or figures.
 
+### Infer Readout when a run has one layout
+
+- The importer uses a single layout as the Readout even if an older setup
+  saved it as Exposure. Refreshed the local reprocessing audit. The change
+  preserves explicit reader plate matching and leaves saved setups intact.
+
 ## 2026-12-01
 
 ### Make Conditions cells editable on one click

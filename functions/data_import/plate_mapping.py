@@ -43,6 +43,9 @@ class PlateMapping:
             self.readouts = self._read_map(book) if MAP_SHEET in book.sheet_names else None
         if self.readouts is None:
             self.readouts = self._legacy_readouts(path)
+        if len(self.sheets) == 1 and self.readouts == {}:
+            # Older setups often kept the Exposure default for their only layout.
+            self.readouts = {1: self.sheets[0]}
 
     def _legacy_readouts(self, path):
         expected = [f"Sheet{i}" for i in range(1, len(self.sheets) + 1)]
@@ -112,7 +115,7 @@ class PlateMapping:
                 number = _plate_number(sheet, sheet_title=True)
                 if number is None and explicit_sheet is not None:
                     number = next((n for n, name in self.readouts.items() if name == explicit_sheet), None)
-                if number is None and sole_acquisition and len(self.readouts) == 1:
+                if number is None and len(self.readouts) == 1 and (len(self.sheets) == 1 or sole_acquisition):
                     number = next(iter(self.readouts))
             target = self.readouts.get(number)
             if target is None or (explicit_sheet is not None and explicit_sheet != target):

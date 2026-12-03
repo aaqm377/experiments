@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import pandas as pd
+from openpyxl import load_workbook
 
 from functions.data_import.plate_mapping import write_plate_map
 from functions.data_import.platereader_snap import extract_2_wavelengths_snap_data
@@ -110,9 +111,30 @@ class PlateReaderTimeSeriesTests(unittest.TestCase):
             data, _ = extract_2_wavelengths_timeseries_data(raw, {})
             self.assertEqual(data["condition"].unique().tolist(), ["plate-2"])
 
+    def test_single_exposure_layout_is_readout_for_old_and_new_templates(self):
+        for legacy in (False, True):
+            with self.subTest(legacy=legacy), tempfile.TemporaryDirectory() as root:
+                raw = self._workbooks(root, [("first export", _reader_sheet(1).iloc[1:]),
+                                             ("second export", _reader_sheet(1))], roles=("Exposure",))
+                if legacy:
+                    template = Path(root) / "template.xlsx"
+                    with template.open("rb") as handle:
+                        workbook = load_workbook(handle)
+                    del workbook["Plate map"]
+                    workbook.save(template)
+                    workbook.close()
+                    (Path(root) / "gen_template_info.yaml").write_text(
+                        "metadata:\n  plate_types: {1: Exposure}\n", encoding="utf-8",
+                    )
+                data, _ = extract_2_wavelengths_timeseries_data(raw, {})
+                od = data.dropna(subset=["OD600"])
+                self.assertEqual(od["readout_plate"].unique().tolist(), [1])
+                self.assertEqual(od["condition"].unique().tolist(), ["plate-1"])
+                self.assertEqual(len(od), 4)
+
     def test_exposure_only_and_unknown_reader_plate_fail(self):
         with tempfile.TemporaryDirectory() as root:
-            raw = self._workbooks(root, [("Export", _reader_sheet(1))], roles=("Exposure",))
+            raw = self._workbooks(root, [("Export", _reader_sheet(1))], roles=("Exposure", "Exposure"))
             with self.assertRaisesRegex(ValueError, "no Readout layout"):
                 extract_2_wavelengths_timeseries_data(raw, {})
         with tempfile.TemporaryDirectory() as root:
