@@ -11,6 +11,17 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-12-03
+
+### Map reader acquisitions to Readout layouts
+
+- Integrated setup and the legacy designer write a Plate map in
+  `template.xlsx`. Reader plate numbers follow Readout order even when
+  Exposure and Readout layouts are interleaved.
+- Snapshot, endpoint, time-series, and mixed imports use the readout mapping.
+  Per-well transformation and two-source merging preserve reader plate
+  identity. The import cache tracks saved setup roles and the mapping change.
+
 ## 2026-12-01
 
 ### Make Conditions cells editable on one click

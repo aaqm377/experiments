@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .plate_mapping import PLATE_KEY, PlateMapping, reader_acquisitions
 from .template_compat import read_template_metadata
 
 
@@ -77,28 +78,33 @@ def _extract_grid(raw, config):
 
 
 def extract_single_wavelength_snap_data(file_path, config):
-    """Read a single endpoint plate, with optional explicit sheet selection.
+    """Read endpoint plates and attach metadata from each matching readout layout.
 
-    ``wavelength`` accepts e.g. OD600 or the exact Results label OD600:600.
-    Omit it only when the Results grid contains exactly one readout.
-    Multi-sheet workbooks require ``sheet_name`` to avoid mixing plate wells.
-    ``template_sheet`` defaults to Sheet1 in the run's template.xlsx.
+    Use ``sheet_name`` to restrict extraction to one raw worksheet.
+    ``wavelength`` accepts OD600 or an exact Results label such as OD600:600.
     """
-    with pd.ExcelFile(file_path) as workbook:
-        sheet = config.get("sheet_name")
-        if sheet is None:
-            if len(workbook.sheet_names) != 1:
-                raise ValueError("Multiple workbook sheets: select sheet_name and its template_sheet explicitly.")
-            sheet = workbook.sheet_names[0]
-        raw = workbook.parse(sheet, header=None)
-    frame, readout = _extract_grid(raw, config)
     template_path = Path(file_path).resolve().parent.parent / "template.xlsx"
-    template = read_template_metadata(template_path, sheet_name=config.get("template_sheet", "Sheet1"))
-    if template.index.has_duplicates:
-        raise ValueError("Template contains duplicate well positions.")
-    missing = frame.index.difference(template.index)
-    if len(missing):
-        raise ValueError(f"Measured wells missing from template: {list(missing)}")
-    if readout in template.columns or "time" in template.columns:
-        raise ValueError("Template metadata collides with measurement or time columns.")
-    return frame.join(template, how="left", validate="one_to_one"), [readout]
+    mapping = PlateMapping(template_path)
+    templates = {}
+    combined = []
+    wavelengths = []
+    acquisitions = reader_acquisitions(file_path, config, selected_sheet=config.get("sheet_name"))
+    for _, sheet, raw, sole_acquisition in acquisitions:
+        template_sheet, plate_number = mapping.resolve(raw, sheet, config, sole_acquisition=sole_acquisition)
+        frame, readout = _extract_grid(raw, config)
+        if template_sheet not in templates:
+            templates[template_sheet] = read_template_metadata(template_path, sheet_name=template_sheet)
+        template = templates[template_sheet]
+        if template.index.has_duplicates:
+            raise ValueError(f"Template sheet {template_sheet!r} contains duplicate well positions.")
+        missing = frame.index.difference(template.index)
+        if len(missing):
+            raise ValueError(f"Measured wells missing from template sheet {template_sheet!r}: {list(missing)}")
+        if {readout, "time", PLATE_KEY}.intersection(template.columns):
+            raise ValueError("Template metadata collides with measurement, time or plate columns.")
+        if plate_number is not None:
+            frame[PLATE_KEY] = plate_number
+        combined.append(frame.join(template, how="left", validate="one_to_one"))
+        if readout not in wavelengths:
+            wavelengths.append(readout)
+    return pd.concat(combined), wavelengths

@@ -13,6 +13,22 @@ from functions.df_transform.data_transform import df_transform_data
 
 
 class TransformParameterOnlyTests(unittest.TestCase):
+    def test_matching_wells_from_distinct_readout_plates_stay_separate(self):
+        metadata = {"position": "A1", "condition": "strain", "reporter": "nluc",
+                    "selection": "none", "replicate": 1, "control": "experimental", "reference": "ref"}
+        rows = [
+            {**metadata, "readout_plate": plate, "time": time, "OD600": start * (1 + time)}
+            for plate, start in [(1, 1.0), (2, 3.0)] for time in (0, 1)
+        ]
+        config = {"plotting_label": {"condition": True, "reporter": False,
+                                     "condition_reporter": False, "parameter_1": False, "parameter_2": False}}
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _, data, _ = df_transform_data(tmpdir, pd.DataFrame(rows), ["OD600"], config)
+
+        data = data.set_index(["readout_plate", "time"])
+        self.assertEqual(data["OD600"].to_dict(), {(1, 0): 1.0, (1, 1): 2.0, (2, 0): 3.0, (2, 1): 6.0})
+        self.assertEqual(data["OD600_norm0"].to_dict(), {(1, 0): 1.0, (1, 1): 2.0, (2, 0): 1.0, (2, 1): 2.0})
+
     def test_legacy_template_columns_are_canonicalized_to_parameter_only_outputs(self):
         input_df = pd.DataFrame(
             [

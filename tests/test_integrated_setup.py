@@ -327,6 +327,7 @@ class IntegratedSetupTests(unittest.TestCase):
             proposal,
             plate_format=6,
             num_plates=2,
+            default_plate_type="Exposure",
         )
         draft = apply_well_values(
             draft,
@@ -375,6 +376,7 @@ class IntegratedSetupTests(unittest.TestCase):
             proposal,
             plate_format=6,
             num_plates=3,
+            default_plate_type="Exposure",
         )
         draft = set_plate_type(draft, 3, "Readout")
         draft = apply_well_values(
@@ -408,6 +410,7 @@ class IntegratedSetupTests(unittest.TestCase):
             proposal,
             plate_format=6,
             num_plates=2,
+            default_plate_type="Exposure",
         )
         draft = set_plate_type(draft, 2, "Readout")
         draft = apply_well_values(
@@ -533,7 +536,7 @@ class IntegratedSetupTests(unittest.TestCase):
             family="edit_test",
             existing_runs=[],
         )
-        draft = create_setup_draft(proposal, plate_format=6, num_plates=1)
+        draft = create_setup_draft(proposal, plate_format=6, default_plate_type="Exposure")
 
         with tempfile.TemporaryDirectory() as tmpdir:
             root = Path(tmpdir) / "experiment_data"
@@ -578,6 +581,13 @@ class IntegratedSetupTests(unittest.TestCase):
 
             self.assertTrue(result.overwritten)
             self.assertTrue(result.backup_path.is_dir())
+            with (created.run_path / "template.xlsx").open("rb") as handle:
+                template = load_workbook(handle, read_only=True)
+                self.assertEqual(list(template["Plate map"].values)[1:], [
+                    ("Sheet1", "Exposure #1", "Exposure", None),
+                    ("Sheet2", "Readout #1", "Readout", 1),
+                ])
+                template.close()
             self.assertTrue(
                 (result.backup_path / "plate_setup.xlsx").is_file()
             )

@@ -21,6 +21,7 @@ import yaml
 from openpyxl import load_workbook
 from openpyxl.styles import PatternFill
 
+from functions.data_import.plate_mapping import write_plate_map
 from functions.experiment_records.plate_layouts import (
     plan_plate_layout,
     write_plate_layouts,
@@ -300,7 +301,7 @@ def create_setup_draft(
     *,
     plate_format: int = 96,
     num_plates: int = 1,
-    default_plate_type: str = "Exposure",
+    default_plate_type: str = "Readout",
 ) -> SetupDraft:
     if proposal.source_path is not None:
         return clone_setup_draft(proposal)
@@ -982,6 +983,7 @@ def _write_template(target: Path, draft: SetupDraft) -> None:
                 }:
                     value = "[unit]"
                 worksheet.cell(row=row_index, column=column_index).value = value
+    write_plate_map(workbook, draft.plate_types)
     workbook.save(workbook_path)
     workbook.close()
 

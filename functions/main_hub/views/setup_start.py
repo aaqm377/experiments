@@ -91,7 +91,7 @@ def build_setup_start_widgets(
         ),
         default_plate_type=mo.ui.dropdown(
             options=["Exposure", "Readout"],
-            value="Exposure",
+            value="Readout",
             label="Default plate type",
             full_width=True,
             disabled=mode != "new",

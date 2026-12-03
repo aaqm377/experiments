@@ -117,7 +117,7 @@ class MainHubControlFactoryTests(unittest.TestCase):
         self.assertEqual(controls.grid.selected_wells, ["A1"])
         a1 = next(cell for cell in controls.grid.cells if cell["well"] == "A1")
         self.assertEqual(a1["text"].splitlines()[-1], "Rep2")
-        self.assertEqual(controls.plate_type.value, "Exposure")
+        self.assertEqual(controls.plate_type.value, "Readout")
         self.assertIn("Update plate type", controls.apply_plate_type.text)
 
     def test_plate_selector_bounds_stale_selected_plate(self):

@@ -243,6 +243,35 @@ experiment_data/<YYMMDD_family_rN>/
 └── gen_template_info.yaml
 ```
 
+### Template sheets and reader plates
+
+`template.xlsx` contains a **Plate map** worksheet. It lists each template
+worksheet, its layout name in `plate_setup.xlsx`, its role, and its reader
+plate number. Reader numbering follows the order of the Readout layouts
+and skips Exposure layouts. For example, an Exposure, a Readout, and another
+Readout produce this map:
+
+| Template worksheet | Plate layout | Reader plate |
+| --- | --- | --- |
+| Sheet1 | Exposure #1 | |
+| Sheet2 | Readout #1 | 1 |
+| Sheet3 | Readout #2 | 2 |
+
+Mark a layout **Readout** if its wells will be measured. The reader importers
+use each acquisition's Gen5 `Plate Number` or a numbered worksheet title such
+as `Plate 2 - Sheet1`. That number selects the matching Readout layout even if
+the reader workbook tabs are reordered. A worksheet with stacked acquisitions
+must include a `Plate Number` per acquisition. For custom worksheet names
+without a plate number, set `readout_sheet_map` under `data_import.params`
+(for example, `{"Export after treatment": 2}`). Exports keep the
+`readout_plate` column so wells with the same address stay distinct.
+
+Older setups with recorded roles use those roles. If an older setup lists
+only Exposure layouts, open the run in Edit Setup, mark the measured layouts
+Readout, and save before rerunning Data Import. Older templates that lack
+both a Plate map and recorded roles continue to use the original SheetN
+convention.
+
 New families begin with the reference master configuration. Cloned families inherit the source configuration, with `data_file` updated to the new run workbook name. The original desktop designer remains under the Set Up panel's legacy accordion for behavior comparison and workflows not yet moved into the hub.
 
 Edit mode loads the current `master_config.yaml` into a YAML editor and validates syntax, stage order, workbook naming, parameter types, and referenced Python modules/functions before saving. An in-place save requires a current workbook preview, the review checkbox, and the exact run name typed into the overwrite field. Only `template.xlsx`, `plate_setup.xlsx`, `master_config.yaml`, and `gen_template_info.yaml` are replaced. The hub preserves `raw_data/`, `results/`, plots, reports, analysis artifacts, and every other run-local file. Previous setup files are copied to a timestamped `setup_backups/` folder before replacement.

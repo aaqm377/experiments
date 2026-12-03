@@ -21,6 +21,7 @@ import re
 import math
 from pathlib import Path
 
+from .plate_mapping import PLATE_KEY, PlateMapping, reader_acquisitions, source_merge_keys
 from .template_compat import read_template_metadata
 from functions.readouts import is_optical_density_readout
 
@@ -79,19 +80,6 @@ def _is_empty_reader_placeholder(df: pd.DataFrame) -> bool:
     return True
 
 
-def _template_sheet_for_reader_sheet(df: pd.DataFrame, sheet_name: str, template_sheets: list[str]) -> str:
-    """Match multi-plate templates using the workbook's explicit plate number."""
-    if len(template_sheets) == 1:
-        return template_sheets[0]
-    marker = df.iloc[:, 0].astype(str).str.strip().str.casefold()
-    rows = df.index[marker == "plate number"]
-    value = df.iloc[rows[0], 1] if len(rows) == 1 and df.shape[1] > 1 else None
-    match = re.fullmatch(r"plate\s*([1-9]\d*)", str(value).strip(), re.IGNORECASE)
-    target = f"Sheet{int(match.group(1))}" if match else None
-    if target not in template_sheets:
-        raise ValueError(f"Sheet '{sheet_name}' has plate number {value!r}, which cannot be matched to a template.xlsx sheet; verify the plate mapping.")
-    return target
-
 def extract_2_wavelengths_timeseries_data(
                                           file_path: str,
                                           config) ->            Tuple[pd.DataFrame, 
@@ -99,14 +87,14 @@ def extract_2_wavelengths_timeseries_data(
     
     
     # Load the Excel file
-    excel_file = pd.ExcelFile(file_path)
     template_path = os.path.abspath(os.path.join(os.path.dirname(file_path), '..', 'template.xlsx'))
-    template_sheets = pd.ExcelFile(template_path).sheet_names
+    mapping = PlateMapping(template_path)
     template_cache = {}
     
     
     # List to store combined DataFrames for each sheet
     combined_dfs = []
+    wavelengths = []
     
     
     # Variable to store time_0 from the first sheet
@@ -115,12 +103,11 @@ def extract_2_wavelengths_timeseries_data(
     
     
     # Loop through each sheet in the Excel file
-    for sheet_name in excel_file.sheet_names:
-        df = excel_file.parse(sheet_name, header=None)
+    for _, sheet_name, df, sole_acquisition in reader_acquisitions(file_path, config):
         if _is_empty_reader_placeholder(df):
             print(f"Skipping unacquired empty placeholder sheet: {sheet_name}")
             continue
-        template_sheet = _template_sheet_for_reader_sheet(df, sheet_name, template_sheets)
+        template_sheet, plate_number = mapping.resolve(df, sheet_name, config, sole_acquisition=sole_acquisition)
     
     
         # Dictionary to store the stacked DataFrames
@@ -145,10 +132,10 @@ def extract_2_wavelengths_timeseries_data(
                 wavelength_list.append(str(right_value).strip()) 
         
         
-        try:
-            plate_row = df[df[0] == 'Layout'].index[0]
-        except IndexError:
-            raise ValueError(f"No 'Layout' found in sheet '{sheet_name}'.")
+        layouts = df.index[df[0].astype(str).str.strip() == "Layout"]
+        if len(layouts) != 1:
+            raise ValueError(f"Expected exactly one Layout per acquisition in sheet {sheet_name!r}.")
+        plate_row = layouts[0]
             
         
         # Create list of unique readouts in snapshot table
@@ -290,6 +277,11 @@ def extract_2_wavelengths_timeseries_data(
                 template_df = template_cache[template_sheet]
                 combined_df = concatenated_df.merge(template_df, left_index=True, right_index=True, how='outer', suffixes=('', '_template'))
                
+                if plate_number is not None:
+                    combined_df[PLATE_KEY] = plate_number
+                if wavelength_list[i] not in wavelengths:
+                    wavelengths.append(wavelength_list[i])
+
                 if first_time_0_value is not None:
                     combined_df['time'] = combined_df['time'] - first_time_0_value
                 #else:
@@ -308,7 +300,7 @@ def extract_2_wavelengths_timeseries_data(
 
 
 
-    return final_combined_df, wavelength_list
+    return final_combined_df, wavelengths
 
 
 def extract_wavelength_2_source_timeseries_data(
@@ -478,8 +470,9 @@ def extract_wavelength_2_source_timeseries_data(
     od_df = _normalize_position_time_dataframe(od_df)
     second_df = _normalize_position_time_dataframe(second_df)
 
-    od_position_time = od_df[['position', 'time']].dropna()
-    second_position_time = second_df[['position', 'time']].dropna()
+    keys = source_merge_keys(od_df, second_df, ['position', 'time'])
+    od_position_time = od_df[keys].dropna()
+    second_position_time = second_df[keys].dropna()
 
     if len(od_position_time.drop_duplicates()) != len(od_position_time):
         raise ValueError(
@@ -503,12 +496,12 @@ def extract_wavelength_2_source_timeseries_data(
             f"Missing from OD/reference source: {missing_from_od}."
         )
 
-    od_df = od_df.sort_values(['position', 'time']).reset_index(drop=True)
-    second_df = second_df.sort_values(['position', 'time']).reset_index(drop=True)
+    od_df = od_df.sort_values(keys).reset_index(drop=True)
+    second_df = second_df.sort_values(keys).reset_index(drop=True)
 
     shared_columns = [
         col for col in od_df.columns
-        if col in second_df.columns and col not in {'position', 'time', od_wavelength, second_wavelength}
+        if col in second_df.columns and col not in {*keys, od_wavelength, second_wavelength}
     ]
     mismatched_columns = [
         col for col in shared_columns
@@ -522,8 +515,8 @@ def extract_wavelength_2_source_timeseries_data(
         )
 
     merged_df = od_df.merge(
-        second_df[['position', 'time', second_wavelength]],
-        on=['position', 'time'],
+        second_df[[*keys, second_wavelength]],
+        on=keys,
         how='inner',
         validate='one_to_one',
     )

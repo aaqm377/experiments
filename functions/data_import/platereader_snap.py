@@ -19,6 +19,7 @@ import datetime
 import os
 from pathlib import Path
 
+from .plate_mapping import PLATE_KEY, PlateMapping, reader_acquisitions, source_merge_keys
 from .template_compat import read_template_metadata
 from functions.readouts import is_optical_density_readout
 
@@ -43,19 +44,24 @@ def extract_2_wavelengths_snap_data(
     
     
     # Load the Excel file
-    excel_file = pd.ExcelFile(file_path)
+    template_path = Path(file_path).resolve().parent.parent / "template.xlsx"
+    mapping = PlateMapping(template_path)
+    template_cache = {}
     
     
     # List to store combined DataFrames for each sheet
     combined_dfs = []
+    wavelengths = []
     
     
     # Loop through each sheet in the Excel file
-    for sheet_num, sheet_name in enumerate(excel_file.sheet_names):
-        
-        
-        # Extract data from sheet
-        df = excel_file.parse(sheet_name, header=None)
+    for sheet_number, sheet_name, df, sole_acquisition in reader_acquisitions(file_path, config):
+        template_sheet, plate_number = mapping.resolve(
+            df, sheet_name, config, sole_acquisition=sole_acquisition, legacy_position=sheet_number,
+        )
+        if template_sheet not in template_cache:
+            template_cache[template_sheet] = read_template_metadata(template_path, sheet_name=template_sheet)
+        template_df = template_cache[template_sheet]
     
     
         # Dictionary to store the stacked DataFrames
@@ -105,11 +111,10 @@ def extract_2_wavelengths_snap_data(
                 wavelength_list.append(str(right_value).strip()) 
         
         
-        # Find the first occurrence of "Results"
-        try:
-            plate_row = df[df[0] == 'Results'].index[0]
-        except IndexError:
-            raise ValueError(f"No 'Results' found in sheet '{sheet_name}'.")
+        results = df.index[df[0].astype(str).str.strip() == "Results"]
+        if len(results) != 1:
+            raise ValueError(f"Expected exactly one Results section per acquisition in sheet {sheet_name!r}.")
+        plate_row = results[0]
         
         
         # Move two columns to the right of the first column, then search down for the first occurrence of "1"
@@ -187,37 +192,14 @@ def extract_2_wavelengths_snap_data(
             concatenated_df = concatenated_df.drop(columns=['row', 'column'])
             concatenated_df = concatenated_df.set_index('position')
             
-            template_path = os.path.abspath(os.path.join(os.path.dirname(file_path), '..', 'template.xlsx'))
-            
-            
-            
-            
-            
-            
-            
-            # # Extract data from sheet
-            # df = excel_file.parse(sheet_name, header=None)
-            
-            #template_df = pd.read_excel(template_path, index_col='position')
-            template_workbook = pd.ExcelFile(template_path)
-            template_sheet_name = f'Sheet{sheet_num+1}'
-            if template_sheet_name not in template_workbook.sheet_names:
-                template_sheet_name = template_workbook.sheet_names[0]
-            template_df = read_template_metadata(
-                template_path,
-                sheet_name=template_sheet_name,
+            combined_df = concatenated_df.merge(
+                template_df, left_index=True, right_index=True, how="outer", suffixes=("", "_template"),
             )
-            combined_df = concatenated_df.merge(template_df, left_index=True, right_index=True, how='outer', suffixes=('', '_template'))
-            
-            
-            
-            
-            
-            
-            
-            
-            
-            
+            if plate_number is not None:
+                combined_df[PLATE_KEY] = plate_number
+            if wavelength not in wavelengths:
+                wavelengths.append(wavelength)
+
             if first_time_0_value is not None:
                 combined_df['time'] = combined_df['time'] - first_time_0_value
             #else:
@@ -234,11 +216,13 @@ def extract_2_wavelengths_snap_data(
    
     
     # After processing all sheets, concatenate all combined DataFrames vertically
+    if not combined_dfs:
+        raise ValueError("No snapshot readouts were found in the reader workbook.")
     final_combined_df = pd.concat(combined_dfs) 
     
     
 
-    return final_combined_df, wavelength_list
+    return final_combined_df, wavelengths
 
 
 def extract_wavelength_2_source_snap_data(
@@ -412,19 +396,20 @@ def extract_wavelength_2_source_snap_data(
     od_df = _normalize_position_dataframe(od_df)
     second_df = _normalize_position_dataframe(second_df)
 
-    if od_df['position'].duplicated().any():
+    keys = source_merge_keys(od_df, second_df, ['position'])
+    if od_df.duplicated(keys).any():
         raise ValueError(
             f"OD/reference source '{od_reference_file}' contains duplicate positions. "
             "This merge path expects one row per position."
         )
-    if second_df['position'].duplicated().any():
+    if second_df.duplicated(keys).any():
         raise ValueError(
             f"Second source '{second_source_file}' contains duplicate positions. "
             "This merge path expects one row per position."
         )
 
-    od_positions = set(od_df['position'].dropna().tolist())
-    second_positions = set(second_df['position'].dropna().tolist())
+    od_positions = set(od_df[keys].dropna().itertuples(index=False, name=None))
+    second_positions = set(second_df[keys].dropna().itertuples(index=False, name=None))
     if od_positions != second_positions:
         missing_from_second = sorted(od_positions - second_positions)
         missing_from_od = sorted(second_positions - od_positions)
@@ -434,12 +419,12 @@ def extract_wavelength_2_source_snap_data(
             f"Missing from OD/reference source: {missing_from_od}."
         )
 
-    od_df = od_df.sort_values('position').reset_index(drop=True)
-    second_df = second_df.sort_values('position').reset_index(drop=True)
+    od_df = od_df.sort_values(keys).reset_index(drop=True)
+    second_df = second_df.sort_values(keys).reset_index(drop=True)
 
     shared_columns = [
         col for col in od_df.columns
-        if col in second_df.columns and col not in {'position', od_wavelength, second_wavelength}
+        if col in second_df.columns and col not in {*keys, od_wavelength, second_wavelength}
     ]
     mismatched_columns = [
         col for col in shared_columns
@@ -453,8 +438,8 @@ def extract_wavelength_2_source_snap_data(
         )
 
     merged_df = od_df.merge(
-        second_df[['position', second_wavelength]],
-        on='position',
+        second_df[[*keys, second_wavelength]],
+        on=keys,
         how='inner',
         validate='one_to_one',
     )

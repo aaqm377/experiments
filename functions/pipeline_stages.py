@@ -266,6 +266,7 @@ def stage_input_fingerprint(
             else ()
         )
         payload = {
+            "plate_mapping_revision": 1,
             "data_file": config.get("data_file"),
             "config": config.get("data_import"),
             "inputs": _file_signatures(
@@ -273,6 +274,7 @@ def stage_input_fingerprint(
                     *raw_files,
                     run_path / "template.xlsx",
                     run_path / "plate_setup.xlsx",
+                    run_path / "gen_template_info.yaml",
                 ),
                 run_path,
             ),

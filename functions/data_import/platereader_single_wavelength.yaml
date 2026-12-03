@@ -7,6 +7,7 @@ data_import:
     row_num: 8
     col_num: 12
     index_num: ABCDEFGH
-    # For multiple source sheets, select one and its matching template sheet:
+    # Import only this raw worksheet if needed:
     # sheet_name: Plate 2 - Sheet1
-    # template_sheet: Sheet1
+    # Map custom worksheet names without a Gen5 plate number:
+    # readout_sheet_map: {"Custom export": 2}

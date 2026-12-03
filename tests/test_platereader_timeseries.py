@@ -6,6 +6,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from functions.data_import.plate_mapping import write_plate_map
+from functions.data_import.platereader_snap import extract_2_wavelengths_snap_data
+from functions.data_import.platereader_single_wavelength import extract_single_wavelength_snap_data
 from functions.data_import.platereader_timeseries import extract_2_wavelengths_timeseries_data
 
 
@@ -27,12 +30,14 @@ def _reader_sheet(plate, *, placeholder=False, invalid_time=False, measured=True
 
 
 class PlateReaderTimeSeriesTests(unittest.TestCase):
-    def _workbooks(self, root, sheets):
+    def _workbooks(self, root, sheets, *, roles=None):
         run = Path(root)
         (run / "raw_data").mkdir()
         with pd.ExcelWriter(run / "template.xlsx", engine="openpyxl") as writer:
-            for plate in (1, 2):
+            for plate in range(1, len(roles or (1, 2)) + 1):
                 pd.DataFrame({"position": ["B1"], "condition": [f"plate-{plate}"]}).to_excel(writer, sheet_name=f"Sheet{plate}", index=False)
+            if roles is not None:
+                write_plate_map(writer.book, roles)
         raw = run / "raw_data" / "reader.xlsx"
         with pd.ExcelWriter(raw, engine="openpyxl") as writer:
             for name, frame in sheets:
@@ -75,3 +80,65 @@ class PlateReaderTimeSeriesTests(unittest.TestCase):
             raw = self._workbooks(root, [("placeholder", _reader_sheet(1, placeholder=True, measured=False))])
             with self.assertRaisesRegex(ValueError, "No acquired time-series"):
                 extract_2_wavelengths_timeseries_data(str(raw), {})
+
+
+    def test_maps_stacked_acquisitions_to_readouts_only(self):
+        stacked = pd.concat([_reader_sheet(2), _reader_sheet(1)], ignore_index=True)
+        roles = ("Exposure", "Readout", "Exposure", "Readout")
+        with tempfile.TemporaryDirectory() as root:
+            raw = self._workbooks(root, [("Export", stacked)], roles=roles)
+            data, _ = extract_2_wavelengths_timeseries_data(raw, {})
+            od = data.dropna(subset=["OD600"])
+            self.assertEqual(od.groupby(["readout_plate", "condition"])["OD600"].apply(list).to_dict(),
+                             {(1, "plate-2"): [10, 11], (2, "plate-4"): [20, 21]})
+
+    def test_legacy_mixed_roles_resolve_without_workbook_map(self):
+        with tempfile.TemporaryDirectory() as root:
+            raw = self._workbooks(root, [("Export", _reader_sheet(1))])
+            (Path(root) / "gen_template_info.yaml").write_text(
+                "metadata:\n  plate_types: {1: Exposure, 2: Readout}\n", encoding="utf-8"
+            )
+            data, _ = extract_2_wavelengths_timeseries_data(raw, {})
+            self.assertEqual(data["condition"].unique().tolist(), ["plate-2"])
+
+    def test_legacy_setup_sheet_roles_resolve_without_layout_yaml(self):
+        with tempfile.TemporaryDirectory() as root:
+            raw = self._workbooks(root, [("Export", _reader_sheet(1))])
+            with pd.ExcelWriter(Path(root) / "plate_setup.xlsx", engine="openpyxl") as writer:
+                for layout in ("Exposure #1", "Readout #1"):
+                    pd.DataFrame().to_excel(writer, sheet_name=layout)
+            data, _ = extract_2_wavelengths_timeseries_data(raw, {})
+            self.assertEqual(data["condition"].unique().tolist(), ["plate-2"])
+
+    def test_exposure_only_and_unknown_reader_plate_fail(self):
+        with tempfile.TemporaryDirectory() as root:
+            raw = self._workbooks(root, [("Export", _reader_sheet(1))], roles=("Exposure",))
+            with self.assertRaisesRegex(ValueError, "no Readout layout"):
+                extract_2_wavelengths_timeseries_data(raw, {})
+        with tempfile.TemporaryDirectory() as root:
+            raw = self._workbooks(root, [("Export", _reader_sheet(2))], roles=("Exposure", "Readout"))
+            with self.assertRaisesRegex(ValueError, "cannot be matched to a Readout layout"):
+                extract_2_wavelengths_timeseries_data(raw, {})
+
+    def test_snapshot_importers_share_readout_mapping(self):
+        def endpoint(value):
+            return pd.DataFrame([
+                ["Time", dt.datetime(2026, 11, 9, 10)],
+                ["Read", "OD600"],
+                ["Results"],
+                [None, None, 1, None],
+                [None, "B", value, "OD600:600"],
+            ])
+
+        config = {"row_num": 1, "col_num": 1, "index_num": "B", "readout_sheet_map": {"custom": 1}}
+        with tempfile.TemporaryDirectory() as root:
+            raw = self._workbooks(root, [("Plate 2 - Sheet1", endpoint(20)), ("custom", endpoint(10))],
+                                  roles=("Exposure", "Readout", "Exposure", "Readout"))
+            for extract in (extract_2_wavelengths_snap_data, extract_single_wavelength_snap_data):
+                with self.subTest(extract=extract.__name__):
+                    data, wavelengths = extract(raw, config)
+                    self.assertEqual(wavelengths, ["OD600"])
+                    self.assertEqual(data.reset_index().set_index(["readout_plate", "condition"])["OD600"].to_dict(),
+                                     {(1, "plate-2"): 10, (2, "plate-4"): 20})
+                    with self.assertRaisesRegex(ValueError, "cannot be matched to a Readout layout"):
+                        extract(raw, {**config, "readout_sheet_map": {}})

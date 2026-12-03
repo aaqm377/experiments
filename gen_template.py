@@ -38,6 +38,8 @@ from openpyxl.styles import PatternFill
 
 from itertools import combinations
 
+from functions.data_import.plate_mapping import write_plate_map
+
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -654,7 +656,7 @@ def build_blank_model_from_metadata(model: ExperimentModel) -> ExperimentModel:
 
     plate_types = model.metadata.get("plate_types") or {}
     if not plate_types:
-        default_type = "Exposure"
+        default_type = "Readout"
         model.metadata["plate_types"] = {plate: default_type for plate in range(1, num_plates + 1)}
 
     return model
@@ -769,7 +771,10 @@ def write_template_from_layout(exp_path: Path, model: ExperimentModel):
                 ws.cell(row=r, column=i).value = val
 
 
+    plate_types = model.metadata.get("plate_types", {})
+    write_plate_map(wb, (plate_types.get(plate, "Readout") for plate in range(1, num_plates + 1)))
     wb.save(template_path)
+    wb.close()
 
 
 
@@ -1441,7 +1446,7 @@ class MainWindow(QMainWindow):
     
         meta_layout.addWidget(QLabel("Current plate type"))
         self.plate_type_combo = QComboBox()
-        self.plate_type_combo.addItems(["Exposure", "Readout"])
+        self.plate_type_combo.addItems(["Readout", "Exposure"])
         meta_layout.addWidget(self.plate_type_combo)
 
         meta_layout.addStretch(1)
@@ -1524,7 +1529,7 @@ class MainWindow(QMainWindow):
         self.num_plates_spin.setValue(meta.get("num_plates", 1))
 
         plate_types = meta.get("plate_types", {})
-        pt = plate_types.get(1, "Exposure")
+        pt = plate_types.get(1, "Readout")
         idx = self.plate_type_combo.findText(pt)
         if idx >= 0:
             self.plate_type_combo.setCurrentIndex(idx)

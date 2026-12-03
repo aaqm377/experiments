@@ -19,6 +19,7 @@ import sys
 import tempfile
 import numpy as np
 
+from functions.data_import.plate_mapping import PLATE_KEY
 from functions.readouts import order_readouts_by_od
 
 
@@ -131,6 +132,8 @@ def _normalize_columns(
     method = _resolve_normalization_method({"normalization": {"method": method}})
 
     series_cols = ["unique_label"]
+    if PLATE_KEY in normalized.columns:
+        series_cols.append(PLATE_KEY)
     if "replicate" in normalized.columns:
         series_cols.append("replicate")
 
@@ -400,6 +403,8 @@ def df_transform_data(
                    'condition_reporter',
                    'unique_label',
                    'plotting_label']
+    if PLATE_KEY in final_combined_df.columns:
+        key_columns.insert(0, PLATE_KEY)
     
 # ====================================================================================================
 # Modify this if the canonical parameter metadata columns change.
