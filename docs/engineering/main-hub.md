@@ -2,6 +2,67 @@
 
 `main_hub.py` is the local interactive entry point for beginning or resuming an experiment workflow. Its integrated setup reproduces the core data model and workbook output of `gen_template.py`; the desktop designer remains available as a fallback. Processing still runs through `master_main.py`; Run Hub reads persisted artifacts natively, while the run-local HTML report remains an optional portable export.
 
+## Experiment–Library association feasibility
+
+Read-only workspace audit, 2026-12-03. Main Hub can support condition-level
+links between runs, plasmids, and strains using the current run and Library
+artifacts. The work requires reviewed identity mappings and two changes to
+how the app stores and indexes links.
+
+| Current evidence | Audit result |
+| --- | --- |
+| Experiment records | All 72 documented runs have a normalized plate layout. There are 3,790 occupied well rows. Only 28 of those runs have a saved Conditions plan. The two other directories returned by workspace discovery have no run-local record. |
+| Layout provenance | The occupied wells include 2,399 structured rows, 1,301 workbook-text rows, and 90 reconciled rows. Of the total, 1,208 have leftover unparsed text. The saved workbook and layout hashes matched their recorded hashes where present. |
+| Condition identity | Grouping occupied wells per run by condition, reporter, selection, parameters, control, and reference gives 766 nonblank groups with a condition or reporter label. A conservative match to exact Library names or IDs found 29 fully matched groups and 7 partial matches. The other 730 had no exact plasmid or strain match. Another 120 occupied groups had neither label and 60 were classified as blanks. Groups combine replicates and retain the source plate and wells for review. |
+| Library identity | The Library graph contains 45 plasmids, of which 37 have a pAQM code and an assembly link. The other 8 come from the map index without pAQM codes. Of 81 strains, 53 have a fully resolved, nonempty plasmid set, 21 have unresolved plasmid references, and 7 have no populated plasmid field. |
+
+### Preparation and implementation decisions
+
+- Use the normalized plate layout as the source of recorded condition and
+  well evidence. Use saved Conditions plans and run notes as context for
+  decoding labels. Leave historical labels and raw workbooks intact. Keep
+  plate roles, well coordinates, and both parameter values and units available
+  for review. Use the existing layout provenance to flag links for review
+  when the underlying layout changes.
+- Review a scoped shorthand-to-Library crosswalk. Record the source evidence
+  and context for aliases, then reuse approved mappings across matching
+  occurrences. A reporter label can describe an integrated reporter, a
+  plasmid, or just a readout. A paired shorthand can represent multiple
+  plasmids. Resolve each component and the host independently where the
+  evidence supports it. Use a run or family scope for names with multiple
+  meanings.
+- Make external plasmids first-class Library records with a stable ID, source,
+  and optional assembly link. The current record editor requires a pAQM code
+  for plasmids. Unnumbered map-index entries can be matched today, but they
+  are derived display records. Reconcile those entries before creating
+  external records to avoid duplicates. Review unresolved strain membership
+  first for the families being linked.
+- Link a condition to an existing strain when the known host and complete
+  plasmid set match one reviewed catalog record or the run explicitly
+  identifies the stock. Keep all other combinations as unregistered strain
+  descriptions attached to the condition. Retain confirmed plasmid links
+  even when the strain remains unresolved. Assign sAQM IDs only through the
+  strain registration workflow.
+- Store reviewed usage once, with a stable condition reference, its source
+  wells, treatment, Library IDs, and evidence. A small run-local association
+  file would keep review decisions portable. Use a derived index for reverse
+  links and search, so the experiment and Library views see the same links.
+  Index each condition separately to require the plasmid and treatment to
+  occur together. Keep treatment-name search separate from numeric filters
+  such as `IPTG > 0`.
+- Add **Plasmid and strain associations** to Record Completion as a
+  per-condition review task, available even when a run is awaiting curated
+  figures. Give reviewers a way to confirm suggested links, flag uncertain
+  identities, record an unregistered combination, mark a control as
+  inapplicable, or create an external plasmid after checking alternatives.
+  Record Completion groups companion notes today. Association review still
+  needs the physical run and well provenance behind each condition.
+
+A pilot should cover an older workbook-text run and a newer run with
+structured plate data. Verify a single-plasmid condition, an external
+plasmid, a multi-plasmid combination, and positive and zero treatment
+levels before applying reviewed mappings across all runs.
+
 ## Launch
 
 Clone the standalone native Mac app into the sibling directory from your

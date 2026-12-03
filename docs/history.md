@@ -28,6 +28,13 @@ Each session entry should include:
   Raw and normalized signal bars can share condition formatting and data
   labels with fold-change bars. Series styles still follow matching artists.
 
+### Audit readiness for experiment–Library links
+
+- Compared normalized plate layouts and saved plan coverage with the current
+  Library graph. Recorded identity review needs, external plasmid support,
+  and a proposed condition-level review task under Record Completion in
+  [Main Hub engineering notes](engineering/main-hub.md#experimentlibrary-association-feasibility).
+
 ## 2026-12-01
 
 ### Make Conditions cells editable on one click
