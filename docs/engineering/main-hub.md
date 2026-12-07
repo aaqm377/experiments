@@ -23,8 +23,10 @@ how the app stores and indexes links.
    map-index entries with the catalog before adding new records. Discover
    external plasmid candidates from the strain catalog and Plate Setup
    condition and reporter labels. Verify candidate identities against
-   source evidence before assigning `pAQMXXXE` codes, with an assembly link
-   when one exists. The validator and reference resolver need to support the suffix.
+   source evidence before assigning `pAQMXXXE` codes. Order external codes
+   by earliest documented experimental use of the exact plasmid. Keep codes
+   provisional when those dates are unknown. Include an assembly link when
+   one exists. The validator and reference resolver need to support the suffix.
 2. **Match strains to cataloged plasmids.** Resolve the plasmid entries on
    each strain against the reviewed catalog and retain the recorded host.
    Flag ambiguous or incomplete matches for review.

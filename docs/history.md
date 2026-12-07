@@ -21,6 +21,9 @@ Each session entry should include:
   catalog and Plate Setup labels. The first inventory and source review
   is stored in the local Main Hub audits folder.
 
+- Recorded provisional external plasmid IDs in the local catalog. The
+  numbering rule uses earliest documented experimental use.
+
 ## 2026-12-03
 
 ### Map reader acquisitions to Readout layouts
