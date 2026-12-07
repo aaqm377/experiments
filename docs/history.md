@@ -11,6 +11,14 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-12-07
+
+### Start association work with the plasmid catalog
+
+- Document plasmid IDs, aliases, and sources before matching strain
+  records. Use the reviewed catalog and strain memberships to match
+  conditions from Plate Setup.
+
 ## 2026-12-03
 
 ### Map reader acquisitions to Readout layouts

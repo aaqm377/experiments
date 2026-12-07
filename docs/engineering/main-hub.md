@@ -16,31 +16,28 @@ how the app stores and indexes links.
 | Condition identity | Grouping occupied wells per run by condition, reporter, selection, parameters, control, and reference gives 766 nonblank groups with a condition or reporter label. A conservative match to exact Library names or IDs found 29 fully matched groups and 7 partial matches. The other 730 had no exact plasmid or strain match. Another 120 occupied groups had neither label and 60 were classified as blanks. Groups combine replicates and retain the source plate and wells for review. |
 | Library identity | The Library graph contains 45 plasmids, of which 37 have a pAQM code and an assembly link. The other 8 come from the map index without pAQM codes. Of 81 strains, 53 have a fully resolved, nonempty plasmid set, 21 have unresolved plasmid references, and 7 have no populated plasmid field. |
 
-### Preparation and implementation decisions
+### Catalog and matching order
 
-- Use **Plate Setup** and its normalized well rows as the source of
-  condition groups. Group the recorded condition, reporter, selection,
-  controls, and parameter values and units without multiplying rows by
-  replicate. Retain plate roles and well coordinates as evidence. Refer to
-  run notes for shorthand and flag links for review when the layout changes.
-- Review a scoped shorthand-to-Library crosswalk. Record the source evidence
-  and context for aliases, then reuse approved mappings across matching
-  occurrences. A reporter label can describe an integrated reporter, a
-  plasmid, or just a readout. A paired shorthand can represent multiple
-  plasmids. Resolve each component and the host independently where the
-  evidence supports it. Use a run or family scope for names with multiple
-  meanings.
-- Resolve plasmid codes in strain records before matching experiments. Register
-  confirmed external plasmids with a `pAQMXXXE` code, source, and optional
-  assembly link. Extend the current code validator and reference resolver to
-  preserve the external suffix. Reconcile unnumbered map-index entries with
-  the catalog to avoid creating duplicate external records.
-- Link a condition to an existing strain when the known host and complete
-  plasmid set match one reviewed catalog record or the run explicitly
-  identifies the stock. Keep all other combinations as unregistered strain
-  descriptions attached to the condition. Retain confirmed plasmid links
-  even when the strain remains unresolved. Assign sAQM IDs only through the
-  strain registration workflow.
+1. **Document the plasmid catalog.** Record each plasmid's stable ID,
+   canonical name, known aliases, and source evidence. Reconcile unnumbered
+   map-index entries with the catalog before adding new records. Use
+   `pAQMXXXE` for confirmed external plasmids, with an assembly link when one
+   exists. The validator and reference resolver need to support the suffix.
+2. **Match strains to cataloged plasmids.** Resolve the plasmid entries on
+   each strain against the reviewed catalog and retain the recorded host.
+   Flag ambiguous or incomplete matches for review.
+3. **Match experiment conditions.** Use **Plate Setup** and its normalized
+   well rows. Group the recorded condition, reporter, selection, controls,
+   and parameter values and units across replicates. Retain plate roles and
+   well coordinates. Use run notes to resolve shorthand, scope aliases to
+   the run or family where needed, and flag links for review when the layout
+   changes. Link an existing strain when the run identifies the stock or
+   the known host and complete plasmid set uniquely match a reviewed
+   record. Keep other combinations as unregistered strain descriptions
+   and retain individually confirmed plasmid links.
+
+### Record Completion and search
+
 - Store reviewed usage once, with a stable condition reference, its source
   wells, treatment, Library IDs, and evidence. A small run-local association
   file would keep review decisions portable. Use a derived index for reverse
