@@ -26,7 +26,8 @@ how the app stores and indexes links.
    source evidence before assigning `pAQMXXXE` codes. Order external codes
    by earliest documented experimental use of the exact plasmid. Keep codes
    provisional when those dates are unknown. Include an assembly link when
-   one exists. The validator and reference resolver need to support the suffix.
+   one exists. Library Hub validates and resolves the `E` suffix and supports
+   standalone external plasmid records.
 2. **Match strains to cataloged plasmids.** Resolve the plasmid entries on
    each strain against the reviewed catalog and retain the recorded host.
    Flag ambiguous or incomplete matches for review.
@@ -37,15 +38,17 @@ how the app stores and indexes links.
    the run or family where needed, and flag links for review when the layout
    changes. Link an existing strain when the run identifies the stock or
    the known host and complete plasmid set uniquely match a reviewed
-   record. Keep other confirmed combinations as experiment-local,
-   unregistered strains with the recorded host and full plasmid set. Give
-   these records local identities without allocating `sAQM` freezer codes.
+   record. Use `sAQMXXXU` for an unsaved strain with its recorded host and
+   full plasmid set. This includes combinations used in experiments as well
+   as strains that could not be saved and have no documented use. Keep these
+   records in Main Hub with blank Box and Position fields, outside the
+   freezer-sheet sync.
 
 ### Record Completion and search
 
 - Store one strain reference per confirmed condition group, with its wells,
-  treatment, and evidence. Use either a Library strain ID or a run-local
-  unregistered strain reference. Persist plasmid membership on the strain.
+  treatment, and evidence. Use either a stored `sAQMXXX` strain ID or an
+  unsaved `sAQMXXXU` strain ID. Persist plasmid membership on the strain.
   Derive plasmid usage and reverse links through strain membership. Match the
   plasmid and treatment within the same condition group for searches such as
   `pBbS5a-RM-Cre; IPTG`. Support numeric filters such as `IPTG > 0` separately.

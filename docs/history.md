@@ -28,6 +28,9 @@ Each session entry should include:
   Conditions reference a saved strain or an experiment-local unregistered
   strain. Plasmid usage is derived from the strain's composition.
 
+- Updated the association workflow to use `pAQMXXXE` for external plasmids
+  and `sAQMXXXU` for unsaved strains held locally in Main Hub.
+
 ## 2026-12-03
 
 ### Map reader acquisitions to Readout layouts
