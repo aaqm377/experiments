@@ -17,7 +17,9 @@ Each session entry should include:
 
 - Document plasmid IDs, aliases, and sources before matching strain
   records. Use the reviewed catalog and strain memberships to match
-  conditions from Plate Setup.
+  conditions from Plate Setup. Candidate external plasmids come from the strain
+  catalog and Plate Setup labels. The first inventory and source review
+  is stored in the local Main Hub audits folder.
 
 ## 2026-12-03
 
