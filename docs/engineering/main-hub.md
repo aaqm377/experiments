@@ -24,8 +24,9 @@ how the app stores and indexes links.
    external plasmid candidates from the strain catalog and Plate Setup
    condition and reporter labels. Verify candidate identities against
    source evidence before assigning `pAQMXXXE` codes. Order external codes
-   by earliest documented experimental use of the exact plasmid. Keep codes
-   provisional when those dates are unknown. Include an assembly link when
+   by earliest documented experimental use of the exact plasmid. Leave
+   undated entries outside the chronological sequence until use is documented.
+   Include an assembly link when
    one exists. Library Hub validates and resolves the `E` suffix and supports
    standalone external plasmid records.
 2. **Match strains to cataloged plasmids.** Resolve the plasmid entries on
@@ -43,6 +44,11 @@ how the app stores and indexes links.
    as strains that could not be saved and have no documented use. Keep these
    records in Main Hub with blank Box and Position fields, outside the
    freezer-sheet sync.
+4. **Order new unsaved strain IDs.** Assign `sAQMXXXU` in a separate sequence
+   by first documented use of the confirmed strain. Use the complete host and
+   plasmid set and distinguish stocks when the record supports it. Reuse the
+   ID on repeat use. Undated strains have no position in the chronological
+   sequence. Preserve existing saved strain IDs.
 
 ### Record Completion and search
 

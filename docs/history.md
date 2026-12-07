@@ -31,6 +31,10 @@ Each session entry should include:
 - Updated the association workflow to use `pAQMXXXE` for external plasmids
   and `sAQMXXXU` for unsaved strains held locally in Main Hub.
 
+- Defined separate first-use sequences for external plasmids and unsaved
+  strains. Undated records have no chronological position, and existing
+  saved strain IDs remain in place.
+
 ## 2026-12-03
 
 ### Map reader acquisitions to Readout layouts
