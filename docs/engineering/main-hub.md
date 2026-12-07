@@ -37,23 +37,24 @@ how the app stores and indexes links.
    the run or family where needed, and flag links for review when the layout
    changes. Link an existing strain when the run identifies the stock or
    the known host and complete plasmid set uniquely match a reviewed
-   record. Keep other combinations as unregistered strain descriptions
-   and retain individually confirmed plasmid links.
+   record. Keep other confirmed combinations as experiment-local,
+   unregistered strains with the recorded host and full plasmid set. Give
+   these records local identities without allocating `sAQM` freezer codes.
 
 ### Record Completion and search
 
-- Store reviewed usage once, with a stable condition reference, its source
-  wells, treatment, Library IDs, and evidence. A small run-local association
-  file would keep review decisions portable. Use a derived index for reverse
-  links and search, so the experiment and Library views see the same links.
-  Index each condition separately to require the plasmid and treatment to
-  occur together. Keep treatment-name search separate from numeric filters
-  such as `IPTG > 0`.
-- Add **Plasmid and strain associations** to Record Completion as a
+- Store one strain reference per confirmed condition group, with its wells,
+  treatment, and evidence. Use either a Library strain ID or a run-local
+  unregistered strain reference. Persist plasmid membership on the strain.
+  Derive plasmid usage and reverse links through strain membership. Match the
+  plasmid and treatment within the same condition group for searches such as
+  `pBbS5a-RM-Cre; IPTG`. Support numeric filters such as `IPTG > 0` separately.
+- Add **Strain associations** to Record Completion as a
   per-condition review task, available even when a run is awaiting curated
   figures. Give reviewers a way to confirm suggested links, flag uncertain
-  identities, record an unregistered combination, mark a control as
-  inapplicable, or create an external plasmid after checking alternatives.
+  identities, record an unregistered strain, or mark a blank or other
+  well without an applicable strain. Resolve missing external plasmid
+  records in the Library when completing the strain's composition.
   Record Completion groups companion notes today. Association review still
   needs the physical run and well provenance behind each condition.
 

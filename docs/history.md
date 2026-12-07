@@ -24,6 +24,10 @@ Each session entry should include:
 - Recorded provisional external plasmid IDs in the local catalog. The
   numbering rule uses earliest documented experimental use.
 
+- Defined strain-only condition links in `docs/engineering/main-hub.md`.
+  Conditions reference a saved strain or an experiment-local unregistered
+  strain. Plasmid usage is derived from the strain's composition.
+
 ## 2026-12-03
 
 ### Map reader acquisitions to Readout layouts
