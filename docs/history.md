@@ -11,6 +11,14 @@ Each session entry should include:
 - Summary of what changed.
 - Follow-up items, if any.
 
+## 2026-12-08
+
+### Complete the saved-strain crosswalk
+
+- Updated [Main Hub's association workflow](engineering/main-hub.md#catalog-and-matching-order)
+  to use freezer storage dates for external plasmids with no experiment use
+  and recognize host-only strains.
+
 ## 2026-12-07
 
 ### Start association work with the plasmid catalog
