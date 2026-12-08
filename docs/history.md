@@ -13,6 +13,12 @@ Each session entry should include:
 
 ## 2026-12-08
 
+### Keep the strain review queue focused on unresolved conditions
+
+- Updated the [Record Completion workflow](engineering/main-hub.md#record-completion-and-search)
+  to describe the pending-only strain review queue and the run-local
+  association records.
+
 ### Complete the saved-strain crosswalk
 
 - Updated [Main Hub's association workflow](engineering/main-hub.md#catalog-and-matching-order)
