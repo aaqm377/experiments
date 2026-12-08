@@ -76,6 +76,13 @@ structured plate data. Verify a single-plasmid condition, an external
 plasmid, a multi-plasmid combination, and positive and zero treatment
 levels before applying reviewed mappings across all runs.
 
+The historical review stores run-local `strain_associations.json` files
+with plate and worksheet coordinates, condition values, and review evidence.
+Main Hub shows them under **Run Hub → Record Completion → Strain associations**.
+Confirmed links open the corresponding Library record. Proposed matches stay
+in review and blanks carry no strain reference. The app checks the saved
+workbook and normalized layout hashes before displaying the associations.
+
 ### Output refresh before association review
 
 Use the stage fingerprints and current on-disk raw workbooks to determine

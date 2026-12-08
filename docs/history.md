@@ -18,6 +18,9 @@ Each session entry should include:
 - Updated [Main Hub's association workflow](engineering/main-hub.md#catalog-and-matching-order)
   to use freezer storage dates for external plasmids with no experiment use
   and recognize host-only strains.
+- Recorded reviewed condition-to-strain links in run-local files after
+  checking workbook-text and structured layouts. Record Completion shows
+  confirmed links, blanks, and proposals that need review.
 
 ## 2026-12-07
 
